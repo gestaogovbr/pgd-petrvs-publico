@@ -9,6 +9,8 @@ use App\Models\PlanoEntregaEntrega;
 use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
@@ -156,5 +158,67 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega
     {
         return PlanoEntregaEntrega::find($entregaId);
+    }
+
+    public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator
+    {
+        $query = PlanoEntrega::query()
+            ->select(
+                'planos_entregas.id',
+                'planos_entregas.numero',
+                'planos_entregas.nome',
+                'planos_entregas.unidade_id',
+                'planos_entregas.programa_id',
+                'planos_entregas.data_inicio',
+                'planos_entregas.data_fim',
+                'planos_entregas.data_arquivamento',
+                'planos_entregas.status',
+            )
+            ->withCount('entregas')
+            ->with(['unidade:id,nome,sigla', 'programa:id,nome']);
+
+        if ($filtro->arquivados) {
+            $query->whereNotNull('data_arquivamento');
+        } else {
+            $query->whereNull('data_arquivamento');
+        }
+
+        if ($filtro->unidadesId !== null) {
+            $query->whereIn('unidade_id', $filtro->unidadesId);
+        }
+
+        if ($filtro->dataInicio !== null) {
+            $query->where('data_fim', '>=', $filtro->dataInicio);
+        }
+
+        if ($filtro->dataFim !== null) {
+            $query->where('data_inicio', '<=', $filtro->dataFim);
+        }
+
+        if ($filtro->numero !== null) {
+            $query->where('numero', $filtro->numero);
+        }
+
+        if ($filtro->nome !== null && $filtro->nome !== '') {
+            $query->whereFullText('nome', $filtro->nome);
+        }
+
+        if ($filtro->status !== null) {
+            $query->where('status', $filtro->status);
+        }
+
+        if ($filtro->vigentes) {
+            $today = today();
+            $query->where('data_inicio', '<=', $today)
+                  ->where('data_fim', '>=', $today);
+        }
+
+        if ($filtro->orderBy === 'numero') {
+            $query->orderBy('numero', $filtro->orderDir ?? 'asc');
+        } else {
+            $query->orderBy('data_inicio', 'desc');
+        }
+
+        return $query->paginate(perPage: $filtro->perPage, page: $filtro->page);
     }
 }

@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Repository\PlanoEntrega\Contracts;
 
 use App\Models\PlanoEntrega;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
 interface PlanoEntregaReadRepositoryContract
 {
     public function findById(string|int $id): ?PlanoEntrega;
+
+    public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator;
 
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega;
 

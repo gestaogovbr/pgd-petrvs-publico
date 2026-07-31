@@ -9,7 +9,9 @@ use App\Models\PlanoEntregaEntrega;
 use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaWriteRepositoryContract;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use Carbon\Carbon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -107,5 +109,10 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega
     {
         return $this->readRepository->findEntregaById($entregaId);
+    }
+
+    public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator
+    {
+        return $this->readRepository->buscarPlanosEntregaListagem($filtro);
     }
 }

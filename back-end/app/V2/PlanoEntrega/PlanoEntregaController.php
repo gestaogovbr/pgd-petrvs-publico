@@ -2,24 +2,54 @@
 
 namespace App\V2\PlanoEntrega;
 
+use App\Exceptions\Contracts\IBaseException;
 use App\Http\Controllers\Controller;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaRequestValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class PlanoEntregaController extends Controller
 {
-    protected PlanoEntregaService $service;
+    public function __construct(
+        private readonly PlanoEntregaService $service,
+    ) {}
 
-    public function __construct(PlanoEntregaService $service)
+    public function index(Request $request): JsonResponse
     {
-        $this->service = $service;
+        try {
+            $data = $request->validate([
+                'page' => ['sometimes', 'integer', 'min:1'],
+                'size' => ['sometimes', 'integer', 'min:1', 'max:100'],
+                'order_by' => ['sometimes', 'string'],
+                'order_dir' => ['sometimes', 'string', 'in:asc,desc'],
+                'filters' => ['sometimes', 'array'],
+                'filters.data_inicio' => ['sometimes', 'date'],
+                'filters.data_fim' => ['sometimes', 'date'],
+                'filters.vigentes' => ['sometimes', 'boolean'],
+                'filters.arquivados' => ['sometimes', 'boolean'],
+                'filters.subordinadas' => ['sometimes', 'boolean'],
+                'filters.unidade_id' => ['sometimes'],
+                'filters.numero' => ['sometimes', 'integer'],
+                'filters.nome' => ['sometimes', 'string', 'max:256'],
+                'filters.status' => ['sometimes', 'string'],
+            ]);
+
+            $result = $this->service->index($data);
+
+            return response()->json(['success' => true, 'data' => $result]);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
     }
 
     public function buscarEntregasPorPlano(Request $request, string $planoEntregaId): JsonResponse
@@ -32,7 +62,7 @@ class PlanoEntregaController extends Controller
         } catch (ValidationException $e) {
             return response()->json(['error' => $e->getMessage()], $e->status);
         } catch (Throwable $e) {
-            Log::error(throwableToArrayLog($e));
+            report($e);
             return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -47,7 +77,7 @@ class PlanoEntregaController extends Controller
         } catch (ValidationException $e) {
             return response()->json(['error' => $e->getMessage()], $e->status);
         } catch (Throwable $e) {
-            Log::error(throwableToArrayLog($e));
+            report($e);
             return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
