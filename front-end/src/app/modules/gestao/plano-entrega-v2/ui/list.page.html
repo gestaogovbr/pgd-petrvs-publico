@@ -1,79 +1,125 @@
-<app-breadcrumb></app-breadcrumb>
-
-<div class="container-fluid px-4 py-3">
-  <h2 class="mb-3">Planos de Entregas</h2>
-
-  <!-- Filtros básicos -->
-  <div class="row align-items-end mb-3 g-3">
-    <div class="col-md-3">
-      <label class="form-label" for="filtro-data-inicio">Data de Início</label>
-      <input id="filtro-data-inicio" type="date" class="form-control" [formControl]="filters.controls.data_inicio" />
-    </div>
-    <div class="col-md-3">
-      <label class="form-label" for="filtro-data-fim">Data de Fim</label>
-      <input id="filtro-data-fim" type="date" class="form-control" [formControl]="filters.controls.data_fim" />
-    </div>
-    <div class="col-md-3 d-flex align-items-end gap-2">
-      <br-button emphasis="primary" (click)="onConsultar()">Consultar</br-button>
-      <br-button emphasis="tertiary" (click)="limparFiltros()">Limpar</br-button>
-      <br-button emphasis="tertiary" (click)="toggleAdvanced()">
-        {{ advanced() ? 'Ocultar filtros' : 'Filtro avançado' }}
+<div class="br-mainpanel">
+  <app-breadcrumb />
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Planos de Entregas</h2>
+    @if (podeIncluir) {
+      <br-button emphasis="primary" (click)="novoPlano()">
+        <i class="fas fa-plus mr-1"></i>Novo plano de entregas
       </br-button>
-    </div>
-  </div>
-
-  <small class="text-muted d-block mb-3">
-    <i class="fas fa-info-circle"></i>
-    O período informado é utilizado para localizar os Planos de Entregas. Os dados gerenciais apresentados correspondem aos valores consolidados mais atuais de cada Plano.
-  </small>
-
-  <!-- Filtros avançados -->
-  @if (advanced()) {
-    <div class="row mb-3 g-3">
-      <div class="col-md-3">
-        <label class="form-label" for="filtro-nome">Plano de Entregas</label>
-        <input id="filtro-nome" type="text" class="form-control" placeholder="Busca por nome" [formControl]="filters.controls.nome" />
-      </div>
-      <div class="col-md-2">
-        <label class="form-label" for="filtro-numero">ID</label>
-        <input id="filtro-numero" type="text" class="form-control" placeholder="Número" [formControl]="filters.controls.numero" />
-      </div>
-      <div class="col-md-3">
-        <label class="form-label" for="filtro-status">Status</label>
-        <select id="filtro-status" class="form-select" [formControl]="filters.controls.status">
-          @for (opt of statusOptions; track opt.value) {
-            <option [value]="opt.value">{{ opt.label }}</option>
-          }
-        </select>
-      </div>
-    </div>
-  }
-
-  <!-- Toggles -->
-  <div class="d-flex flex-wrap gap-4 mb-4">
-    @if (!isParticipante) {
-      <div class="br-switch">
-        <input id="toggle-subordinadas" type="checkbox" [checked]="filters.controls.subordinadas.value"
-          (change)="onToggleChange('subordinadas', $any($event.target).checked)" />
-        <label for="toggle-subordinadas">Subordinadas</label>
-      </div>
     }
-    <div class="br-switch">
-      <input id="toggle-vigentes" type="checkbox" [checked]="filters.controls.vigentes.value"
-        (change)="onToggleChange('vigentes', $any($event.target).checked)" />
-      <label for="toggle-vigentes">Plano do Dia</label>
-    </div>
-    <div class="br-switch">
-      <input id="toggle-arquivados" type="checkbox" [checked]="filters.controls.arquivados.value"
-        (change)="onToggleChange('arquivados', $any($event.target).checked)" />
-      <label for="toggle-arquivados">Mostrar Arquivados</label>
-    </div>
   </div>
 
-  <!-- Loading -->
+  <form [formGroup]="filters" class="mb-3">
+    <div class="br-card">
+      <div class="card-content">
+
+        <!-- BLOCO PRINCIPAL -->
+        <div class="row g-3 align-items-end mb-3">
+
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="br-input w-100">
+              <label>Período: Início</label>
+              <input type="date" formControlName="data_inicio" (change)="onConsultar()" />
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="br-input w-100">
+              <label>Período: Fim</label>
+              <input type="date" formControlName="data_fim" (change)="onConsultar()" />
+            </div>
+          </div>
+
+          <!-- TOGGLES -->
+          <div class="col-12 col-md-6">
+            <div class="d-flex flex-wrap gap-3">
+
+              @if (!isParticipante) {
+                <div class="br-switch icon small mr-3">
+                  <input type="checkbox" id="subordinadas" formControlName="subordinadas"
+                    (change)="onToggleChange('subordinadas', $any($event.target).checked)" />
+                  <label for="subordinadas">Subordinadas</label>
+                </div>
+              }
+
+              <div class="br-switch icon small mr-3">
+                <input type="checkbox" id="vigentes" formControlName="vigentes"
+                  (change)="onToggleChange('vigentes', $any($event.target).checked)" />
+                <label for="vigentes">Plano do dia</label>
+              </div>
+
+              <div class="br-switch icon small mr-3">
+                <input type="checkbox" id="arquivados" formControlName="arquivados"
+                  (change)="onToggleChange('arquivados', $any($event.target).checked)" />
+                <label for="arquivados">Mostrar Arquivados</label>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <small class="text-muted d-block mb-2">
+          <i class="fas fa-info-circle"></i>
+          O período informado é utilizado para localizar os Planos de Entregas. Os dados gerenciais apresentados correspondem aos valores consolidados mais atuais de cada Plano.
+        </small>
+
+        <!-- FILTRO AVANÇADO -->
+        @if (advanced()) {
+          <div class="br-divider"></div>
+
+          <div class="row g-3 mt-2">
+            <div class="col-12 col-sm-4 col-md-2">
+              <div class="br-input w-100">
+                <label>#ID</label>
+                <input type="text" formControlName="numero" (input)="onConsultar()" />
+              </div>
+            </div>
+
+            <div class="col-12 col-sm-8 col-md-4">
+              <div class="br-input w-100">
+                <label>Plano de Entregas</label>
+                <input type="text" formControlName="nome" placeholder="Busca por nome" (input)="onConsultar()" />
+              </div>
+            </div>
+
+            <div class="col-12 col-md-3">
+              <br-select
+                label="Status"
+                formControlName="status"
+                [options]="statusOptions"
+                class="w-100">
+              </br-select>
+            </div>
+          </div>
+        }
+
+        <!-- AÇÕES -->
+        <div class="d-flex flex-column flex-sm-row gap-2 justify-content-end mt-3">
+          <br-button emphasis="secondary" (click)="onConsultar()">
+            <i class="fas fa-search mr-1"></i>Consultar
+          </br-button>
+
+          <br-button emphasis="tertiary" (click)="toggleAdvanced()">
+            <i class="fas fa-filter mr-1"></i>Filtro avançado
+          </br-button>
+
+          <br-button emphasis="tertiary" (click)="limparFiltros()">
+            <i class="fas fa-times mr-1"></i>Limpar filtros
+          </br-button>
+        </div>
+
+      </div>
+    </div>
+  </form>
+
+  <!-- LOADING -->
   @if (loading()) {
-    <div class="d-flex justify-content-center py-5">
-      <span class="br-loading medium" role="progressbar"></span>
+    <div class="d-flex justify-content-center p-5">
+      <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+    </div>
+  } @else if (erro()) {
+    <div class="text-center text-muted py-5">
+      <p>{{ erro() }}</p>
     </div>
   } @else if (items().length === 0) {
     <div class="text-center text-muted py-5">
@@ -84,57 +130,107 @@
       }
     </div>
   } @else {
-    <!-- Tabela -->
-    <div class="table-responsive">
-      <table class="table table-hover">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Plano de Entregas</th>
-            <th>Unidade / Regramento</th>
-            <th>Entregas</th>
-            <th>Status</th>
-            <th>Período</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of items(); track p.id) {
+    <!-- TABELA -->
+    <div class="br-table">
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td>
-                <a class="text-primary fw-bold text-decoration-none" [routerLink]="['/gestao/plano-entrega', p.id]">
-                  {{ p.numero }}
-                </a>
-              </td>
-              <td>{{ p.nome }}</td>
-              <td>
-                <span class="fw-semibold">{{ p.unidade?.sigla }}</span> - {{ p.unidade?.nome }}
-                <br />
-                <small class="text-muted">{{ p.programa?.nome }}</small>
-              </td>
-              <td class="text-center">{{ p.entregas_count }}</td>
-              <td>
-                <span class="badge" [style.background-color]="'#686868'" style="color: white;">
-                  {{ statusLabel(p.status) }}
-                </span>
-                @if (p.data_arquivamento) {
-                  <br /><small class="text-muted">Arquivado</small>
+              <th scope="col" style="cursor:pointer; white-space:nowrap" tabindex="0"
+                  (click)="onSort('numero')" (keydown.enter)="onSort('numero')">
+                ID
+                @if (orderBy() === 'numero') {
+                  <span aria-hidden="true">{{ orderDir() === 'asc' ? '▲' : '▼' }}</span>
+                } @else {
+                  <span aria-hidden="true" style="opacity:0.35">⇅</span>
                 }
-              </td>
-              <td class="text-nowrap">
-                {{ p.data_inicio | date:'dd/MM/yyyy' }} a {{ p.data_fim | date:'dd/MM/yyyy' }}
-                @if (isPlanoDoDia(p)) {
-                  <i class="fas fa-calendar-day text-success ms-1" title="Plano do dia"></i>
+              </th>
+              <th scope="col" style="cursor:pointer; white-space:nowrap" tabindex="0"
+                  (click)="onSort('nome')" (keydown.enter)="onSort('nome')">
+                Plano de Entregas
+                @if (orderBy() === 'nome') {
+                  <span aria-hidden="true">{{ orderDir() === 'asc' ? '▲' : '▼' }}</span>
+                } @else {
+                  <span aria-hidden="true" style="opacity:0.35">⇅</span>
                 }
-              </td>
+              </th>
+              <th scope="col">Unidade / Regramento</th>
+              <th scope="col">Entregas</th>
+              <th scope="col">Status</th>
+              <th scope="col">Período</th>
+              <th scope="col">Ações</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (p of items(); track p.id) {
+              <tr>
+                <td data-th="ID">
+                  <a class="text-primary fw-bold text-decoration-none" [routerLink]="['/gestao/plano-entrega-v2/consultar', p.id]">
+                    {{ p.numero }}
+                  </a>
+                </td>
+                <td data-th="Plano de Entregas">{{ p.nome }}</td>
+                <td data-th="Unidade / Regramento">
+                  {{ p.unidade?.sigla || '-' }}
+                  <br /><small class="text-muted">{{ p.programa?.nome || '' }}</small>
+                </td>
+                <td data-th="Entregas" class="text-center">{{ p.entregas_count }}</td>
+                <td data-th="Status">
+                  <br-tag shape="rounded" density="small" [bgColor]="statusColor(p.status)" [label]="statusLabel(p.status)"></br-tag>
+                  @if (p.data_arquivamento) {
+                    <br-tag class="ml-1" shape="rounded" density="small" bgColor="#81088b" label="Arquivado"></br-tag>
+                  }
+                </td>
+                <td data-th="Período">
+                  <div class="d-flex align-items-center">
+                    {{ p.data_inicio | date:'dd/MM/yyyy' }} - {{ p.data_fim | date:'dd/MM/yyyy' }}
+                    @if (isPlanoDoDia(p)) {
+                      <i class="fas fa-calendar-day ml-1" title="Plano do dia" aria-label="Plano do dia"></i>
+                    }
+                  </div>
+                </td>
+                <td data-th="Ações">
+                  <div class="d-flex gap-1 align-items-center">
+                    <br-button shape="circle" [routerLink]="['/gestao/plano-entrega-v2/consultar', p.id]" title="Visualizar" ariaLabel="Visualizar plano">
+                      <i class="fas fa-search"></i>
+                    </br-button>
+                    <div class="btn-group">
+                      <br-button shape="circle" data-bs-toggle="dropdown" aria-expanded="false" title="Mais ações" ariaLabel="Mais ações">
+                        <i class="fas fa-ellipsis-v"></i>
+                      </br-button>
+                      <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            [class.disabled]="p.status !== 'INCLUIDO'"
+                            [routerLink]="p.status === 'INCLUIDO' ? ['/gestao/plano-entrega-v2/editar', p.id] : null">
+                            <i class="fas fa-pen-to-square"></i> Editar
+                          </a>
+                        </li>
+                        <li>
+                          @if (p.data_arquivamento) {
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="desarquivar(p)">
+                              <i class="fas fa-box-open"></i> Desarquivar
+                            </a>
+                          } @else {
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="arquivar(p)">
+                              <i class="fas fa-archive"></i> Arquivar
+                            </a>
+                          }
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </div>
 
-    <!-- Paginação -->
-    <app-pagination-v2
-      [currentPage]="page()"
+    <!-- PAGINAÇÃO -->
+    <app-v2-pagination
+      [page]="page()"
       [lastPage]="lastPage()"
       [total]="total()"
       (pageChange)="onPageChange($event)"

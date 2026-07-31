@@ -74,7 +74,8 @@ class PlanoEntregaIndexDTO
         $subordinadas = (bool) ($filters['subordinadas'] ?? false);
 
         $possuiFiltro = $dataInicio || $dataFim || $vigentes || $arquivados
-            || $numero || $nome || $status || $unidadesId || $subordinadas;
+            || $numero || $nome || $status || $unidadesId || $subordinadas
+            || $usuarioLogadoId;
 
         if (!$possuiFiltro) {
             throw new ValidateException("Informe ao menos um filtro para a busca.");

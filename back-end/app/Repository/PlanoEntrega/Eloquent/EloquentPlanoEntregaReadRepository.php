@@ -215,6 +215,8 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         if ($filtro->orderBy === 'numero') {
             $query->orderBy('numero', $filtro->orderDir ?? 'asc');
+        } elseif ($filtro->orderBy === 'nome') {
+            $query->orderBy('nome', $filtro->orderDir ?? 'asc');
         } else {
             $query->orderBy('data_inicio', 'desc');
         }

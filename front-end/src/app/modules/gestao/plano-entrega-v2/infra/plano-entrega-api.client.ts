@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { TenantV2ResourceApiBase } from 'src/app/v2/infra/tenant-v2-resource-api.base';
+import { normalizeQueryParams } from 'src/app/v2/infra/normalize-query-params';
 
 export interface PlanoEntregaListItem {
   id: string;
@@ -27,8 +28,8 @@ export interface PlanoEntregaPage {
 export interface PlanoEntregaQueryParams {
   page?: number;
   size?: number;
-  order_by?: string;
-  order_dir?: 'asc' | 'desc';
+  orderBy?: string;
+  orderDir?: 'asc' | 'desc';
   filters?: Record<string, unknown>;
 }
 
@@ -37,27 +38,16 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   protected readonly apiPath = '/api/v2/plano-entrega';
 
   listagem(params: PlanoEntregaQueryParams): Observable<PlanoEntregaPage> {
+    const query = normalizeQueryParams({
+      page: params.page,
+      pageSize: params.size,
+      orderBy: params.orderBy,
+      orderDir: params.orderDir,
+      filters: params.filters,
+    });
+
     return this.http
-      .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl('/listagem'), { params: this.buildParams(params) })
+      .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl('/listagem'), { params: query })
       .pipe(map(r => r.data));
-  }
-
-  private buildParams(params: PlanoEntregaQueryParams): Record<string, string> {
-    const result: Record<string, string> = {};
-
-    if (params.page) result['page'] = String(params.page);
-    if (params.size) result['size'] = String(params.size);
-    if (params.order_by) result['order_by'] = params.order_by;
-    if (params.order_dir) result['order_dir'] = params.order_dir;
-
-    if (params.filters) {
-      for (const [key, value] of Object.entries(params.filters)) {
-        if (value !== null && value !== undefined && value !== '') {
-          result[`filters[${key}]`] = String(value);
-        }
-      }
-    }
-
-    return result;
   }
 }

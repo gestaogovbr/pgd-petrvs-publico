@@ -1,31 +1,42 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
+import { UnidadeService } from 'src/app/services/unidade.service';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
+import { finalize } from 'rxjs';
 
 @Component({
   selector: 'app-plano-entrega-v2-list-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, BreadcrumbComponent, PaginationV2Component],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, PaginationV2Component],
   templateUrl: './list.page.html',
 })
 export class PlanoEntregaV2ListPage implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly unidadeService = inject(UnidadeService);
+
+  get podeIncluir(): boolean {
+    return this.auth.isGestorAlgumaAreaTrabalho();
+  }
 
   readonly loading = signal(false);
-  readonly data = signal<PlanoEntregaPage | null>(null);
-  readonly items = computed(() => this.data()?.data ?? []);
-  readonly total = computed(() => this.data()?.total ?? 0);
-  readonly lastPage = computed(() => this.data()?.last_page ?? 1);
+  readonly items = signal<PlanoEntregaListItem[]>([]);
+  readonly total = signal(0);
+  readonly lastPage = signal(1);
   readonly page = signal(1);
   readonly advanced = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly orderBy = signal<string | undefined>(undefined);
+  readonly orderDir = signal<'asc' | 'desc'>('asc');
 
   readonly filters: FormGroup<{
     data_inicio: FormControl<string | null>;
@@ -53,14 +64,42 @@ export class PlanoEntregaV2ListPage implements OnInit {
     { value: 'HOMOLOGANDO', label: 'Aguardando Homologação' },
     { value: 'ATIVO', label: 'Em Execução' },
     { value: 'CONCLUIDO', label: 'Concluído' },
+    { value: 'AVALIADO', label: 'Avaliado' },
     { value: 'CANCELADO', label: 'Cancelado' },
   ];
+
+  private readonly statusLabels: Record<string, string> = {
+    INCLUIDO: 'Rascunho',
+    HOMOLOGANDO: 'Aguardando Homologação',
+    ATIVO: 'Em Execução',
+    CONCLUIDO: 'Concluído',
+    AVALIADO: 'Avaliado',
+    CANCELADO: 'Cancelado',
+  };
+
+  private readonly statusColors: Record<string, string> = {
+    INCLUIDO: '#686868',
+    HOMOLOGANDO: '#cac704',
+    ATIVO: '#2a9c2a',
+    CONCLUIDO: '#28128a',
+    AVALIADO: '#1a6b5c',
+    CANCELADO: '#c92c2c',
+  };
 
   get isParticipante(): boolean {
     return this.auth.isUsuarioParticipante();
   }
 
+  get isConsulta(): boolean {
+    return this.auth.isUsuarioConsulta();
+  }
+
   ngOnInit(): void {
+    if (this.isConsulta) {
+      this.erro.set('Usuários com perfil Consulta não possuem acesso à listagem de Planos de Entregas.');
+      return;
+    }
+
     if (this.isParticipante) {
       this.filters.controls.subordinadas.setValue(false);
       this.filters.controls.subordinadas.disable({ emitEvent: false });
@@ -79,6 +118,17 @@ export class PlanoEntregaV2ListPage implements OnInit {
 
   onPageChange(page: number): void {
     this.page.set(page);
+    this.load();
+  }
+
+  onSort(field: string): void {
+    if (this.orderBy() === field) {
+      this.orderDir.set(this.orderDir() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.orderBy.set(field);
+      this.orderDir.set('asc');
+    }
+    this.page.set(1);
     this.load();
   }
 
@@ -113,7 +163,25 @@ export class PlanoEntregaV2ListPage implements OnInit {
   }
 
   statusLabel(status: string): string {
-    return this.statusOptions.find(o => o.value === status)?.label ?? status;
+    return this.statusLabels[status] ?? status;
+  }
+
+  statusColor(status: string): string {
+    return this.statusColors[status] ?? '#686868';
+  }
+
+  arquivar(p: PlanoEntregaListItem): void {
+    // TODO: implementar endpoint de arquivar PE
+    console.log('arquivar', p.id);
+  }
+
+  desarquivar(p: PlanoEntregaListItem): void {
+    // TODO: implementar endpoint de desarquivar PE
+    console.log('desarquivar', p.id);
+  }
+
+  novoPlano(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'novo']);
   }
 
   isPlanoDoDia(p: PlanoEntregaListItem): boolean {
@@ -127,32 +195,53 @@ export class PlanoEntregaV2ListPage implements OnInit {
     return inicio <= hoje && fim >= hoje;
   }
 
-  private load(): void {
-    this.loading.set(true);
+  private buildFilters(): Record<string, unknown> {
     const raw = this.filters.getRawValue();
-    const filters: Record<string, unknown> = {};
+    const result: Record<string, unknown> = {};
 
-    if (raw.data_inicio) filters['data_inicio'] = raw.data_inicio;
-    if (raw.data_fim) filters['data_fim'] = raw.data_fim;
-    if (raw.subordinadas) filters['subordinadas'] = true;
-    if (raw.vigentes) filters['vigentes'] = true;
-    if (raw.arquivados) filters['arquivados'] = true;
-    if (raw.nome.trim()) filters['nome'] = raw.nome.trim();
-    if (raw.numero.trim()) filters['numero'] = raw.numero.trim();
-    if (raw.status) filters['status'] = raw.status;
+    if (raw.data_inicio) result['data_inicio'] = raw.data_inicio;
+    if (raw.data_fim) result['data_fim'] = raw.data_fim;
+    if (raw.subordinadas) result['subordinadas'] = true;
+    if (raw.vigentes) result['vigentes'] = true;
+    if (raw.arquivados) result['arquivados'] = true;
 
-    if (!raw.subordinadas) {
-      filters['unidade_id'] = this.auth.unidade?.id;
+    if (!raw.subordinadas && !this.isParticipante) {
+      result['unidade_id'] = this.auth.unidade?.id;
     }
 
-    this.api.listagem({ page: this.page(), size: 15, filters }).subscribe({
+    const nome = raw.nome.trim();
+    if (nome) result['nome'] = nome;
+
+    const numero = raw.numero.trim();
+    if (numero) result['numero'] = numero;
+
+    if (raw.status) result['status'] = raw.status;
+
+    return result;
+  }
+
+  private load(): void {
+    this.loading.set(true);
+    this.erro.set(null);
+
+    this.api.listagem({
+      page: this.page(),
+      size: 15,
+      orderBy: this.orderBy(),
+      orderDir: this.orderDir(),
+      filters: this.buildFilters(),
+    }).pipe(
+      finalize(() => this.loading.set(false)),
+    ).subscribe({
       next: (result) => {
-        this.data.set(result);
-        this.loading.set(false);
+        this.items.set(result.data);
+        this.total.set(result.total);
+        this.lastPage.set(result.last_page);
+        this.page.set(result.current_page);
       },
       error: () => {
-        this.data.set(null);
-        this.loading.set(false);
+        this.items.set([]);
+        this.erro.set('Não foi possível carregar os planos de entregas.');
       },
     });
   }
