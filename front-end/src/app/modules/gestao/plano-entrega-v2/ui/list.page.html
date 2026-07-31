@@ -1,0 +1,143 @@
+<app-breadcrumb></app-breadcrumb>
+
+<div class="container-fluid px-4 py-3">
+  <h2 class="mb-3">Planos de Entregas</h2>
+
+  <!-- Filtros básicos -->
+  <div class="row align-items-end mb-3 g-3">
+    <div class="col-md-3">
+      <label class="form-label" for="filtro-data-inicio">Data de Início</label>
+      <input id="filtro-data-inicio" type="date" class="form-control" [formControl]="filters.controls.data_inicio" />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="filtro-data-fim">Data de Fim</label>
+      <input id="filtro-data-fim" type="date" class="form-control" [formControl]="filters.controls.data_fim" />
+    </div>
+    <div class="col-md-3 d-flex align-items-end gap-2">
+      <br-button emphasis="primary" (click)="onConsultar()">Consultar</br-button>
+      <br-button emphasis="tertiary" (click)="limparFiltros()">Limpar</br-button>
+      <br-button emphasis="tertiary" (click)="toggleAdvanced()">
+        {{ advanced() ? 'Ocultar filtros' : 'Filtro avançado' }}
+      </br-button>
+    </div>
+  </div>
+
+  <small class="text-muted d-block mb-3">
+    <i class="fas fa-info-circle"></i>
+    O período informado é utilizado para localizar os Planos de Entregas. Os dados gerenciais apresentados correspondem aos valores consolidados mais atuais de cada Plano.
+  </small>
+
+  <!-- Filtros avançados -->
+  @if (advanced()) {
+    <div class="row mb-3 g-3">
+      <div class="col-md-3">
+        <label class="form-label" for="filtro-nome">Plano de Entregas</label>
+        <input id="filtro-nome" type="text" class="form-control" placeholder="Busca por nome" [formControl]="filters.controls.nome" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" for="filtro-numero">ID</label>
+        <input id="filtro-numero" type="text" class="form-control" placeholder="Número" [formControl]="filters.controls.numero" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="filtro-status">Status</label>
+        <select id="filtro-status" class="form-select" [formControl]="filters.controls.status">
+          @for (opt of statusOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  }
+
+  <!-- Toggles -->
+  <div class="d-flex flex-wrap gap-4 mb-4">
+    @if (!isParticipante) {
+      <div class="br-switch">
+        <input id="toggle-subordinadas" type="checkbox" [checked]="filters.controls.subordinadas.value"
+          (change)="onToggleChange('subordinadas', $any($event.target).checked)" />
+        <label for="toggle-subordinadas">Subordinadas</label>
+      </div>
+    }
+    <div class="br-switch">
+      <input id="toggle-vigentes" type="checkbox" [checked]="filters.controls.vigentes.value"
+        (change)="onToggleChange('vigentes', $any($event.target).checked)" />
+      <label for="toggle-vigentes">Plano do Dia</label>
+    </div>
+    <div class="br-switch">
+      <input id="toggle-arquivados" type="checkbox" [checked]="filters.controls.arquivados.value"
+        (change)="onToggleChange('arquivados', $any($event.target).checked)" />
+      <label for="toggle-arquivados">Mostrar Arquivados</label>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  @if (loading()) {
+    <div class="d-flex justify-content-center py-5">
+      <span class="br-loading medium" role="progressbar"></span>
+    </div>
+  } @else if (items().length === 0) {
+    <div class="text-center text-muted py-5">
+      @if (filters.controls.vigentes.value) {
+        <p>Nenhum Plano de Entregas do dia encontrado.</p>
+      } @else {
+        <p>Nenhum Plano de Entregas encontrado para os filtros informados.</p>
+      }
+    </div>
+  } @else {
+    <!-- Tabela -->
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Plano de Entregas</th>
+            <th>Unidade / Regramento</th>
+            <th>Entregas</th>
+            <th>Status</th>
+            <th>Período</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of items(); track p.id) {
+            <tr>
+              <td>
+                <a class="text-primary fw-bold text-decoration-none" [routerLink]="['/gestao/plano-entrega', p.id]">
+                  {{ p.numero }}
+                </a>
+              </td>
+              <td>{{ p.nome }}</td>
+              <td>
+                <span class="fw-semibold">{{ p.unidade?.sigla }}</span> - {{ p.unidade?.nome }}
+                <br />
+                <small class="text-muted">{{ p.programa?.nome }}</small>
+              </td>
+              <td class="text-center">{{ p.entregas_count }}</td>
+              <td>
+                <span class="badge" [style.background-color]="'#686868'" style="color: white;">
+                  {{ statusLabel(p.status) }}
+                </span>
+                @if (p.data_arquivamento) {
+                  <br /><small class="text-muted">Arquivado</small>
+                }
+              </td>
+              <td class="text-nowrap">
+                {{ p.data_inicio | date:'dd/MM/yyyy' }} a {{ p.data_fim | date:'dd/MM/yyyy' }}
+                @if (isPlanoDoDia(p)) {
+                  <i class="fas fa-calendar-day text-success ms-1" title="Plano do dia"></i>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginação -->
+    <app-pagination-v2
+      [currentPage]="page()"
+      [lastPage]="lastPage()"
+      [total]="total()"
+      (pageChange)="onPageChange($event)"
+    />
+  }
+</div>
