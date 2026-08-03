@@ -177,9 +177,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->withCount('entregas')
             ->with(['unidade:id,nome,sigla', 'programa:id,nome']);
 
-        if ($filtro->arquivados) {
-            $query->whereNotNull('data_arquivamento');
-        } else {
+        if (!$filtro->arquivados) {
             $query->whereNull('data_arquivamento');
         }
 
