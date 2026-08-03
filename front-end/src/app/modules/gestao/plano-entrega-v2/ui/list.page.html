@@ -131,7 +131,7 @@
     </div>
   } @else {
     <!-- TABELA -->
-    <div class="br-table">
+    <div class="br-table mb-4">
       <div class="table-wrap">
         <table>
           <thead>
@@ -169,7 +169,7 @@
                    aria-label="Informação sobre a coluna Planos de Trabalho"></i>
               </th>
               <th scope="col" style="white-space:nowrap; width:1%">
-                Esforço Total
+                Esforço Total Planejado
                 <i class="fas fa-info-circle text-muted ml-1" style="cursor:help"
                    title="Apresenta a soma do esforço planejado nos Planos de Trabalho destinado às contribuições vinculadas ao Plano de Entregas. O valor corresponde à data atual para planos vigentes e à data de término para planos já concluídos."
                    aria-label="Informação sobre a coluna Esforço Total"></i>
@@ -198,7 +198,7 @@
                   <br /><span>{{ p.participantes_outras_unidades }} de outras unidades</span>
                 </td>
                 <td data-th="Planos de Trabalho" class="text-center">{{ p.planos_trabalho_count }}</td>
-                <td data-th="Esforço Total" class="text-center">{{ p.esforco_total | number:'1.1-1' }}h</td>
+                <td data-th="Esforço Total Planejado" class="text-center">{{ p.esforco_total | number:'1.1-1' }}h</td>
                 <td data-th="Status" style="white-space:nowrap">
                   <br-tag shape="rounded" density="small" [bgColor]="statusColor(p.status)" [label]="statusLabel(p.status)"></br-tag>
                   @if (p.data_arquivamento) {
