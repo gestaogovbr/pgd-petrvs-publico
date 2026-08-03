@@ -33,4 +33,28 @@ interface PlanoEntregaReadRepositoryContract
 
     /** @return \App\Models\PlanoEntregaEntrega|null */
     public function findEntregaById(string $entregaId): ?\App\Models\PlanoEntregaEntrega;
+
+    /**
+     * Calcula o esforço total (soma de carga_horaria * forca_trabalho / 100) por PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float> [plano_entrega_id => esforco_total]
+     */
+    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array;
+
+    /**
+     * Conta participantes distintos por PE, separados entre própria unidade e outras.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     */
+    public function participantesPorPlanosEntrega(array $planosEntregaIds): array;
+
+    /**
+     * Conta planos de trabalho distintos vinculados a cada PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, int>
+     */
+    public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array;
 }

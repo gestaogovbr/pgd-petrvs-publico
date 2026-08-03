@@ -115,4 +115,31 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     {
         return $this->readRepository->buscarPlanosEntregaListagem($filtro);
     }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->esforcoTotalPorPlanosEntrega($planosEntregaIds);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     */
+    public function participantesPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->participantesPorPlanosEntrega($planosEntregaIds);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, int>
+     */
+    public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->planosTrabalhoCountPorPlanosEntrega($planosEntregaIds);
+    }
 }

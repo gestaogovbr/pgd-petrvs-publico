@@ -155,9 +155,27 @@
                 }
               </th>
               <th scope="col">Unidade / Regramento</th>
-              <th scope="col">Entregas</th>
-              <th scope="col">Status</th>
-              <th scope="col">Período</th>
+              <th scope="col" style="white-space:nowrap; width:1%">Entregas</th>
+              <th scope="col" style="white-space:nowrap; width:1%">
+                Participantes
+                <i class="fas fa-info-circle text-muted ml-1" style="cursor:help"
+                   title="São apresentados separadamente os participantes da própria unidade e os participantes de outras unidades que contribuíram para o Plano de Entregas. Os valores correspondem à data atual para planos vigentes e à data de término para planos já concluídos."
+                   aria-label="Informação sobre a coluna Participantes"></i>
+              </th>
+              <th scope="col" style="white-space:nowrap; width:1%">
+                Planos de Trabalho
+                <i class="fas fa-info-circle text-muted ml-1" style="cursor:help"
+                   title="Apresenta a quantidade acumulada de Planos de Trabalho que possuem ou possuíram contribuição vinculada ao Plano de Entregas. O valor corresponde à data atual para planos vigentes e à data de término para planos já concluídos."
+                   aria-label="Informação sobre a coluna Planos de Trabalho"></i>
+              </th>
+              <th scope="col" style="white-space:nowrap; width:1%">
+                Esforço Total
+                <i class="fas fa-info-circle text-muted ml-1" style="cursor:help"
+                   title="Apresenta a soma do esforço planejado nos Planos de Trabalho destinado às contribuições vinculadas ao Plano de Entregas. O valor corresponde à data atual para planos vigentes e à data de término para planos já concluídos."
+                   aria-label="Informação sobre a coluna Esforço Total"></i>
+              </th>
+              <th scope="col" style="white-space:nowrap; width:1%">Status</th>
+              <th scope="col" style="white-space:nowrap; width:1%">Período</th>
               <th scope="col">Ações</th>
             </tr>
           </thead>
@@ -175,13 +193,19 @@
                   <br /><small class="text-muted">{{ p.programa?.nome || '' }}</small>
                 </td>
                 <td data-th="Entregas" class="text-center">{{ p.entregas_count }}</td>
-                <td data-th="Status">
+                <td data-th="Participantes" style="white-space:nowrap">
+                  <span>{{ p.participantes_propria_unidade }} da própria unidade</span>
+                  <br /><span>{{ p.participantes_outras_unidades }} de outras unidades</span>
+                </td>
+                <td data-th="Planos de Trabalho" class="text-center">{{ p.planos_trabalho_count }}</td>
+                <td data-th="Esforço Total" class="text-center">{{ p.esforco_total | number:'1.1-1' }}h</td>
+                <td data-th="Status" style="white-space:nowrap">
                   <br-tag shape="rounded" density="small" [bgColor]="statusColor(p.status)" [label]="statusLabel(p.status)"></br-tag>
                   @if (p.data_arquivamento) {
                     <br-tag class="ml-1" shape="rounded" density="small" bgColor="#81088b" label="Arquivado"></br-tag>
                   }
                 </td>
-                <td data-th="Período">
+                <td data-th="Período" style="white-space:nowrap">
                   <div class="d-flex align-items-center">
                     {{ p.data_inicio | date:'dd/MM/yyyy' }} - {{ p.data_fim | date:'dd/MM/yyyy' }}
                     @if (isPlanoDoDia(p)) {

@@ -34,7 +34,32 @@ class PlanoEntregaService
             $filtro = $filtro->withUnidadesId(array_values(array_unique(array_merge($idsBase, $subordinadasIds))));
         }
 
-        return $this->planoEntregaRepository->buscarPlanosEntregaListagem($filtro);
+        $result = $this->planoEntregaRepository->buscarPlanosEntregaListagem($filtro);
+
+        $this->enriquecerComDadosGerenciais($result);
+
+        return $result;
+    }
+
+    private function enriquecerComDadosGerenciais(LengthAwarePaginator $result): void
+    {
+        $ids = collect($result->items())->pluck('id')->all();
+
+        if (empty($ids)) {
+            return;
+        }
+
+        $participantesMap = $this->planoEntregaRepository->participantesPorPlanosEntrega($ids);
+        $planosTrabalhoMap = $this->planoEntregaRepository->planosTrabalhoCountPorPlanosEntrega($ids);
+        $esforcoMap = $this->planoEntregaRepository->esforcoTotalPorPlanosEntrega($ids);
+
+        foreach ($result->items() as $plano) {
+            $participantes = $participantesMap[$plano->id] ?? ['propria_unidade' => 0, 'outras_unidades' => 0];
+            $plano->participantes_propria_unidade = $participantes['propria_unidade'];
+            $plano->participantes_outras_unidades = $participantes['outras_unidades'];
+            $plano->planos_trabalho_count = $planosTrabalhoMap[$plano->id] ?? 0;
+            $plano->esforco_total = $esforcoMap[$plano->id] ?? 0.0;
+        }
     }
 
     public function buscarPorUnidade(PlanoEntregaBuscaDTO $dto): Collection

@@ -223,4 +223,115 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $query->paginate(perPage: $filtro->perPage, page: $filtro->page);
     }
+
+    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if (empty($planosEntregaIds)) {
+            return [];
+        }
+
+        $results = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->groupBy('pee.plano_entrega_id')
+            ->select(
+                'pee.plano_entrega_id',
+                DB::raw('SUM(pt.carga_horaria * pte.forca_trabalho / 100) as esforco_total')
+            )
+            ->get();
+
+        $map = [];
+        foreach ($results as $row) {
+            $map[$row->plano_entrega_id] = (float) $row->esforco_total;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Conta participantes distintos por PE, separados entre própria unidade e outras.
+     * Própria unidade: usuário tem atribuição LOTADO na unidade do PE.
+     * Outras unidades: usuário NÃO tem atribuição LOTADO na unidade do PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     */
+    public function participantesPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if (empty($planosEntregaIds)) {
+            return [];
+        }
+
+        $results = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->join('planos_entregas as pe', 'pe.id', '=', 'pee.plano_entrega_id')
+            ->leftJoin('unidades_integrantes as ui', function ($join) {
+                $join->on('ui.usuario_id', '=', 'pt.usuario_id')
+                    ->on('ui.unidade_id', '=', 'pe.unidade_id')
+                    ->whereNull('ui.deleted_at');
+            })
+            ->leftJoin('unidades_integrantes_atribuicoes as uia', function ($join) {
+                $join->on('uia.unidade_integrante_id', '=', 'ui.id')
+                    ->where('uia.atribuicao', '=', 'LOTADO')
+                    ->whereNull('uia.deleted_at');
+            })
+            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->groupBy('pee.plano_entrega_id')
+            ->select(
+                'pee.plano_entrega_id',
+                DB::raw('COUNT(DISTINCT CASE WHEN uia.id IS NOT NULL THEN pt.usuario_id END) as propria_unidade'),
+                DB::raw('COUNT(DISTINCT CASE WHEN uia.id IS NULL THEN pt.usuario_id END) as outras_unidades')
+            )
+            ->get();
+
+        $map = [];
+        foreach ($results as $row) {
+            $map[$row->plano_entrega_id] = [
+                'propria_unidade' => (int) $row->propria_unidade,
+                'outras_unidades' => (int) $row->outras_unidades,
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Conta planos de trabalho distintos vinculados a cada PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, int>
+     */
+    public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if (empty($planosEntregaIds)) {
+            return [];
+        }
+
+        $results = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->groupBy('pee.plano_entrega_id')
+            ->select(
+                'pee.plano_entrega_id',
+                DB::raw('COUNT(DISTINCT pte.plano_trabalho_id) as total_planos_trabalho')
+            )
+            ->get();
+
+        $map = [];
+        foreach ($results as $row) {
+            $map[$row->plano_entrega_id] = (int) $row->total_planos_trabalho;
+        }
+
+        return $map;
+    }
 }
