@@ -9,8 +9,10 @@ use App\Models\PlanoEntregaEntrega;
 use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
+use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
@@ -198,7 +200,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         }
 
         if ($filtro->nome !== null && $filtro->nome !== '') {
-            $query->whereFullText('nome', $filtro->nome);
+            $this->aplicarFiltroPorNome($query, $filtro->nome);
         }
 
         if ($filtro->status !== null) {
@@ -220,6 +222,16 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         }
 
         return $query->paginate(perPage: $filtro->perPage, page: $filtro->page);
+    }
+
+    private function aplicarFiltroPorNome(Builder $query, string $nome): void
+    {
+        if (DatabaseCapabilities::existeIndiceFullText('planos_entregas', 'ft_planos_entregas_nome')) {
+            $query->whereFullText('nome', $nome);
+            return;
+        }
+
+        $query->where('nome', 'LIKE', '%' . $nome . '%');
     }
 
     public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
