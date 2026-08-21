@@ -15,10 +15,10 @@ export interface PlanoEntregaListItem {
   data_arquivamento: string | null;
   status: string;
   entregas_count: number;
-  participantes_propria_unidade: number;
-  participantes_outras_unidades: number;
   planos_trabalho_count: number;
   esforco_total: number;
+  esforco_realizado: number;
+  media_alcance_metas: number;
 }
 
 export interface PlanoEntregaPage {

@@ -31,7 +31,7 @@ afterEach(function () {
 
 describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () {
 
-    test('enriquece itens paginados com participantes, planos de trabalho e esforço total', function () {
+    test('enriquece itens paginados com dados gerenciais', function () {
         Auth::shouldReceive('id')->andReturn('user-1');
 
         $filtro = new PlanoEntregaIndexDTO(
@@ -62,15 +62,6 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn($paginator);
 
         $this->planoEntregaRepository
-            ->shouldReceive('participantesPorPlanosEntrega')
-            ->once()
-            ->with(['pe-1', 'pe-2'])
-            ->andReturn([
-                'pe-1' => ['propria_unidade' => 10, 'outras_unidades' => 3],
-                'pe-2' => ['propria_unidade' => 5, 'outras_unidades' => 0],
-            ]);
-
-        $this->planoEntregaRepository
             ->shouldReceive('planosTrabalhoCountPorPlanosEntrega')
             ->once()
             ->with(['pe-1', 'pe-2'])
@@ -82,19 +73,31 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->with(['pe-1', 'pe-2'])
             ->andReturn(['pe-1' => 120.5, 'pe-2' => 80.0]);
 
+        $this->planoEntregaRepository
+            ->shouldReceive('esforcoRealizadoPorPlanosEntrega')
+            ->once()
+            ->with(['pe-1', 'pe-2'])
+            ->andReturn(['pe-1' => 90.3, 'pe-2' => 60.0]);
+
+        $this->planoEntregaRepository
+            ->shouldReceive('mediaAlcanceMetasPorPlanosEntrega')
+            ->once()
+            ->with(['pe-1', 'pe-2'])
+            ->andReturn(['pe-1' => 75.5, 'pe-2' => 50.0]);
+
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
         ]);
 
         $items = $result->items();
-        expect($items[0]->participantes_propria_unidade)->toBe(10)
-            ->and($items[0]->participantes_outras_unidades)->toBe(3)
-            ->and($items[0]->planos_trabalho_count)->toBe(12)
+        expect($items[0]->planos_trabalho_count)->toBe(12)
             ->and($items[0]->esforco_total)->toBe(120.5)
-            ->and($items[1]->participantes_propria_unidade)->toBe(5)
-            ->and($items[1]->participantes_outras_unidades)->toBe(0)
+            ->and($items[0]->esforco_realizado)->toBe(90.3)
+            ->and($items[0]->media_alcance_metas)->toBe(75.5)
             ->and($items[1]->planos_trabalho_count)->toBe(6)
-            ->and($items[1]->esforco_total)->toBe(80.0);
+            ->and($items[1]->esforco_total)->toBe(80.0)
+            ->and($items[1]->esforco_realizado)->toBe(60.0)
+            ->and($items[1]->media_alcance_metas)->toBe(50.0);
     });
 
     test('atribui valores padrão para PEs sem dados gerenciais', function () {
@@ -126,11 +129,6 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn($paginator);
 
         $this->planoEntregaRepository
-            ->shouldReceive('participantesPorPlanosEntrega')
-            ->once()
-            ->andReturn([]);
-
-        $this->planoEntregaRepository
             ->shouldReceive('planosTrabalhoCountPorPlanosEntrega')
             ->once()
             ->andReturn([]);
@@ -140,15 +138,25 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->once()
             ->andReturn([]);
 
+        $this->planoEntregaRepository
+            ->shouldReceive('esforcoRealizadoPorPlanosEntrega')
+            ->once()
+            ->andReturn([]);
+
+        $this->planoEntregaRepository
+            ->shouldReceive('mediaAlcanceMetasPorPlanosEntrega')
+            ->once()
+            ->andReturn([]);
+
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
         ]);
 
         $item = $result->items()[0];
-        expect($item->participantes_propria_unidade)->toBe(0)
-            ->and($item->participantes_outras_unidades)->toBe(0)
-            ->and($item->planos_trabalho_count)->toBe(0)
-            ->and($item->esforco_total)->toBe(0.0);
+        expect($item->planos_trabalho_count)->toBe(0)
+            ->and($item->esforco_total)->toBe(0.0)
+            ->and($item->esforco_realizado)->toBe(0.0)
+            ->and($item->media_alcance_metas)->toBe(0.0);
     });
 
     test('não chama métodos gerenciais quando paginação está vazia', function () {
@@ -178,9 +186,10 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->once()
             ->andReturn($paginator);
 
-        $this->planoEntregaRepository->shouldNotReceive('participantesPorPlanosEntrega');
         $this->planoEntregaRepository->shouldNotReceive('planosTrabalhoCountPorPlanosEntrega');
         $this->planoEntregaRepository->shouldNotReceive('esforcoTotalPorPlanosEntrega');
+        $this->planoEntregaRepository->shouldNotReceive('esforcoRealizadoPorPlanosEntrega');
+        $this->planoEntregaRepository->shouldNotReceive('mediaAlcanceMetasPorPlanosEntrega');
 
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],

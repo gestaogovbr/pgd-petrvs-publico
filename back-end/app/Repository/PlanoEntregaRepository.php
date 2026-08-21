@@ -142,4 +142,22 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     {
         return $this->readRepository->planosTrabalhoCountPorPlanosEntrega($planosEntregaIds);
     }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->esforcoRealizadoPorPlanosEntrega($planosEntregaIds);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function mediaAlcanceMetasPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->mediaAlcanceMetasPorPlanosEntrega($planosEntregaIds);
+    }
 }

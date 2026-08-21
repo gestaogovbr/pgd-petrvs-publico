@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -8,7 +8,7 @@ import { PaginationV2Component } from 'src/app/v2/components/pagination/paginati
 import { AuthService } from 'src/app/services/auth.service';
 import { UnidadeService } from 'src/app/services/unidade.service';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
-import { finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from 'rxjs';
 
 @Component({
   selector: 'app-plano-entrega-v2-list-page',
@@ -17,12 +17,13 @@ import { finalize } from 'rxjs';
   imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, PaginationV2Component],
   templateUrl: './list.page.html',
 })
-export class PlanoEntregaV2ListPage implements OnInit {
+export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly unidadeService = inject(UnidadeService);
+  private readonly destroy$ = new Subject<void>();
 
   get podeIncluir(): boolean {
     return this.auth.isGestorAlgumaAreaTrabalho();
@@ -104,7 +105,25 @@ export class PlanoEntregaV2ListPage implements OnInit {
       this.filters.controls.subordinadas.setValue(false);
       this.filters.controls.subordinadas.disable({ emitEvent: false });
     }
+
+    this.filters.controls.nome.valueChanges.pipe(
+      debounceTime(400),
+      distinctUntilChanged(),
+      takeUntil(this.destroy$),
+    ).subscribe(() => this.onConsultar());
+
+    this.filters.controls.numero.valueChanges.pipe(
+      debounceTime(400),
+      distinctUntilChanged(),
+      takeUntil(this.destroy$),
+    ).subscribe(() => this.onConsultar());
+
     this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   toggleAdvanced(): void {

@@ -263,6 +263,40 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     }
 
     /**
+     * Calcula o esforço realizado (soma de carga_horaria * esforco_executado / 100) por PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float> [plano_entrega_id => esforco_realizado]
+     */
+    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if (empty($planosEntregaIds)) {
+            return [];
+        }
+
+        $results = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->groupBy('pee.plano_entrega_id')
+            ->select(
+                'pee.plano_entrega_id',
+                DB::raw('SUM(pt.carga_horaria * pte.esforco_executado / 100) as esforco_realizado')
+            )
+            ->get();
+
+        $map = [];
+        foreach ($results as $row) {
+            $map[$row->plano_entrega_id] = (float) $row->esforco_realizado;
+        }
+
+        return $map;
+    }
+
+    /**
      * Conta participantes distintos por PE, separados entre própria unidade e outras.
      * Própria unidade: usuário tem atribuição LOTADO na unidade do PE.
      * Outras unidades: usuário NÃO tem atribuição LOTADO na unidade do PE.
@@ -340,6 +374,37 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         $map = [];
         foreach ($results as $row) {
             $map[$row->plano_entrega_id] = (int) $row->total_planos_trabalho;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Calcula a média do alcance das metas por PE.
+     * Fórmula: AVG(progresso_realizado) das entregas do PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float> [plano_entrega_id => media_percentual]
+     */
+    public function mediaAlcanceMetasPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if (empty($planosEntregaIds)) {
+            return [];
+        }
+
+        $results = DB::table('planos_entregas_entregas as pee')
+            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
+            ->whereNull('pee.deleted_at')
+            ->groupBy('pee.plano_entrega_id')
+            ->select(
+                'pee.plano_entrega_id',
+                DB::raw('AVG(pee.progresso_realizado) as media_alcance')
+            )
+            ->get();
+
+        $map = [];
+        foreach ($results as $row) {
+            $map[$row->plano_entrega_id] = round((float) $row->media_alcance, 1);
         }
 
         return $map;

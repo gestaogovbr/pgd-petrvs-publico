@@ -49,16 +49,16 @@ class PlanoEntregaService
             return;
         }
 
-        $participantesMap = $this->planoEntregaRepository->participantesPorPlanosEntrega($ids);
         $planosTrabalhoMap = $this->planoEntregaRepository->planosTrabalhoCountPorPlanosEntrega($ids);
         $esforcoMap = $this->planoEntregaRepository->esforcoTotalPorPlanosEntrega($ids);
+        $esforcoRealizadoMap = $this->planoEntregaRepository->esforcoRealizadoPorPlanosEntrega($ids);
+        $mediaAlcanceMap = $this->planoEntregaRepository->mediaAlcanceMetasPorPlanosEntrega($ids);
 
         foreach ($result->items() as $plano) {
-            $participantes = $participantesMap[$plano->id] ?? ['propria_unidade' => 0, 'outras_unidades' => 0];
-            $plano->participantes_propria_unidade = $participantes['propria_unidade'];
-            $plano->participantes_outras_unidades = $participantes['outras_unidades'];
             $plano->planos_trabalho_count = $planosTrabalhoMap[$plano->id] ?? 0;
             $plano->esforco_total = $esforcoMap[$plano->id] ?? 0.0;
+            $plano->esforco_realizado = $esforcoRealizadoMap[$plano->id] ?? 0.0;
+            $plano->media_alcance_metas = $mediaAlcanceMap[$plano->id] ?? 0.0;
         }
     }
 

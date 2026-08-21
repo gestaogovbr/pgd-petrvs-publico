@@ -57,4 +57,20 @@ interface PlanoEntregaReadRepositoryContract
      * @return array<string, int>
      */
     public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array;
+
+    /**
+     * Calcula o esforço realizado (soma de carga_horaria * esforco_executado / 100) por PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array;
+
+    /**
+     * Calcula a média do alcance das metas por PE.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function mediaAlcanceMetasPorPlanosEntrega(array $planosEntregaIds): array;
 }
