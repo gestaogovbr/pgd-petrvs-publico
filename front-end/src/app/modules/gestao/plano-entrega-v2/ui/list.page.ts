@@ -199,6 +199,30 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     console.log('desarquivar', p.id);
   }
 
+  excluir(p: PlanoEntregaListItem): void {
+    // TODO: implementar endpoint de excluir PE
+    console.log('excluir', p.id);
+  }
+
+  homologar(p: PlanoEntregaListItem): void {
+    // TODO: implementar endpoint de homologar PE
+    console.log('homologar', p.id);
+  }
+
+  clonar(p: PlanoEntregaListItem): void {
+    // TODO: implementar endpoint de clonar PE
+    console.log('clonar', p.id);
+  }
+
+  logs(p: PlanoEntregaListItem): void {
+    // TODO: implementar visualização de logs do PE
+    console.log('logs', p.id);
+  }
+
+  isArquivavel(p: PlanoEntregaListItem): boolean {
+    return ['CONCLUIDO', 'AVALIADO'].includes(p.status) && !p.data_arquivamento;
+  }
+
   novoPlano(): void {
     this.router.navigate(['gestao', 'plano-entrega-v2', 'novo']);
   }

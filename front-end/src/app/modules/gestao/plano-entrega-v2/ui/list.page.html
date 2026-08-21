@@ -235,15 +235,41 @@
                           </a>
                         </li>
                         <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            [class.disabled]="p.status !== 'INCLUIDO'"
+                            (click)="p.status === 'INCLUIDO' && excluir(p)">
+                            <i class="fas fa-trash"></i> Excluir
+                          </a>
+                        </li>
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            [class.disabled]="p.status !== 'HOMOLOGANDO'"
+                            (click)="p.status === 'HOMOLOGANDO' && homologar(p)">
+                            <i class="fas fa-check-double"></i> Homologar
+                          </a>
+                        </li>
+                        <li>
                           @if (p.data_arquivamento) {
                             <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="desarquivar(p)">
                               <i class="fas fa-box-open"></i> Desarquivar
                             </a>
                           } @else {
-                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="arquivar(p)">
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                              [class.disabled]="!isArquivavel(p)"
+                              (click)="isArquivavel(p) && arquivar(p)">
                               <i class="fas fa-archive"></i> Arquivar
                             </a>
                           }
+                        </li>
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="clonar(p)">
+                            <i class="fas fa-clone"></i> Clonar
+                          </a>
+                        </li>
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="logs(p)">
+                            <i class="fas fa-history"></i> Logs
+                          </a>
                         </li>
                       </ul>
                     </div>
