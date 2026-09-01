@@ -15,6 +15,7 @@ import { CancelarPlanoUseCase } from '../application/cancelar-plano.usecase';
 import { ExcluirPlanoUseCase } from '../application/excluir-plano.usecase';
 import { EncerrarPlanoUseCase } from '../application/encerrar-plano.usecase';
 import { ArquivarPlanoUseCase } from '../application/arquivar-plano.usecase';
+import { PlanoApiClient } from '../infra/plano-api.client';
 import { AssinarPlanoUseCase } from '../application/assinar-plano.usecase';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
@@ -48,6 +49,7 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
   private readonly encerrarPlanoUC = inject(EncerrarPlanoUseCase);
   private readonly excluirPlanoUC = inject(ExcluirPlanoUseCase);
   private readonly arquivarPlanoUC = inject(ArquivarPlanoUseCase);
+  private readonly planoApi = inject(PlanoApiClient);
   readonly assinatura = inject(AssinarPlanoUseCase);
   private readonly filterStorage = inject(FilterStorageService);
   private readonly tipoModalidadeApi = inject(TipoModalidadeService);
@@ -108,6 +110,9 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     unidade_regramento: FormControl<string>;
     tipo_modalidade_id: FormControl<string>;
     status: FormControl<string>;
+    aguardando_minha_avaliacao: FormControl<boolean>;
+    aguardando_minha_assinatura: FormControl<boolean>;
+    unidade_id: FormControl<string>;
   }> = this.fb.group({
     periodo_inicio: this.fb.control<string | null>(null),
     periodo_fim: this.fb.control<string | null>(null),
@@ -120,7 +125,10 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     usuario: this.fb.nonNullable.control(''),
     unidade_regramento: this.fb.nonNullable.control(''),
     tipo_modalidade_id: this.fb.nonNullable.control(''),
-    status: this.fb.nonNullable.control('')
+    status: this.fb.nonNullable.control(''),
+    aguardando_minha_avaliacao: this.fb.nonNullable.control(false),
+    aguardando_minha_assinatura: this.fb.nonNullable.control(false),
+    unidade_id: this.fb.nonNullable.control(''),
   });
 
 
@@ -256,7 +264,8 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
 
   private saveFilters() {
     const raw = this.filters.getRawValue();
-    this.filterStorage.save(this.filterStorageKey, { ...raw, advanced: this.advanced() });
+    const { unidade_id, aguardando_minha_avaliacao, aguardando_minha_assinatura, ...persistable } = raw;
+    this.filterStorage.save(this.filterStorageKey, { ...persistable, advanced: this.advanced() });
   }
 
   private restoreFilters(): boolean {
@@ -287,7 +296,11 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
       result['minha_equipe'] = true;
     } else {
       if (raw.incluir_subordinadas) result['incluir_subordinadas'] = true;
-      if (!raw.incluir_subordinadas) result['unidade_id'] = this.auth.unidade?.id;
+      if (raw.unidade_id) {
+        result['unidade_id'] = raw.unidade_id;
+      } else if (!raw.incluir_subordinadas) {
+        result['unidade_id'] = this.auth.unidade?.id;
+      }
     }
 
     const numero = String(raw.numero ?? '').trim();
@@ -298,6 +311,8 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     if (usuario.length) result['usuario_nome'] = usuario;
     const unidadeRegramento = String(raw.unidade_regramento ?? '').trim();
     if (unidadeRegramento.length) result['unidade_regramento'] = unidadeRegramento;
+    if (raw.aguardando_minha_avaliacao) result['aguardando_minha_avaliacao'] = true;
+    if (raw.aguardando_minha_assinatura) result['aguardando_minha_assinatura'] = true;
 
     return result;
   }
@@ -431,6 +446,17 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
       onConfirm: () => this.arquivarPlanoUC.execute(p.id).subscribe(() => {
         this.applyFiltersAndLoad(false);
         this.message.success('Plano de trabalho arquivado com sucesso.');
+      })
+    });
+  }
+
+  desarquivarPlano(p: PlanoTrabalho) {
+    this.confirmacaoPendente.set({
+      titulo: 'Desarquivar Plano de Trabalho',
+      mensagem: 'Ao desarquivar este Plano de Trabalho, ele voltará a ser exibido na listagem. Deseja confirmar?',
+      onConfirm: () => this.planoApi.unarchive(p.id).subscribe(() => {
+        this.applyFiltersAndLoad(false);
+        this.message.success('Plano de trabalho desarquivado com sucesso.');
       })
     });
   }

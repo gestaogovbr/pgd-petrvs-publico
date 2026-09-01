@@ -497,12 +497,13 @@ class UsuarioService extends ServiceBase
 
     public function isGestorUnidade(string $unidadeId, $incluiDelegado = true): bool
     {
-        if ($this->hasBuffer("isGestorUnidade", $unidadeId)) {
-            return $this->getBuffer("isGestorUnidade", $unidadeId);
+        $bufferKey = [$unidadeId, $incluiDelegado];
+        if ($this->hasBuffer("isGestorUnidade", $bufferKey)) {
+            return $this->getBuffer("isGestorUnidade", $bufferKey);
         } else {
             $atribuicoes = $this->atribuicoesGestor($unidadeId);
             $isGestor = $atribuicoes['gestor'] || $atribuicoes['gestorSubstituto'] || ($incluiDelegado && $atribuicoes['gestorDelegado']);
-            return $this->setBuffer("isGestorUnidade", $unidadeId, $isGestor);
+            return $this->setBuffer("isGestorUnidade", $bufferKey, $isGestor);
         }
     }
 
@@ -822,8 +823,6 @@ class UsuarioService extends ServiceBase
 
         if ($perfil->nivel < 6 && $usuarioExterno == 1) {
             throw new ServerException("ValidateUsuario", "Usuário externo não pode ter o nível de acesso: " . $perfil->nome);
-        } elseif ($perfil->nivel == 6 && $usuarioExterno == 0) {
-            throw new ServerException("ValidateUsuario", "Usuário não pode ter o nível de acesso: " . $perfil->nome);
         }
     }
 

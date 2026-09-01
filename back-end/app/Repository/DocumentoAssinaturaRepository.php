@@ -57,6 +57,11 @@ class DocumentoAssinaturaRepository
         return $this->readRepository->existeAlgumaAssinatura($documentoId);
     }
 
+    public function existeAssinaturaDeNaoParticipante(string $documentoId, string $participanteId): bool
+    {
+        return $this->readRepository->existeAssinaturaDeNaoParticipante($documentoId, $participanteId);
+    }
+
     public function createFromTCR(TCRAssinaturaDTO $dto): DocumentoAssinatura
     {
         /** @var DocumentoAssinatura */
@@ -77,5 +82,10 @@ class DocumentoAssinaturaRepository
     public function listarRevogadasPorPlanoTrabalho(string $planoTrabalhoId): Collection
     {
         return $this->readRepository->listarRevogadasPorPlanoTrabalho($planoTrabalhoId);
+    }
+
+    public function subqueryUsuarioJaAssinou(\Illuminate\Database\Query\Builder $query, string $usuarioId, string $documentoIdColumn = 'planos_trabalhos.documento_id'): void
+    {
+        $this->readRepository->subqueryUsuarioJaAssinou($query, $usuarioId, $documentoIdColumn);
     }
 }

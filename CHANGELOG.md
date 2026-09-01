@@ -1,3 +1,102 @@
+## 3.1.0 28/08/2026
+
+### Adicionado
+- **Módulo de Painéis Gerenciais** com quatro painéis de indicadores para acompanhamento da gestão:
+  - **Alinhamento e Avaliações**: indicadores de alinhamento institucional e desempenho das avaliações por unidade
+  - **Conformidade**: indicadores de conformidade dos Planos de Trabalho e Planos de Entrega com os status esperados
+  - **Modalidades**: distribuição de modalidades de trabalho por unidade com detalhamento hierárquico
+  - **Abrangência do PGD**: indicadores de adesão ao PGD com série histórica consolidada mensalmente
+- Navegação hierárquica (drill-down/drill-up) em todos os painéis, permitindo aprofundar nos dados das unidades subordinadas
+- Consulta histórica no painel Abrangência do PGD com seleção de período por unidade
+- Exportação em PDF dos painéis gerenciais
+- Dados consolidados recursivamente por hierarquia de unidades em todos os painéis
+- Job agendado (último dia do mês) para consolidação dos dados de adesão ao PGD
+- Seletor de unidade com busca e carregamento sob demanda
+- Botão "Saiba mais" nos gráficos com navegação para os relatórios correspondentes (Planos de Trabalho, Planos de Entrega, Agentes Públicos, Unidades) com filtros pré-aplicados ao contexto visualizado
+- Redirecionamento pós-login para Painéis Gerenciais para Adm Master, Adm Negocial e Chefias com atribuição em unidades autorizadoras ou instituidoras
+- **Mural de Avisos**: administradores podem publicar avisos (para todos os tenants ou um tenant específico) que são exibidos aos usuários em um modal após o login, com data de publicação e expiração, limite de 2.500 caracteres, pré-visualização e confirmação de leitura
+- **Nova Tela Home** apresentada como página inicial para os perfis elegíveis, composta por:
+  - Filtro de unidade e toggle "Unidades Subordinadas", com atualização automática dos componentes dependentes
+  - Pendências do usuário (assinaturas, registros de execução e avaliações de PE/PT) com atalhos para as telas correspondentes já filtradas
+  - Indicadores rápidos: Unidades Executoras com Plano de Entregas vigente e Participantes com Plano de Trabalho vigente
+  - Atalhos para Painel Gerencial, Meu Plano de Entregas Vigente e Meu Plano de Trabalho Vigente
+  - Indicadores da unidade: Participantes do PGD, Capacidade da Equipe e Contribuições dos Participantes
+  - Aniversariantes do dia e participantes em férias, obtidos do SIAPE e das ocorrências
+  - Filtro de unidade conforme o perfil: participante vê apenas lotação/vinculação (padrão na lotação); demais perfis veem as unidades com atribuição e suas subordinadas (padrão na unidade mais alta da hierarquia)
+- Endpoint `GET /api/v2/unidade/minhas` que retorna as unidades do usuário logado e, opcionalmente, suas subordinadas na cadeia hierárquica, com cache
+- Usuário Alexandre Schlottgen adicionado ao seeder de usuários
+
+### Modificado
+- Rota da API `GET /api/v2/unidade` alterada para suportar paginação e filtro por termo
+
+### Corrigido
+- Delegados conseguiam assinar TCR de Plano de Trabalho indevidamente
+- Delegados não conseguiam visualizar dados de usuários vinculados (colaboradores) na mesma unidade
+- Usuários com múltiplas matrículas SIAPE não conseguiam visualizar ou editar o próprio cadastro
+- Filtro "Meus subordinados" na listagem de Planos de Trabalho considerava vínculos já removidos
+- Telas de assinatura e avaliação de Planos de Trabalho consideravam vínculos de chefia já removidos como ativos
+- Chefias não conseguiam criar ocorrências para subordinados de unidades gerenciadas
+- Erro no login via Azure quando a entidade não existe
+
+## 3.0.13 24/08/2026
+
+### Adicionado
+- Exibição da CHD Bruta no bloco Informações Gerais do Plano de Trabalho
+- Controle de permissões na visualização e edição de usuários: apenas quem possui permissão e está na mesma hierarquia de unidades pode visualizar ou editar outros agentes públicos. Alteração de perfil não pode ser feita pelo próprio usuário nem atribuir nível superior ao seu
+- Tela de árvore da cadeia de valor com visualização hierárquica dos processos, painel lateral com resumo de unidades, esforço, pessoas e entregas, e modal de detalhamento com filtros por unidade e entrega
+- Cancelamento de Plano de Trabalho para Adm Master e Adm Negocial (quando substituto ou delegado na unidade do PT), incluindo planos concluídos ou com consolidações finalizadas
+
+### Corrigido
+- Atribuições de usuários não eram salvas ou removidas corretamente ao editar pelo formulário
+- Falha na migração da versão 2 para a 3 em ambientes com charset legado ao unificar descrições de atividades
+- Relatório de Carga Individual do SIAPE era exibido sem conteúdo
+- Adm Master não conseguia visualizar todos os Planos de Trabalho na listagem
+- Exclusão de registros de execução do Plano de Entrega
+
+
+## 3.0.12 14/08/2026
+
+### Adicionado
+- Permissão para gestor delegado excluir Plano de Entrega não homologado da própria unidade
+- Cache para desonerar o banco em requisições para tenant
+
+### Modificado
+- Reorganização interna da verificação de permissões nos Planos de Trabalho para melhor manutenção do código
+
+### Corrigido
+- Erro ao consultar Relatórios de Envio
+- Carga individual do SIAPE restrita ao CPF e às matrículas consultadas, evitando alterações em outros servidores durante a sincronização
+- Corrigida permissão que permitia gestor delegado homologar Plano de Entrega de unidade subordinada
+- Alterar dominio de tenant não removia dominio anterior
+
+
+## 3.0.11 09/08/2026
+
+### Adicionado
+ - Mensagens específicas de impedimento no arquivamento de Planos de Trabalho, informando o motivo pelo qual o plano não pode ser arquivado (prazo de recurso, pendências de encerramento, períodos avaliativos pendentes)
+ - Adiciona a opção de desarquivar para PTs arquivados
+
+### Modificado
+ - Prazo de bloqueio de arquivamento por recurso alterado de 30 para 20 dias após a avaliação
+
+### Modificado
+ - Relatório de Agentes Públicos: renomeadas colunas (Nome→Agente Público, Matrícula SIAPE→Matrícula Siape, Seleção→Regramento, Lotado→Lotação, Modalidade do último PT→Modalidade do PT do Dia), removidas colunas Jornada e Perfil, adicionadas colunas Participante do PGD, Plano de Trabalho do Dia (com link para tela V2) e Status do PT do Dia; perfil Participante visualiza apenas seus próprios dados; acesso bloqueado para perfil Consulta
+
+### Corrigido
+ - Correção de clonagem do Plano de entregas
+ - Correção na assinatura de TCR
+ - Corrigida coluna Nome no Relatório de Agentes Públicos que não retornava dados
+ - Corrigida assinatura do TCR que permitia múltiplos gestores assinarem o mesmo plano
+
+## 3.0.10 31/07/2026
+
+### Adicionado
+- Migração dos indicadores de horas para a API V2 com novo endpoint `POST /api/v2/indicadores/horas`, incluindo cálculo corrigido de dias úteis com feriados religiosos, exclusão de usuários deletados e tratamento de afastamentos com hora
+- Botão "Históricos de Execução" visível na tela de avaliação do Plano de Entrega
+
+### Corrigido
+- Arquivamento automático de Planos de Entregas e Planos de Trabalho: planos que não estavam concluídos e avaliados eram arquivados indevidamente pelo job diário, e voltavam a ser arquivados mesmo após desarquivamento manual
+
 ## 3.0.9 23/07/2026
 
 ### Adicionado

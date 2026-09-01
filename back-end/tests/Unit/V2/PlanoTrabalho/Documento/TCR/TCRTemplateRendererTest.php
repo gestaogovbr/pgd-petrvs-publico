@@ -38,6 +38,24 @@ describe('TCRTemplateRenderer', function () {
         expect($this->renderer->render('{{inexistente}}', (object) []))->toBe('');
     });
 
+    test('variável apontando para objeto renderiza (ERRO) sem lançar exceção', function () {
+        $result = $this->renderer->render(
+            'Unidade: {{unidade}} - {{unidade.sigla}}',
+            (object) ['unidade' => (object) ['sigla' => 'CGPGD']]
+        );
+
+        expect($result)->toBe('Unidade: (ERRO) - CGPGD');
+    });
+
+    test('variável apontando para array renderiza (ERRO) sem lançar exceção', function () {
+        $result = $this->renderer->render(
+            '{{itens}}',
+            (object) ['itens' => [1, 2, 3]]
+        );
+
+        expect($result)->toBe('(ERRO)');
+    });
+
     test('renderiza if verdadeiro', function () {
         $result = $this->renderer->render(
             '{{if:status="ATIVO"}}Ativo{{end-if}}',
@@ -63,5 +81,50 @@ describe('TCRTemplateRenderer', function () {
         );
 
         expect($result)->toBe('A;B;');
+    });
+
+    test('variável que resolve para objeto renderiza (ERRO) sem lançar exceção', function () {
+        $result = $this->renderer->render(
+            '{{usuario}}',
+            (object) ['usuario' => (object) ['nome' => 'João', 'email' => 'joao@test.com']]
+        );
+
+        expect($result)->toBe('(ERRO)');
+    });
+
+    test('variável que resolve para array renderiza (ERRO) sem lançar exceção', function () {
+        $result = $this->renderer->render(
+            '{{itens}}',
+            (object) ['itens' => ['A', 'B', 'C']]
+        );
+
+        expect($result)->toBe('(ERRO)');
+    });
+
+    test('variável numérica renderiza como string', function () {
+        $result = $this->renderer->render(
+            '{{percentual}}%',
+            (object) ['percentual' => 75]
+        );
+
+        expect($result)->toBe('75%');
+    });
+
+    test('variável booleana renderiza como string', function () {
+        $result = $this->renderer->render(
+            '{{ativo}}',
+            (object) ['ativo' => true]
+        );
+
+        expect($result)->toBe('1');
+    });
+
+    test('variável null renderiza vazio', function () {
+        $result = $this->renderer->render(
+            '{{campo_nulo}}',
+            (object) ['campo_nulo' => null]
+        );
+
+        expect($result)->toBe('');
     });
 });
