@@ -37,6 +37,41 @@ export interface PlanoEntregaQueryParams {
   filters?: Record<string, unknown>;
 }
 
+export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
+
+export interface PlanoEntregaEntregaPayload {
+  descricao_entrega: string;
+  descricao: string;
+  data_inicio: string;
+  data_fim: string;
+  iniciar_automaticamente: boolean;
+  meta_valor: number;
+  descricao_meta: string;
+  repeticao_ativa: boolean;
+  repeticao_valor: number | null;
+  repeticao_unidade: RepeticaoUnidade | null;
+  demandante_id: string;
+  destinatario: string;
+}
+
+export interface PlanoEntregaEntregaResponse {
+  id: string;
+  plano_entrega_id: string;
+  descricao_entrega: string;
+  descricao: string;
+  data_inicio: string;
+  data_fim: string;
+  iniciar_automaticamente: boolean;
+  meta: { quantitativo?: number };
+  descricao_meta: string;
+  repeticao_ativa: boolean;
+  repeticao_valor: number | null;
+  repeticao_unidade: RepeticaoUnidade | null;
+  unidade_id: string;
+  unidade?: { id: string; sigla: string; nome: string } | null;
+  destinatario: string;
+}
+
 @Injectable()
 export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   protected readonly apiPath = '/api/v2/plano-entrega';
@@ -52,6 +87,18 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
     return this.http
       .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl('/listagem'), { params: query })
+      .pipe(map(r => r.data));
+  }
+
+  storeEntrega(planoEntregaId: string, payload: PlanoEntregaEntregaPayload): Observable<PlanoEntregaEntregaResponse> {
+    return this.http
+      .post<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega`), payload)
+      .pipe(map(r => r.data));
+  }
+
+  updateEntrega(planoEntregaId: string, entregaId: string, payload: PlanoEntregaEntregaPayload): Observable<PlanoEntregaEntregaResponse> {
+    return this.http
+      .put<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`), payload)
       .pipe(map(r => r.data));
   }
 }

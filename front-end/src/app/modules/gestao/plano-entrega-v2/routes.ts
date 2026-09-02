@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authTenantVersionInterceptor, errorInterceptor } from 'src/app/v2/infra/http/interceptors';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { PlanoEntregaApiClient } from './infra/plano-entrega-api.client';
+import { UnidadeService } from 'src/app/v2/services/unidade.service';
 import { notConsultaGuard } from './guards/not-consulta.guard';
 
 export const routes: Routes = [
@@ -14,6 +15,7 @@ export const routes: Routes = [
       provideHttpClient(withInterceptors([authTenantVersionInterceptor, errorInterceptor])),
       BreadcrumbService,
       PlanoEntregaApiClient,
+      UnidadeService,
     ],
     children: [
       {

@@ -1,0 +1,237 @@
+<br-scrim [isOpen]="visivel()" [disableCloseOnClick]="true">
+<br-modal size="large" [scrollable]='true' [show]="visivel()" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+  <header slot="header">
+    <h2>
+      {{ isEdicao ? 'Editar Dados da Entrega' : 'Nova Entrega' }}
+    </h2>
+  </header>
+
+  <div class="entrega-modal-body" [formGroup]="form">
+
+    <!-- Nome da Entrega (RN05-06) -->
+    <br-input
+      label="Nome da Entrega *"
+      formControlName="descricao_entrega"
+      placeholder="Ex.: Relatório elaborado"
+      [maxlength]="200"
+      [attr.state]="getState('descricao_entrega')"
+      class="mb-3">
+      <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+        {{ getErro('descricao_entrega') }}
+      </br-message>
+    </br-input>
+
+    <!-- Descrição da Entrega (RN07-08) -->
+    <br-textarea
+      label="Descrição da Entrega *"
+      formControlName="descricao"
+      placeholder="Descreva de forma objetiva no que consiste a entrega"
+      [maxlength]="500"
+      [rows]="3"
+      show-counter
+      [attr.state]="getState('descricao')"
+      class="w-100 mb-3">
+      @if (getErro('descricao')) {
+        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+          {{ getErro('descricao') }}
+        </br-message>
+      }
+    </br-textarea>
+
+    <!-- Início previsto + Fim previsto (lado a lado) (RN09-15) -->
+    <div class="row mb-3">
+      <div class="col-12 col-md-6">
+        <label for="data_inicio" class="br-field-label">Início previsto para *</label>
+        <br-datetime-picker
+          customId="data_inicio"
+          mode="date"
+          formControlName="data_inicio"
+          [attr.state]="getState('data_inicio')">
+          @if (getErro('data_inicio')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('data_inicio') }}
+            </br-message>
+          }
+        </br-datetime-picker>
+      </div>
+      <div class="col-12 col-md-6">
+        <label for="data_fim" class="br-field-label">Fim previsto para *</label>
+        <br-datetime-picker
+          customId="data_fim"
+          mode="date"
+          formControlName="data_fim"
+          [attr.state]="getState('data_fim')">
+          @if (getErro('data_fim')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('data_fim') }}
+            </br-message>
+          }
+        </br-datetime-picker>
+      </div>
+    </div>
+
+    <!-- Toggle Iniciar Automaticamente (RN16-21) -->
+    <div class="mb-3">
+      <br-switch
+        formControlName="iniciar_automaticamente"
+        (change)="onToggleIniciarAutomaticamente($any($event.target).checked)">
+        <span class="switch-label">
+          Iniciar Automaticamente
+          <br-tooltip density="small">
+            <div class="tooltip-conteudo" slot="content">{{ tooltips.iniciar_automaticamente }}</div>
+            <br-icon slot="trigger" class="switch-info-icon">
+              <i class="fas fa-info-circle"></i>
+            </br-icon>
+          </br-tooltip>
+        </span>
+      </br-switch>
+    </div>
+
+    <!-- Meta + Descrição da Meta (RN22-27) -->
+    <!-- Grid no desktop: Meta (topo-esq), Toggle (baixo-esq), Descrição (direita, 2 linhas).
+         Mobile: empilha na ordem do DOM (Meta -> Descrição -> Toggle). -->
+    <div class="meta-grid mb-3">
+      <div class="meta-campo">
+        <br-input
+          label="Meta *"
+          type="number"
+          formControlName="meta_valor"
+          placeholder="Ex.: 20"
+          [step]="0.1"
+          class="w-100"
+          [attr.state]="getState('meta_valor')">
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('meta_valor') }}
+          </br-message>
+        </br-input>
+      </div>
+
+      <div class="descricao-meta-campo">
+        <br-textarea
+          label="Descrição da Meta *"
+          formControlName="descricao_meta"
+          placeholder="Descreva o que representa a meta e como o valor deverá ser interpretado"
+          [maxlength]="200"
+          [rows]="3"
+          show-counter
+          [attr.state]="getState('descricao_meta')"
+          class="w-100">
+          @if (getErro('descricao_meta')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('descricao_meta') }}
+            </br-message>
+          }
+        </br-textarea>
+      </div>
+
+      <div class="repetir-toggle-campo">
+        <br-switch
+          formControlName="repeticao_ativa"
+          (change)="onToggleRepeticao($any($event.target).checked)">
+          <span class="switch-label">
+            Repetir Periodicamente
+            <br-tooltip density="small">
+              <div class="tooltip-conteudo" slot="content">{{ tooltips.repeticao_ativa }}</div>
+              <br-icon slot="trigger" class="switch-info-icon">
+                <i class="fas fa-info-circle"></i>
+              </br-icon>
+            </br-tooltip>
+          </span>
+        </br-switch>
+      </div>
+    </div>
+
+    <!-- Campos condicionais: Repetir a cada... (RN31-35) -->
+    @if (form.controls.repeticao_ativa.value) {
+      <label class="br-field-label">Repetir a cada *</label>
+      <div class="row mb-3 align-items-start">
+        <div class="col-12 col-md-6">
+          <br-input
+            formControlName="repeticao_valor"
+            type="number"
+            [step]="1"
+            placeholder="Valor"
+            class="w-100"
+            [attr.state]="getState('repeticao_valor')">
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('repeticao_valor') }}
+            </br-message>
+          </br-input>
+        </div>
+        <div class="col-12 col-md-6">
+          <br-select
+            placeholder="Unidade"
+            formControlName="repeticao_unidade"
+            [options]="repeticaoUnidadeSelectOptions"
+            [class.select-danger]="!!getErro('repeticao_unidade')">
+            @if (getErro('repeticao_unidade')) {
+              <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+                {{ getErro('repeticao_unidade') }}
+              </br-message>
+            }
+          </br-select>
+        </div>
+      </div>
+      <!-- RN35-A: Data prevista para o fim da última repetição -->
+      @if (dataUltimaRepeticao) {
+        <p class="mt-2 mb-0"><strong>Última repetição termina em:</strong> {{ dataUltimaRepeticao }}</p>
+      }
+      @if (erroRepeticao) {
+        <br-message state="danger" [isFeedback]="true" [showIcon]="true" class="mt-2 mb-3">
+          {{ erroRepeticao }}
+        </br-message>
+      }
+    }
+
+    <!-- Demandante (RN44-46) -->
+    <div class="mb-3">
+      <unidade-select
+        label="Demandante *"
+        formControlName="demandante_id"
+        [unidadeSigla]="demandanteSigla()"
+        [unidadeNome]="demandanteNome()"
+        [state]="getState('demandante_id')"
+        (unidadeSelected)="onDemandanteSelected($event)">
+        @if (getErro('demandante_id')) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('demandante_id') }}
+          </br-message>
+        }
+      </unidade-select>
+    </div>
+
+    <!-- Destinatário (RN47-48) -->
+    <br-input
+      label="Destinatário *"
+      formControlName="destinatario"
+      placeholder="Ex.: Diretoria de Gestão de Pessoas"
+      [maxlength]="100"
+      [attr.state]="getState('destinatario')"
+      class="mb-3">
+      <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+        {{ getErro('destinatario') }}
+      </br-message>
+    </br-input>
+
+  </div>
+
+  <!-- Rodapé: Botões Voltar e Salvar (RN52-60) -->
+  <footer slot="footer">
+    <br-button class="mx-1" emphasis="secondary" (click)="onVoltar()" [disabled]="saving()">Voltar</br-button>
+    <br-button class="mx-1" emphasis="primary" [disabled]="isSalvarDesabilitado" [isLoading]="saving()" (click)="onSalvar()">Salvar</br-button>
+  </footer>
+</br-modal>
+</br-scrim>
+
+<!-- Modal de confirmação: Voltar com dados não salvos (RN58-60) -->
+@if (confirmandoVoltar()) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarVoltar()" (cancel)="$event.preventDefault()">
+      <p>Ao voltar, todos os dados informados serão descartados. Deseja confirmar?</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarVoltar()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" (click)="confirmarVoltar()">Confirmar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}

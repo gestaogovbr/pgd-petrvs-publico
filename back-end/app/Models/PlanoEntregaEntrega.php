@@ -31,6 +31,7 @@ class PlanoEntregaEntrega extends ModelBase
   public $fillable = [ /* TYPE; NULL?; DEFAULT?; */ // COMMENT
     'data_inicio', /* datetime; NOT NULL; */ // Data inicial da entrega
     'data_fim', /* datetime; */ // Data final da entrega
+    'iniciar_automaticamente', /* tinyint; NOT NULL; DEFAULT: 0; */ // Se a entrega deve ser iniciada automaticamente na data prevista
     'descricao', /* varchar(256); NOT NULL; */ // Descrição da entrega
     'homologado', /* tinyint; NOT NULL; */ // Se a entrega foi ou não homologada
     'meta', /* json; NOT NULL; */ // Meta para a entrega
@@ -44,8 +45,11 @@ class PlanoEntregaEntrega extends ModelBase
     'entrega_pai_id', /* char(36); */
     'etiquetas', /* json; */ // Etiquetas da entrega
     'checklist', /* json; */ // Checklist da entrega
-    'descricao_meta', /* longtext*/ // Descrição da meta da entrega
-    'descricao_entrega', /* longtext*/ // Descrição do título da entrega
+    'descricao_meta', /* longtext */ // Descrição da meta da entrega
+    'descricao_entrega', /* longtext */ // Descrição do título da entrega
+    'repeticao_ativa', /* tinyint; NOT NULL; DEFAULT: 0; */ // Se a meta deve ser repetida periodicamente
+    'repeticao_valor', /* int unsigned; NULL; */ // Valor numérico do intervalo de repetição
+    'repeticao_unidade', /* varchar(10); NULL; */ // Unidade de medida: DIA, SEMANA, MES
     //'deleted_at', /* timestamp; */
   ];
 

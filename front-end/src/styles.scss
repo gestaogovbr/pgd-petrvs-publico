@@ -59,6 +59,21 @@
     width: min-content;
   }
 
+  /*
+   * Rótulo para campos cujo web component br-* não expõe prop `label`
+   * (ex.: br-datetime-picker) ou para rotular um grupo de campos.
+   * Replica o estilo do label do gov.br-ds. Fica dentro de .petrvs para
+   * vencer o reset `.petrvs *` por especificidade, sem precisar de !important.
+   */
+  .br-field-label {
+    display: block;
+    font-size: var(--font-size-scale-base);
+    font-weight: var(--font-weight-semi-bold);
+    line-height: var(--font-line-height-medium);
+    color: var(--color);
+    margin-bottom: var(--spacing-scale-half);
+  }
+
   /* Carrega bootrap dentro da classe petrvs */
   @import "../node_modules/bootstrap/scss/functions";
   @import "../node_modules/bootstrap/scss/variables";
@@ -699,4 +714,24 @@ br-select.select-auto::part(input-group),
 br-select.select-auto::part(input-field) {
   max-width: 400px;
   width: auto;
+}
+
+/*
+ * Borda de erro para o br-select, que não expõe a prop `state` como
+ * br-input/br-textarea/br-datetime-picker. Aplique a classe `select-danger`
+ * no br-select para sinalizar estado inválido.
+ */
+br-select.select-danger::part(input-field) {
+  border-color: var(--danger, #e52207);
+  border-width: 2px;
+}
+
+/*
+ * br-datetime-picker não define display/width no :host (fica inline por
+ * padrão), diferente da aparência esperada em formulários. Forçamos largura
+ * total para manter consistência com br-input/br-textarea.
+ */
+br-datetime-picker {
+  display: block;
+  width: 100%;
 }
