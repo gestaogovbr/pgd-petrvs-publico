@@ -87,6 +87,14 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
         expect($model['meta'])->toBe(['quantitativo' => 20.5]);
     });
 
+    test('realizado inicia zerado como estado inicial da meta quantitativa', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
+
+        $model = $dto->toModelArray();
+
+        expect($model['realizado'])->toBe(['quantitativo' => 0]);
+    });
+
     test('mapeia demandante para unidade_id no modelo', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 

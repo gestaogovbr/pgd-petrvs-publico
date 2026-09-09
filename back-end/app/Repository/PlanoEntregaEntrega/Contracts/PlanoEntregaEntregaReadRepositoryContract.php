@@ -15,4 +15,11 @@ interface PlanoEntregaEntregaReadRepositoryContract
      * @return \App\Models\PlanoEntregaEntrega|null
      */
     public function findById(string|int $id): ?Model;
+
+    /**
+     * Busca uma entrega garantindo que pertence ao plano de entregas informado.
+     *
+     * @return \App\Models\PlanoEntregaEntrega|null
+     */
+    public function findByIdAndPlano(string $id, string $planoEntregaId): ?Model;
 }

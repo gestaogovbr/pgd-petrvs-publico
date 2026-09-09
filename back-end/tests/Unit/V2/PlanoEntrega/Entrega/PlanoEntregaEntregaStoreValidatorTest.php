@@ -4,9 +4,7 @@ namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
 use App\Enums\RepeticaoUnidade;
 use App\Exceptions\ValidateException;
-use App\Models\PlanoEntrega;
 use App\Models\Unidade;
-use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
@@ -20,16 +18,12 @@ afterEach(function () {
 });
 
 function criarStoreValidator(
-    ?PlanoEntregaRepository $planoEntregaRepo = null,
     ?UnidadeRepository $unidadeRepo = null,
 ): PlanoEntregaEntregaStoreValidator {
-    $planoEntregaRepo ??= Mockery::mock(PlanoEntregaRepository::class);
-    $planoEntregaRepo->shouldReceive('findById')->andReturn(Mockery::mock(PlanoEntrega::class))->byDefault();
-
     $unidadeRepo ??= Mockery::mock(UnidadeRepository::class);
     $unidadeRepo->shouldReceive('findById')->andReturn(Mockery::mock(Unidade::class))->byDefault();
 
-    return new PlanoEntregaEntregaStoreValidator($planoEntregaRepo, $unidadeRepo);
+    return new PlanoEntregaEntregaStoreValidator($unidadeRepo);
 }
 
 function criarDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
@@ -78,16 +72,6 @@ describe('PlanoEntregaEntregaStoreValidator', function () {
 
         expect(true)->toBeTrue();
     });
-
-    test('lança exceção quando plano de entregas não existe', function () {
-        $planoEntregaRepo = Mockery::mock(PlanoEntregaRepository::class);
-        $planoEntregaRepo->shouldReceive('findById')->with('plano-entrega-id-123')->andReturn(null);
-
-        $validator = criarStoreValidator(planoEntregaRepo: $planoEntregaRepo);
-        $dto = criarDTO();
-
-        $validator->validar($dto);
-    })->throws(ValidateException::class, 'O Plano de Entregas informado não foi encontrado.');
 
     test('lança exceção quando unidade demandante não existe', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);

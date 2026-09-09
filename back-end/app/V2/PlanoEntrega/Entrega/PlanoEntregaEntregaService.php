@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
-use App\Models\Entrega;
 use App\Models\PlanoEntregaEntrega;
+use App\Repository\EntregaRepository;
+use App\Repository\PlanoEntregaEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
+use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
 use Illuminate\Support\Facades\DB;
@@ -20,46 +22,54 @@ class PlanoEntregaEntregaService
     private const ENTREGA_CATALOGO_DESCRICAO = 'Meta quantitativa padrão para entregas do PGD';
 
     public function __construct(
+        private readonly PlanoEntregaEntregaAuthorizationValidator $authorizationValidator,
         private readonly PlanoEntregaEntregaStoreValidator $storeValidator,
         private readonly PlanoEntregaEntregaUpdateValidator $updateValidator,
+        private readonly PlanoEntregaEntregaRepository $planoEntregaEntregaRepository,
+        private readonly EntregaRepository $catalogoEntregaRepository,
     ) {}
 
-    public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
+    public function store(PlanoEntregaEntregaStoreDTO $dto, string $usuarioLogadoId): PlanoEntregaEntrega
     {
+        $this->authorizationValidator->validar($dto->planoEntregaId, $usuarioLogadoId);
         $this->storeValidator->validar($dto);
 
         return DB::transaction(function () use ($dto) {
             $data = $dto->toModelArray();
             $data['entrega_id'] = $this->resolverEntregaCatalogoId();
 
-            $entrega = new PlanoEntregaEntrega($data);
-            $entrega->save();
-
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
-            return $entrega->load('unidade');
+            return $this->planoEntregaEntregaRepository->create($data);
         });
     }
 
-    public function update(string $planoEntregaId, string $entregaId, PlanoEntregaEntregaUpdateDTO $dto): PlanoEntregaEntrega
-    {
-        $entrega = PlanoEntregaEntrega::where('id', $entregaId)
-            ->where('plano_entrega_id', $planoEntregaId)
-            ->first();
+    public function update(
+        string $planoEntregaId,
+        string $entregaId,
+        PlanoEntregaEntregaUpdateDTO $dto,
+        string $usuarioLogadoId,
+    ): PlanoEntregaEntrega {
+        $this->authorizationValidator->validar($planoEntregaId, $usuarioLogadoId);
 
-        if (!$entrega) {
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($entregaId, $planoEntregaId);
+
+        if ($entrega === null) {
             throw new NotFoundException('Entrega não encontrada.');
         }
 
         $this->updateValidator->validar($dto, $entrega);
 
         return DB::transaction(function () use ($entrega, $dto) {
-            $entrega->fill($dto->toModelArray());
-            $entrega->save();
-
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
-            return $entrega->load('unidade');
+            $atualizada = $this->planoEntregaEntregaRepository->update($entrega->id, $dto->toModelArray());
+
+            if ($atualizada === null) {
+                throw new NotFoundException('Entrega não encontrada.');
+            }
+
+            return $atualizada;
         });
     }
 
@@ -69,18 +79,17 @@ class PlanoEntregaEntregaService
      */
     private function resolverEntregaCatalogoId(): string
     {
-        $entrega = Entrega::where('tipo_indicador', self::TIPO_INDICADOR_QUANTIDADE)->first();
+        $entrega = $this->catalogoEntregaRepository->findFirstByTipoIndicador(self::TIPO_INDICADOR_QUANTIDADE);
 
-        if ($entrega) {
+        if ($entrega !== null) {
             return $entrega->id;
         }
 
-        $nova = new Entrega([
+        $nova = $this->catalogoEntregaRepository->create([
             'nome' => self::ENTREGA_CATALOGO_NOME,
             'descricao' => self::ENTREGA_CATALOGO_DESCRICAO,
             'tipo_indicador' => self::TIPO_INDICADOR_QUANTIDADE,
         ]);
-        $nova->save();
 
         return $nova->id;
     }

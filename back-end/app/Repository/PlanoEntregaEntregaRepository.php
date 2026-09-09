@@ -22,7 +22,26 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->findById($id);
     }
 
+    public function findByIdAndPlano(string $id, string $planoEntregaId): ?PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega|null */
+        return $this->readRepository->findByIdAndPlano($id, $planoEntregaId);
+    }
+
     /**
+     * Cria a entrega e a retorna com a unidade demandante carregada.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    public function create(array $attributes): PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega */
+        return $this->writeRepository->create($attributes);
+    }
+
+    /**
+     * Atualiza a entrega e a retorna com a unidade demandante carregada.
+     *
      * @param array<string, mixed> $attributes
      */
     public function update(string $id, array $attributes): ?PlanoEntregaEntrega

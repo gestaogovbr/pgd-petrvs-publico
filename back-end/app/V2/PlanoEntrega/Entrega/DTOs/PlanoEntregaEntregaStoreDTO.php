@@ -62,9 +62,6 @@ class PlanoEntregaEntregaStoreDTO
             'repeticao_unidade' => $this->repeticaoAtiva ? $this->repeticaoUnidade?->value : null,
             'unidade_id' => $this->demandanteId,
             'destinatario' => $this->destinatario,
-            'homologado' => false,
-            'progresso_esperado' => 0,
-            'progresso_realizado' => 0,
         ];
     }
 }

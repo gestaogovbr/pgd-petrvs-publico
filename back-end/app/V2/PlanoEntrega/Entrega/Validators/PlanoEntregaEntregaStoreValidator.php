@@ -6,7 +6,6 @@ namespace App\V2\PlanoEntrega\Entrega\Validators;
 
 use App\Enums\RepeticaoUnidade;
 use App\Exceptions\ValidateException;
-use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use Carbon\Carbon;
@@ -14,13 +13,11 @@ use Carbon\Carbon;
 class PlanoEntregaEntregaStoreValidator
 {
     public function __construct(
-        private readonly PlanoEntregaRepository $planoEntregaRepository,
         private readonly UnidadeRepository $unidadeRepository,
     ) {}
 
     public function validar(PlanoEntregaEntregaStoreDTO $dto): void
     {
-        $this->validarPlanoEntregaExiste($dto->planoEntregaId);
         $this->validarDemandanteExiste($dto->demandanteId);
         self::validarRepeticaoPeriodica(
             $dto->repeticaoAtiva,
@@ -29,15 +26,6 @@ class PlanoEntregaEntregaStoreValidator
             $dto->dataInicio,
             $dto->dataFim,
         );
-    }
-
-    private function validarPlanoEntregaExiste(string $planoEntregaId): void
-    {
-        $plano = $this->planoEntregaRepository->findById($planoEntregaId);
-
-        if (!$plano) {
-            throw new ValidateException('O Plano de Entregas informado não foi encontrado.');
-        }
     }
 
     private function validarDemandanteExiste(string $demandanteId): void

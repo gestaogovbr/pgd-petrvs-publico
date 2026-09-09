@@ -1751,7 +1751,7 @@ CREATE TABLE `planos_entregas_entregas` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
-  `homologado` tinyint(4) NOT NULL COMMENT 'Se a entrega foi ou não homologada',
+  `homologado` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'Se a entrega foi ou não homologada',
   `progresso_esperado` decimal(5,2) DEFAULT 0.00 COMMENT 'Percentual esperado de progresso do Plano de Entregas',
   `progresso_realizado` decimal(5,2) DEFAULT 0.00 COMMENT 'Percentual realizado de progresso do Plano de Entregas',
   `data_inicio` datetime NOT NULL COMMENT 'Data inicial da entrega',
