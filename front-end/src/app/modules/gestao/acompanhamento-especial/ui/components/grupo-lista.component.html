@@ -1,0 +1,198 @@
+<div class="acomp-tree-toolbar">
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expandirTudo()">Expandir tudo</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="recolherTudo()">Recolher tudo</button>
+</div>
+
+@if (nodes().length === 0) {
+  <div class="br-table acompanhamento-table acomp-filtros-grid">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" class="col-star"></th>
+            <th scope="col">Entrega</th>
+            <th scope="col">Demandante</th>
+            <th scope="col">Destinatário</th>
+            <th scope="col">Etiquetas</th>
+            <th scope="col">Data início</th>
+            <th scope="col">Data fim</th>
+            <th scope="col">Meta</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Plano de Entregas</th>
+            <th scope="col">Categoria temática</th>
+          </tr>
+          <ng-container *ngTemplateOutlet="filtrosTpl" />
+        </thead>
+      </table>
+    </div>
+  </div>
+  <p class="text-center p-3 text-muted">Nenhuma entrega encontrada com os filtros do grid.</p>
+}
+
+<ul class="hierarquia-tree acomp-tree" role="tree">
+  @for (node of nodes(); track node.key) {
+    <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: node }" />
+  }
+</ul>
+
+<ng-template #nodeTpl let-node>
+  <li class="acomp-tree-node" role="treeitem" [attr.aria-expanded]="isExpanded(node)">
+    <div class="acomp-tree-row">
+      @if (podeExpandir(node)) {
+        <button
+          type="button"
+          class="acomp-tree-caret"
+          [attr.aria-expanded]="isExpanded(node)"
+          (click)="toggle(node, $event)"
+        >
+          <i class="bi" [class.bi-caret-down-fill]="isExpanded(node)" [class.bi-caret-right-fill]="!isExpanded(node)"></i>
+        </button>
+      } @else {
+        <span class="acomp-tree-caret-spacer"></span>
+      }
+
+      <h3 class="grupo-titulo mb-0">
+        @if (node.data?.cor) {
+          <span class="cor-dot" [style.background]="node.data.cor"></span>
+        }
+        {{ node.label }}
+      </h3>
+    </div>
+
+    @if (isExpanded(node)) {
+      @if (node.data?.entregas?.length) {
+        <div class="br-table acompanhamento-table">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" class="col-star"></th>
+                  <th scope="col" class="sortable" (click)="onSort('entregaNome')">
+                    Entrega <i [class]="sortIcon('entregaNome')"></i>
+                  </th>
+                  <th scope="col" class="sortable" (click)="onSort('demandanteHierarquia')">
+                    Demandante <i [class]="sortIcon('demandanteHierarquia')"></i>
+                  </th>
+                  <th scope="col" class="sortable" (click)="onSort('destinatario')">
+                    Destinatário <i [class]="sortIcon('destinatario')"></i>
+                  </th>
+                  <th scope="col">Etiquetas</th>
+                  <th scope="col" class="sortable" (click)="onSort('data_inicio')">
+                    Data início <i [class]="sortIcon('data_inicio')"></i>
+                  </th>
+                  <th scope="col" class="sortable" (click)="onSort('data_fim')">
+                    Data fim <i [class]="sortIcon('data_fim')"></i>
+                  </th>
+                  <th scope="col" class="sortable" (click)="onSort('meta_planejado')">
+                    Meta <i [class]="sortIcon('meta_planejado')"></i>
+                  </th>
+                  <th scope="col" class="sortable" (click)="onSort('situacao')">
+                    Situação <i [class]="sortIcon('situacao')"></i>
+                  </th>
+                  <th scope="col" class="sortable" (click)="onSort('plano_rotulo')">
+                    Plano de Entregas <i [class]="sortIcon('plano_rotulo')"></i>
+                  </th>
+                  <th scope="col" class="sortable" [title]="tooltipCategoria()" (click)="onSort('categoria_nome')">
+                    Categoria temática
+                    <i class="bi bi-info-circle" [title]="tooltipCategoria()"></i>
+                    <i [class]="sortIcon('categoria_nome')"></i>
+                  </th>
+                </tr>
+                <ng-container *ngTemplateOutlet="filtrosTpl" />
+              </thead>
+              <tbody>
+                @for (row of node.data.entregas; track row.id) {
+                  <tr>
+                    <td class="text-center">
+                      <button type="button" class="btn-star" title="Remover do Acompanhamento Especial" (click)="desmarcar.emit(row)">
+                        <i class="bi bi-star-fill" aria-hidden="true"></i>
+                      </button>
+                    </td>
+                    <td>
+                      <a class="link" role="button" (click)="abrirEntrega.emit(row)">{{ row.entregaNome }}</a>
+                    </td>
+                    <td>{{ row.demandanteHierarquia }}</td>
+                    <td>{{ row.destinatario || '-' }}</td>
+                    <td>
+                      @for (et of row.etiquetas; track $index) {
+                        <span class="badge bg-light text-dark me-1">{{ etiquetaLabel(et) }}</span>
+                      }
+                    </td>
+                    <td class="text-center">{{ formatarData(row.data_inicio) }}</td>
+                    <td class="text-center">{{ formatarData(row.data_fim) }}</td>
+                    <td>
+                      <div>Planejado: {{ row.meta_planejado }}</div>
+                      <div>Alcançado: {{ row.meta_alcancado }}</div>
+                    </td>
+                    <td class="text-center">{{ row.situacao }}</td>
+                    <td>
+                      <a class="link" role="button" (click)="abrirPlano.emit(row)">{{ row.plano_numero || row.plano_rotulo }}</a>
+                    </td>
+                    <td>
+                      <acompanhamento-categoria-celula
+                        [entregaId]="row.id"
+                        [categoriaId]="row.categoria_id"
+                        [categoriaNome]="row.categoria_nome"
+                        [categoriaCor]="row.categoria_cor"
+                        [categorias]="categorias()"
+                        (alterado)="alterado.emit()" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      @if (temFilhos(node)) {
+        <ul>
+          @for (child of node.children ?? []; track child.key) {
+            <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child }" />
+          }
+        </ul>
+      }
+    }
+  </li>
+</ng-template>
+
+<ng-template #filtrosTpl>
+  <tr class="filtros-colunas">
+    <th></th>
+    <th><input type="text" name="filtro-entregaNome" [ngModel]="valorFiltro('entregaNome')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('entregaNome', $event)" /></th>
+    <th><input type="text" name="filtro-demandante" [ngModel]="valorFiltro('demandanteHierarquia')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('demandanteHierarquia', $event)" /></th>
+    <th><input type="text" name="filtro-destinatario" [ngModel]="valorFiltro('destinatario')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('destinatario', $event)" /></th>
+    <th></th>
+    <th><input type="date" name="filtro-data-inicio" [ngModel]="valorFiltro('data_inicio')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('data_inicio', $event)" /></th>
+    <th><input type="date" name="filtro-data-fim" [ngModel]="valorFiltro('data_fim')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('data_fim', $event)" /></th>
+    <th><input type="text" name="filtro-meta" [ngModel]="valorFiltro('meta_planejado')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('meta_planejado', $event)" /></th>
+    <th>
+      <select
+        name="filtro-situacao"
+        [ngModel]="valorFiltro('situacao')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('situacao', $event)"
+      >
+        <option value="">Todas</option>
+        @for (situacao of situacoes; track situacao) {
+          <option [value]="situacao">{{ situacao }}</option>
+        }
+      </select>
+    </th>
+    <th><input type="text" name="filtro-plano" [ngModel]="valorFiltro('plano_rotulo')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('plano_rotulo', $event)" /></th>
+    <th>
+      <select
+        name="filtro-categoria"
+        [ngModel]="valorFiltro('categoria_nome')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('categoria_nome', $event)"
+      >
+        <option value="">Todas</option>
+        @for (categoria of categorias(); track categoria.id) {
+          <option [value]="categoria.nome">{{ categoria.nome }}</option>
+        }
+        <option [value]="semCategoria">{{ semCategoria }}</option>
+      </select>
+    </th>
+  </tr>
+</ng-template>
