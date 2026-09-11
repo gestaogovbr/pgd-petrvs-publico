@@ -481,3 +481,59 @@ describe('DELETE /api/v2/acompanhamento-especial/categorias/{id}', function () {
             ->assertJsonPath('error', 'Categoria temática não encontrada.');
     });
 });
+
+describe('exclusão de entrega remove marcações de Acompanhamento Especial', function () {
+
+    test('apaga as marcações de todos os usuários ao excluir a entrega', function () {
+        $entrega = acompEspCriarEntrega($this);
+        $outroUsuario = Usuario::factory()->create();
+        acompEspLotar($outroUsuario, $this->unidade);
+
+        AcompanhamentoEspecialEntrega::query()->create([
+            'usuario_id' => $this->usuario->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+            'marcado' => true,
+        ]);
+        AcompanhamentoEspecialEntrega::query()->create([
+            'usuario_id' => $outroUsuario->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+            'marcado' => true,
+        ]);
+
+        $entrega->deleteCascade();
+
+        $this->assertDatabaseMissing('acompanhamento_especial_entregas', [
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+        $this->assertSoftDeleted('planos_entregas_entregas', [
+            'id' => $entrega->id,
+        ]);
+    });
+
+    test('não apaga marcação de outra entrega', function () {
+        $entregaExcluida = acompEspCriarEntrega($this);
+        $entregaMantida = acompEspCriarEntrega($this);
+
+        AcompanhamentoEspecialEntrega::query()->create([
+            'usuario_id' => $this->usuario->id,
+            'plano_entrega_entrega_id' => $entregaExcluida->id,
+            'marcado' => true,
+        ]);
+        AcompanhamentoEspecialEntrega::query()->create([
+            'usuario_id' => $this->usuario->id,
+            'plano_entrega_entrega_id' => $entregaMantida->id,
+            'marcado' => true,
+        ]);
+
+        $entregaExcluida->deleteCascade();
+
+        $this->assertDatabaseMissing('acompanhamento_especial_entregas', [
+            'plano_entrega_entrega_id' => $entregaExcluida->id,
+        ]);
+        $this->assertDatabaseHas('acompanhamento_especial_entregas', [
+            'usuario_id' => $this->usuario->id,
+            'plano_entrega_entrega_id' => $entregaMantida->id,
+            'marcado' => 1,
+        ]);
+    });
+});

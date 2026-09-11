@@ -90,4 +90,9 @@ class AcompanhamentoEspecialRepository
     {
         return $this->write->dissociarCategoria($usuarioId, $categoriaId);
     }
+
+    public function deleteMarcacoesDaEntrega(string $entregaId): int
+    {
+        return $this->write->deleteMarcacoesDaEntrega($entregaId);
+    }
 }

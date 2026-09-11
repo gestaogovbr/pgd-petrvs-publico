@@ -69,4 +69,11 @@ class EloquentAcompanhamentoEspecialWriteRepository implements AcompanhamentoEsp
             ->where('categoria_id', $categoriaId)
             ->update(['categoria_id' => null]);
     }
+
+    public function deleteMarcacoesDaEntrega(string $entregaId): int
+    {
+        return (int) AcompanhamentoEspecialEntrega::withTrashed()
+            ->where('plano_entrega_entrega_id', $entregaId)
+            ->forceDelete();
+    }
 }

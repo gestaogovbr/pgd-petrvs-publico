@@ -147,6 +147,7 @@ export class PlanoEntregaListEntregaComponent extends PageFrameBase {
     super.ngOnInit();
     this.planoEntregaId = this.urlParams!.get("id") || "";
     this.refreshMarcacoes();
+    this.gridControl.valueChanges.subscribe(() => this.refreshMarcacoes());
   }
 
   public isMarcada(row: PlanoEntregaEntrega): boolean {
@@ -166,6 +167,12 @@ export class PlanoEntregaListEntregaComponent extends PageFrameBase {
         this.cdRef.detectChanges();
       },
     });
+  }
+
+  public onAcompanhamentoClick(event: Event, row: PlanoEntregaEntrega): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.toggleAcompanhamento(row);
   }
 
   public async toggleAcompanhamento(row: PlanoEntregaEntrega): Promise<void> {

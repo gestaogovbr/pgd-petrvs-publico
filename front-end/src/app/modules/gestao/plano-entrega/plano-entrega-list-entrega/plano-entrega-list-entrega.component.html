@@ -7,10 +7,10 @@
         </span>
     </ng-template>
     <columns>
-        <column title="" [width]="40" [template]="columnAcompanhamento">
+        <column title="" icon="bi bi-star" hint="Acompanhamento Especial" [width]="48" [minWidth]="48" [template]="columnAcompanhamento">
             <ng-template let-row="row" #columnAcompanhamento>
                 <button type="button" class="btn btn-link p-0" title="Acompanhamento Especial"
-                    (click)="toggleAcompanhamento(row)" [disabled]="row._status === 'ADD'">
+                    (click)="onAcompanhamentoClick($event, row)" [disabled]="row._status === 'ADD'">
                     <i class="bi" [class.bi-star-fill]="isMarcada(row)" [class.bi-star]="!isMarcada(row)"
                         [style.color]="isMarcada(row) ? '#eab308' : '#6c757d'"></i>
                 </button>

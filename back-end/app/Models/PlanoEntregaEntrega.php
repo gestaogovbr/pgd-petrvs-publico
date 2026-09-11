@@ -11,6 +11,7 @@ use App\Models\PlanoEntrega;
 use App\Models\Entrega;
 use App\Models\Unidade;
 use App\Models\Reacao;
+use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialWriteRepositoryContract;
 
 /**
  * @property PlanoEntrega $planoEntrega
@@ -60,6 +61,14 @@ class PlanoEntregaEntrega extends ModelBase
   ];
 
   public $delete_cascade = ['comentarios', 'reacoes', 'progressos', 'produtos'];
+
+  protected static function booted(): void
+  {
+    static::deleting(function (self $entrega): void {
+      app(AcompanhamentoEspecialWriteRepositoryContract::class)
+        ->deleteMarcacoesDaEntrega($entrega->id);
+    });
+  }
 
   // HasMany
   public function progressos()

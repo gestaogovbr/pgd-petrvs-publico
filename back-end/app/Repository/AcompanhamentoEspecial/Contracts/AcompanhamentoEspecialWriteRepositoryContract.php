@@ -32,4 +32,6 @@ interface AcompanhamentoEspecialWriteRepositoryContract
     public function deleteCategoria(string $id): bool;
 
     public function dissociarCategoria(string $usuarioId, string $categoriaId): int;
+
+    public function deleteMarcacoesDaEntrega(string $entregaId): int;
 }
