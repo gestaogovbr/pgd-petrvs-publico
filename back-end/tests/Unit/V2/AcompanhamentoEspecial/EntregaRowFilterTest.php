@@ -28,14 +28,14 @@ function rowFiltroGrid(array $overrides = []): AcompanhamentoEspecialEntregaRowD
 }
 
 describe('EntregaRowFilter', function () {
-    it('filtra nome da entrega com like à esquerda e à direita', function () {
+    it('filtra nome da entrega contendo o termo', function () {
         $filtro = new EntregaRowFilter();
         $rows = [
             rowFiltroGrid(),
             rowFiltroGrid(['id' => 'ent-2', 'entrega_nome' => 'Outra entrega']),
         ];
 
-        $filtradas = $filtro->filtrar($rows, ['entregaNome' => 'anual 2024']);
+        $filtradas = $filtro->filtrar($rows, ['entregaNome' => 'anual de entregas']);
 
         expect($filtradas)->toHaveCount(1)
             ->and($filtradas[0]->id)->toBe('ent-1');

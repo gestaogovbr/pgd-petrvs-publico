@@ -30,9 +30,7 @@ export function linhaCorresponde(
     const bate =
       column === 'situacao' || column === 'categoria_nome'
         ? valor === termo
-        : column === 'entregaNome'
-          ? likeEsquerdaEDireita(valor, termo)
-          : valor.includes(termo);
+        : valor.includes(termo);
     if (!bate) {
       return false;
     }
@@ -95,36 +93,6 @@ export function formatarDataExibicao(valor: string | null | undefined): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor));
   if (!match) return String(valor);
   return `${match[3]}/${match[2]}/${match[1]}`;
-}
-
-function likeEsquerdaEDireita(valor: string, termo: string): boolean {
-  const haystack = prepararLike(valor);
-  const padrao = '%' + prepararLike(termo).replace(/ /g, '%') + '%';
-  return aplicarLike(haystack, padrao);
-}
-
-function aplicarLike(texto: string, padrao: string): boolean {
-  let regex = '^';
-  for (const caractere of padrao) {
-    if (caractere === '%') {
-      regex += '.*';
-    } else if (caractere === '_') {
-      regex += '.';
-    } else {
-      regex += caractere.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-  }
-  regex += '$';
-  return new RegExp(regex).test(texto);
-}
-
-function prepararLike(valor: string): string {
-  return valor
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
 }
 
 function normalizar(valor: string | number | null | undefined): string {

@@ -28,6 +28,28 @@ class AcompanhamentoEspecialEntrega extends ModelBase
         'marcado' => 'boolean',
     ];
 
+    /**
+     * SoftDeletes herdado de ModelBase fica desabilitado: a tabela não possui deleted_at.
+     */
+    public static function bootSoftDeletes(): void
+    {
+    }
+
+    /**
+     * SoftDeletes herdado de ModelBase fica desabilitado: a tabela não possui deleted_at.
+     */
+    public function initializeSoftDeletes(): void
+    {
+    }
+
+    protected function performDeleteOnModel()
+    {
+        $query = $this->setKeysForSaveQuery($this->newModelQuery());
+        $this->exists = false;
+
+        return $query->getQuery()->delete();
+    }
+
     public function usuario(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Usuario::class);

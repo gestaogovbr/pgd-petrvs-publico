@@ -27,7 +27,6 @@ return new class extends Migration
             $table->uuid('categoria_id')->nullable();
             $table->boolean('marcado')->default(true);
             $table->timestamps();
-            $table->softDeletes();
 
             $table->foreign('usuario_id', 'acomp_esp_ent_usuario_fk')->references('id')->on('usuarios');
             $table->foreign('plano_entrega_entrega_id', 'acomp_esp_ent_entrega_fk')->references('id')->on('planos_entregas_entregas');

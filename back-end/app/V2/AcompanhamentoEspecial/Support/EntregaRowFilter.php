@@ -40,7 +40,6 @@ final class EntregaRowFilter
             $bate = match (true) {
                 in_array($coluna, ['situacao', 'categoria_nome'], true) => $valor === $termo,
                 in_array($coluna, ['data_inicio', 'data_fim'], true) => $this->dataIgual($row, $coluna, $raw),
-                $coluna === 'entregaNome' => $this->likeEsquerdaEDireita($valor, $termo),
                 default => str_contains($valor, $termo),
             };
             if (! $bate) {
@@ -84,25 +83,6 @@ final class EntregaRowFilter
         return substr($atual, 0, 10) === $escolhida;
     }
 
-    private function likeEsquerdaEDireita(string $valor, string $termo): bool
-    {
-        $haystack = $this->prepararLike($valor);
-        $partes = preg_split('/\s+/', $this->prepararLike($termo)) ?: [];
-        $indice = 0;
-        foreach ($partes as $parte) {
-            if ($parte === '') {
-                continue;
-            }
-            $encontrado = mb_strpos($haystack, $parte, $indice);
-            if ($encontrado === false) {
-                return false;
-            }
-            $indice = $encontrado + mb_strlen($parte);
-        }
-
-        return true;
-    }
-
     private function textoData(?string $valor): string
     {
         if ($valor === null || $valor === '') {
@@ -114,21 +94,6 @@ final class EntregaRowFilter
         }
 
         return mb_strtolower($iso);
-    }
-
-    private function prepararLike(string $valor): string
-    {
-        $texto = $valor;
-        if (class_exists(\Normalizer::class)) {
-            $nfd = \Normalizer::normalize($texto, \Normalizer::FORM_D);
-            if (is_string($nfd)) {
-                $texto = $nfd;
-            }
-            $texto = preg_replace('/\p{Mn}+/u', '', $texto) ?? $texto;
-        }
-        $texto = preg_replace('/\s+/u', ' ', $texto) ?? $texto;
-
-        return mb_strtolower(trim($texto));
     }
 
     private function normalizar(?string $valor): string

@@ -10,6 +10,10 @@ use App\V2\RelatorioEntrega\Support\RelatorioEntregaTipoMetaHelper;
 
 final class AcompanhamentoEspecialEntregaRowDTO implements \JsonSerializable
 {
+    public const TIPO_INDICADOR_PORCENTAGEM = 'PORCENTAGEM';
+
+    public const TIPO_INDICADOR_QUALITATIVO = 'QUALITATIVO';
+
     /**
      * @param list<array<string, mixed>> $etiquetas
      */
@@ -139,11 +143,11 @@ final class AcompanhamentoEspecialEntregaRowDTO implements \JsonSerializable
 
     private static function formatMeta(float $valor, ?string $tipoIndicador): string
     {
-        if ($tipoIndicador === 'PORCENTAGEM') {
+        if ($tipoIndicador === self::TIPO_INDICADOR_PORCENTAGEM) {
             return rtrim(rtrim(number_format($valor, 2, ',', '.'), '0'), ',') . ' %';
         }
 
-        if ($tipoIndicador === 'QUALITATIVO') {
+        if ($tipoIndicador === self::TIPO_INDICADOR_QUALITATIVO) {
             return $valor == 0.0 ? '-' : (string) $valor;
         }
 

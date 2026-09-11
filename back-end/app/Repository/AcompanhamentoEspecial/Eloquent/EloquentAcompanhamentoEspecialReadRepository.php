@@ -149,8 +149,7 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                     WHERE p.plano_entrega_entrega_id = pee.id AND p.deleted_at IS NULL) as qtd_registros_execucao'),
             ])
             ->where('aee.usuario_id', $usuarioId)
-            ->where('aee.marcado', true)
-            ->whereNull('aee.deleted_at');
+            ->where('aee.marcado', true);
 
         if ($unidadeId !== null) {
             $query->whereRaw('COALESCE(pee.unidade_id, pe.unidade_id) = ?', [$unidadeId]);
