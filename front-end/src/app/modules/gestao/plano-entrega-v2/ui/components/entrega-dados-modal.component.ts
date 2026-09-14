@@ -1,0 +1,362 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
+import { PlanoEntregaApiClient, PlanoEntregaEntregaPayload, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../../infra/plano-entrega-api.client';
+import { UnidadeSelectComponent, UnidadeSelectEvent } from 'src/app/v2/components/unidade-select/unidade-select.component';
+import { CalculoRepeticao, RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
+import { finalize } from 'rxjs';
+
+interface EntregaFormControls {
+  descricao_entrega: FormControl<string>;
+  descricao: FormControl<string>;
+  data_inicio: FormControl<Date | null>;
+  data_fim: FormControl<Date | null>;
+  iniciar_automaticamente: FormControl<boolean>;
+  meta_valor: FormControl<string>;
+  descricao_meta: FormControl<string>;
+  repeticao_ativa: FormControl<boolean>;
+  repeticao_valor: FormControl<string>;
+  repeticao_unidade: FormControl<string>;
+  demandante_id: FormControl<string>;
+  destinatario: FormControl<string>;
+}
+
+@Component({
+  selector: 'app-entrega-dados-modal',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, UnidadeSelectComponent],
+  templateUrl: './entrega-dados-modal.component.html',
+  styleUrl: './entrega-dados-modal.component.scss',
+})
+export class EntregaDadosModalComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly api = inject(PlanoEntregaApiClient);
+
+  /** ID do plano de entregas ao qual a entrega pertence */
+  readonly planoEntregaId = input.required<string>();
+
+  /** Controla a visibilidade do modal. */
+  readonly visivel = input<boolean>(false);
+
+  /** Entrega existente para edição. Se null, modo cadastro. */
+  readonly entrega = input<PlanoEntregaEntregaResponse | null>(null);
+
+  /** Emitido quando a entrega é salva com sucesso */
+  readonly saved = output<PlanoEntregaEntregaResponse>();
+
+  /** Emitido quando o modal é fechado sem salvar */
+  readonly modalClosed = output<void>();
+
+  readonly saving = signal(false);
+  readonly confirmandoVoltar = signal(false);
+
+  /** Dados de exibição do demandante selecionado (para o unidade-select em modo edição) */
+  readonly demandanteSigla = signal('');
+  readonly demandanteNome = signal('');
+
+  readonly form: FormGroup<EntregaFormControls> = this.fb.group({
+    descricao_entrega: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
+    descricao: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(500)]),
+    data_inicio: this.fb.control<Date | null>(null, [Validators.required]),
+    data_fim: this.fb.control<Date | null>(null, [Validators.required]),
+    iniciar_automaticamente: this.fb.nonNullable.control(false),
+    meta_valor: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/^\d+(\.\d)?$/)]),
+    descricao_meta: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
+    repeticao_ativa: this.fb.nonNullable.control(false),
+    repeticao_valor: this.fb.nonNullable.control(''),
+    repeticao_unidade: this.fb.nonNullable.control(''),
+    demandante_id: this.fb.nonNullable.control('', [Validators.required]),
+    destinatario: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(100)]),
+  });
+
+  readonly repeticaoUnidadeSelectOptions = [
+    { value: 'DIA', label: 'Dia' },
+    { value: 'SEMANA', label: 'Semana' },
+    { value: 'MES', label: 'Mês' },
+  ];
+
+  /**
+   * RN35-A: Calcula e retorna a data prevista para o fim da última repetição.
+   * Retorna null se a configuração é incompleta ou inválida.
+   */
+  get dataUltimaRepeticao(): string | null {
+    const calc = this.calcularRepeticao();
+    return calc ? this.formatarBR(calc.dataFimUltima) : null;
+  }
+
+  /**
+   * Retorna mensagem de erro da repetição periódica, ou null se válida/incompleta.
+   */
+  get erroRepeticao(): string | null {
+    const calc = this.calcularRepeticao();
+    if (!calc) return null;
+
+    if (calc.diasPorPeriodo > calc.diasTotais) {
+      return `O período de repetição (${calc.diasPorPeriodo} dias) é maior que o período da entrega (${calc.diasTotais} dias). Reduza o valor da repetição ou aumente o período da entrega.`;
+    }
+
+    if (calc.resto !== 0) {
+      const raw = this.form.getRawValue();
+      const inicioResidual = new Date(raw.data_inicio!.getFullYear(), raw.data_inicio!.getMonth(), raw.data_inicio!.getDate());
+      inicioResidual.setDate(inicioResidual.getDate() + (calc.numeroPeriodos * calc.diasPorPeriodo));
+
+      const inicioResidualStr = this.formatarBR(inicioResidual);
+      const fimEntregaStr = this.formatarBR(raw.data_fim!);
+
+      return `A configuração resulta em um período residual de ${calc.resto} dia${calc.resto > 1 ? 's' : ''} (${inicioResidualStr} a ${fimEntregaStr}). A última repetição da meta deve ter como limite a data prevista para o fim da Entrega. Ajuste as configurações de repetição ou o período previsto para o fim da Entrega.`;
+    }
+
+    return null;
+  }
+
+  /**
+   * Extrai a configuração do formulário e delega o cálculo à RepeticaoMetaPolicy.
+   * Retorna null quando a configuração está incompleta ou inválida.
+   */
+  private calcularRepeticao(): CalculoRepeticao | null {
+    const raw = this.form.getRawValue();
+    if (!raw.repeticao_ativa || !raw.data_inicio || !raw.data_fim || !raw.repeticao_valor || !raw.repeticao_unidade) {
+      return null;
+    }
+
+    const valor = parseInt(raw.repeticao_valor, 10);
+    const unidade = raw.repeticao_unidade as RepeticaoUnidade;
+
+    return RepeticaoMetaPolicy.calcular(valor, unidade, raw.data_inicio, raw.data_fim);
+  }
+
+  private formatarBR(data: Date): string {
+    return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  readonly tooltips = {
+    descricao_entrega: 'Informe o nome da entrega no formato OBJETO + VERBO NO PARTICÍPIO. Exemplo: Relatório elaborado.',
+    descricao: 'Descreva de forma objetiva no que consiste a entrega, apresentando suas principais características e o resultado que será disponibilizado.',
+    data_inicio: 'Informe a data prevista para o início da Entrega.',
+    data_fim: 'Informe a data prevista para o fim da Entrega.',
+    iniciar_automaticamente: 'Habilite esta opção para que a Entrega seja iniciada automaticamente na data prevista.',
+    meta_valor: 'Informe o valor da meta que deverá ser alcançado. Quando a meta representar um percentual, utilize a Descrição da Meta para explicar a que esse valor se refere. Exemplo: Meta: 20; Descrição da Meta: Percentual de servidores capacitados em relação ao total de servidores previstos.',
+    descricao_meta: 'Descreva o que representa a meta e como o valor informado deverá ser interpretado. Quando a meta representar um percentual, informe a referência utilizada para o cálculo.',
+    repeticao_ativa: 'Habilite esta opção quando a meta precisar ser alcançada de forma periódica durante o período de execução da Entrega. O prazo da primeira repetição será calculado a partir da data prevista para o início da Entrega. O prazo da última repetição deverá coincidir com a data prevista para o fim da Entrega.',
+    demandante: 'Selecione a unidade que demandou ou solicitou a realização da Entrega.',
+    destinatario: 'Informe a pessoa, unidade, órgão ou público ao qual a Entrega se destina.',
+  };
+
+  get isEdicao(): boolean {
+    return this.entrega() !== null;
+  }
+
+  get isSalvarDesabilitado(): boolean {
+    if (this.form.invalid) return true;
+    if (this.saving()) return true;
+
+    const raw = this.form.getRawValue();
+    if (raw.repeticao_ativa && (!raw.repeticao_valor || !raw.repeticao_unidade)) return true;
+    if (this.erroRepeticao) return true;
+
+    return false;
+  }
+
+  get isDirty(): boolean {
+    return this.form.dirty;
+  }
+
+  /** Retorna 'danger' se o campo foi tocado e tem erro, senão undefined */
+  getState(controlName: keyof EntregaFormControls): 'danger' | undefined {
+    const control = this.form.get(controlName);
+    return control?.touched && control?.errors ? 'danger' : undefined;
+  }
+
+  /** Retorna a mensagem de erro do campo, ou string vazia */
+  getErro(controlName: keyof EntregaFormControls): string {
+    const control = this.form.get(controlName);
+    if (!control?.touched || !control?.errors) return '';
+
+    const erros = control.errors;
+    if (erros['required']) return 'Campo obrigatório.';
+    if (erros['maxlength']) return `Máximo de ${erros['maxlength'].requiredLength} caracteres.`;
+    if (erros['min']) return `Valor mínimo: ${erros['min'].min}.`;
+    if (erros['pattern']) {
+      const mensagens: Partial<Record<keyof EntregaFormControls, string>> = {
+        meta_valor: 'Informe um valor numérico positivo com até uma casa decimal.',
+        repeticao_valor: 'Informe um número inteiro positivo.',
+      };
+      return mensagens[controlName] ?? 'Formato inválido.';
+    }
+    return 'Campo inválido.';
+  }
+
+  constructor() {
+    this.configurarRepeticaoCondicional();
+
+    // Ao abrir o modal, reseta e preenche o formulário conforme o modo (cadastro/edição)
+    effect(() => {
+      if (this.visivel()) {
+        untracked(() => this.preencherCamposEdicao());
+      }
+    });
+  }
+
+  /** Handler de seleção de demandante via unidade-select (atualiza exibição; valor/touched são geridos pelo formControlName) */
+  onDemandanteSelected(evento: UnidadeSelectEvent): void {
+    this.demandanteSigla.set(evento.sigla);
+    this.demandanteNome.set(evento.nome);
+  }
+
+  onSalvar(): void {
+    if (this.isSalvarDesabilitado) return;
+
+    this.saving.set(true);
+
+    const payload = this.buildPayload();
+
+    const request$ = this.isEdicao
+      ? this.api.updateEntrega(this.planoEntregaId(), this.entrega()!.id, payload)
+      : this.api.storeEntrega(this.planoEntregaId(), payload);
+
+    request$.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: (result) => this.saved.emit(result),
+      error: () => { },
+    });
+  }
+
+  onVoltar(): void {
+    if (this.isDirty) {
+      this.confirmandoVoltar.set(true);
+      return;
+    }
+    this.modalClosed.emit();
+  }
+
+  confirmarVoltar(): void {
+    this.confirmandoVoltar.set(false);
+    this.modalClosed.emit();
+  }
+
+  cancelarVoltar(): void {
+    this.confirmandoVoltar.set(false);
+  }
+
+  onToggleRepeticao(ativo: boolean): void {
+    this.form.controls.repeticao_ativa.setValue(ativo);
+    this.form.controls.repeticao_ativa.markAsDirty();
+  }
+
+  onToggleIniciarAutomaticamente(ativo: boolean): void {
+    this.form.controls.iniciar_automaticamente.setValue(ativo);
+    this.form.controls.iniciar_automaticamente.markAsDirty();
+  }
+
+  private preencherCamposEdicao(): void {
+    const entrega = this.entrega();
+
+    if (!entrega) {
+      // Modo cadastro: garante formulário limpo ao (re)abrir
+      this.form.reset();
+      this.demandanteSigla.set('');
+      this.demandanteNome.set('');
+      return;
+    }
+
+    this.form.patchValue({
+      descricao_entrega: entrega.descricao_entrega ?? '',
+      descricao: entrega.descricao ?? '',
+      data_inicio: this.paraData(entrega.data_inicio),
+      data_fim: this.paraData(entrega.data_fim),
+      iniciar_automaticamente: entrega.iniciar_automaticamente ?? false,
+      meta_valor: entrega.meta?.quantitativo?.toString() ?? '',
+      descricao_meta: entrega.descricao_meta ?? '',
+      repeticao_ativa: entrega.repeticao_ativa ?? false,
+      repeticao_valor: entrega.repeticao_valor?.toString() ?? '',
+      repeticao_unidade: entrega.repeticao_unidade ?? '',
+      demandante_id: entrega.unidade_id ?? '',
+      destinatario: entrega.destinatario ?? '',
+    });
+
+    if (entrega.unidade) {
+      this.demandanteSigla.set(entrega.unidade.sigla ?? '');
+      this.demandanteNome.set(entrega.unidade.nome ?? '');
+    }
+
+    this.form.markAsPristine();
+  }
+
+  private configurarRepeticaoCondicional(): void {
+    this.form.controls.repeticao_ativa.valueChanges.subscribe((ativo) => {
+      if (ativo) {
+        this.form.controls.repeticao_valor.setValidators([Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]);
+        this.form.controls.repeticao_unidade.setValidators([Validators.required]);
+      } else {
+        this.form.controls.repeticao_valor.clearValidators();
+        this.form.controls.repeticao_unidade.clearValidators();
+        this.form.controls.repeticao_valor.setValue('');
+        this.form.controls.repeticao_unidade.setValue('');
+      }
+      this.form.controls.repeticao_valor.updateValueAndValidity();
+      this.form.controls.repeticao_unidade.updateValueAndValidity();
+    });
+  }
+
+  private buildPayload(): PlanoEntregaEntregaPayload {
+    const raw = this.form.getRawValue();
+    return {
+      descricao_entrega: raw.descricao_entrega.trim(),
+      descricao: raw.descricao.trim(),
+      data_inicio: this.formatarData(raw.data_inicio),
+      data_fim: this.formatarData(raw.data_fim),
+      iniciar_automaticamente: raw.iniciar_automaticamente,
+      meta_valor: parseFloat(raw.meta_valor),
+      descricao_meta: raw.descricao_meta.trim(),
+      repeticao_ativa: raw.repeticao_ativa,
+      repeticao_valor: raw.repeticao_ativa ? parseInt(raw.repeticao_valor, 10) : null,
+      repeticao_unidade: raw.repeticao_ativa ? (raw.repeticao_unidade as RepeticaoUnidade) : null,
+      demandante_id: raw.demandante_id,
+      destinatario: raw.destinatario.trim(),
+    };
+  }
+
+  /**
+   * Converte a data recebida do back-end (string 'YYYY-MM-DD' ou 'YYYY-MM-DD HH:mm:ss')
+   * para um Date local, sem deslocamento de fuso.
+   */
+  private paraData(valor: string | null | undefined): Date | null {
+    if (!valor) return null;
+    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    const [, ano, mes, dia] = match;
+    return new Date(Number(ano), Number(mes) - 1, Number(dia));
+  }
+
+  /**
+   * Normaliza o valor de data para o formato YYYY-MM-DD esperado pelo back-end.
+   * O br-datetime-picker pode retornar um Date, uma string ISO ou já YYYY-MM-DD.
+   */
+  private formatarData(valor: string | Date | null): string {
+    if (!valor) return '';
+
+    // String que já começa com YYYY-MM-DD: extrai direto, sem conversão de timezone
+    if (typeof valor === 'string') {
+      const match = valor.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (match) return match[1];
+    }
+
+    const data = valor instanceof Date ? valor : new Date(valor);
+    if (isNaN(data.getTime())) return '';
+
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, '0');
+    const dia = String(data.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+  }
+}

@@ -1,0 +1,58 @@
+// Largura máxima do conteúdo do tooltip (br-tooltip não expõe prop de largura).
+.tooltip-conteudo {
+  max-width: 300px;
+}
+
+// Alinhamento do texto e ícone dentro do br-switch
+.switch-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--font-size-scale-base) !important;
+  font-weight: var(--font-weight-semi-bold) !important;
+  gap: var(--spacing-scale-half, 4px);
+  line-height: var(--font-line-height-medium);
+}
+
+.switch-label br-tooltip,
+.switch-label br-tooltip > [slot="trigger"],
+.switch-label .switch-info-icon {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.switch-info-icon {
+  color: var(--info, #1351b4);
+  cursor: help;
+  font-size: 16px;
+}
+
+// Layout da seção Meta / Descrição / Toggle repetir.
+// Mobile: empilha na ordem do DOM (Meta -> Descrição -> Toggle).
+.meta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+// Desktop: grid 2 colunas. Meta e Toggle empilhados à esquerda; Descrição ocupa a direita.
+@media (min-width: 768px) {
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "meta      descricao"
+      "toggle    descricao";
+    align-items: start;
+  }
+
+  .meta-campo { grid-area: meta; }
+  .descricao-meta-campo { grid-area: descricao; }
+  .repetir-toggle-campo { grid-area: toggle; }
+}
+
+// Corpo do modal com scroll interno quando o conteúdo excede a altura da viewport.
+// Header e footer (slots do br-modal) permanecem fixos.
+br-modal::part(container) {
+  max-height: 90vh;
+}

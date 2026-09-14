@@ -3,12 +3,14 @@
     <br-input
       [label]="label"
       [value]="displayValue()"
+      [state]="state"
       [placeholder]="'Pesquise por nome ou sigla'"
       (valueChange)="onBrInputChange($event)"
       actionLabel="Exibir lista de opções"
       [actionTabIndex]="-1"
     >
       <br-icon slot="action" [attr.icon-name]="isOpen() ? 'fa-solid:angle-up' : 'fa-solid:angle-down'" height="16" aria-hidden="true"></br-icon>
+      <ng-content select="[slot=feedback]"></ng-content>
     </br-input>
   </div>
 

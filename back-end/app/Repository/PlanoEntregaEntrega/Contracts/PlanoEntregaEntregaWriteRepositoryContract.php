@@ -13,6 +13,12 @@ interface PlanoEntregaEntregaWriteRepositoryContract
 {
     /**
      * @param array<string, mixed> $attributes
+     * @return \App\Models\PlanoEntregaEntrega
+     */
+    public function create(array $attributes): Model;
+
+    /**
+     * @param array<string, mixed> $attributes
      * @return \App\Models\PlanoEntregaEntrega|null
      */
     public function update(string|int $id, array $attributes): ?Model;

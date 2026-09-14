@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  forwardRef,
   HostListener,
   inject,
   Input,
@@ -13,6 +14,7 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs';
 import { UnidadeService, UnidadeIndexResponse } from 'src/app/v2/services/unidade.service';
@@ -38,8 +40,15 @@ interface FetchCommand {
   imports: [CommonModule, WebcomponentsAngularModule],
   templateUrl: './unidade-select.component.html',
   styleUrls: ['./unidade-select.component.scss'],
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => UnidadeSelectComponent),
+      multi: true,
+    },
+  ],
 })
-export class UnidadeSelectComponent implements OnChanges, OnDestroy {
+export class UnidadeSelectComponent implements OnChanges, OnDestroy, ControlValueAccessor {
   private readonly unidadeService = inject(UnidadeService);
   private readonly elementRef = inject(ElementRef);
 
@@ -47,11 +56,16 @@ export class UnidadeSelectComponent implements OnChanges, OnDestroy {
   private readonly fetchSubject = new Subject<FetchCommand>();
   private readonly subscription = new Subscription();
 
+  /** Callbacks do ControlValueAccessor */
+  private onChange: (value: string) => void = () => {};
+  private onTouched: () => void = () => {};
+
   @Input() unidadeId = '';
   @Input() unidadeSigla = '';
   @Input() unidadeNome = '';
   @Input() perPage = 20;
   @Input() label = 'Unidade';
+  @Input() state?: 'danger' | 'success' | 'warning';
   @Input() searchFn?: UnidadeSearchFn;
 
   @Output() unidadeSelected = new EventEmitter<UnidadeSelectEvent>();
@@ -96,14 +110,14 @@ export class UnidadeSelectComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['unidadeId'] || changes['unidadeSigla'] || changes['unidadeNome']) {
-      if (this.unidadeId) {
-        if (!this.selectedId()) {
-          this.displayValue.set(`${this.unidadeSigla} - ${this.unidadeNome}`);
-          this.selectedId.set(this.unidadeId);
-        }
-      } else {
+      if (this.unidadeId && !this.selectedId()) {
+        this.selectedId.set(this.unidadeId);
+      }
+      // Monta o texto de exibição a partir de sigla+nome (funciona com @Input direto ou com formControlName + sigla/nome)
+      if (this.unidadeSigla && this.unidadeNome && !this.isOpen()) {
+        this.displayValue.set(`${this.unidadeSigla} - ${this.unidadeNome}`);
+      } else if (!this.unidadeId && !this.selectedId()) {
         this.displayValue.set('');
-        this.selectedId.set('');
         this.unidadeSigla = '';
         this.unidadeNome = '';
       }
@@ -167,6 +181,8 @@ export class UnidadeSelectComponent implements OnChanges, OnDestroy {
     this.unidadeNome = item.nome;
     this.isOpen.set(false);
     this.unidadeSelected.emit({ id: item.id, sigla: item.sigla, nome: item.nome });
+    this.onChange(item.id);
+    this.onTouched();
 
     if (this.currentTermo) {
       this.currentTermo = null;
@@ -180,9 +196,31 @@ export class UnidadeSelectComponent implements OnChanges, OnDestroy {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     if (!this.elementRef.nativeElement.contains(event.target)) {
+      const estavaAberto = this.isOpen();
       this.isOpen.set(false);
       this.displayValue.set(this.buildDisplay());
+      if (estavaAberto) {
+        this.onTouched();
+      }
     }
+  }
+
+  /** ControlValueAccessor */
+  writeValue(value: string | null): void {
+    this.selectedId.set(value ?? '');
+    if (!value) {
+      this.displayValue.set('');
+      this.unidadeSigla = '';
+      this.unidadeNome = '';
+    }
+  }
+
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
   }
 
   private fetchData(termo: string | null, page: number, size: number): Observable<UnidadeIndexResponse> {
