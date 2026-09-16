@@ -37,6 +37,27 @@ export interface PlanoEntregaQueryParams {
   filters?: Record<string, unknown>;
 }
 
+export interface PlanoEntregaCreatePayload {
+  nome: string;
+  unidade_id: string;
+  programa_id: string;
+  data_inicio: string;
+  data_fim: string;
+  planejamento_id?: string | null;
+  cadeia_valor_id?: string | null;
+}
+
+export interface PlanoEntrega {
+  id: string;
+  numero: number;
+  nome: string;
+  unidade_id: string;
+  programa_id: string;
+  data_inicio: string;
+  data_fim: string | null;
+  status: string;
+}
+
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
 
 export interface PlanoEntregaEntregaPayload {
@@ -87,6 +108,12 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
     return this.http
       .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl('/listagem'), { params: query })
+      .pipe(map(r => r.data));
+  }
+
+  create(payload: PlanoEntregaCreatePayload): Observable<PlanoEntrega> {
+    return this.http
+      .post<{ success: boolean; data: PlanoEntrega }>(this.resourceUrl(), payload)
       .pipe(map(r => r.data));
   }
 

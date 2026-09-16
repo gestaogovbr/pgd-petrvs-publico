@@ -1,24 +1,218 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { SelectOption } from 'src/app/v2/domain/select-option';
+import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
+import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
+import { ProgramaService } from 'src/app/services/programa.service';
+import { Programa } from 'src/app/models/programa.model';
+import { PlanoEntregaApiClient } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-new-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, WebcomponentsAngularModule, BreadcrumbComponent],
-  template: `
-    <div class="br-mainpanel">
-      <app-breadcrumb />
-      <div class="br-card mt-3">
-        <div class="card-content text-center py-5">
-          <i class="fas fa-hard-hat fa-3x text-muted mb-3"></i>
-          <h3>Novo Plano de Entregas</h3>
-          <p class="text-muted">Esta tela está em construção (WIP).</p>
-        </div>
-      </div>
-    </div>
-  `,
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent],
+  templateUrl: './new.page.html',
 })
-export class PlanoEntregaV2NewPage {}
+export class PlanoEntregaV2NewPage implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
+  private readonly api = inject(PlanoEntregaApiClient);
+  private readonly unidadeService = inject(UnidadeService);
+  private readonly programaApi = inject(ProgramaApiService);
+  private readonly programaService = inject(ProgramaService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly saving = signal(false);
+  readonly carregandoRegramento = signal(false);
+  readonly erroPeriodo = signal(false);
+  readonly erroRegramento = signal('');
+  readonly erro = signal<string | null>(null);
+  readonly confirmacao = signal<{ titulo: string; mensagem: string; onConfirmar: () => void } | null>(null);
+
+  private readonly unidades = signal<UnidadeResumo[]>([]);
+  private readonly selectedUnidadeId = signal('');
+  private readonly programas = signal<Programa[]>([]);
+  readonly programasVisiveis = signal<Programa[]>([]);
+  readonly programaId = signal('');
+
+  readonly form: FormGroup<{
+    nome: FormControl<string>;
+    unidade_id: FormControl<string>;
+    data_inicio: FormControl<string>;
+    data_fim: FormControl<string>;
+  }> = this.fb.group({
+    nome: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(256)]),
+    unidade_id: this.fb.nonNullable.control('', Validators.required),
+    data_inicio: this.fb.nonNullable.control('', Validators.required),
+    data_fim: this.fb.nonNullable.control('', Validators.required),
+  });
+
+  readonly formStatus = signal(this.form.status);
+
+  readonly podeSalvar = computed(() =>
+    this.formStatus() === 'VALID' && !!this.programaId() && !this.saving() && !this.erroRegramento()
+  );
+
+  readonly unidadesOptions = computed<SelectOption[]>(() => {
+    const sel = this.selectedUnidadeId();
+    return this.unidades().map(u => ({ value: u.id, label: u.sigla, selected: u.id === sel }));
+  });
+
+  readonly programasOptions = computed<SelectOption[]>(() => {
+    const sel = this.programaId();
+    return this.programasVisiveis().map(p => ({ value: p.id, label: p.nome, selected: p.id === sel }));
+  });
+
+  ngOnInit(): void {
+    this.form.statusChanges.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(status => this.formStatus.set(status));
+
+    this.carregarUnidades();
+
+    this.form.controls.unidade_id.valueChanges.pipe(
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(unidadeId => {
+      if (!unidadeId) return;
+      this.selectedUnidadeId.set(unidadeId);
+      void this.carregarRegramento(unidadeId);
+    });
+
+    merge(
+      this.form.controls.data_inicio.valueChanges,
+      this.form.controls.data_fim.valueChanges
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      this.erroPeriodo.set(false);
+      this.selecionarProgramaPorPeriodo();
+    });
+  }
+
+  selecionarPrograma(event: any): void {
+    const id = event?.detail ?? event?.target?.value ?? event ?? '';
+    this.programaId.set(id);
+    const dataInicio = this.form.controls.data_inicio.value;
+    const dataFim = this.form.controls.data_fim.value;
+    if (dataInicio && dataFim) {
+      this.validarCoberturaProgramaSelecionado(dataInicio, dataFim);
+    }
+  }
+
+  voltar(): void {
+    if (this.form.dirty) {
+      this.confirmacao.set({
+        titulo: 'Voltar',
+        mensagem: 'Ao voltar, todos os dados serão descartados. Deseja confirmar?',
+        onConfirmar: () => this.router.navigate(['gestao', 'plano-entrega-v2']),
+      });
+      return;
+    }
+    this.router.navigate(['gestao', 'plano-entrega-v2']);
+  }
+
+  salvar(): void {
+    if (this.saving() || this.form.invalid || !this.programaId() || this.erroRegramento()) return;
+
+    const { data_inicio, data_fim } = this.form.controls;
+    if (data_inicio.value && data_fim.value && data_fim.value < data_inicio.value) {
+      this.erroPeriodo.set(true);
+      return;
+    }
+
+    const payload = {
+      nome: this.form.controls.nome.value.trim(),
+      unidade_id: this.form.controls.unidade_id.value,
+      programa_id: this.programaId(),
+      data_inicio: this.form.controls.data_inicio.value,
+      data_fim: this.form.controls.data_fim.value,
+    };
+
+    this.saving.set(true);
+    this.erro.set(null);
+    this.api.create(payload)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: res => this.router.navigate(['gestao', 'plano-entrega-v2', 'editar', res.id]),
+        error: () => this.erro.set('Não foi possível salvar o plano de entregas.'),
+      });
+  }
+
+  private carregarUnidades(): void {
+    this.unidadeService.gerenciadasExecutoras().pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(unidades => this.unidades.set(unidades));
+  }
+
+  private async carregarRegramento(unidadeId: string): Promise<void> {
+    if (this.carregandoRegramento()) return;
+    this.carregandoRegramento.set(true);
+    try {
+      this.programas.set(await this.programaApi.buscarPorUnidadeExecutora(unidadeId));
+      this.selecionarProgramaPorPeriodo();
+    } finally {
+      this.carregandoRegramento.set(false);
+    }
+  }
+
+  private selecionarProgramaPorPeriodo(): void {
+    const programas = this.programas();
+    if (programas.length === 0) {
+      this.programasVisiveis.set([]);
+      return;
+    }
+
+    const dataInicio = this.form.controls.data_inicio.value;
+    const dataFim = this.form.controls.data_fim.value;
+    if (!dataInicio || !dataFim) {
+      this.programaId.set('');
+      this.programasVisiveis.set([]);
+      this.erroRegramento.set('Selecione as datas de vigência do plano.');
+      return;
+    }
+
+    const visiveis = programas.filter(p =>
+      String(p.data_inicio).substring(0, 10) <= dataFim && String(p.data_fim).substring(0, 10) >= dataInicio
+    );
+    this.programasVisiveis.set(visiveis);
+
+    if (visiveis.length === 0) {
+      this.programaId.set('');
+      this.erroRegramento.set('O período selecionado não possui Regramento ativo. Selecione outro período.');
+      return;
+    }
+
+    if (visiveis.length === 1) {
+      this.programaId.set(visiveis[0].id);
+    } else if (!visiveis.find(p => p.id === this.programaId())) {
+      this.programaId.set('');
+    }
+
+    this.validarCoberturaProgramaSelecionado(dataInicio, dataFim);
+  }
+
+  private validarCoberturaProgramaSelecionado(dataInicio: string, dataFim: string): void {
+    const programa = this.programasVisiveis().find(p => p.id === this.programaId());
+    if (!programa) {
+      this.erroRegramento.set('');
+      return;
+    }
+
+    if (!this.programaService.programaCobrePeriodo(programa, dataInicio, dataFim)) {
+      const inicio = String(programa.data_inicio).substring(0, 10).split('-').reverse().join('/');
+      const fim = String(programa.data_fim).substring(0, 10).split('-').reverse().join('/');
+      this.erroRegramento.set(`O período do plano de entregas deve coincidir integralmente com o período do Regramento: ${inicio} a ${fim}`);
+      return;
+    }
+
+    this.erroRegramento.set('');
+  }
+}

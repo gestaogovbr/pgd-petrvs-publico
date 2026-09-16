@@ -97,6 +97,11 @@ class UnidadeRepository
         return $this->readRepository->buscarResumoPorIds($ids);
     }
 
+    public function buscarResumoExecutorasPorIds(array $ids): EloquentCollection
+    {
+        return $this->readRepository->buscarResumoExecutorasPorIds($ids);
+    }
+
     public function getSubordinadas(array $ids): EloquentCollection
     {
         return $this->readRepository->getSubordinadas($ids);

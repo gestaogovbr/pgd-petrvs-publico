@@ -263,6 +263,24 @@ class EloquentUnidadeReadRepository extends AbstractEloquentReadRepository imple
         return $unidades;
     }
 
+    public function buscarResumoExecutorasPorIds(array $ids): Collection
+    {
+        if (empty($ids)) {
+            return $this->model->newCollection();
+        }
+
+        /** @var Collection<int, Unidade> $unidades */
+        $unidades = $this->query()
+            ->select('id', 'sigla', 'nome')
+            ->whereIn('id', $ids)
+            ->where('executora', true)
+            ->whereNull('data_inativacao')
+            ->orderBy('sigla')
+            ->get();
+
+        return $unidades;
+    }
+
     public function getSubordinadasRecursivas(array $ids): Collection
     {
         $resultIds = $this->getSubordinadasRecursivasIds($ids);

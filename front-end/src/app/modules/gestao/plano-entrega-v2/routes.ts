@@ -4,6 +4,7 @@ import { authTenantVersionInterceptor, errorInterceptor } from 'src/app/v2/infra
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { PlanoEntregaApiClient } from './infra/plano-entrega-api.client';
 import { UnidadeService } from 'src/app/v2/services/unidade.service';
+import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
 import { notConsultaGuard } from './guards/not-consulta.guard';
 
 export const routes: Routes = [
@@ -16,6 +17,7 @@ export const routes: Routes = [
       BreadcrumbService,
       PlanoEntregaApiClient,
       UnidadeService,
+      ProgramaApiService,
     ],
     children: [
       {
