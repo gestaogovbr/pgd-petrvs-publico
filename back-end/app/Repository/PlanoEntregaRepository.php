@@ -30,6 +30,20 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->findById($id);
     }
 
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function create(array $attributes): PlanoEntrega
+    {
+        /** @var PlanoEntrega */
+        return $this->writeRepository->create($attributes);
+    }
+
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim): bool
+    {
+        return $this->readRepository->existeSobreposicaoPeriodoNaUnidade($unidadeId, $dataInicio, $dataFim);
+    }
+
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega
     {
         return $this->readRepository->findOneParaEnvio($id);

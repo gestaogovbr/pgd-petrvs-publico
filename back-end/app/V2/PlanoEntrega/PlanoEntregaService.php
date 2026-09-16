@@ -2,12 +2,15 @@
 
 namespace App\V2\PlanoEntrega;
 
+use App\Models\PlanoEntrega;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaStoreDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +21,18 @@ class PlanoEntregaService
         private readonly PlanoEntregaRepository $planoEntregaRepository,
         private readonly UnidadeRepository $unidadeRepository,
         private readonly PlanoEntregaIndexValidator $indexValidator,
+        private readonly PlanoEntregaStoreValidator $storeValidator,
     ) {}
+
+    public function store(array $data): PlanoEntrega
+    {
+        $dto = PlanoEntregaStoreDTO::fromArray($data, Auth::id());
+
+        $this->storeValidator->validarAutorizacao($dto);
+        $this->storeValidator->validar($dto);
+
+        return $this->planoEntregaRepository->create($dto->toArray());
+    }
 
     public function index(array $data): LengthAwarePaginator
     {

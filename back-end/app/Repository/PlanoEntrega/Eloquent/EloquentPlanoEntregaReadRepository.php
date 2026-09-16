@@ -162,6 +162,17 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         return PlanoEntregaEntrega::find($entregaId);
     }
 
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim): bool
+    {
+        return $this->query()
+            ->where('unidade_id', $unidadeId)
+            ->where('status', '!=', StatusEnum::CANCELADO->value)
+            ->whereNull('data_arquivamento')
+            ->where('data_inicio', '<=', $dataFim)
+            ->where('data_fim', '>=', $dataInicio)
+            ->exists();
+    }
+
     public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator
     {
         $query = PlanoEntrega::query()

@@ -6,9 +6,16 @@ namespace App\Repository\PlanoEntrega\Contracts;
 
 use App\Models\PlanoEntrega;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
 
 interface PlanoEntregaWriteRepositoryContract
 {
+    /**
+     * @param array<string, mixed> $attributes
+     * @return PlanoEntrega
+     */
+    public function create(array $attributes): Model;
+
     public function agendarEnvio(PlanoEntrega $planoEntrega, Carbon $dataAgendamento): void;
 
     public function registrarTentativa(PlanoEntrega $planoEntrega): void;

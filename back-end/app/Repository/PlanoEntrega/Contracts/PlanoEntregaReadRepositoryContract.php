@@ -29,6 +29,8 @@ interface PlanoEntregaReadRepositoryContract
 
     public function findAllByUnidadeId(string $unidadeId, ?string $dataInicio = null, ?string $dataFim = null): Collection;
 
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim): bool;
+
     public function countPlanosEntregaHomologacao(array $unidadesIds): int;
 
     public function countPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): int;

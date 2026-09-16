@@ -52,6 +52,23 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function store(Request $request): JsonResponse
+    {
+        try {
+            $data = PlanoEntregaRequestValidator::store($request);
+            $entity = $this->service->store($data);
+
+            return response()->json(['success' => true, 'data' => $entity], Response::HTTP_CREATED);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function buscarEntregasPorPlano(Request $request, string $planoEntregaId): JsonResponse
     {
         try {

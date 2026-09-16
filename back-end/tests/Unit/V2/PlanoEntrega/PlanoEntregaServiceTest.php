@@ -4,8 +4,10 @@ use App\V2\PlanoEntrega\PlanoEntregaService;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
+use App\Models\PlanoEntrega;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
@@ -17,16 +19,70 @@ beforeEach(function () {
     $this->planoEntregaRepository = Mockery::mock(PlanoEntregaRepository::class);
     $this->unidadeRepository = Mockery::mock(UnidadeRepository::class);
     $this->indexValidator = Mockery::mock(PlanoEntregaIndexValidator::class);
+    $this->storeValidator = Mockery::mock(PlanoEntregaStoreValidator::class);
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
         $this->unidadeRepository,
         $this->indexValidator,
+        $this->storeValidator,
     );
 });
 
 afterEach(function () {
     Mockery::close();
+});
+
+describe('PlanoEntregaService::store', function () {
+
+    test('orquestra autorização, validação e criação', function () {
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $data = [
+            'nome' => 'Plano A',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ];
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $planoCriado = Mockery::mock(PlanoEntrega::class)->makePartial();
+
+        $this->planoEntregaRepository
+            ->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(fn ($attrs) => $attrs['nome'] === 'Plano A'
+                && $attrs['criacao_usuario_id'] === 'criador-1'))
+            ->andReturn($planoCriado);
+
+        $result = $this->service->store($data);
+
+        expect($result)->toBe($planoCriado);
+    });
+
+    test('não cria quando autorização falha', function () {
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $data = [
+            'nome' => 'Plano A',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ];
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')
+            ->once()
+            ->andThrow(new \App\Exceptions\ForbiddenException('sem permissão'));
+
+        $this->planoEntregaRepository->shouldNotReceive('create');
+
+        expect(fn () => $this->service->store($data))
+            ->toThrow(\App\Exceptions\ForbiddenException::class);
+    });
 });
 
 describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () {
