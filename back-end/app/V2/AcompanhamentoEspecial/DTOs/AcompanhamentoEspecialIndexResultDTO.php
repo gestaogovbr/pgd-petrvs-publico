@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\V2\AcompanhamentoEspecial\DTOs;
 
-final class AcompanhamentoEspecialIndexResultDTO implements \JsonSerializable
+use JsonSerializable;
+
+final class AcompanhamentoEspecialIndexResultDTO implements JsonSerializable
 {
     /**
      * @param list<AcompanhamentoEspecialGrupoDTO> $grupos

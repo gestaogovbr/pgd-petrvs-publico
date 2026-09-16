@@ -12,15 +12,18 @@ use App\Models\Entrega;
 use App\Models\Unidade;
 use App\Models\Reacao;
 use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialWriteRepositoryContract;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property PlanoEntrega $planoEntrega
  * @property Entrega|null $entrega
  * @property Unidade $unidade
  * @property PlanoEntregaEntrega|null $entregaPai
- * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaObjetivo[] $objetivos
- * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaProcesso[] $processos
- * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaProgresso[] $progressos
+ * @property Collection|PlanoEntregaEntregaObjetivo[] $objetivos
+ * @property Collection|PlanoEntregaEntregaProcesso[] $processos
+ * @property Collection|PlanoEntregaEntregaProgresso[] $progressos
  */
 class PlanoEntregaEntrega extends ModelBase
 {
@@ -75,11 +78,11 @@ class PlanoEntregaEntrega extends ModelBase
   {
     return $this->hasMany(PlanoEntregaEntregaProgresso::class, 'plano_entrega_entrega_id');
   }
-  public function objetivos(): \Illuminate\Database\Eloquent\Relations\HasMany
+  public function objetivos(): HasMany
   {
     return $this->hasMany(PlanoEntregaEntregaObjetivo::class, 'entrega_id');
   }  //ok
-  public function processos(): \Illuminate\Database\Eloquent\Relations\HasMany
+  public function processos(): HasMany
   {
     return $this->hasMany(PlanoEntregaEntregaProcesso::class, 'entrega_id');
   }  //ok
@@ -96,19 +99,19 @@ class PlanoEntregaEntrega extends ModelBase
     return $this->hasMany(Reacao::class);
   }
   // Belongs
-  public function planoEntrega(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+  public function planoEntrega(): BelongsTo
   {
     return $this->belongsTo(PlanoEntrega::class);
   }
-  public function entrega(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+  public function entrega(): BelongsTo
   {
     return $this->belongsTo(Entrega::class);
   }      //nullable
-  public function unidade(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+  public function unidade(): BelongsTo
   {
     return $this->belongsTo(Unidade::class, 'unidade_id');
   }
-  public function entregaPai(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+  public function entregaPai(): BelongsTo
   {
     return $this->belongsTo(PlanoEntregaEntrega::class, 'entrega_pai_id');
   }        //nullable

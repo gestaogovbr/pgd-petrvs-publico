@@ -9,6 +9,7 @@ use App\Models\AcompanhamentoEspecialEntrega;
 use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialReadRepositoryContract;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspecialReadRepositoryContract
 {
@@ -76,7 +77,7 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
 
     /**
      * @param list<string>|null $unidadeIdsAcessiveis
-     * @return Collection<int, \stdClass>
+     * @return Collection<int, stdClass>
      */
     public function queryEntregasMarcadas(
         string $usuarioId,
@@ -177,7 +178,7 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
 
     /**
      * @param list<string> $unidadeIds
-     * @return Collection<int, \stdClass>
+     * @return Collection<int, stdClass>
      */
     public function listUnidadesHierarquia(array $unidadeIds): Collection
     {

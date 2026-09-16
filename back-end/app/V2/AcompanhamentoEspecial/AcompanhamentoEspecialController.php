@@ -7,6 +7,7 @@ namespace App\V2\AcompanhamentoEspecial;
 use App\Exceptions\Contracts\IBaseException;
 use App\Exceptions\ServerException;
 use App\Http\Controllers\Controller;
+use App\Models\Usuario;
 use App\Support\AuthenticatedUsuario;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialIndexDTO;
 use App\V2\AcompanhamentoEspecial\Validators\AcompanhamentoEspecialRequestValidator;
@@ -213,7 +214,7 @@ class AcompanhamentoEspecialController extends Controller
         }
     }
 
-    private function usuario(): \App\Models\Usuario
+    private function usuario(): Usuario
     {
         $usuario = AuthenticatedUsuario::logged();
         if ($usuario === null) {

@@ -7,6 +7,7 @@ namespace App\Repository\AcompanhamentoEspecial\Contracts;
 use App\Models\AcompanhamentoEspecialCategoria;
 use App\Models\AcompanhamentoEspecialEntrega;
 use Illuminate\Support\Collection;
+use stdClass;
 
 interface AcompanhamentoEspecialReadRepositoryContract
 {
@@ -34,7 +35,7 @@ interface AcompanhamentoEspecialReadRepositoryContract
 
     /**
      * @param list<string>|null $unidadeIdsAcessiveis
-     * @return Collection<int, \stdClass>
+     * @return Collection<int, stdClass>
      */
     public function queryEntregasMarcadas(
         string $usuarioId,
@@ -45,7 +46,7 @@ interface AcompanhamentoEspecialReadRepositoryContract
 
     /**
      * @param list<string> $unidadeIds
-     * @return Collection<int, \stdClass>
+     * @return Collection<int, stdClass>
      */
     public function listUnidadesHierarquia(array $unidadeIds): Collection;
 }

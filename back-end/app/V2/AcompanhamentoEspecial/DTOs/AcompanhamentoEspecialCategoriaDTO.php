@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\V2\AcompanhamentoEspecial\DTOs;
 
-final class AcompanhamentoEspecialCategoriaDTO implements \JsonSerializable
+use JsonSerializable;
+
+final class AcompanhamentoEspecialCategoriaDTO implements JsonSerializable
 {
     public function __construct(
         public readonly string $id,

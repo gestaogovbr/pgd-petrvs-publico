@@ -7,8 +7,9 @@ namespace App\V2\AcompanhamentoEspecial\DTOs;
 use App\V2\RelatorioEntrega\Support\RelatorioEntregaMetaHelper;
 use App\V2\RelatorioEntrega\Support\RelatorioEntregaSituacaoHelper;
 use App\V2\RelatorioEntrega\Support\RelatorioEntregaTipoMetaHelper;
+use JsonSerializable;
 
-final class AcompanhamentoEspecialEntregaRowDTO implements \JsonSerializable
+final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
 {
     public const TIPO_INDICADOR_PORCENTAGEM = 'PORCENTAGEM';
 

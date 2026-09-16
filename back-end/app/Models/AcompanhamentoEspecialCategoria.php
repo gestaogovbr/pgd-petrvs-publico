@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
 /**
  * @property string $id
  * @property string $usuario_id
@@ -20,12 +23,12 @@ class AcompanhamentoEspecialCategoria extends ModelBase
         'cor',
     ];
 
-    public function usuario(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class);
     }
 
-    public function entregas(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function entregas(): HasMany
     {
         return $this->hasMany(AcompanhamentoEspecialEntrega::class, 'categoria_id');
     }

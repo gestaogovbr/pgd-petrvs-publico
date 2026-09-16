@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 /**
  * @property string $id
  * @property string $usuario_id
@@ -50,17 +52,17 @@ class AcompanhamentoEspecialEntrega extends ModelBase
         return $query->getQuery()->delete();
     }
 
-    public function usuario(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class);
     }
 
-    public function entrega(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function entrega(): BelongsTo
     {
         return $this->belongsTo(PlanoEntregaEntrega::class, 'plano_entrega_entrega_id');
     }
 
-    public function categoria(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function categoria(): BelongsTo
     {
         return $this->belongsTo(AcompanhamentoEspecialCategoria::class, 'categoria_id');
     }
