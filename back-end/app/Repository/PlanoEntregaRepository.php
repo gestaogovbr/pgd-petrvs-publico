@@ -30,6 +30,16 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->findById($id);
     }
 
+    public function findByIdComRelacoes(string $id): ?PlanoEntrega
+    {
+        return $this->readRepository->findByIdComRelacoes($id);
+    }
+
+    public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO
+    {
+        return $this->readRepository->buscarIndicadores($planoEntregaId);
+    }
+
     /**
      * @param array<string, mixed> $attributes
      */

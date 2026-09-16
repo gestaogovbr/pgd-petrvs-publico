@@ -10,3 +10,4 @@ Route::get('plano-entrega', [PlanoEntregaV2::class, 'buscarPorUnidade']);
 Route::get('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaV2::class, 'buscarEntregasPorPlano'])->whereUuid('planoEntregaId');
 Route::post('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaEntregaV2::class, 'store'])->whereUuid('planoEntregaId');
 Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEntregaV2::class, 'update'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');

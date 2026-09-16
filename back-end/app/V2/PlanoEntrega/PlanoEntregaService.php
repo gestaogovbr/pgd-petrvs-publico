@@ -3,6 +3,7 @@
 namespace App\V2\PlanoEntrega;
 
 use App\Models\PlanoEntrega;
+use App\Exceptions\NotFoundException;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
@@ -32,6 +33,25 @@ class PlanoEntregaService
         $this->storeValidator->validar($dto);
 
         return $this->planoEntregaRepository->create($dto->toArray());
+    }
+
+    /**
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>}
+     */
+    public function show(string $id): array
+    {
+        $plano = $this->planoEntregaRepository->findByIdComRelacoes($id);
+
+        if ($plano === null) {
+            throw new NotFoundException('Plano de Entregas não encontrado.');
+        }
+
+        $indicadores = $this->planoEntregaRepository->buscarIndicadores($id);
+
+        return [
+            'plano' => $plano,
+            'indicadores' => $indicadores->toArray(),
+        ];
     }
 
     public function index(array $data): LengthAwarePaginator

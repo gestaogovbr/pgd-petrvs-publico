@@ -85,6 +85,54 @@ describe('PlanoEntregaService::store', function () {
     });
 });
 
+describe('PlanoEntregaService::show', function () {
+
+    test('retorna plano com relações e indicadores', function () {
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+
+        $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
+            quantidadeEntregas: 3,
+            mediaAlcanceMetas: 62.5,
+            quantidadeParticipantes: 7,
+            entregasVinculadasPlanejamento: 2,
+            entregasVinculadasCadeiaValor: 1,
+        );
+
+        $this->planoEntregaRepository
+            ->shouldReceive('findByIdComRelacoes')
+            ->once()
+            ->with('pe-1')
+            ->andReturn($plano);
+
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarIndicadores')
+            ->once()
+            ->with('pe-1')
+            ->andReturn($indicadores);
+
+        $result = $this->service->show('pe-1');
+
+        expect($result['plano'])->toBe($plano)
+            ->and($result['indicadores'])->toBe($indicadores->toArray())
+            ->and($result['indicadores']['quantidade_entregas'])->toBe(3)
+            ->and($result['indicadores']['media_alcance_metas'])->toBe(62.5)
+            ->and($result['indicadores']['quantidade_participantes'])->toBe(7);
+    });
+
+    test('lança NotFoundException quando plano não existe', function () {
+        $this->planoEntregaRepository
+            ->shouldReceive('findByIdComRelacoes')
+            ->once()
+            ->with('pe-inexistente')
+            ->andReturnNull();
+
+        $this->planoEntregaRepository->shouldNotReceive('buscarIndicadores');
+
+        expect(fn () => $this->service->show('pe-inexistente'))
+            ->toThrow(\App\Exceptions\NotFoundException::class);
+    });
+});
+
 describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () {
 
     test('enriquece itens paginados com dados gerenciais', function () {

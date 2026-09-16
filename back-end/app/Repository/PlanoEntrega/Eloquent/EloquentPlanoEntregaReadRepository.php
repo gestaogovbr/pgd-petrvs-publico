@@ -11,6 +11,7 @@ use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,6 +41,14 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     {
         /** @var PlanoEntrega|null */
         return parent::findById($id);
+    }
+
+    public function findByIdComRelacoes(string $id): ?PlanoEntrega
+    {
+        /** @var PlanoEntrega|null */
+        return $this->model->newQuery()
+            ->with(['unidade:id,nome,sigla', 'programa:id,nome'])
+            ->find($id);
     }
 
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega
@@ -171,6 +180,49 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->where('data_inicio', '<=', $dataFim)
             ->where('data_fim', '>=', $dataInicio)
             ->exists();
+    }
+
+    public function buscarIndicadores(string $planoEntregaId): PlanoEntregaIndicadoresDTO
+    {
+        $entregas = DB::table('planos_entregas_entregas')
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->whereNull('deleted_at')
+            ->selectRaw('COUNT(*) as total, COALESCE(AVG(progresso_realizado), 0) as media')
+            ->first();
+
+        $participantes = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->distinct()
+            ->count('pt.usuario_id');
+
+        $vinculadasPlanejamento = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_entregas_entregas_objetivos as peeo', 'peeo.entrega_id', '=', 'pee.id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('peeo.deleted_at')
+            ->distinct()
+            ->count('pee.id');
+
+        $vinculadasCadeiaValor = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_entregas_entregas_processos as peep', 'peep.entrega_id', '=', 'pee.id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('peep.deleted_at')
+            ->distinct()
+            ->count('pee.id');
+
+        return new PlanoEntregaIndicadoresDTO(
+            quantidadeEntregas: (int) ($entregas->total ?? 0),
+            mediaAlcanceMetas: round((float) ($entregas->media ?? 0), 1),
+            quantidadeParticipantes: $participantes,
+            entregasVinculadasPlanejamento: $vinculadasPlanejamento,
+            entregasVinculadasCadeiaValor: $vinculadasCadeiaValor,
+        );
     }
 
     public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator

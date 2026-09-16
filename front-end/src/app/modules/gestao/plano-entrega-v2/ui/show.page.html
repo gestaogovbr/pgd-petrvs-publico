@@ -1,0 +1,117 @@
+<div class="br-mainpanel container-fluid py-3 govbr-v2">
+  <app-breadcrumb />
+
+  @if (loading()) {
+    <div class="d-flex justify-content-center p-5">
+      <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+    </div>
+  } @else if (erro()) {
+    <div class="text-center text-muted py-5">
+      <p>{{ erro() }}</p>
+    </div>
+  } @else if (detalhe(); as d) {
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="mb-0">Plano de Entregas #{{ d.plano.numero }}</h2>
+      <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
+    </div>
+
+    <!-- BLOCO: INFORMAÇÕES GERAIS -->
+    <div class="br-card mb-3">
+      <div class="card-header text-weight-semi-bold text-up-02 p-2x bg-gray-10">
+        Informações Gerais
+      </div>
+      <div class="card-content">
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Plano de Entregas</span>
+            <span>{{ d.plano.nome }}</span>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Unidade / Regramento</span>
+            <span>{{ d.plano.unidade?.sigla || '-' }}</span>
+            <br /><small class="text-muted">{{ d.plano.programa?.nome || '' }}</small>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Vigência</span>
+            <span>{{ d.plano.data_inicio | date:'dd/MM/yyyy' }} - {{ d.plano.data_fim | date:'dd/MM/yyyy' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOCO: INDICADORES -->
+    <div class="br-card mb-3">
+      <div class="card-header text-weight-semi-bold text-up-02 p-2x bg-gray-10">
+        Indicadores
+      </div>
+      <div class="card-content">
+        <div class="row text-center">
+          <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.quantidade_entregas }}</span>
+            <small class="text-muted">Quantidade de Entregas</small>
+          </div>
+          <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.media_alcance_metas | number:'1.1-1' }}%</span>
+            <small class="text-muted">Média de Alcance das Metas</small>
+          </div>
+          <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.quantidade_participantes }}</span>
+            <small class="text-muted">Quantidade de Participantes</small>
+          </div>
+          <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.entregas_vinculadas_planejamento }}</span>
+            <small class="text-muted">Entregas vinculadas ao Planejamento Institucional</small>
+          </div>
+          <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.entregas_vinculadas_cadeia_valor }}</span>
+            <small class="text-muted">Entregas vinculadas à Cadeia de Valor</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOCO: ENTREGAS DO PLANO -->
+    <div class="br-card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10">
+        <span class="text-weight-semi-bold text-up-02">Entregas do Plano</span>
+        <br-button emphasis="primary" density="small" (click)="abrirModalNovaEntrega()">
+          <i class="fas fa-plus mr-1"></i> Incluir Entrega
+        </br-button>
+      </div>
+      <div class="card-content">
+        @if (entregas().length === 0) {
+          <p class="text-muted mb-0">Cadastre a primeira Entrega do Plano por meio do botão "Incluir Entrega".</p>
+        } @else {
+          <div class="br-table">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Entrega</th>
+                    <th scope="col">Detalhamento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of entregas(); track e.id) {
+                    <tr>
+                      <td data-th="Entrega">{{ e.descricao_entrega || e.entrega?.nome || '-' }}</td>
+                      <td data-th="Detalhamento">{{ e.descricao || '-' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>
+
+<app-entrega-dados-modal
+  [visivel]="modalAberto()"
+  [planoEntregaId]="planoEntregaId"
+  [entrega]="entregaParaEdicao()"
+  (saved)="onEntregaSalva($event)"
+  (modalClosed)="fecharModal()"
+/>

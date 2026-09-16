@@ -58,6 +58,32 @@ export interface PlanoEntrega {
   status: string;
 }
 
+export interface PlanoEntregaIndicadores {
+  quantidade_entregas: number;
+  media_alcance_metas: number;
+  quantidade_participantes: number;
+  entregas_vinculadas_planejamento: number;
+  entregas_vinculadas_cadeia_valor: number;
+}
+
+export interface PlanoEntregaDetalhe {
+  plano: PlanoEntrega & {
+    data_arquivamento: string | null;
+    unidade: { id: string; nome: string; sigla: string } | null;
+    programa: { id: string; nome: string } | null;
+  };
+  indicadores: PlanoEntregaIndicadores;
+}
+
+export interface PlanoEntregaEntregaItem {
+  id: string;
+  plano_entrega_id: string;
+  entrega_id: string | null;
+  descricao: string | null;
+  descricao_entrega: string | null;
+  entrega: { id: string; nome: string } | null;
+}
+
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
 
 export interface PlanoEntregaEntregaPayload {
@@ -115,6 +141,18 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .post<{ success: boolean; data: PlanoEntrega }>(this.resourceUrl(), payload)
       .pipe(map(r => r.data));
+  }
+
+  getById(id: string): Observable<PlanoEntregaDetalhe> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaDetalhe }>(this.resourceUrl(`/${id}`))
+      .pipe(map(r => r.data));
+  }
+
+  listEntregas(planoEntregaId: string): Observable<PlanoEntregaEntregaItem[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaEntregaItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega`))
+      .pipe(map(r => r.data ?? []));
   }
 
   storeEntrega(planoEntregaId: string, payload: PlanoEntregaEntregaPayload): Observable<PlanoEntregaEntregaResponse> {
