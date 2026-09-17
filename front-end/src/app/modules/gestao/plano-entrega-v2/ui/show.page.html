@@ -12,7 +12,10 @@
   } @else if (detalhe(); as d) {
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="mb-0">Plano de Entregas #{{ d.plano.numero }}</h2>
-      <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
+      <div class="d-flex align-items-center gap-2">
+        <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
+        <br-button (click)="voltar()">Voltar</br-button>
+      </div>
     </div>
 
     <!-- BLOCO: INFORMAÇÕES GERAIS -->
@@ -94,7 +97,11 @@
                 <tbody>
                   @for (e of entregas(); track e.id) {
                     <tr>
-                      <td data-th="Entrega">{{ e.descricao_entrega || e.entrega?.nome || '-' }}</td>
+                      <td data-th="Entrega">
+                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]">
+                          {{ e.descricao_entrega || e.entrega?.nome || '-' }}
+                        </a>
+                      </td>
                       <td data-th="Detalhamento">{{ e.descricao || '-' }}</td>
                     </tr>
                   }

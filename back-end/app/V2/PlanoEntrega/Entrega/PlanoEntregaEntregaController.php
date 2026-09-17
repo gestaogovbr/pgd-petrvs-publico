@@ -40,6 +40,20 @@ class PlanoEntregaEntregaController extends Controller
         }
     }
 
+    public function show(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        try {
+            $detalhe = $this->service->detalhe($planoEntregaId, $entregaId);
+
+            return response()->json(['success' => true, 'data' => $detalhe->toArray()]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function update(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
     {
         try {

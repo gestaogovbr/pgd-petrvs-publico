@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
@@ -11,12 +11,13 @@ import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, Pl
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent],
   templateUrl: './show.page.html',
 })
 export class PlanoEntregaV2ShowPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PlanoEntregaApiClient);
+  private readonly router = inject(Router);
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
@@ -51,6 +52,10 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   ngOnInit(): void {
     this.carregar();
     this.carregarEntregas();
+  }
+
+  voltar(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2']);
   }
 
   statusLabel(status: string): string {

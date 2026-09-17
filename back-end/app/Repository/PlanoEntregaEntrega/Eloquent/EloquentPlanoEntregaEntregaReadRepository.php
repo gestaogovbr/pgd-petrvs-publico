@@ -8,6 +8,7 @@ use App\Models\PlanoEntregaEntrega;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @extends AbstractEloquentReadRepository<PlanoEntregaEntrega>
@@ -25,5 +26,151 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             'id' => $id,
             'plano_entrega_id' => $planoEntregaId,
         ]);
+    }
+
+    /**
+     * @return \App\Models\PlanoEntregaEntrega|null
+     */
+    public function findByIdComRelacoes(string $id, string $planoEntregaId): ?Model
+    {
+        /** @var \App\Models\PlanoEntregaEntrega|null */
+        return $this->query()
+            ->where('id', $id)
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero'])
+            ->first();
+    }
+
+    /**
+     * Esforço planejado e realizado da entrega, somando as contribuições dos PTs vinculados.
+     *
+     * @return array{planejado: float, realizado: float}
+     */
+    public function esforcoDaEntrega(string $entregaId): array
+    {
+        $row = DB::table('planos_trabalhos_entregas as pte')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->where('pte.plano_entrega_entrega_id', $entregaId)
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0) as planejado')
+            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0) as realizado')
+            ->first();
+
+        return [
+            'planejado' => (float) ($row->planejado ?? 0),
+            'realizado' => (float) ($row->realizado ?? 0),
+        ];
+    }
+
+    public function possuiVinculoPlanejamento(string $entregaId): bool
+    {
+        return DB::table('planos_entregas_entregas_objetivos')
+            ->where('entrega_id', $entregaId)
+            ->whereNull('deleted_at')
+            ->exists();
+    }
+
+    public function possuiVinculoCadeiaValor(string $entregaId): bool
+    {
+        return DB::table('planos_entregas_entregas_processos')
+            ->where('entrega_id', $entregaId)
+            ->whereNull('deleted_at')
+            ->exists();
+    }
+
+    /**
+     * Participantes com contribuição vinculada à entrega (avatares do resumo executivo).
+     *
+     * @return array<int, array{usuario_id: string, nome: string, plano_trabalho_id: string}>
+     */
+    public function participantesDaEntrega(string $entregaId): array
+    {
+        $rows = DB::table('planos_trabalhos_entregas as pte')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->where('pte.plano_entrega_entrega_id', $entregaId)
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->whereRaw('pt.id = (
+                SELECT pt2.id FROM planos_trabalhos pt2
+                JOIN planos_trabalhos_entregas pte2 ON pte2.plano_trabalho_id = pt2.id
+                WHERE pt2.usuario_id = pt.usuario_id
+                AND pte2.plano_entrega_entrega_id = ?
+                AND pt2.deleted_at IS NULL
+                AND pte2.deleted_at IS NULL
+                ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
+                LIMIT 1
+            )', [$entregaId])
+            ->orderBy('u.nome')
+            ->select('u.id as usuario_id', 'u.nome', 'pt.id as plano_trabalho_id', 'pt.numero as plano_trabalho_numero')
+            ->distinct()
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'usuario_id' => $r->usuario_id,
+            'nome' => $r->nome,
+            'plano_trabalho_id' => $r->plano_trabalho_id,
+            'plano_trabalho_numero' => (int) $r->plano_trabalho_numero,
+        ])->all();
+    }
+
+    /**
+     * Contribuições individuais: último PT pactuado de cada participante vinculado à entrega.
+     * Esforço planejado = carga_horaria * forca_trabalho / 100; realizado = carga_horaria * esforco_executado / 100.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function contribuicoesIndividuais(string $entregaId): array
+    {
+        $rows = DB::table('planos_trabalhos_entregas as pte')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->join('unidades as un', 'un.id', '=', 'pt.unidade_id')
+            ->where('pte.plano_entrega_entrega_id', $entregaId)
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->whereRaw('pt.id = (
+                SELECT pt2.id FROM planos_trabalhos pt2
+                JOIN planos_trabalhos_entregas pte2 ON pte2.plano_trabalho_id = pt2.id
+                WHERE pt2.usuario_id = pt.usuario_id
+                AND pte2.plano_entrega_entrega_id = ?
+                AND pt2.deleted_at IS NULL
+                AND pte2.deleted_at IS NULL
+                ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
+                LIMIT 1
+            )', [$entregaId])
+            ->orderBy('u.nome')
+            ->select(
+                'u.nome as participante',
+                'pt.id as plano_trabalho_id',
+                'pt.numero as plano_trabalho_numero',
+                'pt.status',
+                'pt.data_inicio',
+                'pt.data_fim',
+                'un.sigla as unidade_sigla',
+                'pt.carga_horaria',
+                'pte.forca_trabalho',
+                'pte.esforco_executado',
+            )
+            ->distinct()
+            ->get();
+
+        return $rows->map(function ($r) {
+            $planejado = round((float) $r->carga_horaria * (float) $r->forca_trabalho / 100, 1);
+            $realizado = round((float) $r->carga_horaria * (float) $r->esforco_executado / 100, 1);
+
+            return [
+                'participante' => $r->participante,
+                'plano_trabalho_id' => $r->plano_trabalho_id,
+                'plano_trabalho_numero' => (int) $r->plano_trabalho_numero,
+                'status' => $r->status,
+                'data_inicio' => $r->data_inicio,
+                'data_fim' => $r->data_fim,
+                'unidade_sigla' => $r->unidade_sigla,
+                'esforco_planejado' => $planejado,
+                'esforco_realizado' => $realizado,
+            ];
+        })->all();
     }
 }

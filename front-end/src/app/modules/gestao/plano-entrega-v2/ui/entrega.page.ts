@@ -1,0 +1,111 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
+import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
+import { EntregaDetalhe, PlanoEntregaApiClient } from '../infra/plano-entrega-api.client';
+
+@Component({
+  selector: 'app-plano-entrega-v2-entrega-page',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent],
+  templateUrl: './entrega.page.html',
+})
+export class PlanoEntregaV2EntregaPage implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly api = inject(PlanoEntregaApiClient);
+  private readonly breadcrumb = inject(BreadcrumbService);
+  private readonly router = inject(Router);
+
+  readonly planoEntregaId: string = this.route.snapshot.params['peId'] ?? this.route.snapshot.params['id'] ?? '';
+  readonly entregaId: string = this.route.snapshot.params['entregaId'] ?? '';
+
+  readonly loading = signal(true);
+  readonly erro = signal<string | null>(null);
+  readonly entrega = signal<EntregaDetalhe | null>(null);
+
+  readonly dadosExpandido = signal(true);
+  readonly organizacaoExpandido = signal(false);
+  readonly modalAberto = signal(false);
+
+  /** Percentual visual da barra de progresso, limitado a 100% (RN14). */
+  readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
+
+  private readonly statusLabels: Record<string, string> = {
+    INCLUIDO: 'Rascunho',
+    AGUARDANDO_ASSINATURA: 'Aguardando Assinatura',
+    ATIVO: 'Em Execução',
+    CONCLUIDO: 'Concluído',
+    AVALIADO: 'Avaliado',
+    SUSPENSO: 'Suspenso',
+    CANCELADO: 'Cancelado',
+  };
+
+  ngOnInit(): void {
+    this.carregar();
+  }
+
+  voltar(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId]);
+  }
+
+  statusLabel(status: string): string {
+    return this.statusLabels[status] ?? status;
+  }
+
+  iniciais(nome: string): string {
+    const partes = nome.trim().split(/\s+/);
+    if (partes.length === 1) return partes[0].substring(0, 2).toUpperCase();
+    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+  }
+
+  toggleDados(): void {
+    this.dadosExpandido.set(!this.dadosExpandido());
+  }
+
+  toggleOrganizacao(): void {
+    this.organizacaoExpandido.set(!this.organizacaoExpandido());
+  }
+
+  editarDados(): void {
+    this.modalAberto.set(true);
+  }
+
+  onEntregaSalva(): void {
+    this.modalAberto.set(false);
+    this.carregar();
+  }
+
+  fecharModal(): void {
+    this.modalAberto.set(false);
+  }
+
+  private carregar(): void {
+    this.loading.set(true);
+    this.erro.set(null);
+    this.api.getEntregaDetalhe(this.planoEntregaId, this.entregaId)
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: entrega => {
+          this.entrega.set(entrega);
+          this.atualizarBreadcrumb(entrega);
+        },
+        error: () => this.erro.set('Não foi possível carregar a entrega.'),
+      });
+  }
+
+  private atualizarBreadcrumb(entrega: EntregaDetalhe): void {
+    const numero = entrega.plano_entrega_numero;
+    this.breadcrumb.setDynamicParents([
+      {
+        label: numero != null ? `Plano de Entregas #${numero}` : 'Plano de Entregas',
+        url: `/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`,
+      },
+    ]);
+    this.breadcrumb.setLastLabel(entrega.nome);
+  }
+}

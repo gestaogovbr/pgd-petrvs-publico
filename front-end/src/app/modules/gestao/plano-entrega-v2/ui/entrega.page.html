@@ -1,0 +1,205 @@
+<div class="br-mainpanel container-fluid py-3 govbr-v2">
+  <app-breadcrumb />
+
+  @if (loading()) {
+    <div class="d-flex justify-content-center p-5">
+      <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+    </div>
+  } @else if (erro()) {
+    <div class="text-center text-muted py-5"><p>{{ erro() }}</p></div>
+  } @else if (entrega(); as e) {
+
+    <!-- Cabeçalho -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="mb-0">{{ e.nome }}</h2>
+      <div class="flex-shrink-0">
+        <br-button (click)="voltar()">Voltar</br-button>
+      </div>
+    </div>
+
+    <!-- BLOCO: RESUMO EXECUTIVO (RN02-RN30) -->
+    <div class="br-card mb-3">
+      <div class="card-content">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+          <div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              @for (et of e.etiquetas; track et.key) {
+                <br-tag shape="rounded" density="small" [bgColor]="et.color || '#686868'" [label]="et.value || ''"></br-tag>
+              }
+              @if (e.vinculo_planejamento) {
+                <span title="Vinculada a um ou mais itens do Planejamento Institucional">🎯</span>
+              }
+              @if (e.vinculo_cadeia_valor) {
+                <span title="Vinculada a um ou mais itens da Cadeia de Valor">🟩</span>
+              }
+              @if (e.repeticao_ativa) {
+                <span title="Entrega com Repetição da Meta">🔄</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="row mt-3">
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Execução prevista</span>
+            <span>{{ e.data_inicio | date:'dd/MM/yyyy' }} - {{ e.data_fim | date:'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary"
+                  title="Apresenta o total do Esforço Planejado para a Entrega, resultante das contribuições planejadas pelos participantes em seus respectivos Planos de Trabalho.">
+              Esforço Planejado
+            </span>
+            <span>{{ e.esforco_planejado | number:'1.1-1' }} h</span>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary"
+                  title="Apresenta o total do Esforço Realizado para a Entrega, resultante das contribuições realizadas pelos participantes em seus respectivos Planos de Trabalho.">
+              Esforço Realizado
+            </span>
+            <span>{{ e.esforco_realizado | number:'1.1-1' }} h ({{ e.esforco_realizado_percentual | number:'1.0-0' }}% do planejado)</span>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Participantes</span>
+            <div class="d-flex flex-wrap gap-1">
+              @for (p of e.participantes; track p.usuario_id) {
+                <span class="avatar-iniciais" [title]="p.nome + ' — PT #' + p.plano_trabalho_numero">{{ iniciais(p.nome) }}</span>
+              } @empty {
+                <small class="text-muted">Sem participantes</small>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de progresso (RN12-RN16) -->
+        <div class="mt-2">
+          <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
+          <div class="progress" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
+            <div [style.width.%]="progressoVisual()" style="height:100%; background:#1351b4;"></div>
+          </div>
+          <small class="text-muted">{{ e.valor_atingido | number:'1.0-2' }} / {{ e.meta_valor | number:'1.0-2' }} ({{ e.percentual_alcance | number:'1.0-0' }}%)</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOCO: DADOS DA ENTREGA (RN31-RN36) -->
+    <div class="br-card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleDados()">
+        <span class="text-weight-semi-bold text-up-02">Dados da Entrega</span>
+        <i class="fas" [ngClass]="dadosExpandido() ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+      </div>
+      @if (dadosExpandido()) {
+        <div class="card-content">
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Descrição da Entrega</span>
+              <span>{{ e.descricao || '-' }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Descrição da Meta</span>
+              <span>{{ e.descricao_meta || '-' }}</span>
+            </div>
+            @if (e.repeticao_ativa) {
+              <div class="col-md-6 mb-3">
+                <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Repetição da Meta</span>
+                <span>A cada {{ e.repeticao_valor }} {{ e.repeticao_unidade }}</span>
+              </div>
+            }
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Destinatário</span>
+              <span>{{ e.destinatario || '-' }}</span>
+            </div>
+          </div>
+          <br-button emphasis="secondary" (click)="editarDados()">
+            <i class="fas fa-pen mr-1"></i> Editar Dados
+          </br-button>
+        </div>
+      }
+    </div>
+
+    <!-- BLOCO: ORGANIZAÇÃO DA ENTREGA (RN37-RN47) — scaffolding (#2495) -->
+    <div class="br-card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleOrganizacao()">
+        <span class="text-weight-semi-bold text-up-02">Organização da Entrega</span>
+        <i class="fas" [ngClass]="organizacaoExpandido() ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+      </div>
+      @if (organizacaoExpandido()) {
+        <div class="card-content">
+          <p class="text-muted mb-0">Gerenciamento de Ponto Focal, Etiquetas, Etapas e Vínculos — em construção (dependente do card #2495).</p>
+        </div>
+      }
+    </div>
+
+    <!-- BLOCO: EXECUÇÃO (RN48-RN74) — scaffolding (#2514) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10">
+        <span class="text-weight-semi-bold text-up-02">Execução</span>
+      </div>
+      <div class="card-content">
+        <p class="text-muted mb-0">Gráfico de evolução e registros de execução — em construção (dependente do card #2514).</p>
+      </div>
+    </div>
+
+    <!-- BLOCO: CONTRIBUIÇÕES INDIVIDUAIS (RN75-RN89) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10">
+        <span class="text-weight-semi-bold text-up-02">Contribuições Individuais</span>
+      </div>
+      <div class="card-content">
+        @if (e.contribuicoes.length === 0) {
+          <p class="text-muted mb-0">Sem Plano de Trabalho vinculado.</p>
+        } @else {
+          <div class="br-table">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Participante</th>
+                    <th scope="col">PT</th>
+                    <th scope="col">Unidade</th>
+                    <th scope="col">Vigência</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Esforço Planejado</th>
+                    <th scope="col">Esforço Realizado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of e.contribuicoes; track c.plano_trabalho_id) {
+                    <tr>
+                      <td data-th="Participante">{{ c.participante }}</td>
+                      <td data-th="PT">
+                        <a [routerLink]="['/gestao/plano-trabalho-v2/consultar', c.plano_trabalho_id]">#{{ c.plano_trabalho_numero }}</a>
+                      </td>
+                      <td data-th="Unidade">{{ c.unidade_sigla }}</td>
+                      <td data-th="Vigência" style="white-space:nowrap">{{ c.data_inicio | date:'dd/MM/yyyy' }} - {{ c.data_fim | date:'dd/MM/yyyy' }}</td>
+                      <td data-th="Status">{{ statusLabel(c.status) }}</td>
+                      <td data-th="Esforço Planejado" class="text-center">{{ c.esforco_planejado | number:'1.1-1' }} h</td>
+                      <td data-th="Esforço Realizado" class="text-center">{{ c.esforco_realizado | number:'1.1-1' }} h</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- BLOCO: HISTÓRICO (RN90-RN95) — scaffolding -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10">
+        <span class="text-weight-semi-bold text-up-02">Histórico</span>
+      </div>
+      <div class="card-content">
+        <p class="text-muted mb-0">Histórico de ações da entrega — em construção.</p>
+      </div>
+    </div>
+
+    <app-entrega-dados-modal
+      [visivel]="modalAberto()"
+      [planoEntregaId]="planoEntregaId"
+      [entrega]="null"
+      (saved)="onEntregaSalva()"
+      (modalClosed)="fecharModal()"
+    />
+  }
+</div>

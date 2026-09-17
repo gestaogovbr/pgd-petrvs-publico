@@ -84,6 +84,59 @@ export interface PlanoEntregaEntregaItem {
   entrega: { id: string; nome: string } | null;
 }
 
+export interface EntregaEtiqueta {
+  key?: string;
+  icon?: string;
+  color?: string;
+  value?: string;
+}
+
+export interface EntregaParticipante {
+  usuario_id: string;
+  nome: string;
+  plano_trabalho_id: string;
+  plano_trabalho_numero: number;
+}
+
+export interface EntregaContribuicao {
+  participante: string;
+  plano_trabalho_id: string;
+  plano_trabalho_numero: number;
+  status: string;
+  data_inicio: string;
+  data_fim: string;
+  unidade_sigla: string;
+  esforco_planejado: number;
+  esforco_realizado: number;
+}
+
+export interface EntregaDetalhe {
+  id: string;
+  plano_entrega_id: string;
+  plano_entrega_numero: number | null;
+  nome: string;
+  descricao: string | null;
+  descricao_meta: string | null;
+  data_inicio: string | null;
+  data_fim: string | null;
+  meta_valor: number;
+  valor_atingido: number;
+  percentual_alcance: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
+  esforco_realizado_percentual: number;
+  repeticao_ativa: boolean;
+  repeticao_valor: number | null;
+  repeticao_unidade: string | null;
+  destinatario: string | null;
+  unidade_sigla: string | null;
+  etiquetas: EntregaEtiqueta[];
+  vinculo_planejamento: boolean;
+  vinculo_cadeia_valor: boolean;
+  participantes: EntregaParticipante[];
+  contribuicoes: EntregaContribuicao[];
+}
+
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
 
 export interface PlanoEntregaEntregaPayload {
@@ -153,6 +206,12 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaEntregaItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega`))
       .pipe(map(r => r.data ?? []));
+  }
+
+  getEntregaDetalhe(planoEntregaId: string, entregaId: string): Observable<EntregaDetalhe> {
+    return this.http
+      .get<{ success: boolean; data: EntregaDetalhe }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`))
+      .pipe(map(r => r.data));
   }
 
   storeEntrega(planoEntregaId: string, payload: PlanoEntregaEntregaPayload): Observable<PlanoEntregaEntregaResponse> {

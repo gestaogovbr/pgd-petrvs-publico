@@ -169,3 +169,64 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->service->update('plano-1', 'entrega-x', updateDTO(), 'usuario-1');
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });
+
+describe('PlanoEntregaEntregaService::detalhe', function () {
+
+    test('monta EntregaDetalheDTO com resumo, esforços e contribuições', function () {
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->plano_entrega_id = 'plano-1';
+        $entrega->descricao_entrega = 'Validação Cadastral';
+        $entrega->descricao = 'Detalhe';
+        $entrega->descricao_meta = 'Meta desc';
+        $entrega->data_inicio = '2026-10-01';
+        $entrega->data_fim = '2026-10-31';
+        $entrega->meta = ['quantitativo' => 100];
+        $entrega->realizado = ['quantitativo' => 75];
+        $entrega->repeticao_ativa = false;
+        $entrega->repeticao_valor = null;
+        $entrega->repeticao_unidade = null;
+        $entrega->destinatario = 'Unidades';
+        $entrega->etiquetas = [];
+        $entrega->setRelation('unidade', null);
+        $planoEntrega = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $planoEntrega->numero = 42;
+        $entrega->setRelation('planoEntrega', $planoEntrega);
+
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')
+            ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+        $this->entregaRepository->shouldReceive('esforcoDaEntrega')
+            ->once()->with('entrega-1')->andReturn(['planejado' => 200.0, 'realizado' => 50.0]);
+        $this->entregaRepository->shouldReceive('participantesDaEntrega')
+            ->once()->with('entrega-1')->andReturn([]);
+        $this->entregaRepository->shouldReceive('contribuicoesIndividuais')
+            ->once()->with('entrega-1')->andReturn([]);
+        $this->entregaRepository->shouldReceive('possuiVinculoPlanejamento')
+            ->once()->with('entrega-1')->andReturn(true);
+        $this->entregaRepository->shouldReceive('possuiVinculoCadeiaValor')
+            ->once()->with('entrega-1')->andReturn(false);
+
+        $dto = $this->service->detalhe('plano-1', 'entrega-1');
+        $arr = $dto->toArray();
+
+        expect($arr['nome'])->toBe('Validação Cadastral')
+            ->and($arr['plano_entrega_numero'])->toBe(42)
+            ->and($arr['meta_valor'])->toBe(100.0)
+            ->and($arr['valor_atingido'])->toBe(75.0)
+            ->and($arr['percentual_alcance'])->toBe(75.0)
+            ->and($arr['esforco_planejado'])->toBe(200.0)
+            ->and($arr['esforco_realizado'])->toBe(50.0)
+            ->and($arr['esforco_realizado_percentual'])->toBe(25.0)
+            ->and($arr['vinculo_planejamento'])->toBeTrue()
+            ->and($arr['vinculo_cadeia_valor'])->toBeFalse();
+    });
+
+    test('lança NotFoundException quando a entrega não existe', function () {
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')
+            ->once()->with('entrega-x', 'plano-1')->andReturn(null);
+
+        $this->entregaRepository->shouldNotReceive('esforcoDaEntrega');
+
+        $this->service->detalhe('plano-1', 'entrega-x');
+    })->throws(NotFoundException::class, 'Entrega não encontrada.');
+});

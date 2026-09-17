@@ -22,4 +22,22 @@ interface PlanoEntregaEntregaReadRepositoryContract
      * @return \App\Models\PlanoEntregaEntrega|null
      */
     public function findByIdAndPlano(string $id, string $planoEntregaId): ?Model;
+
+    /**
+     * @return \App\Models\PlanoEntregaEntrega|null
+     */
+    public function findByIdComRelacoes(string $id, string $planoEntregaId): ?Model;
+
+    /** @return array{planejado: float, realizado: float} */
+    public function esforcoDaEntrega(string $entregaId): array;
+
+    public function possuiVinculoPlanejamento(string $entregaId): bool;
+
+    public function possuiVinculoCadeiaValor(string $entregaId): bool;
+
+    /** @return array<int, array<string, mixed>> */
+    public function participantesDaEntrega(string $entregaId): array;
+
+    /** @return array<int, array<string, mixed>> */
+    public function contribuicoesIndividuais(string $entregaId): array;
 }

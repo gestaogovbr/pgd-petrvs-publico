@@ -39,6 +39,11 @@ export const routes: Routes = [
         data: { breadcrumb: 'Consultar' },
         loadComponent: () => import('./ui/show.page').then(m => m.PlanoEntregaV2ShowPage),
       },
+      {
+        path: 'consultar/:peId/entrega/:entregaId',
+        data: { breadcrumb: 'Entrega' },
+        loadComponent: () => import('./ui/entrega.page').then(m => m.PlanoEntregaV2EntregaPage),
+      },
     ],
   },
 ];

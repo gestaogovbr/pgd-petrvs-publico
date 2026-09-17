@@ -8,6 +8,7 @@ use App\Exceptions\NotFoundException;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
@@ -71,6 +72,51 @@ class PlanoEntregaEntregaService
 
             return $atualizada;
         });
+    }
+
+    public function detalhe(string $planoEntregaId, string $entregaId): EntregaDetalheDTO
+    {
+        $entrega = $this->planoEntregaEntregaRepository->findByIdComRelacoes($entregaId, $planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        $esforco = $this->planoEntregaEntregaRepository->esforcoDaEntrega($entrega->id);
+        $participantes = $this->planoEntregaEntregaRepository->participantesDaEntrega($entrega->id);
+        $contribuicoes = $this->planoEntregaEntregaRepository->contribuicoesIndividuais($entrega->id);
+
+        $meta = (array) ($entrega->meta ?? []);
+        $realizado = (array) ($entrega->realizado ?? []);
+        $metaValor = (float) ($meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
+        $valorAtingido = (float) ($realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $percentualAlcance = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
+
+        return new EntregaDetalheDTO(
+            id: $entrega->id,
+            planoEntregaId: $entrega->plano_entrega_id,
+            planoEntregaNumero: $entrega->planoEntrega?->numero !== null ? (int) $entrega->planoEntrega->numero : null,
+            nome: $entrega->descricao_entrega ?? '',
+            descricao: $entrega->descricao,
+            descricaoMeta: $entrega->descricao_meta,
+            dataInicio: $entrega->data_inicio,
+            dataFim: $entrega->data_fim,
+            metaValor: $metaValor,
+            valorAtingido: $valorAtingido,
+            percentualAlcance: $percentualAlcance,
+            esforcoPlanejado: round($esforco['planejado'], 1),
+            esforcoRealizado: round($esforco['realizado'], 1),
+            repeticaoAtiva: (bool) $entrega->repeticao_ativa,
+            repeticaoValor: $entrega->repeticao_valor !== null ? (int) $entrega->repeticao_valor : null,
+            repeticaoUnidade: $entrega->repeticao_unidade,
+            destinatario: $entrega->destinatario,
+            unidadeSigla: $entrega->unidade?->sigla,
+            etiquetas: is_array($entrega->etiquetas) ? $entrega->etiquetas : [],
+            vinculoPlanejamento: $this->planoEntregaEntregaRepository->possuiVinculoPlanejamento($entrega->id),
+            vinculoCadeiaValor: $this->planoEntregaEntregaRepository->possuiVinculoCadeiaValor($entrega->id),
+            participantes: $participantes,
+            contribuicoes: $contribuicoes,
+        );
     }
 
     /**
