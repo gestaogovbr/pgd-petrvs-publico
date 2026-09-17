@@ -106,6 +106,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         url: `/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`,
       },
     ]);
-    this.breadcrumb.setLastLabel(entrega.nome);
+    this.breadcrumb.setLastLabel(`Entrega ${entrega.id}`);
   }
 }

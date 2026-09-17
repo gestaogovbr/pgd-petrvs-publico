@@ -187,7 +187,9 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $entrega->repeticao_valor = null;
         $entrega->repeticao_unidade = null;
         $entrega->destinatario = 'Unidades';
-        $entrega->etiquetas = [];
+        $entrega->etiquetas = [
+            ['key' => 'k1', 'icon' => 'bi bi-bar-chart', 'color' => '#1bac4b', 'value' => 'Atividade'],
+        ];
         $entrega->setRelation('unidade', null);
         $planoEntrega = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $planoEntrega->numero = 42;
@@ -219,6 +221,9 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->and($arr['esforco_realizado_percentual'])->toBe(25.0)
             ->and($arr['vinculo_planejamento'])->toBeTrue()
             ->and($arr['vinculo_cadeia_valor'])->toBeFalse();
+
+        expect(json_encode($arr['etiquetas']))
+            ->toBe('[{"key":"k1","icon":"bi bi-bar-chart","color":"#1bac4b","value":"Atividade"}]');
     });
 
     test('lança NotFoundException quando a entrega não existe', function () {

@@ -12,7 +12,7 @@
   } @else if (detalhe(); as d) {
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="mb-0">Plano de Entregas #{{ d.plano.numero }}</h2>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2 me-0">
         <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
         <br-button (click)="voltar()">Voltar</br-button>
       </div>
