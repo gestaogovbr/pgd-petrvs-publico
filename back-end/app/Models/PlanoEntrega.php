@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StatusEnum;
 use App\Contracts\HasStatusHistory;
+use App\Contracts\HasOwnership;
 use App\Models\ModelBase;
 use App\Models\Unidade;
 use App\Models\Usuario;
@@ -42,11 +43,19 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read CadeiaValor|null $cadeiaValor
  * @property-read PlanoEntrega|null $planoEntregaPai
  */
-class PlanoEntrega extends ModelBase implements HasStatusHistory
+class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {
     public function getStatusFkColumn(): string
     {
         return 'plano_entrega_id';
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getOwnerIds(): array
+    {
+        return array_filter([$this->criacao_usuario_id]);
     }
     protected $table = 'planos_entregas';
 

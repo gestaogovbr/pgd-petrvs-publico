@@ -43,7 +43,7 @@ class PlanoEntregaEntregaController extends Controller
     public function show(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
     {
         try {
-            $detalhe = $this->service->detalhe($planoEntregaId, $entregaId);
+            $detalhe = $this->service->detalhe($planoEntregaId, $entregaId, (string) Auth::id());
 
             return response()->json(['success' => true, 'data' => $detalhe->toArray()]);
         } catch (IBaseException $e) {

@@ -3,7 +3,6 @@
 namespace App\V2\PlanoEntrega;
 
 use App\Models\PlanoEntrega;
-use App\Exceptions\NotFoundException;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
@@ -12,6 +11,7 @@ use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaStoreDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +23,7 @@ class PlanoEntregaService
         private readonly UnidadeRepository $unidadeRepository,
         private readonly PlanoEntregaIndexValidator $indexValidator,
         private readonly PlanoEntregaStoreValidator $storeValidator,
+        private readonly PlanoEntregaAuthorizationValidator $authorizationValidator,
     ) {}
 
     public function store(array $data): PlanoEntrega
@@ -40,11 +41,7 @@ class PlanoEntregaService
      */
     public function show(string $id): array
     {
-        $plano = $this->planoEntregaRepository->findByIdComRelacoes($id);
-
-        if ($plano === null) {
-            throw new NotFoundException('Plano de Entregas não encontrado.');
-        }
+        $plano = $this->authorizationValidator->autorizarLeitura($id, (string) Auth::id());
 
         $indicadores = $this->planoEntregaRepository->buscarIndicadores($id);
 

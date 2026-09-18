@@ -5,6 +5,7 @@ use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\Models\PlanoEntrega;
@@ -20,12 +21,14 @@ beforeEach(function () {
     $this->unidadeRepository = Mockery::mock(UnidadeRepository::class);
     $this->indexValidator = Mockery::mock(PlanoEntregaIndexValidator::class);
     $this->storeValidator = Mockery::mock(PlanoEntregaStoreValidator::class);
+    $this->authorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
         $this->unidadeRepository,
         $this->indexValidator,
         $this->storeValidator,
+        $this->authorizationValidator,
     );
 });
 
@@ -88,6 +91,7 @@ describe('PlanoEntregaService::store', function () {
 describe('PlanoEntregaService::show', function () {
 
     test('retorna plano com relações e indicadores', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
 
         $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
@@ -98,10 +102,10 @@ describe('PlanoEntregaService::show', function () {
             entregasVinculadasCadeiaValor: 1,
         );
 
-        $this->planoEntregaRepository
-            ->shouldReceive('findByIdComRelacoes')
+        $this->authorizationValidator
+            ->shouldReceive('autorizarLeitura')
             ->once()
-            ->with('pe-1')
+            ->with('pe-1', 'usuario-1')
             ->andReturn($plano);
 
         $this->planoEntregaRepository
@@ -119,12 +123,14 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['indicadores']['quantidade_participantes'])->toBe(7);
     });
 
-    test('lança NotFoundException quando plano não existe', function () {
-        $this->planoEntregaRepository
-            ->shouldReceive('findByIdComRelacoes')
+    test('propaga exceção de autorização e não busca indicadores', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-x');
+
+        $this->authorizationValidator
+            ->shouldReceive('autorizarLeitura')
             ->once()
-            ->with('pe-inexistente')
-            ->andReturnNull();
+            ->with('pe-inexistente', 'usuario-x')
+            ->andThrow(new \App\Exceptions\NotFoundException('Plano de Entregas não encontrado.'));
 
         $this->planoEntregaRepository->shouldNotReceive('buscarIndicadores');
 

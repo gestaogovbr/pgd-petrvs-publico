@@ -14,6 +14,7 @@ use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaService;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use Tests\TestCase;
@@ -26,6 +27,7 @@ beforeEach(function () {
     $this->updateValidator = Mockery::mock(PlanoEntregaEntregaUpdateValidator::class);
     $this->entregaRepository = Mockery::mock(PlanoEntregaEntregaRepository::class);
     $this->catalogoRepository = Mockery::mock(EntregaRepository::class);
+    $this->planoAuthorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
 
     $this->service = new PlanoEntregaEntregaService(
         $this->authorizationValidator,
@@ -33,6 +35,7 @@ beforeEach(function () {
         $this->updateValidator,
         $this->entregaRepository,
         $this->catalogoRepository,
+        $this->planoAuthorizationValidator,
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -195,6 +198,9 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $planoEntrega->numero = 42;
         $entrega->setRelation('planoEntrega', $planoEntrega);
 
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+
         $this->entregaRepository->shouldReceive('findByIdComRelacoes')
             ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
         $this->entregaRepository->shouldReceive('esforcoDaEntrega')
@@ -208,7 +214,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $this->entregaRepository->shouldReceive('possuiVinculoCadeiaValor')
             ->once()->with('entrega-1')->andReturn(false);
 
-        $dto = $this->service->detalhe('plano-1', 'entrega-1');
+        $dto = $this->service->detalhe('plano-1', 'entrega-1', 'usuario-1');
         $arr = $dto->toArray();
 
         expect($arr['nome'])->toBe('Validação Cadastral')
@@ -227,11 +233,14 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
     });
 
     test('lança NotFoundException quando a entrega não existe', function () {
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+
         $this->entregaRepository->shouldReceive('findByIdComRelacoes')
             ->once()->with('entrega-x', 'plano-1')->andReturn(null);
 
         $this->entregaRepository->shouldNotReceive('esforcoDaEntrega');
 
-        $this->service->detalhe('plano-1', 'entrega-x');
+        $this->service->detalhe('plano-1', 'entrega-x', 'usuario-1');
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });

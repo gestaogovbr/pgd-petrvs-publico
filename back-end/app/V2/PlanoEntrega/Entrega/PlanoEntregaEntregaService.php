@@ -14,6 +14,7 @@ use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Support\Facades\DB;
 
 class PlanoEntregaEntregaService
@@ -28,6 +29,7 @@ class PlanoEntregaEntregaService
         private readonly PlanoEntregaEntregaUpdateValidator $updateValidator,
         private readonly PlanoEntregaEntregaRepository $planoEntregaEntregaRepository,
         private readonly EntregaRepository $catalogoEntregaRepository,
+        private readonly PlanoEntregaAuthorizationValidator $planoAuthorizationValidator,
     ) {}
 
     public function store(PlanoEntregaEntregaStoreDTO $dto, string $usuarioLogadoId): PlanoEntregaEntrega
@@ -74,8 +76,10 @@ class PlanoEntregaEntregaService
         });
     }
 
-    public function detalhe(string $planoEntregaId, string $entregaId): EntregaDetalheDTO
+    public function detalhe(string $planoEntregaId, string $entregaId, string $usuarioLogadoId): EntregaDetalheDTO
     {
+        $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, $usuarioLogadoId);
+
         $entrega = $this->planoEntregaEntregaRepository->findByIdComRelacoes($entregaId, $planoEntregaId);
 
         if ($entrega === null) {
