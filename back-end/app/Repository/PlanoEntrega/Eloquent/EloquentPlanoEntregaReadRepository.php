@@ -182,6 +182,25 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->exists();
     }
 
+    /**
+     * RN22: verifica se existe alguma entrega do plano cujo período (data_inicio/data_fim)
+     * caia fora da nova vigência informada. Entregas sem datas definidas são ignoradas.
+     */
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool
+    {
+        return DB::table('planos_entregas_entregas')
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->whereNull('deleted_at')
+            ->where(function ($query) use ($dataInicio, $dataFim) {
+                $query->where(function ($q) use ($dataInicio) {
+                    $q->whereNotNull('data_inicio')->where('data_inicio', '<', $dataInicio);
+                })->orWhere(function ($q) use ($dataFim) {
+                    $q->whereNotNull('data_fim')->where('data_fim', '>', $dataFim);
+                });
+            })
+            ->exists();
+    }
+
     public function buscarIndicadores(string $planoEntregaId): PlanoEntregaIndicadoresDTO
     {
         $entregas = DB::table('planos_entregas_entregas')

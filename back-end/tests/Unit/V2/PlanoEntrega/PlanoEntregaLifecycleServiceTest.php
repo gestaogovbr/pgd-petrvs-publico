@@ -20,6 +20,7 @@ beforeEach(function () {
     $this->unidadeRepo = Mockery::mock(UnidadeRepository::class);
     $this->authValidator = Mockery::mock(PlanoEntregaLifecycleAuthorizationValidator::class);
     $this->statusService = Mockery::mock(StatusService::class);
+    $this->updateValidator = Mockery::mock(\App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator::class);
 
     $this->service = new PlanoEntregaLifecycleService(
         $this->planoRepo,
@@ -27,6 +28,7 @@ beforeEach(function () {
         $this->authValidator,
         new PlanoEntregaStatusPolicy(),
         $this->statusService,
+        $this->updateValidator,
     );
 
     Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();
@@ -191,5 +193,77 @@ describe('arquivar / desarquivar', function () {
         $this->planoRepo->shouldNotReceive('update');
 
         expect(fn () => $this->service->desarquivar('pe-1'))->toThrow(ValidateException::class);
+    });
+});
+
+describe('editar', function () {
+
+    test('autoriza, valida e atualiza sem alterar status', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $dto = \App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO::fromArray([
+            'nome' => 'Plano Editado',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ], 'pe-1');
+
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->updateValidator->shouldReceive('validar')->once()->with($dto, $plano);
+        $this->planoRepo->shouldReceive('update')->once()->with('pe-1', Mockery::type('array'))->andReturn($plano);
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect($this->service->editar($dto))->toBe($plano);
+    });
+
+    test('propaga exceção de validação e não atualiza', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::AVALIADO->value);
+        $dto = \App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO::fromArray([
+            'nome' => 'X',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ], 'pe-1');
+
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->updateValidator->shouldReceive('validar')->once()
+            ->andThrow(new ValidateException('A edição só é permitida para planos em Rascunho ou Em Execução.'));
+        $this->planoRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->editar($dto))->toThrow(ValidateException::class);
+    });
+});
+
+describe('enviarAvaliacao / cancelarEnvioAvaliacao', function () {
+
+    test('envia para avaliação (CONCLUIDO) quando Em Execução', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($plano, PlanoEntregaStatus::CONCLUIDO->value, Mockery::type('string'));
+
+        $this->service->enviarAvaliacao('pe-1');
+    });
+
+    test('rejeita envio para avaliação quando não está Em Execução', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->enviarAvaliacao('pe-1'))->toThrow(ValidateException::class);
+    });
+
+    test('cancela envio para avaliação (volta para ATIVO) quando Aguardando Avaliação', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::CONCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($plano, PlanoEntregaStatus::ATIVO->value, Mockery::type('string'));
+
+        $this->service->cancelarEnvioAvaliacao('pe-1');
+    });
+
+    test('rejeita cancelar envio para avaliação quando não está Aguardando Avaliação', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->cancelarEnvioAvaliacao('pe-1'))->toThrow(ValidateException::class);
     });
 });

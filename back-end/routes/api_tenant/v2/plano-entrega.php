@@ -15,8 +15,11 @@ Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEn
 Route::patch('plano-entrega/{id}/enviar-homologacao', [PlanoEntregaV2::class, 'enviarHomologacao'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/cancelar-homologacao', [PlanoEntregaV2::class, 'cancelarHomologacao'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/homologar', [PlanoEntregaV2::class, 'homologar'])->whereUuid('id');
+Route::patch('plano-entrega/{id}/enviar-avaliacao', [PlanoEntregaV2::class, 'enviarAvaliacao'])->whereUuid('id');
+Route::patch('plano-entrega/{id}/cancelar-avaliacao', [PlanoEntregaV2::class, 'cancelarEnvioAvaliacao'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/arquivar', [PlanoEntregaV2::class, 'arquivar'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/desarquivar', [PlanoEntregaV2::class, 'desarquivar'])->whereUuid('id');
+Route::put('plano-entrega/{id}', [PlanoEntregaV2::class, 'update'])->whereUuid('id');
 Route::delete('plano-entrega/{id}', [PlanoEntregaV2::class, 'excluir'])->whereUuid('id');
 
 Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');

@@ -9,7 +9,9 @@ use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaLifecycleAuthorizationValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator;
 use App\V2\StatusService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +30,26 @@ class PlanoEntregaLifecycleService
         private readonly PlanoEntregaLifecycleAuthorizationValidator $authorizationValidator,
         private readonly PlanoEntregaStatusPolicy $statusPolicy,
         private readonly StatusService $statusService,
+        private readonly PlanoEntregaUpdateValidator $updateValidator,
     ) {}
+
+    /**
+     * RN14-RN22: edita o plano (Rascunho ou Em Execução) sem alterar o status (RN17).
+     */
+    public function editar(PlanoEntregaUpdateDTO $dto): PlanoEntrega
+    {
+        $plano = $this->authorizationValidator->autorizarGestao(
+            $dto->id,
+            (string) Auth::id(),
+            'Usuário sem atribuição de gestão na unidade executora do plano de entregas.',
+        );
+
+        $this->updateValidator->validar($dto, $plano);
+
+        $atualizado = $this->planoEntregaRepository->update($dto->id, $dto->toArray());
+
+        return $atualizado ?? $plano;
+    }
 
     /**
      * RN29-RN36: envia para homologação. Quando a unidade executora é imediatamente
@@ -174,6 +195,61 @@ class PlanoEntregaLifecycleService
         $atualizado = $this->planoEntregaRepository->update($plano->id, ['data_arquivamento' => null]);
 
         return $atualizado ?? $plano;
+    }
+
+    /**
+     * RN47-RN51: envia o plano para avaliação (Em Execução → Aguardando Avaliação/CONCLUIDO).
+     *
+     * TODO(#2461 RN49): exigir que todas as Entregas estejam na situação Finalizada
+     * quando o modelo de situação da Entrega estiver disponível.
+     */
+    public function enviarAvaliacao(string $planoEntregaId): PlanoEntrega
+    {
+        $plano = $this->authorizationValidator->autorizarGestao(
+            $planoEntregaId,
+            (string) Auth::id(),
+            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+        );
+
+        if (!$this->statusPolicy->isEmExecucao($plano->status)) {
+            throw new ValidateException('O envio para avaliação só é permitido para planos Em Execução.');
+        }
+
+        return DB::transaction(function () use ($plano) {
+            $this->statusService->atualizaStatus(
+                $plano,
+                PlanoEntregaStatus::CONCLUIDO->value,
+                'Plano enviado para avaliação do nível hierárquico superior.',
+            );
+
+            return $plano;
+        });
+    }
+
+    /**
+     * RN52-RN56: cancela o envio para avaliação (Aguardando Avaliação → Em Execução).
+     */
+    public function cancelarEnvioAvaliacao(string $planoEntregaId): PlanoEntrega
+    {
+        $plano = $this->authorizationValidator->autorizarGestao(
+            $planoEntregaId,
+            (string) Auth::id(),
+            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+        );
+
+        if (!$this->statusPolicy->isAguardandoAvaliacao($plano->status)) {
+            throw new ValidateException('O cancelamento só é permitido para planos Aguardando Avaliação.');
+        }
+
+        return DB::transaction(function () use ($plano) {
+            $this->statusService->atualizaStatus(
+                $plano,
+                PlanoEntregaStatus::ATIVO->value,
+                'Envio para avaliação cancelado; plano retornado à execução.',
+            );
+
+            return $plano;
+        });
     }
 
     private function contarEntregas(string $planoEntregaId): int

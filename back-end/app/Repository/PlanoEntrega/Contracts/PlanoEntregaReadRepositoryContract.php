@@ -35,6 +35,8 @@ interface PlanoEntregaReadRepositoryContract
 
     public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim): bool;
 
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool;
+
     public function countPlanosEntregaHomologacao(array $unidadesIds): int;
 
     public function countPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): int;

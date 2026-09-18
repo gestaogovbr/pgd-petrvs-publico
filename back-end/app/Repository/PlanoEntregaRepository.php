@@ -68,6 +68,11 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->existeSobreposicaoPeriodoNaUnidade($unidadeId, $dataInicio, $dataFim);
     }
 
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool
+    {
+        return $this->readRepository->existeEntregaForaDoPeriodo($planoEntregaId, $dataInicio, $dataFim);
+    }
+
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega
     {
         return $this->readRepository->findOneParaEnvio($id);

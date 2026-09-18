@@ -114,9 +114,37 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function update(Request $request, string $id): JsonResponse
+    {
+        try {
+            $data = PlanoEntregaRequestValidator::update($request);
+            $dto = \App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO::fromArray($data, $id);
+            $plano = $this->lifecycleService->editar($dto);
+
+            return response()->json(['success' => true, 'data' => $plano]);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function enviarHomologacao(string $id): JsonResponse
     {
         return $this->executarAcao(fn () => $this->lifecycleService->enviarHomologacao($id));
+    }
+
+    public function enviarAvaliacao(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->enviarAvaliacao($id));
+    }
+
+    public function cancelarEnvioAvaliacao(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->cancelarEnvioAvaliacao($id));
     }
 
     public function cancelarHomologacao(string $id): JsonResponse
