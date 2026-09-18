@@ -171,7 +171,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         return PlanoEntregaEntrega::find($entregaId);
     }
 
-    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim): bool
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim, ?string $excluirPlanoEntregaId = null): bool
     {
         return $this->query()
             ->where('unidade_id', $unidadeId)
@@ -179,6 +179,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->whereNull('data_arquivamento')
             ->where('data_inicio', '<=', $dataFim)
             ->where('data_fim', '>=', $dataInicio)
+            ->when($excluirPlanoEntregaId !== null, fn ($q) => $q->where('id', '!=', $excluirPlanoEntregaId))
             ->exists();
     }
 

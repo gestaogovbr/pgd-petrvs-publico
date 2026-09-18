@@ -202,6 +202,8 @@ describe('editar', function () {
         $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
         $dto = \App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO::fromArray([
             'nome' => 'Plano Editado',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
             'data_inicio' => '2026-01-01',
             'data_fim' => '2026-06-30',
         ], 'pe-1');
@@ -218,6 +220,8 @@ describe('editar', function () {
         $plano = planoComStatus(PlanoEntregaStatus::AVALIADO->value);
         $dto = \App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO::fromArray([
             'nome' => 'X',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
             'data_inicio' => '2026-01-01',
             'data_fim' => '2026-06-30',
         ], 'pe-1');

@@ -47,6 +47,14 @@ export interface PlanoEntregaCreatePayload {
   cadeia_valor_id?: string | null;
 }
 
+export interface PlanoEntregaUpdatePayload {
+  nome: string;
+  data_inicio: string;
+  data_fim: string;
+  planejamento_id?: string | null;
+  cadeia_valor_id?: string | null;
+}
+
 export interface PlanoEntrega {
   id: string;
   numero: number;
@@ -197,6 +205,12 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   create(payload: PlanoEntregaCreatePayload): Observable<PlanoEntrega> {
     return this.http
       .post<{ success: boolean; data: PlanoEntrega }>(this.resourceUrl(), payload)
+      .pipe(map(r => r.data));
+  }
+
+  update(id: string, payload: PlanoEntregaUpdatePayload): Observable<PlanoEntrega> {
+    return this.http
+      .put<{ success: boolean; data: PlanoEntrega }>(this.resourceUrl(`/${id}`), payload)
       .pipe(map(r => r.data));
   }
 

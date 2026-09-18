@@ -8,11 +8,17 @@ use App\Enums\PlanoEntregaStatus;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
 use App\Repository\PlanoEntregaRepository;
+use App\Repository\ProgramaRepository;
+use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use Carbon\Carbon;
 
 /**
  * Regras de negócio da edição do Plano de Entregas (ciclo-de-vida.md RN16, RN22, RN07).
+ *
+ * Reversível: valida também a Unidade Executora e o Regramento porque a edição
+ * permite alterá-los (ver PlanoEntregaUpdateDTO). Para torná-los imutáveis, remover
+ * validarUnidadeExecutoraAtiva/validarRegramentoExiste e a checagem de sobreposição.
  */
 class PlanoEntregaUpdateValidator
 {
@@ -21,12 +27,17 @@ class PlanoEntregaUpdateValidator
 
     public function __construct(
         private readonly PlanoEntregaRepository $planoEntregaRepository,
+        private readonly UnidadeRepository $unidadeRepository,
+        private readonly ProgramaRepository $programaRepository,
     ) {}
 
     public function validar(PlanoEntregaUpdateDTO $dto, PlanoEntrega $plano): void
     {
         $this->validarStatusEditavel($plano);
+        $this->validarUnidadeExecutoraAtiva($dto->unidadeId);
+        $this->validarRegramentoExiste($dto->programaId);
         $this->validarVigencia($dto);
+        $this->validarSobreposicao($dto);
         $this->validarEntregasDentroDaVigencia($dto);
     }
 
@@ -37,6 +48,39 @@ class PlanoEntregaUpdateValidator
 
         if (!in_array($plano->status, $editaveis, true)) {
             throw new ValidateException('A edição só é permitida para planos em Rascunho ou Em Execução.');
+        }
+    }
+
+    /** RN07.I: unidade executora existente, ativa e habilitada como executora. */
+    private function validarUnidadeExecutoraAtiva(string $unidadeId): void
+    {
+        $unidade = $this->unidadeRepository->findById($unidadeId);
+
+        if ($unidade === null) {
+            throw new ValidateException('A unidade informada não foi encontrada.');
+        }
+
+        if (!is_null($unidade->data_inativacao)) {
+            throw new ValidateException('A unidade está inativa.');
+        }
+
+        if (!$unidade->executora) {
+            throw new ValidateException('A unidade não está habilitada como executora.');
+        }
+    }
+
+    private function validarRegramentoExiste(string $programaId): void
+    {
+        if ($this->programaRepository->findById($programaId) === null) {
+            throw new ValidateException('O Regramento informado não foi encontrado.');
+        }
+    }
+
+    /** RN10: sem sobreposição de período na unidade, ignorando o próprio plano. */
+    private function validarSobreposicao(PlanoEntregaUpdateDTO $dto): void
+    {
+        if ($this->planoEntregaRepository->existeSobreposicaoPeriodoNaUnidade($dto->unidadeId, $dto->dataInicio, $dto->dataFim, $dto->id)) {
+            throw new ValidateException('Esta unidade já possui Plano de Entregas cadastrado para o período.');
         }
     }
 

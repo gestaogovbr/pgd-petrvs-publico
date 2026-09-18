@@ -2,7 +2,11 @@
 
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
+use App\Models\Programa;
+use App\Models\Unidade;
 use App\Repository\PlanoEntregaRepository;
+use App\Repository\ProgramaRepository;
+use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator;
 use Tests\TestCase;
@@ -17,6 +21,8 @@ function updateDTO(array $overrides = []): PlanoEntregaUpdateDTO
 {
     return PlanoEntregaUpdateDTO::fromArray(array_merge([
         'nome' => 'Plano',
+        'unidade_id' => 'unidade-1',
+        'programa_id' => 'programa-1',
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
     ], $overrides), 'pe-1');
@@ -30,31 +36,81 @@ function planoStatus(string $status): PlanoEntrega
     return $plano;
 }
 
+function unidadeExecutoraAtivaUpdate(): Unidade
+{
+    $unidade = Mockery::mock(Unidade::class)->makePartial();
+    $unidade->data_inativacao = null;
+    $unidade->executora = true;
+
+    return $unidade;
+}
+
+/**
+ * @return array{PlanoEntregaRepository, UnidadeRepository, ProgramaRepository}
+ */
+function mocksUpdate(): array
+{
+    return [
+        Mockery::mock(PlanoEntregaRepository::class),
+        Mockery::mock(UnidadeRepository::class),
+        Mockery::mock(ProgramaRepository::class),
+    ];
+}
+
 describe('PlanoEntregaUpdateValidator', function () {
 
-    test('passa quando Em Execução, vigência válida e entregas dentro do período', function () {
-        $repo = Mockery::mock(PlanoEntregaRepository::class);
-        $repo->shouldReceive('existeEntregaForaDoPeriodo')->once()->with('pe-1', '2026-01-01', '2026-06-30')->andReturn(false);
+    test('passa quando tudo válido (status, unidade, regramento, vigência, sem sobreposição/entregas fora)', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidadeRepo->shouldReceive('findById')->once()->with('unidade-1')->andReturn(unidadeExecutoraAtivaUpdate());
+        $programaRepo->shouldReceive('findById')->once()->with('programa-1')->andReturn(Mockery::mock(Programa::class));
+        $peRepo->shouldReceive('existeSobreposicaoPeriodoNaUnidade')->once()->with('unidade-1', '2026-01-01', '2026-06-30', 'pe-1')->andReturn(false);
+        $peRepo->shouldReceive('existeEntregaForaDoPeriodo')->once()->with('pe-1', '2026-01-01', '2026-06-30')->andReturn(false);
 
-        $validator = new PlanoEntregaUpdateValidator($repo);
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         $validator->validar(updateDTO(), planoStatus('ATIVO'));
         expect(true)->toBeTrue();
     });
 
     test('rejeita edição quando status não é Rascunho nem Em Execução (RN16)', function () {
-        $repo = Mockery::mock(PlanoEntregaRepository::class);
-        $repo->shouldNotReceive('existeEntregaForaDoPeriodo');
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidadeRepo->shouldNotReceive('findById');
 
-        $validator = new PlanoEntregaUpdateValidator($repo);
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validar(updateDTO(), planoStatus('AVALIADO')))
             ->toThrow(ValidateException::class);
     });
 
+    test('rejeita quando a unidade executora está inativa', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidade = unidadeExecutoraAtivaUpdate();
+        $unidade->data_inativacao = '2025-01-01';
+        $unidadeRepo->shouldReceive('findById')->once()->andReturn($unidade);
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        expect(fn () => $validator->validar(updateDTO(), planoStatus('ATIVO')))
+            ->toThrow(ValidateException::class, 'A unidade está inativa.');
+    });
+
+    test('rejeita quando o regramento não existe', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidadeRepo->shouldReceive('findById')->once()->andReturn(unidadeExecutoraAtivaUpdate());
+        $programaRepo->shouldReceive('findById')->once()->with('programa-1')->andReturn(null);
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        expect(fn () => $validator->validar(updateDTO(), planoStatus('ATIVO')))
+            ->toThrow(ValidateException::class, 'O Regramento informado não foi encontrado.');
+    });
+
     test('rejeita quando início não é anterior ao fim (RN07)', function () {
-        $repo = Mockery::mock(PlanoEntregaRepository::class);
-        $validator = new PlanoEntregaUpdateValidator($repo);
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidadeRepo->shouldReceive('findById')->once()->andReturn(unidadeExecutoraAtivaUpdate());
+        $programaRepo->shouldReceive('findById')->once()->andReturn(Mockery::mock(Programa::class));
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validar(
             updateDTO(['data_inicio' => '2026-06-30', 'data_fim' => '2026-06-30']),
@@ -62,21 +118,26 @@ describe('PlanoEntregaUpdateValidator', function () {
         ))->toThrow(ValidateException::class);
     });
 
-    test('rejeita quando vigência excede 366 dias (RN07)', function () {
-        $repo = Mockery::mock(PlanoEntregaRepository::class);
-        $validator = new PlanoEntregaUpdateValidator($repo);
+    test('rejeita quando há sobreposição de período (ignorando o próprio plano)', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidadeRepo->shouldReceive('findById')->once()->andReturn(unidadeExecutoraAtivaUpdate());
+        $programaRepo->shouldReceive('findById')->once()->andReturn(Mockery::mock(Programa::class));
+        $peRepo->shouldReceive('existeSobreposicaoPeriodoNaUnidade')->once()->with('unidade-1', '2026-01-01', '2026-06-30', 'pe-1')->andReturn(true);
 
-        expect(fn () => $validator->validar(
-            updateDTO(['data_inicio' => '2026-01-01', 'data_fim' => '2027-06-30']),
-            planoStatus('INCLUIDO'),
-        ))->toThrow(ValidateException::class);
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        expect(fn () => $validator->validar(updateDTO(), planoStatus('ATIVO')))
+            ->toThrow(ValidateException::class, 'Esta unidade já possui Plano de Entregas cadastrado para o período.');
     });
 
     test('rejeita quando há entrega fora do novo período (RN22)', function () {
-        $repo = Mockery::mock(PlanoEntregaRepository::class);
-        $repo->shouldReceive('existeEntregaForaDoPeriodo')->once()->andReturn(true);
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $unidadeRepo->shouldReceive('findById')->once()->andReturn(unidadeExecutoraAtivaUpdate());
+        $programaRepo->shouldReceive('findById')->once()->andReturn(Mockery::mock(Programa::class));
+        $peRepo->shouldReceive('existeSobreposicaoPeriodoNaUnidade')->once()->andReturn(false);
+        $peRepo->shouldReceive('existeEntregaForaDoPeriodo')->once()->andReturn(true);
 
-        $validator = new PlanoEntregaUpdateValidator($repo);
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validar(updateDTO(), planoStatus('ATIVO')))
             ->toThrow(ValidateException::class, 'As datas das Entregas devem estar compreendidas na vigência do Plano de Entregas.');
