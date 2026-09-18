@@ -197,7 +197,7 @@ export class PlanoTrabalhoV2ShowPage implements OnInit {
   // --- Navegação ---
 
   voltar() {
-    window.history.back();
+    this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
   editarPlano() {

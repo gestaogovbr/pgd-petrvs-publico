@@ -24,7 +24,12 @@
           <div>
             <div class="d-flex align-items-center flex-wrap gap-2">
               @for (et of e.etiquetas; track et.key) {
-                <br-tag shape="rounded" density="small" [bgColor]="et.color || '#686868'" [label]="et.value || ''"></br-tag>
+                <br-tag shape="rounded" density="small" [bgColor]="et.color || '#686868'">
+                  @if (iconeEtiqueta(et.icon); as icone) {
+                    <i [class]="icone" class="mr-1" aria-hidden="true"></i>
+                  }
+                  <span>{{ et.value || '' }}</span>
+                </br-tag>
               }
               @if (e.vinculo_planejamento) {
                 <span title="Vinculada a um ou mais itens do Planejamento Institucional">🎯</span>
