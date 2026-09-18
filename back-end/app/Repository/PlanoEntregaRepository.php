@@ -49,6 +49,20 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->writeRepository->create($attributes);
     }
 
+    public function delete(string $id): bool
+    {
+        return $this->writeRepository->delete($id);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function update(string $id, array $attributes): ?PlanoEntrega
+    {
+        /** @var PlanoEntrega|null */
+        return $this->writeRepository->update($id, $attributes);
+    }
+
     public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim): bool
     {
         return $this->readRepository->existeSobreposicaoPeriodoNaUnidade($unidadeId, $dataInicio, $dataFim);

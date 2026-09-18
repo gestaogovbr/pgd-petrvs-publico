@@ -1,0 +1,195 @@
+<?php
+
+use App\Enums\PlanoEntregaStatus;
+use App\Exceptions\ValidateException;
+use App\Models\PlanoEntrega;
+use App\Repository\PlanoEntregaRepository;
+use App\Repository\UnidadeRepository;
+use App\V2\PlanoEntrega\PlanoEntregaLifecycleService;
+use App\V2\PlanoEntrega\PlanoEntregaStatusPolicy;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaLifecycleAuthorizationValidator;
+use App\V2\StatusService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+uses(TestCase::class);
+
+beforeEach(function () {
+    $this->planoRepo = Mockery::mock(PlanoEntregaRepository::class);
+    $this->unidadeRepo = Mockery::mock(UnidadeRepository::class);
+    $this->authValidator = Mockery::mock(PlanoEntregaLifecycleAuthorizationValidator::class);
+    $this->statusService = Mockery::mock(StatusService::class);
+
+    $this->service = new PlanoEntregaLifecycleService(
+        $this->planoRepo,
+        $this->unidadeRepo,
+        $this->authValidator,
+        new PlanoEntregaStatusPolicy(),
+        $this->statusService,
+    );
+
+    Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();
+    DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+});
+
+afterEach(function () {
+    Mockery::close();
+});
+
+function planoComStatus(string $status, string $unidadeId = 'unidade-1'): PlanoEntrega
+{
+    $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+    $plano->id = 'pe-1';
+    $plano->status = $status;
+    $plano->unidade_id = $unidadeId;
+    $plano->data_arquivamento = null;
+
+    return $plano;
+}
+
+describe('enviarHomologacao', function () {
+
+    test('envia para HOMOLOGANDO quando não é imediatamente subordinada à unidade máxima', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-1')
+            ->andReturn(['raiz', 'intermediaria', 'unidade-1']);
+
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($plano, PlanoEntregaStatus::HOMOLOGANDO->value, Mockery::type('string'));
+
+        $this->service->enviarHomologacao('pe-1');
+    });
+
+    test('dispensa homologação (vai direto para ATIVO) quando imediatamente subordinada à unidade máxima', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-1')
+            ->andReturn(['unidade-maxima', 'unidade-1']);
+
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($plano, PlanoEntregaStatus::ATIVO->value, Mockery::type('string'));
+
+        $this->service->enviarHomologacao('pe-1');
+    });
+
+    test('rejeita quando não está em Rascunho', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->enviarHomologacao('pe-1'))->toThrow(ValidateException::class);
+    });
+
+    test('rejeita quando não há entregas', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')->andReturn(new \Illuminate\Database\Eloquent\Collection());
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->enviarHomologacao('pe-1'))->toThrow(ValidateException::class);
+    });
+});
+
+describe('cancelarHomologacao', function () {
+
+    test('retorna para Rascunho quando Aguardando Homologação', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::HOMOLOGANDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($plano, PlanoEntregaStatus::INCLUIDO->value, Mockery::type('string'));
+
+        $this->service->cancelarHomologacao('pe-1');
+    });
+
+    test('rejeita quando não está Aguardando Homologação', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->cancelarHomologacao('pe-1'))->toThrow(ValidateException::class);
+    });
+});
+
+describe('homologar', function () {
+
+    test('passa para Em Execução quando Aguardando Homologação', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::HOMOLOGANDO->value);
+        $this->authValidator->shouldReceive('autorizarHomologacao')->once()->andReturn($plano);
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($plano, PlanoEntregaStatus::ATIVO->value, Mockery::type('string'));
+
+        $this->service->homologar('pe-1');
+    });
+
+    test('rejeita quando não está Aguardando Homologação', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarHomologacao')->once()->andReturn($plano);
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->homologar('pe-1'))->toThrow(ValidateException::class);
+    });
+});
+
+describe('excluir', function () {
+
+    test('exclui quando em Rascunho', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('delete')->once()->with('pe-1')->andReturn(true);
+
+        $this->service->excluir('pe-1');
+    });
+
+    test('rejeita exclusão quando não está em Rascunho', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldNotReceive('delete');
+
+        expect(fn () => $this->service->excluir('pe-1'))->toThrow(ValidateException::class);
+    });
+});
+
+describe('arquivar / desarquivar', function () {
+
+    test('arquiva quando Avaliado e não arquivado', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::AVALIADO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('update')->once()
+            ->with('pe-1', Mockery::on(fn ($a) => array_key_exists('data_arquivamento', $a) && $a['data_arquivamento'] !== null))
+            ->andReturn($plano);
+
+        expect($this->service->arquivar('pe-1'))->toBe($plano);
+    });
+
+    test('rejeita arquivar quando não está Avaliado', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->arquivar('pe-1'))->toThrow(ValidateException::class);
+    });
+
+    test('desarquiva quando arquivado', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::AVALIADO->value);
+        $plano->data_arquivamento = now();
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('update')->once()
+            ->with('pe-1', ['data_arquivamento' => null])->andReturn($plano);
+
+        expect($this->service->desarquivar('pe-1'))->toBe($plano);
+    });
+
+    test('rejeita desarquivar quando não está arquivado', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::AVALIADO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->desarquivar('pe-1'))->toThrow(ValidateException::class);
+    });
+});

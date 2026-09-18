@@ -17,6 +17,7 @@ class PlanoEntregaController extends Controller
 {
     public function __construct(
         private readonly PlanoEntregaService $service,
+        private readonly PlanoEntregaLifecycleService $lifecycleService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -107,6 +108,57 @@ class PlanoEntregaController extends Controller
             return response()->json(['success' => true, 'data' => $result]);
         } catch (ValidationException $e) {
             return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function enviarHomologacao(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->enviarHomologacao($id));
+    }
+
+    public function cancelarHomologacao(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->cancelarHomologacao($id));
+    }
+
+    public function homologar(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->homologar($id));
+    }
+
+    public function arquivar(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->arquivar($id));
+    }
+
+    public function desarquivar(string $id): JsonResponse
+    {
+        return $this->executarAcao(fn () => $this->lifecycleService->desarquivar($id));
+    }
+
+    public function excluir(string $id): JsonResponse
+    {
+        return $this->executarAcao(function () use ($id) {
+            $this->lifecycleService->excluir($id);
+
+            return null;
+        });
+    }
+
+    /**
+     * Executa uma ação de ciclo de vida aplicando a ordem padrão de captura de exceções.
+     */
+    private function executarAcao(callable $acao): JsonResponse
+    {
+        try {
+            $data = $acao();
+
+            return response()->json(['success' => true, 'data' => $data]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {
             report($e);
             return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);

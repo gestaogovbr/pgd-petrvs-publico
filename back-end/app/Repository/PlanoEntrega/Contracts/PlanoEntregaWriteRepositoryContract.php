@@ -16,6 +16,14 @@ interface PlanoEntregaWriteRepositoryContract
      */
     public function create(array $attributes): Model;
 
+    /**
+     * @param array<string, mixed> $attributes
+     * @return PlanoEntrega|null
+     */
+    public function update(string|int $id, array $attributes): ?Model;
+
+    public function delete(string|int $id): bool;
+
     public function agendarEnvio(PlanoEntrega $planoEntrega, Carbon $dataAgendamento): void;
 
     public function registrarTentativa(PlanoEntrega $planoEntrega): void;
