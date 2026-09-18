@@ -12,8 +12,35 @@
   } @else if (detalhe(); as d) {
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="mb-0">Plano de Entregas #{{ d.plano.numero }}</h2>
-      <div class="d-flex align-items-center gap-2 me-0">
+      <div class="d-flex align-items-center gap-2 me-0 flex-wrap">
         <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
+        @if (podeEditar()) {
+          <br-button emphasis="secondary" density="small" (click)="editar()"><i class="fas fa-pen mr-1"></i>Editar</br-button>
+        }
+        @if (podeEnviarHomologacao()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('enviar-homologacao')">Enviar para Homologação</br-button>
+        }
+        @if (podeCancelarHomologacao()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('cancelar-homologacao')">Cancelar Envio</br-button>
+        }
+        @if (podeHomologar()) {
+          <br-button emphasis="primary" density="small" (click)="solicitarAcao('homologar')">Homologar</br-button>
+        }
+        @if (podeEnviarAvaliacao()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('enviar-avaliacao')">Enviar para Avaliação</br-button>
+        }
+        @if (podeCancelarAvaliacao()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('cancelar-avaliacao')">Cancelar Envio</br-button>
+        }
+        @if (podeArquivar()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('arquivar')">Arquivar</br-button>
+        }
+        @if (podeDesarquivar()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('desarquivar')">Desarquivar</br-button>
+        }
+        @if (podeExcluir()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('excluir')"><i class="fas fa-trash mr-1"></i>Excluir</br-button>
+        }
         <br-button (click)="voltar()">Voltar</br-button>
       </div>
     </div>
@@ -122,3 +149,21 @@
   (saved)="onEntregaSalva($event)"
   (modalClosed)="fecharModal()"
 />
+
+@if (acaoPendente()) {
+  <div class="br-scrim-util foco is-visible" style="position:fixed; inset:0; z-index:1050; display:flex; align-items:center; justify-content:center;">
+    <div class="br-card" style="max-width:520px; width:90%;">
+      <div class="card-header text-weight-semi-bold p-3">Confirmação</div>
+      <div class="card-content">
+        <p>{{ mensagemAcao() }}</p>
+        @if (erroAcao()) {
+          <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAcao() }}</br-message>
+        }
+      </div>
+      <div class="card-footer d-flex justify-content-end gap-2 p-3">
+        <br-button emphasis="secondary" (click)="cancelarAcao()" [disabled]="processandoAcao()">Cancelar</br-button>
+        <br-button emphasis="primary" (click)="confirmarAcao()" [loading]="processandoAcao()">Confirmar</br-button>
+      </div>
+    </div>
+  </div>
+}

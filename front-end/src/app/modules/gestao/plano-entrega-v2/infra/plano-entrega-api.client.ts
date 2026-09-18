@@ -73,6 +73,7 @@ export interface PlanoEntregaDetalhe {
     programa: { id: string; nome: string } | null;
   };
   indicadores: PlanoEntregaIndicadores;
+  permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
 }
 
 export interface PlanoEntregaEntregaItem {
@@ -227,5 +228,47 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .put<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`), payload)
       .pipe(map(r => r.data));
+  }
+
+  // --- Ações de ciclo de vida ---
+
+  private acao(id: string, acao: string): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/${acao}`), {})
+      .pipe(map(() => void 0));
+  }
+
+  enviarHomologacao(id: string): Observable<void> {
+    return this.acao(id, 'enviar-homologacao');
+  }
+
+  cancelarHomologacao(id: string): Observable<void> {
+    return this.acao(id, 'cancelar-homologacao');
+  }
+
+  homologar(id: string): Observable<void> {
+    return this.acao(id, 'homologar');
+  }
+
+  enviarAvaliacao(id: string): Observable<void> {
+    return this.acao(id, 'enviar-avaliacao');
+  }
+
+  cancelarAvaliacao(id: string): Observable<void> {
+    return this.acao(id, 'cancelar-avaliacao');
+  }
+
+  arquivar(id: string): Observable<void> {
+    return this.acao(id, 'arquivar');
+  }
+
+  desarquivar(id: string): Observable<void> {
+    return this.acao(id, 'desarquivar');
+  }
+
+  excluir(id: string): Observable<void> {
+    return this.http
+      .delete<{ success: boolean }>(this.resourceUrl(`/${id}`))
+      .pipe(map(() => void 0));
   }
 }

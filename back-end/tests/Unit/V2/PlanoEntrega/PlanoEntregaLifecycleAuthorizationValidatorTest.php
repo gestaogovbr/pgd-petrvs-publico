@@ -79,13 +79,8 @@ describe('PlanoEntregaLifecycleAuthorizationValidator::autorizarHomologacao', fu
         $planoRepo->shouldReceive('findById')->once()->with('pe-1')->andReturn($plano);
 
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('linhaAscendente')
-            ->once()->with('unidade-exec')->andReturn(['raiz', 'unidade-superior', 'unidade-exec']);
-        // A unidade executora é ignorada; chefia verificada nas superiores
-        $unidadeRepo->shouldReceive('isUsuarioChefiaDaUnidade')
-            ->with('raiz', 'chefe')->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioChefiaDaUnidade')
-            ->with('unidade-superior', 'chefe')->andReturn(true);
+        $unidadeRepo->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
+            ->once()->with('unidade-exec', 'chefe')->andReturn(true);
 
         $validator = new PlanoEntregaLifecycleAuthorizationValidator($planoRepo, $unidadeRepo);
 
@@ -99,10 +94,8 @@ describe('PlanoEntregaLifecycleAuthorizationValidator::autorizarHomologacao', fu
         $planoRepo->shouldReceive('findById')->once()->with('pe-1')->andReturn($plano);
 
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('linhaAscendente')
-            ->once()->with('unidade-exec')->andReturn(['raiz', 'unidade-exec']);
-        $unidadeRepo->shouldReceive('isUsuarioChefiaDaUnidade')
-            ->with('raiz', 'chefe-local')->andReturn(false);
+        $unidadeRepo->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
+            ->once()->with('unidade-exec', 'chefe-local')->andReturn(false);
 
         $validator = new PlanoEntregaLifecycleAuthorizationValidator($planoRepo, $unidadeRepo);
 

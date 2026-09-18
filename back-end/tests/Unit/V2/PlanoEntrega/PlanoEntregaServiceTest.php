@@ -93,6 +93,7 @@ describe('PlanoEntregaService::show', function () {
     test('retorna plano com relações e indicadores', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
 
         $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: 3,
@@ -114,13 +115,20 @@ describe('PlanoEntregaService::show', function () {
             ->with('pe-1')
             ->andReturn($indicadores);
 
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
+            ->once()->with('unidade-1', 'usuario-1')->andReturn(false);
+
         $result = $this->service->show('pe-1');
 
         expect($result['plano'])->toBe($plano)
             ->and($result['indicadores'])->toBe($indicadores->toArray())
             ->and($result['indicadores']['quantidade_entregas'])->toBe(3)
             ->and($result['indicadores']['media_alcance_metas'])->toBe(62.5)
-            ->and($result['indicadores']['quantidade_participantes'])->toBe(7);
+            ->and($result['indicadores']['quantidade_participantes'])->toBe(7)
+            ->and($result['permissoes']['pode_gerir'])->toBeTrue()
+            ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse();
     });
 
     test('propaga exceção de autorização e não busca indicadores', function () {

@@ -40,7 +40,7 @@ class PlanoEntregaLifecycleAuthorizationValidator
     {
         $plano = $this->buscar($planoEntregaId);
 
-        if (!$this->isChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioLogadoId)) {
+        if (!$this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioLogadoId)) {
             throw new ForbiddenException('Usuário sem atribuição de chefia em unidade hierarquicamente superior à unidade executora.');
         }
 
@@ -56,25 +56,5 @@ class PlanoEntregaLifecycleAuthorizationValidator
         }
 
         return $plano;
-    }
-
-    /**
-     * Chefia titular/substituta em qualquer unidade estritamente superior à executora.
-     */
-    private function isChefiaEmUnidadeSuperior(string $unidadeExecutoraId, string $usuarioId): bool
-    {
-        $ascendentes = $this->unidadeRepository->linhaAscendente($unidadeExecutoraId);
-
-        foreach ($ascendentes as $unidadeId) {
-            if ($unidadeId === $unidadeExecutoraId) {
-                continue;
-            }
-
-            if ($this->unidadeRepository->isUsuarioChefiaDaUnidade($unidadeId, $usuarioId)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

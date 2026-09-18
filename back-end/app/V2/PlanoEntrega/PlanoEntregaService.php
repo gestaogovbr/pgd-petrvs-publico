@@ -37,17 +37,22 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, permissoes: array<string, bool>}
      */
     public function show(string $id): array
     {
-        $plano = $this->authorizationValidator->autorizarLeitura($id, (string) Auth::id());
+        $usuarioId = (string) Auth::id();
+        $plano = $this->authorizationValidator->autorizarLeitura($id, $usuarioId);
 
         $indicadores = $this->planoEntregaRepository->buscarIndicadores($id);
 
         return [
             'plano' => $plano,
             'indicadores' => $indicadores->toArray(),
+            'permissoes' => [
+                'pode_gerir' => $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true),
+                'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
+            ],
         ];
     }
 
