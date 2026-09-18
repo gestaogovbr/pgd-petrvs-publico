@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\DTOs;
 
+use App\Models\PlanoEntregaEntrega;
+
 class EntregaDetalheDTO
 {
     /**
@@ -36,6 +38,52 @@ class EntregaDetalheDTO
         public readonly array $participantes,
         public readonly array $contribuicoes,
     ) {}
+
+    /**
+     * Monta o DTO a partir do model da entrega (com relações unidade/planoEntrega),
+     * do resumo escalar (esforços + vínculos) e das listas calculadas no repositório.
+     *
+     * @param array<int, array<string, mixed>> $participantes
+     * @param array<int, array<string, mixed>> $contribuicoes
+     */
+    public static function fromEntrega(
+        PlanoEntregaEntrega $entrega,
+        ResumoEntregaDTO $resumo,
+        array $participantes,
+        array $contribuicoes,
+    ): self {
+        $meta = (array) ($entrega->meta ?? []);
+        $realizado = (array) ($entrega->realizado ?? []);
+        $metaValor = (float) ($meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
+        $valorAtingido = (float) ($realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $percentualAlcance = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
+
+        return new self(
+            id: $entrega->id,
+            planoEntregaId: $entrega->plano_entrega_id,
+            planoEntregaNumero: $entrega->planoEntrega?->numero !== null ? (int) $entrega->planoEntrega->numero : null,
+            nome: $entrega->descricao_entrega ?? '',
+            descricao: $entrega->descricao,
+            descricaoMeta: $entrega->descricao_meta,
+            dataInicio: $entrega->data_inicio,
+            dataFim: $entrega->data_fim,
+            metaValor: $metaValor,
+            valorAtingido: $valorAtingido,
+            percentualAlcance: $percentualAlcance,
+            esforcoPlanejado: round($resumo->esforcoPlanejado, 1),
+            esforcoRealizado: round($resumo->esforcoRealizado, 1),
+            repeticaoAtiva: (bool) $entrega->repeticao_ativa,
+            repeticaoValor: $entrega->repeticao_valor !== null ? (int) $entrega->repeticao_valor : null,
+            repeticaoUnidade: $entrega->repeticao_unidade,
+            destinatario: $entrega->destinatario,
+            unidadeSigla: $entrega->unidade?->sigla,
+            etiquetas: is_array($entrega->etiquetas) ? $entrega->etiquetas : [],
+            vinculoPlanejamento: $resumo->vinculoPlanejamento,
+            vinculoCadeiaValor: $resumo->vinculoCadeiaValor,
+            participantes: $participantes,
+            contribuicoes: $contribuicoes,
+        );
+    }
 
     /** @return array<string, mixed> */
     public function toArray(): array

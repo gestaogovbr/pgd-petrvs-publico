@@ -11,7 +11,6 @@ use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaRequestValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -27,7 +26,7 @@ class PlanoEntregaEntregaController extends Controller
         try {
             $data = PlanoEntregaEntregaRequestValidator::store($request);
             $dto = PlanoEntregaEntregaStoreDTO::fromArray($data, $planoEntregaId);
-            $entrega = $this->service->store($dto, (string) Auth::id());
+            $entrega = $this->service->store($dto);
 
             return response()->json(['success' => true, 'data' => $entrega], Response::HTTP_CREATED);
         } catch (ValidationException $e) {
@@ -43,7 +42,7 @@ class PlanoEntregaEntregaController extends Controller
     public function show(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
     {
         try {
-            $detalhe = $this->service->detalhe($planoEntregaId, $entregaId, (string) Auth::id());
+            $detalhe = $this->service->detalhe($planoEntregaId, $entregaId);
 
             return response()->json(['success' => true, 'data' => $detalhe->toArray()]);
         } catch (IBaseException $e) {
@@ -58,8 +57,8 @@ class PlanoEntregaEntregaController extends Controller
     {
         try {
             $data = PlanoEntregaEntregaRequestValidator::update($request);
-            $dto = PlanoEntregaEntregaUpdateDTO::fromArray($data);
-            $entrega = $this->service->update($planoEntregaId, $entregaId, $dto, (string) Auth::id());
+            $dto = PlanoEntregaEntregaUpdateDTO::fromArray($data, $planoEntregaId, $entregaId);
+            $entrega = $this->service->update($dto);
 
             return response()->json(['success' => true, 'data' => $entrega], Response::HTTP_OK);
         } catch (ValidationException $e) {

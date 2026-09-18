@@ -95,39 +95,22 @@ describe('PlanoEntregaEntregaRepository', function () {
         expect($repository->findByIdComRelacoes('entrega-1', 'plano-1'))->toBe($entrega);
     });
 
-    test('delega cálculo de esforço da entrega', function () {
-        $esforco = ['planejado' => 12.0, 'realizado' => 4.0];
+    test('delega resumo escalar da entrega', function () {
+        $resumo = new \App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO(
+            esforcoPlanejado: 12.0,
+            esforcoRealizado: 4.0,
+            vinculoPlanejamento: true,
+            vinculoCadeiaValor: false,
+        );
 
         $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-        $readRepository->shouldReceive('esforcoDaEntrega')->once()->with('entrega-1')->andReturn($esforco);
+        $readRepository->shouldReceive('resumoEscalarEntrega')->once()->with('entrega-1')->andReturn($resumo);
 
         $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
 
         $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
 
-        expect($repository->esforcoDaEntrega('entrega-1'))->toBe($esforco);
-    });
-
-    test('delega verificação de vínculo com planejamento', function () {
-        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-        $readRepository->shouldReceive('possuiVinculoPlanejamento')->once()->with('entrega-1')->andReturn(true);
-
-        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
-
-        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
-
-        expect($repository->possuiVinculoPlanejamento('entrega-1'))->toBeTrue();
-    });
-
-    test('delega verificação de vínculo com cadeia de valor', function () {
-        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-        $readRepository->shouldReceive('possuiVinculoCadeiaValor')->once()->with('entrega-1')->andReturn(false);
-
-        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
-
-        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
-
-        expect($repository->possuiVinculoCadeiaValor('entrega-1'))->toBeFalse();
+        expect($repository->resumoEscalarEntrega('entrega-1'))->toBe($resumo);
     });
 
     test('delega busca de participantes da entrega', function () {

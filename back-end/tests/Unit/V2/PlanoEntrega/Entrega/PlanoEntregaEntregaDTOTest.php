@@ -135,9 +135,11 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
 describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
 
     test('RN50/RN56 - mapeia campos estruturantes para edição', function () {
-        $dto = PlanoEntregaEntregaUpdateDTO::fromArray(dadosEntregaRequest());
+        $dto = PlanoEntregaEntregaUpdateDTO::fromArray(dadosEntregaRequest(), 'plano-1', 'entrega-1');
 
-        expect($dto->descricaoEntrega)->toBe('Relatório elaborado')
+        expect($dto->planoEntregaId)->toBe('plano-1')
+            ->and($dto->entregaId)->toBe('entrega-1')
+            ->and($dto->descricaoEntrega)->toBe('Relatório elaborado')
             ->and($dto->descricao)->toBe('Descrição da entrega')
             ->and($dto->metaValor)->toBe(20.0)
             ->and($dto->demandanteId)->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
@@ -148,7 +150,7 @@ describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
             'repeticao_ativa' => true,
             'repeticao_valor' => 1,
             'repeticao_unidade' => 'MES',
-        ]));
+        ]), 'plano-1', 'entrega-1');
 
         $model = $dto->toModelArray();
 

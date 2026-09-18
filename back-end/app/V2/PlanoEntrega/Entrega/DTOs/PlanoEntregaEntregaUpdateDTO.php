@@ -10,6 +10,8 @@ use Carbon\Carbon;
 class PlanoEntregaEntregaUpdateDTO
 {
     public function __construct(
+        public readonly string $planoEntregaId,
+        public readonly string $entregaId,
         public readonly string $descricaoEntrega,
         public readonly string $descricao,
         public readonly string $dataInicio,
@@ -24,9 +26,11 @@ class PlanoEntregaEntregaUpdateDTO
         public readonly string $destinatario,
     ) {}
 
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, string $planoEntregaId, string $entregaId): self
     {
         return new self(
+            planoEntregaId: $planoEntregaId,
+            entregaId: $entregaId,
             descricaoEntrega: $data['descricao_entrega'],
             descricao: $data['descricao'],
             dataInicio: $data['data_inicio'],

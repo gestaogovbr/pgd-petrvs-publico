@@ -15,6 +15,7 @@ use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValid
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use Tests\TestCase;
@@ -75,6 +76,8 @@ function storeDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
 function updateDTO(): PlanoEntregaEntregaUpdateDTO
 {
     return new PlanoEntregaEntregaUpdateDTO(
+        planoEntregaId: 'plano-1',
+        entregaId: 'entrega-1',
         descricaoEntrega: 'Relatório revisado',
         descricao: 'Nova descrição',
         dataInicio: '2026-01-01',
@@ -93,6 +96,7 @@ function updateDTO(): PlanoEntregaEntregaUpdateDTO
 describe('PlanoEntregaEntregaService::store', function () {
 
     test('autoriza, valida, monta dados e cria a entrega com a unidade', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
         $this->storeValidator->shouldReceive('validar')->once();
 
@@ -114,10 +118,11 @@ describe('PlanoEntregaEntregaService::store', function () {
             }))
             ->andReturn($entrega);
 
-        expect($this->service->store(storeDTO(), 'usuario-1'))->toBe($entrega);
+        expect($this->service->store(storeDTO()))->toBe($entrega);
     });
 
     test('cria entrega de catálogo padrão quando não existe uma do tipo QUANTIDADE', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once();
         $this->storeValidator->shouldReceive('validar')->once();
 
@@ -135,13 +140,14 @@ describe('PlanoEntregaEntregaService::store', function () {
             ->with(Mockery::on(fn (array $data) => $data['entrega_id'] === 'catalogo-novo'))
             ->andReturn($entrega);
 
-        expect($this->service->store(storeDTO(), 'usuario-1'))->toBe($entrega);
+        expect($this->service->store(storeDTO()))->toBe($entrega);
     });
 });
 
 describe('PlanoEntregaEntregaService::update', function () {
 
     test('autoriza, busca por id+plano, valida e atualiza a entrega', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
@@ -157,11 +163,29 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->entregaRepository->shouldReceive('update')
             ->once()->with('entrega-1', Mockery::type('array'))->andReturn($atualizada);
 
-        expect($this->service->update('plano-1', 'entrega-1', updateDTO(), 'usuario-1'))->toBe($atualizada);
+        expect($this->service->update(updateDTO()))->toBe($atualizada);
     });
 
     test('lança NotFoundException quando a entrega não pertence ao plano', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once();
+
+        $dto = new PlanoEntregaEntregaUpdateDTO(
+            planoEntregaId: 'plano-1',
+            entregaId: 'entrega-x',
+            descricaoEntrega: 'x',
+            descricao: 'x',
+            dataInicio: '2026-01-01',
+            dataFim: '2026-06-30',
+            iniciarAutomaticamente: false,
+            metaValor: 1.0,
+            descricaoMeta: 'x',
+            repeticaoAtiva: false,
+            repeticaoValor: null,
+            repeticaoUnidade: null,
+            demandanteId: 'unidade-1',
+            destinatario: 'Diretoria',
+        );
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')
             ->once()->with('entrega-x', 'plano-1')->andReturn(null);
@@ -169,13 +193,14 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->updateValidator->shouldNotReceive('validar');
         $this->entregaRepository->shouldNotReceive('update');
 
-        $this->service->update('plano-1', 'entrega-x', updateDTO(), 'usuario-1');
+        $this->service->update($dto);
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });
 
 describe('PlanoEntregaEntregaService::detalhe', function () {
 
     test('monta EntregaDetalheDTO com resumo, esforços e contribuições', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
         $entrega->plano_entrega_id = 'plano-1';
@@ -203,18 +228,19 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
 
         $this->entregaRepository->shouldReceive('findByIdComRelacoes')
             ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
-        $this->entregaRepository->shouldReceive('esforcoDaEntrega')
-            ->once()->with('entrega-1')->andReturn(['planejado' => 200.0, 'realizado' => 50.0]);
+        $this->entregaRepository->shouldReceive('resumoEscalarEntrega')
+            ->once()->with('entrega-1')->andReturn(new \App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO(
+                esforcoPlanejado: 200.0,
+                esforcoRealizado: 50.0,
+                vinculoPlanejamento: true,
+                vinculoCadeiaValor: false,
+            ));
         $this->entregaRepository->shouldReceive('participantesDaEntrega')
             ->once()->with('entrega-1')->andReturn([]);
         $this->entregaRepository->shouldReceive('contribuicoesIndividuais')
             ->once()->with('entrega-1')->andReturn([]);
-        $this->entregaRepository->shouldReceive('possuiVinculoPlanejamento')
-            ->once()->with('entrega-1')->andReturn(true);
-        $this->entregaRepository->shouldReceive('possuiVinculoCadeiaValor')
-            ->once()->with('entrega-1')->andReturn(false);
 
-        $dto = $this->service->detalhe('plano-1', 'entrega-1', 'usuario-1');
+        $dto = $this->service->detalhe('plano-1', 'entrega-1');
         $arr = $dto->toArray();
 
         expect($arr['nome'])->toBe('Validação Cadastral')
@@ -233,14 +259,15 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
     });
 
     test('lança NotFoundException quando a entrega não existe', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
             ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
 
         $this->entregaRepository->shouldReceive('findByIdComRelacoes')
             ->once()->with('entrega-x', 'plano-1')->andReturn(null);
 
-        $this->entregaRepository->shouldNotReceive('esforcoDaEntrega');
+        $this->entregaRepository->shouldNotReceive('resumoEscalarEntrega');
 
-        $this->service->detalhe('plano-1', 'entrega-x', 'usuario-1');
+        $this->service->detalhe('plano-1', 'entrega-x');
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });

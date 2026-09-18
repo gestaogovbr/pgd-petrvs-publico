@@ -7,6 +7,7 @@ namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -42,11 +43,11 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     }
 
     /**
-     * Esforço planejado e realizado da entrega, somando as contribuições dos PTs vinculados.
-     *
-     * @return array{planejado: float, realizado: float}
+     * Resumo escalar da entrega em uma única consulta: esforço planejado/realizado
+     * (soma ponderada dos PTs vinculados) e flags de vínculo com planejamento e
+     * cadeia de valor (via EXISTS correlacionado, respeitando soft-deletes).
      */
-    public function esforcoDaEntrega(string $entregaId): array
+    public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
         $row = DB::table('planos_trabalhos_entregas as pte')
             ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
@@ -55,28 +56,22 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNull('pt.deleted_at')
             ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0) as planejado')
             ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0) as realizado')
+            ->selectRaw('EXISTS(
+                SELECT 1 FROM planos_entregas_entregas_objetivos peo
+                WHERE peo.entrega_id = ? AND peo.deleted_at IS NULL
+            ) as vinculo_planejamento', [$entregaId])
+            ->selectRaw('EXISTS(
+                SELECT 1 FROM planos_entregas_entregas_processos pep
+                WHERE pep.entrega_id = ? AND pep.deleted_at IS NULL
+            ) as vinculo_cadeia_valor', [$entregaId])
             ->first();
 
-        return [
-            'planejado' => (float) ($row->planejado ?? 0),
-            'realizado' => (float) ($row->realizado ?? 0),
-        ];
-    }
-
-    public function possuiVinculoPlanejamento(string $entregaId): bool
-    {
-        return DB::table('planos_entregas_entregas_objetivos')
-            ->where('entrega_id', $entregaId)
-            ->whereNull('deleted_at')
-            ->exists();
-    }
-
-    public function possuiVinculoCadeiaValor(string $entregaId): bool
-    {
-        return DB::table('planos_entregas_entregas_processos')
-            ->where('entrega_id', $entregaId)
-            ->whereNull('deleted_at')
-            ->exists();
+        return new ResumoEntregaDTO(
+            esforcoPlanejado: (float) ($row->planejado ?? 0),
+            esforcoRealizado: (float) ($row->realizado ?? 0),
+            vinculoPlanejamento: (bool) ($row->vinculo_planejamento ?? false),
+            vinculoCadeiaValor: (bool) ($row->vinculo_cadeia_valor ?? false),
+        );
     }
 
     /**

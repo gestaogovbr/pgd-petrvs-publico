@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Contracts;
 
+use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -28,12 +29,7 @@ interface PlanoEntregaEntregaReadRepositoryContract
      */
     public function findByIdComRelacoes(string $id, string $planoEntregaId): ?Model;
 
-    /** @return array{planejado: float, realizado: float} */
-    public function esforcoDaEntrega(string $entregaId): array;
-
-    public function possuiVinculoPlanejamento(string $entregaId): bool;
-
-    public function possuiVinculoCadeiaValor(string $entregaId): bool;
+    public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO;
 
     /** @return array<int, array<string, mixed>> */
     public function participantesDaEntrega(string $entregaId): array;

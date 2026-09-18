@@ -68,34 +68,34 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         // PT com carga 10h: planejado = 10 * 100/100 = 10; realizado = 10 * 40/100 = 4
         $this->vincularPT($entrega, ['carga_horaria' => 10.00], forcaTrabalho: 100, esforcoExecutado: 40);
 
-        $esforco = $this->repository->esforcoDaEntrega($entrega->id);
+        $resumo = $this->repository->resumoEscalarEntrega($entrega->id);
 
-        $this->assertEqualsWithDelta(14.0, $esforco['planejado'], 0.001);
-        $this->assertEqualsWithDelta(6.0, $esforco['realizado'], 0.001);
+        $this->assertEqualsWithDelta(14.0, $resumo->esforcoPlanejado, 0.001);
+        $this->assertEqualsWithDelta(6.0, $resumo->esforcoRealizado, 0.001);
     }
 
     public function testEsforcoDaEntregaIgnoraPTSoftDeletado(): void
     {
         $entrega = PlanoEntregaEntrega::factory()->create();
-        $pt = $this->vincularPT($entrega, ['carga_horaria' => 8.00], forcaTrabalho: 100, esforcoExecutado: 50);
+        $this->vincularPT($entrega, ['carga_horaria' => 8.00], forcaTrabalho: 100, esforcoExecutado: 50);
         $ptExcluido = $this->vincularPT($entrega, ['carga_horaria' => 8.00], forcaTrabalho: 100, esforcoExecutado: 50);
         $ptExcluido->delete();
 
-        $esforco = $this->repository->esforcoDaEntrega($entrega->id);
+        $resumo = $this->repository->resumoEscalarEntrega($entrega->id);
 
         // Apenas o PT vivo entra: planejado 8, realizado 4
-        $this->assertEqualsWithDelta(8.0, $esforco['planejado'], 0.001);
-        $this->assertEqualsWithDelta(4.0, $esforco['realizado'], 0.001);
+        $this->assertEqualsWithDelta(8.0, $resumo->esforcoPlanejado, 0.001);
+        $this->assertEqualsWithDelta(4.0, $resumo->esforcoRealizado, 0.001);
     }
 
     public function testEsforcoDaEntregaRetornaZeroSemVinculos(): void
     {
         $entrega = PlanoEntregaEntrega::factory()->create();
 
-        $esforco = $this->repository->esforcoDaEntrega($entrega->id);
+        $resumo = $this->repository->resumoEscalarEntrega($entrega->id);
 
-        $this->assertSame(0.0, $esforco['planejado']);
-        $this->assertSame(0.0, $esforco['realizado']);
+        $this->assertSame(0.0, $resumo->esforcoPlanejado);
+        $this->assertSame(0.0, $resumo->esforcoRealizado);
     }
 
     public function testParticipantesDaEntregaRetornaUsuariosDistintos(): void
@@ -146,12 +146,13 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         $this->assertEqualsWithDelta(3.0, $contribuicoes[0]['esforco_realizado'], 0.001);
     }
 
-    public function testPossuiVinculoPlanejamentoECadeiaValor(): void
+    public function testResumoEscalarEntregaDetectaVinculos(): void
     {
         $entrega = PlanoEntregaEntrega::factory()->create();
 
-        $this->assertFalse($this->repository->possuiVinculoPlanejamento($entrega->id));
-        $this->assertFalse($this->repository->possuiVinculoCadeiaValor($entrega->id));
+        $antes = $this->repository->resumoEscalarEntrega($entrega->id);
+        $this->assertFalse($antes->vinculoPlanejamento);
+        $this->assertFalse($antes->vinculoCadeiaValor);
 
         DB::statement('SET FOREIGN_KEY_CHECKS=0');
         DB::table('planos_entregas_entregas_objetivos')->insert([
@@ -166,7 +167,8 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         ]);
         DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
-        $this->assertTrue($this->repository->possuiVinculoPlanejamento($entrega->id));
-        $this->assertTrue($this->repository->possuiVinculoCadeiaValor($entrega->id));
+        $depois = $this->repository->resumoEscalarEntrega($entrega->id);
+        $this->assertTrue($depois->vinculoPlanejamento);
+        $this->assertTrue($depois->vinculoCadeiaValor);
     }
 }

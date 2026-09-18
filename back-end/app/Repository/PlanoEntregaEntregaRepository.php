@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 
 class PlanoEntregaEntregaRepository
 {
@@ -34,20 +35,9 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->findByIdComRelacoes($id, $planoEntregaId);
     }
 
-    /** @return array{planejado: float, realizado: float} */
-    public function esforcoDaEntrega(string $entregaId): array
+    public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
-        return $this->readRepository->esforcoDaEntrega($entregaId);
-    }
-
-    public function possuiVinculoPlanejamento(string $entregaId): bool
-    {
-        return $this->readRepository->possuiVinculoPlanejamento($entregaId);
-    }
-
-    public function possuiVinculoCadeiaValor(string $entregaId): bool
-    {
-        return $this->readRepository->possuiVinculoCadeiaValor($entregaId);
+        return $this->readRepository->resumoEscalarEntrega($entregaId);
     }
 
     /** @return array<int, array<string, mixed>> */

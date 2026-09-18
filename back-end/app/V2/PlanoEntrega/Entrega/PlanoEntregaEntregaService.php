@@ -15,6 +15,7 @@ use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValid
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class PlanoEntregaEntregaService
@@ -32,9 +33,9 @@ class PlanoEntregaEntregaService
         private readonly PlanoEntregaAuthorizationValidator $planoAuthorizationValidator,
     ) {}
 
-    public function store(PlanoEntregaEntregaStoreDTO $dto, string $usuarioLogadoId): PlanoEntregaEntrega
+    public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
     {
-        $this->authorizationValidator->validar($dto->planoEntregaId, $usuarioLogadoId);
+        $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
         $this->storeValidator->validar($dto);
 
         return DB::transaction(function () use ($dto) {
@@ -47,15 +48,11 @@ class PlanoEntregaEntregaService
         });
     }
 
-    public function update(
-        string $planoEntregaId,
-        string $entregaId,
-        PlanoEntregaEntregaUpdateDTO $dto,
-        string $usuarioLogadoId,
-    ): PlanoEntregaEntrega {
-        $this->authorizationValidator->validar($planoEntregaId, $usuarioLogadoId);
+    public function update(PlanoEntregaEntregaUpdateDTO $dto): PlanoEntregaEntrega
+    {
+        $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
 
-        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($entregaId, $planoEntregaId);
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($dto->entregaId, $dto->planoEntregaId);
 
         if ($entrega === null) {
             throw new NotFoundException('Entrega não encontrada.');
@@ -76,9 +73,9 @@ class PlanoEntregaEntregaService
         });
     }
 
-    public function detalhe(string $planoEntregaId, string $entregaId, string $usuarioLogadoId): EntregaDetalheDTO
+    public function detalhe(string $planoEntregaId, string $entregaId): EntregaDetalheDTO
     {
-        $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, $usuarioLogadoId);
+        $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
 
         $entrega = $this->planoEntregaEntregaRepository->findByIdComRelacoes($entregaId, $planoEntregaId);
 
@@ -86,41 +83,11 @@ class PlanoEntregaEntregaService
             throw new NotFoundException('Entrega não encontrada.');
         }
 
-        $esforco = $this->planoEntregaEntregaRepository->esforcoDaEntrega($entrega->id);
+        $resumo = $this->planoEntregaEntregaRepository->resumoEscalarEntrega($entrega->id);
         $participantes = $this->planoEntregaEntregaRepository->participantesDaEntrega($entrega->id);
         $contribuicoes = $this->planoEntregaEntregaRepository->contribuicoesIndividuais($entrega->id);
 
-        $meta = (array) ($entrega->meta ?? []);
-        $realizado = (array) ($entrega->realizado ?? []);
-        $metaValor = (float) ($meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
-        $valorAtingido = (float) ($realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
-        $percentualAlcance = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
-
-        return new EntregaDetalheDTO(
-            id: $entrega->id,
-            planoEntregaId: $entrega->plano_entrega_id,
-            planoEntregaNumero: $entrega->planoEntrega?->numero !== null ? (int) $entrega->planoEntrega->numero : null,
-            nome: $entrega->descricao_entrega ?? '',
-            descricao: $entrega->descricao,
-            descricaoMeta: $entrega->descricao_meta,
-            dataInicio: $entrega->data_inicio,
-            dataFim: $entrega->data_fim,
-            metaValor: $metaValor,
-            valorAtingido: $valorAtingido,
-            percentualAlcance: $percentualAlcance,
-            esforcoPlanejado: round($esforco['planejado'], 1),
-            esforcoRealizado: round($esforco['realizado'], 1),
-            repeticaoAtiva: (bool) $entrega->repeticao_ativa,
-            repeticaoValor: $entrega->repeticao_valor !== null ? (int) $entrega->repeticao_valor : null,
-            repeticaoUnidade: $entrega->repeticao_unidade,
-            destinatario: $entrega->destinatario,
-            unidadeSigla: $entrega->unidade?->sigla,
-            etiquetas: is_array($entrega->etiquetas) ? $entrega->etiquetas : [],
-            vinculoPlanejamento: $this->planoEntregaEntregaRepository->possuiVinculoPlanejamento($entrega->id),
-            vinculoCadeiaValor: $this->planoEntregaEntregaRepository->possuiVinculoCadeiaValor($entrega->id),
-            participantes: $participantes,
-            contribuicoes: $contribuicoes,
-        );
+        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes);
     }
 
     /**
