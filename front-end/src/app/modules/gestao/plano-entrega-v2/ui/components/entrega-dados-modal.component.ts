@@ -19,8 +19,8 @@ import { finalize } from 'rxjs';
 interface EntregaFormControls {
   descricao_entrega: FormControl<string>;
   descricao: FormControl<string>;
-  data_inicio: FormControl<Date | null>;
-  data_fim: FormControl<Date | null>;
+  data_inicio: FormControl<Date | string | null>;
+  data_fim: FormControl<Date | string | null>;
   iniciar_automaticamente: FormControl<boolean>;
   meta_valor: FormControl<string>;
   descricao_meta: FormControl<string>;
@@ -68,8 +68,8 @@ export class EntregaDadosModalComponent {
   readonly form: FormGroup<EntregaFormControls> = this.fb.group({
     descricao_entrega: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
     descricao: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(500)]),
-    data_inicio: this.fb.control<Date | null>(null, [Validators.required]),
-    data_fim: this.fb.control<Date | null>(null, [Validators.required]),
+    data_inicio: this.fb.control<Date | string | null>(null, [Validators.required]),
+    data_fim: this.fb.control<Date | string | null>(null, [Validators.required]),
     iniciar_automaticamente: this.fb.nonNullable.control(false),
     meta_valor: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/^\d+(\.\d)?$/)]),
     descricao_meta: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
@@ -80,11 +80,19 @@ export class EntregaDadosModalComponent {
     destinatario: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(100)]),
   });
 
-  readonly repeticaoUnidadeSelectOptions = [
-    { value: 'DIA', label: 'Dia' },
-    { value: 'SEMANA', label: 'Semana' },
-    { value: 'MES', label: 'Mês' },
-  ];
+  /**
+   * Opções da unidade de repetição. Marca `selected` na opção atual porque o
+   * br-select (Stencil) processa as options antes de o writeValue ter efeito —
+   * é a option `selected` que define o valor exibido (não o form control).
+   */
+  get repeticaoUnidadeSelectOptions() {
+    const atual = this.form.controls.repeticao_unidade.value;
+    return [
+      { value: 'DIA', label: 'Dia', selected: atual === 'DIA' },
+      { value: 'SEMANA', label: 'Semana', selected: atual === 'SEMANA' },
+      { value: 'MES', label: 'Mês', selected: atual === 'MES' },
+    ];
+  }
 
   /**
    * RN35-A: Calcula e retorna a data prevista para o fim da última repetição.
@@ -108,11 +116,15 @@ export class EntregaDadosModalComponent {
 
     if (calc.resto !== 0) {
       const raw = this.form.getRawValue();
-      const inicioResidual = new Date(raw.data_inicio!.getFullYear(), raw.data_inicio!.getMonth(), raw.data_inicio!.getDate());
+      const inicioData = this.paraDate(raw.data_inicio);
+      const fimData = this.paraDate(raw.data_fim);
+      if (!inicioData || !fimData) return null;
+
+      const inicioResidual = new Date(inicioData.getFullYear(), inicioData.getMonth(), inicioData.getDate());
       inicioResidual.setDate(inicioResidual.getDate() + (calc.numeroPeriodos * calc.diasPorPeriodo));
 
       const inicioResidualStr = this.formatarBR(inicioResidual);
-      const fimEntregaStr = this.formatarBR(raw.data_fim!);
+      const fimEntregaStr = this.formatarBR(fimData);
 
       return `A configuração resulta em um período residual de ${calc.resto} dia${calc.resto > 1 ? 's' : ''} (${inicioResidualStr} a ${fimEntregaStr}). A última repetição da meta deve ter como limite a data prevista para o fim da Entrega. Ajuste as configurações de repetição ou o período previsto para o fim da Entrega.`;
     }
@@ -130,10 +142,24 @@ export class EntregaDadosModalComponent {
       return null;
     }
 
+    const inicio = this.paraDate(raw.data_inicio);
+    const fim = this.paraDate(raw.data_fim);
+    if (!inicio || !fim) return null;
+
     const valor = parseInt(raw.repeticao_valor, 10);
     const unidade = raw.repeticao_unidade as RepeticaoUnidade;
 
-    return RepeticaoMetaPolicy.calcular(valor, unidade, raw.data_inicio, raw.data_fim);
+    return RepeticaoMetaPolicy.calcular(valor, unidade, inicio, fim);
+  }
+
+  /** Converte o valor do datetime-picker (string 'YYYY-MM-DD' ou Date) em Date local. */
+  private paraDate(valor: Date | string | null): Date | null {
+    if (!valor) return null;
+    if (valor instanceof Date) return valor;
+    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    const [, ano, mes, dia] = match;
+    return new Date(Number(ano), Number(mes) - 1, Number(dia));
   }
 
   private formatarBR(data: Date): string {
@@ -200,10 +226,12 @@ export class EntregaDadosModalComponent {
   constructor() {
     this.configurarRepeticaoCondicional();
 
-    // Ao abrir o modal, reseta e preenche o formulário conforme o modo (cadastro/edição)
+    // Ao abrir o modal, reseta e preenche o formulário conforme o modo (cadastro/edição).
+    // O preenchimento é adiado para o próximo ciclo, garantindo que o br-datetime-picker
+    // já esteja inicializado antes de receber o valor (Date), senão a data não renderiza.
     effect(() => {
       if (this.visivel()) {
-        untracked(() => this.preencherCamposEdicao());
+        untracked(() => setTimeout(() => this.preencherCamposEdicao()));
       }
     });
   }
@@ -327,15 +355,11 @@ export class EntregaDadosModalComponent {
   }
 
   /**
-   * Converte a data recebida do back-end (string 'YYYY-MM-DD' ou 'YYYY-MM-DD HH:mm:ss')
-   * para um Date local, sem deslocamento de fuso.
+   * Converte a data recebida do back-end ('YYYY-MM-DD' ou 'YYYY-MM-DD HH:mm:ss')
+   * para um Date local (tipo canônico aceito pelo br-datetime-picker).
    */
   private paraData(valor: string | null | undefined): Date | null {
-    if (!valor) return null;
-    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return null;
-    const [, ano, mes, dia] = match;
-    return new Date(Number(ano), Number(mes) - 1, Number(dia));
+    return this.paraDate(valor ?? null);
   }
 
   /**

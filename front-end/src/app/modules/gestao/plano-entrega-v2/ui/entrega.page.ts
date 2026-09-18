@@ -83,6 +83,20 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return this.statusLabels[status] ?? status;
   }
 
+  /** Rótulo da repetição da meta: "A cada N dia(s)/semana(s)/mês(es)". */
+  repeticaoLabel(valor: number | null, unidade: string | null): string {
+    if (!valor || !unidade) return '-';
+    const plural = valor > 1;
+    const unidades: Record<string, [string, string]> = {
+      DIA: ['dia', 'dias'],
+      SEMANA: ['semana', 'semanas'],
+      MES: ['mês', 'meses'],
+    };
+    const par = unidades[unidade];
+    const texto = par ? (plural ? par[1] : par[0]) : unidade.toLowerCase();
+    return `A cada ${valor} ${texto}`;
+  }
+
   iniciais(nome: string): string {
     const partes = nome.trim().split(/\s+/);
     if (partes.length === 1) return partes[0].substring(0, 2).toUpperCase();

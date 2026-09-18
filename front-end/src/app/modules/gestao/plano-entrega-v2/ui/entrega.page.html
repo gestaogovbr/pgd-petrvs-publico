@@ -106,7 +106,7 @@
             @if (e.repeticao_ativa) {
               <div class="col-md-6 mb-3">
                 <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Repetição da Meta</span>
-                <span>A cada {{ e.repeticao_valor }} {{ e.repeticao_unidade }}</span>
+                <span>{{ repeticaoLabel(e.repeticao_valor, e.repeticao_unidade) }}</span>
               </div>
             }
             <div class="col-md-6 mb-3">
