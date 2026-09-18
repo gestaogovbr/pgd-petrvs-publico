@@ -202,7 +202,7 @@
     <app-entrega-dados-modal
       [visivel]="modalAberto()"
       [planoEntregaId]="planoEntregaId"
-      [entrega]="null"
+      [entrega]="entregaParaModal()"
       (saved)="onEntregaSalva()"
       (modalClosed)="fecharModal()"
     />

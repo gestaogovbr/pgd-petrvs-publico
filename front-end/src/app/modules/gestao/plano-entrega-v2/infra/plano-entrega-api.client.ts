@@ -128,8 +128,11 @@ export interface EntregaDetalhe {
   repeticao_ativa: boolean;
   repeticao_valor: number | null;
   repeticao_unidade: string | null;
+  iniciar_automaticamente: boolean;
   destinatario: string | null;
+  unidade_id: string | null;
   unidade_sigla: string | null;
+  unidade_nome: string | null;
   etiquetas: EntregaEtiqueta[];
   vinculo_planejamento: boolean;
   vinculo_cadeia_valor: boolean;

@@ -6,7 +6,7 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
-import { EntregaDetalhe, PlanoEntregaApiClient } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
@@ -34,6 +34,32 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   /** Percentual visual da barra de progresso, limitado a 100% (RN14). */
   readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
+
+  /** Mapeia o detalhe carregado para o formato esperado pelo modal de dados (edição). */
+  readonly entregaParaModal = computed<PlanoEntregaEntregaResponse | null>(() => {
+    const e = this.entrega();
+    if (!e) return null;
+
+    return {
+      id: e.id,
+      plano_entrega_id: e.plano_entrega_id,
+      descricao_entrega: e.nome,
+      descricao: e.descricao ?? '',
+      data_inicio: e.data_inicio ?? '',
+      data_fim: e.data_fim ?? '',
+      iniciar_automaticamente: e.iniciar_automaticamente,
+      meta: { quantitativo: e.meta_valor },
+      descricao_meta: e.descricao_meta ?? '',
+      repeticao_ativa: e.repeticao_ativa,
+      repeticao_valor: e.repeticao_valor,
+      repeticao_unidade: (e.repeticao_unidade as RepeticaoUnidade | null),
+      unidade_id: e.unidade_id ?? '',
+      unidade: e.unidade_id
+        ? { id: e.unidade_id, sigla: e.unidade_sigla ?? '', nome: e.unidade_nome ?? '' }
+        : null,
+      destinatario: e.destinatario ?? '',
+    };
+  });
 
   private readonly statusLabels: Record<string, string> = {
     INCLUIDO: 'Rascunho',
