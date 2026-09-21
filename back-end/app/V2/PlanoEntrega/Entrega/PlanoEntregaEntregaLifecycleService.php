@@ -11,8 +11,8 @@ use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
-use App\Repository\StatusJustificativaRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
+use App\V2\StatusService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -28,7 +28,7 @@ class PlanoEntregaEntregaLifecycleService
         private readonly PlanoEntregaEntregaRepository $entregaRepository,
         private readonly PlanoEntregaEntregaProgressoRepository $progressoRepository,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
-        private readonly StatusJustificativaRepository $statusRepository,
+        private readonly StatusService $statusService,
     ) {}
 
     /** #2499 RN43-RN46: Iniciar (Incluída → Em andamento; plano Em execução). */
@@ -129,23 +129,22 @@ class PlanoEntregaEntregaLifecycleService
     }
 
     /**
-     * Aplica a nova situação, registra o histórico e persiste, em transação.
+     * Aplica a nova situação via StatusService (registra o histórico e atualiza a
+     * coluna `situacao` do model), definindo antes os campos extras da transição
+     * (datas, situação anterior), tudo em uma transação.
      *
      * @param array<string, mixed> $extra
      */
     private function aplicar(PlanoEntregaEntrega $entrega, EntregaSituacao $nova, string $justificativa, array $extra = []): PlanoEntregaEntrega
     {
         return DB::transaction(function () use ($entrega, $nova, $justificativa, $extra) {
-            $this->statusRepository->create([
-                'codigo' => $nova->value,
-                'justificativa' => $justificativa,
-                'usuario_id' => Auth::id(),
-                'plano_entrega_entrega_id' => $entrega->id,
-            ]);
+            foreach ($extra as $campo => $valor) {
+                $entrega->setAttribute($campo, $valor);
+            }
 
-            $atualizada = $this->entregaRepository->update($entrega->id, array_merge(['situacao' => $nova->value], $extra));
+            $this->statusService->atualizaStatus($entrega, $nova->value, $justificativa);
 
-            return $atualizada ?? $entrega;
+            return $entrega;
         });
     }
 }

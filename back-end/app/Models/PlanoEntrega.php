@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\StatusEnum;
 use App\Contracts\HasStatusHistory;
 use App\Contracts\HasOwnership;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\ModelBase;
 use App\Models\Unidade;
 use App\Models\Usuario;
@@ -45,6 +46,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {
+    use DefaultStatusColumn;
+
     public function getStatusFkColumn(): string
     {
         return 'plano_entrega_id';

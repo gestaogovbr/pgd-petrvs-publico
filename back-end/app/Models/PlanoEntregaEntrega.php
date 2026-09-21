@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\AsJson;
+use App\Contracts\HasStatusHistory;
 use App\Models\ModelBase;
 use App\Models\PlanoEntregaEntregaObjetivo;
 use App\Models\PlanoEntregaEntregaProcesso;
@@ -23,12 +24,23 @@ use App\Models\Reacao;
  * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaProcesso[] $processos
  * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaProgresso[] $progressos
  */
-class PlanoEntregaEntrega extends ModelBase
+class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
 {
   protected $table = 'planos_entregas_entregas';
   protected $filhos;
 
   protected $with = [];
+
+  /** #2499: histórico da situação da entrega registrado via StatusService. */
+  public function getStatusFkColumn(): string
+  {
+    return 'plano_entrega_entrega_id';
+  }
+
+  public function getStatusColumn(): string
+  {
+    return 'situacao';
+  }
 
   public $fillable = [ /* TYPE; NULL?; DEFAULT?; */ // COMMENT
     'data_inicio', /* datetime; NOT NULL; */ // Data inicial da entrega

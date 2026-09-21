@@ -6,6 +6,7 @@ use App\Casts\AsJson;
 use App\Enums\StatusEnum;
 use App\Contracts\HasStatusHistory;
 use App\Contracts\HasOwnership;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\Atividade;
 use App\Models\Documento;
 use App\Models\DocumentoAssinatura;
@@ -60,6 +61,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class PlanoTrabalho extends ModelBase implements HasStatusHistory, HasOwnership
 {
+    use DefaultStatusColumn;
+
     public function getStatusFkColumn(): string
     {
         return 'plano_trabalho_id';
