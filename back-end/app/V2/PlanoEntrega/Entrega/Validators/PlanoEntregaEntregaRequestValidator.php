@@ -30,6 +30,17 @@ class PlanoEntregaEntregaRequestValidator
         ]);
     }
 
+    /** #2499 RN48: a ação Pausar exige justificativa. @return array<string, mixed> */
+    public static function pausar(Request $request): array
+    {
+        return $request->validate([
+            'justificativa' => ['required', 'string', 'max:500'],
+        ], [
+            'justificativa.required' => 'A justificativa é obrigatória para pausar a Entrega.',
+            'justificativa.max' => 'A justificativa não pode exceder 500 caracteres.',
+        ]);
+    }
+
     /** @return array<string, array<int, mixed>> */
     private static function rules(): array
     {

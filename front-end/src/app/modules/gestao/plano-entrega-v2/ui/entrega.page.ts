@@ -52,6 +52,18 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   /** Percentual visual da barra de progresso, limitado a 100% (RN14). */
   readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
 
+  /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */
+  readonly podeIniciar = computed(() => this.entrega()?.situacao === 'INCLUIDA');
+  readonly podePausar = computed(() => this.entrega()?.situacao === 'EM_ANDAMENTO');
+  readonly podeContinuar = computed(() => this.entrega()?.situacao === 'PAUSADA');
+  readonly podeFinalizar = computed(() => ['EM_ANDAMENTO', 'PAUSADA'].includes(this.entrega()?.situacao ?? ''));
+  readonly podeCancelarFinalizacao = computed(() => this.entrega()?.situacao === 'FINALIZADA');
+
+  readonly salvandoAcao = signal(false);
+  readonly erroAcao = signal<string | null>(null);
+  readonly pausarModalAberto = signal(false);
+  readonly justificativaPausa = signal('');
+
   /** Mapeia o detalhe carregado para o formato esperado pelo modal de dados (edição). */
   readonly entregaParaModal = computed<PlanoEntregaEntregaResponse | null>(() => {
     const e = this.entrega();
@@ -205,6 +217,54 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   fecharModal(): void {
     this.modalAberto.set(false);
+  }
+
+  // --- #2499 Ações do ciclo de vida da entrega ---
+
+  iniciar(): void {
+    this.executarAcao(this.api.iniciarEntrega(this.planoEntregaId, this.entregaId));
+  }
+
+  continuar(): void {
+    this.executarAcao(this.api.continuarEntrega(this.planoEntregaId, this.entregaId));
+  }
+
+  finalizar(): void {
+    this.executarAcao(this.api.finalizarEntrega(this.planoEntregaId, this.entregaId));
+  }
+
+  cancelarFinalizacao(): void {
+    this.executarAcao(this.api.cancelarFinalizacaoEntrega(this.planoEntregaId, this.entregaId));
+  }
+
+  abrirPausar(): void {
+    this.justificativaPausa.set('');
+    this.pausarModalAberto.set(true);
+  }
+
+  fecharPausar(): void {
+    this.pausarModalAberto.set(false);
+  }
+
+  onJustificativaPausa(event: any): void {
+    this.justificativaPausa.set(event?.target?.value ?? event?.detail ?? '');
+  }
+
+  confirmarPausar(): void {
+    const justificativa = this.justificativaPausa().trim();
+    if (!justificativa) return;
+    this.pausarModalAberto.set(false);
+    this.executarAcao(this.api.pausarEntrega(this.planoEntregaId, this.entregaId, justificativa));
+  }
+
+  private executarAcao(obs: import('rxjs').Observable<void>): void {
+    if (this.salvandoAcao()) return;
+    this.salvandoAcao.set(true);
+    this.erroAcao.set(null);
+    obs.pipe(finalize(() => this.salvandoAcao.set(false))).subscribe({
+      next: () => this.carregar(),
+      error: () => this.erroAcao.set('Não foi possível concluir a ação. Verifique a situação atual da Entrega.'),
+    });
   }
 
   private carregar(): void {

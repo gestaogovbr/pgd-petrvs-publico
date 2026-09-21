@@ -33,6 +33,7 @@ class PlanoEntregaEntregaService
         private readonly PlanoEntregaEntregaRepository $planoEntregaEntregaRepository,
         private readonly EntregaRepository $catalogoEntregaRepository,
         private readonly PlanoEntregaAuthorizationValidator $planoAuthorizationValidator,
+        private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
     ) {}
 
     public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
@@ -89,7 +90,14 @@ class PlanoEntregaEntregaService
         $participantes = $this->planoEntregaEntregaRepository->participantesDaEntrega($entrega->id);
         $contribuicoes = $this->planoEntregaEntregaRepository->contribuicoesIndividuais($entrega->id);
 
-        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes);
+        $situacaoComplementar = $this->situacaoPolicy->situacaoComplementar(
+            $entrega->situacao,
+            $entrega->data_inicio,
+            $entrega->data_fim,
+            now(),
+        );
+
+        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar);
     }
 
     /**

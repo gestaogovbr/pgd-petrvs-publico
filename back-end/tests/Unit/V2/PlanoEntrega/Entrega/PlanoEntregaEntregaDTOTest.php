@@ -105,6 +105,12 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
             ->and($model['destinatario'])->toBe('Diretoria');
     });
 
+    test('#2499 RN15 - store define a situação inicial como INCLUIDA', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
+
+        expect($dto->toModelArray()['situacao'])->toBe('INCLUIDA');
+    });
+
     test('RN31 - repetição inativa não persiste valor/unidade', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest([
             'repeticao_ativa' => false,

@@ -144,6 +144,9 @@ export interface EntregaDetalhe {
   unidade_nome: string | null;
   ponto_focal_id: string | null;
   ponto_focal_nome: string | null;
+  situacao: string;
+  situacao_label: string;
+  situacao_complementar: string | null;
   etiquetas: EntregaEtiqueta[];
   vinculo_planejamento: boolean;
   vinculo_cadeia_valor: boolean;
@@ -262,6 +265,34 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
       .pipe(map(() => void 0));
+  }
+
+  // --- #2499 Ciclo de vida da Entrega (seccionado) ---
+
+  private acaoEntrega(planoEntregaId: string, entregaId: string, acao: string, body: object = {}): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/${acao}`), body)
+      .pipe(map(() => void 0));
+  }
+
+  iniciarEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'iniciar');
+  }
+
+  pausarEntrega(planoEntregaId: string, entregaId: string, justificativa: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'pausar', { justificativa });
+  }
+
+  continuarEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'continuar');
+  }
+
+  finalizarEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'finalizar');
+  }
+
+  cancelarFinalizacaoEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'cancelar-finalizacao');
   }
 
   // --- Ações de ciclo de vida ---

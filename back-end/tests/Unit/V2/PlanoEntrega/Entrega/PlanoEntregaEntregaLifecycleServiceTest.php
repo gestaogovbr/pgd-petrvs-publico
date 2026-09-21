@@ -1,0 +1,193 @@
+<?php
+
+namespace Tests\Unit\V2\PlanoEntrega\Entrega;
+
+use App\Enums\EntregaSituacao;
+use App\Enums\PlanoEntregaStatus;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidateException;
+use App\Models\PlanoEntrega;
+use App\Models\PlanoEntregaEntrega;
+use App\Models\PlanoEntregaEntregaProgresso;
+use App\Repository\PlanoEntregaEntregaProgressoRepository;
+use App\Repository\PlanoEntregaEntregaRepository;
+use App\Repository\StatusJustificativaRepository;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaLifecycleService;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
+use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Mockery;
+use Tests\TestCase;
+
+uses(TestCase::class);
+
+beforeEach(function () {
+    $this->authValidator = Mockery::mock(PlanoEntregaEntregaAuthorizationValidator::class);
+    $this->entregaRepo = Mockery::mock(PlanoEntregaEntregaRepository::class);
+    $this->progressoRepo = Mockery::mock(PlanoEntregaEntregaProgressoRepository::class);
+    $this->statusRepo = Mockery::mock(StatusJustificativaRepository::class);
+
+    $this->service = new PlanoEntregaEntregaLifecycleService(
+        $this->authValidator,
+        $this->entregaRepo,
+        $this->progressoRepo,
+        new PlanoEntregaEntregaSituacaoPolicy(),
+        $this->statusRepo,
+    );
+
+    Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();
+    DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+});
+
+afterEach(function () {
+    Mockery::close();
+});
+
+function planoAtivo(): PlanoEntrega
+{
+    $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+    $plano->status = PlanoEntregaStatus::ATIVO->value;
+
+    return $plano;
+}
+
+function entregaComSituacao(EntregaSituacao $situacao): PlanoEntregaEntrega
+{
+    $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+    $entrega->id = 'entrega-1';
+    $entrega->situacao = $situacao;
+
+    return $entrega;
+}
+
+describe('PlanoEntregaEntregaLifecycleService::iniciar', function () {
+
+    test('RN43-45 - inicia entrega Incluída com plano Em execução', function () {
+        $this->authValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::INCLUIDA));
+        $this->statusRepo->shouldReceive('create')->once()->withArgs(fn ($a) => $a['codigo'] === 'EM_ANDAMENTO' && $a['plano_entrega_entrega_id'] === 'entrega-1');
+        $this->entregaRepo->shouldReceive('update')->once()->withArgs(fn ($id, $attrs) => $attrs['situacao'] === 'EM_ANDAMENTO' && array_key_exists('iniciada_em', $attrs))->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+
+        $this->service->iniciar('plano-1', 'entrega-1');
+    });
+
+    test('RN44 - rejeita quando o plano não está Em execução', function () {
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->status = PlanoEntregaStatus::INCLUIDO->value;
+        $this->authValidator->shouldReceive('validar')->once()->andReturn($plano);
+        $this->entregaRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->iniciar('plano-1', 'entrega-1'))
+            ->toThrow(ValidateException::class, 'A ação só é permitida quando o Plano de Entregas estiver Em execução.');
+    });
+
+    test('rejeita iniciar quando a entrega não está Incluída', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+        $this->entregaRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->iniciar('plano-1', 'entrega-1'))
+            ->toThrow(ValidateException::class);
+    });
+
+    test('lança NotFound quando a entrega não existe', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(null);
+
+        expect(fn () => $this->service->iniciar('plano-1', 'entrega-x'))
+            ->toThrow(NotFoundException::class, 'Entrega não encontrada.');
+    });
+});
+
+describe('PlanoEntregaEntregaLifecycleService::pausar', function () {
+
+    test('RN47-50 - pausa entrega Em andamento com justificativa', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+        $this->statusRepo->shouldReceive('create')->once()->withArgs(fn ($a) => $a['codigo'] === 'PAUSADA' && $a['justificativa'] === 'Aguardando insumo');
+        $this->entregaRepo->shouldReceive('update')->once()->withArgs(fn ($id, $attrs) => $attrs['situacao'] === 'PAUSADA')->andReturn(entregaComSituacao(EntregaSituacao::PAUSADA));
+
+        $this->service->pausar('plano-1', 'entrega-1', 'Aguardando insumo');
+    });
+
+    test('rejeita pausar quando não está Em andamento', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::INCLUIDA));
+        $this->entregaRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->pausar('plano-1', 'entrega-1', 'x'))
+            ->toThrow(ValidateException::class);
+    });
+});
+
+describe('PlanoEntregaEntregaLifecycleService::continuar', function () {
+
+    test('RN51-52 - continua entrega Pausada', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::PAUSADA));
+        $this->statusRepo->shouldReceive('create')->once();
+        $this->entregaRepo->shouldReceive('update')->once()->withArgs(fn ($id, $attrs) => $attrs['situacao'] === 'EM_ANDAMENTO')->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+
+        $this->service->continuar('plano-1', 'entrega-1');
+    });
+});
+
+describe('PlanoEntregaEntregaLifecycleService::finalizar', function () {
+
+    test('RN54-58 - finaliza quando Em andamento e há registro de execução', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+        $this->progressoRepo->shouldReceive('findLatestByEntregaId')->once()->andReturn(Mockery::mock(PlanoEntregaEntregaProgresso::class));
+        $this->statusRepo->shouldReceive('create')->once();
+        $this->entregaRepo->shouldReceive('update')->once()->withArgs(fn ($id, $attrs) => $attrs['situacao'] === 'FINALIZADA' && $attrs['situacao_anterior_finalizacao'] === 'EM_ANDAMENTO' && array_key_exists('finalizada_em', $attrs))->andReturn(entregaComSituacao(EntregaSituacao::FINALIZADA));
+
+        $this->service->finalizar('plano-1', 'entrega-1');
+    });
+
+    test('RN55 - rejeita finalizar sem registro de execução', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+        $this->progressoRepo->shouldReceive('findLatestByEntregaId')->once()->andReturn(null);
+        $this->entregaRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->finalizar('plano-1', 'entrega-1'))
+            ->toThrow(ValidateException::class, 'A Entrega só pode ser finalizada quando possuir ao menos um registro de execução.');
+    });
+});
+
+describe('PlanoEntregaEntregaLifecycleService::cancelarFinalizacao', function () {
+
+    test('RN60-64 - retorna à situação anterior (Pausada)', function () {
+        $entrega = entregaComSituacao(EntregaSituacao::FINALIZADA);
+        $entrega->situacao_anterior_finalizacao = EntregaSituacao::PAUSADA;
+
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->statusRepo->shouldReceive('create')->once();
+        $this->entregaRepo->shouldReceive('update')->once()->withArgs(fn ($id, $attrs) => $attrs['situacao'] === 'PAUSADA' && $attrs['situacao_anterior_finalizacao'] === null && $attrs['finalizada_em'] === null)->andReturn($entrega);
+
+        $this->service->cancelarFinalizacao('plano-1', 'entrega-1');
+    });
+
+    test('RN64 - retorna a Em andamento quando não havia situação anterior Pausada', function () {
+        $entrega = entregaComSituacao(EntregaSituacao::FINALIZADA);
+        $entrega->situacao_anterior_finalizacao = EntregaSituacao::EM_ANDAMENTO;
+
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->statusRepo->shouldReceive('create')->once();
+        $this->entregaRepo->shouldReceive('update')->once()->withArgs(fn ($id, $attrs) => $attrs['situacao'] === 'EM_ANDAMENTO')->andReturn($entrega);
+
+        $this->service->cancelarFinalizacao('plano-1', 'entrega-1');
+    });
+
+    test('rejeita cancelar finalização quando não está Finalizada', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+        $this->entregaRepo->shouldNotReceive('update');
+
+        expect(fn () => $this->service->cancelarFinalizacao('plano-1', 'entrega-1'))
+            ->toThrow(ValidateException::class);
+    });
+});

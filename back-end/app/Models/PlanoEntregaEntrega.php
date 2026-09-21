@@ -36,6 +36,10 @@ class PlanoEntregaEntrega extends ModelBase
     'iniciar_automaticamente', /* tinyint; NOT NULL; DEFAULT: 0; */ // Se a entrega deve ser iniciada automaticamente na data prevista
     'descricao', /* varchar(256); NOT NULL; */ // Descrição da entrega
     'homologado', /* tinyint; NOT NULL; */ // Se a entrega foi ou não homologada
+    'situacao', /* enum; NOT NULL; DEFAULT: 'INCLUIDA'; */ // #2499 RN01 - Situação principal no ciclo de vida
+    'situacao_anterior_finalizacao', /* enum; NULL; */ // #2499 RN57/RN63-64 - Situação antes da finalização
+    'iniciada_em', /* timestamp; NULL; */ // #2499 RN46 - Início efetivo
+    'finalizada_em', /* timestamp; NULL; */ // #2499 RN58 - Finalização efetiva
     'meta', /* json; NOT NULL; */ // Meta para a entrega
     'realizado', /* json; */ // Valor realizado da entrega
     'destinatario', /* varchar(255); */ // Destinatário da entrega
@@ -64,6 +68,10 @@ class PlanoEntregaEntrega extends ModelBase
     'realizado' => AsJson::class,
     'checklist' => AsJson::class,
     'etiquetas' => AsJson::class,
+    'situacao' => \App\Enums\EntregaSituacao::class,
+    'situacao_anterior_finalizacao' => \App\Enums\EntregaSituacao::class,
+    'iniciada_em' => 'datetime',
+    'finalizada_em' => 'datetime',
   ];
 
   public $delete_cascade = ['comentarios', 'reacoes', 'progressos', 'produtos'];
@@ -110,6 +118,11 @@ class PlanoEntregaEntrega extends ModelBase
   {
     return $this->belongsTo(Usuario::class, 'ponto_focal_id');
   }        //nullable
+
+  public function statusHistorico(): \Illuminate\Database\Eloquent\Relations\HasMany
+  {
+    return $this->hasMany(StatusJustificativa::class, 'plano_entrega_entrega_id');
+  }
   public function entregaPai(): \Illuminate\Database\Eloquent\Relations\BelongsTo
   {
     return $this->belongsTo(PlanoEntregaEntrega::class, 'entrega_pai_id');

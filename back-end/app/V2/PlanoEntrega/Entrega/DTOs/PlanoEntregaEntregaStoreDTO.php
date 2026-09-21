@@ -62,6 +62,7 @@ class PlanoEntregaEntregaStoreDTO
             'repeticao_unidade' => $this->repeticaoAtiva ? $this->repeticaoUnidade?->value : null,
             'unidade_id' => $this->demandanteId,
             'destinatario' => $this->destinatario,
+            'situacao' => \App\Enums\EntregaSituacao::INCLUIDA->value,
         ];
     }
 }

@@ -37,6 +37,9 @@ class EntregaDetalheDTO
         public readonly ?string $unidadeNome,
         public readonly ?string $pontoFocalId,
         public readonly ?string $pontoFocalNome,
+        public readonly string $situacao,
+        public readonly string $situacaoLabel,
+        public readonly ?string $situacaoComplementar,
         public readonly array $etiquetas,
         public readonly bool $vinculoPlanejamento,
         public readonly bool $vinculoCadeiaValor,
@@ -56,6 +59,7 @@ class EntregaDetalheDTO
         ResumoEntregaDTO $resumo,
         array $participantes,
         array $contribuicoes,
+        ?string $situacaoComplementar = null,
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
@@ -87,6 +91,9 @@ class EntregaDetalheDTO
             unidadeNome: $entrega->unidade?->nome,
             pontoFocalId: $entrega->ponto_focal_id,
             pontoFocalNome: $entrega->pontoFocal?->nome,
+            situacao: $entrega->situacao->value,
+            situacaoLabel: $entrega->situacao->label(),
+            situacaoComplementar: $situacaoComplementar,
             etiquetas: is_array($entrega->etiquetas) ? $entrega->etiquetas : [],
             vinculoPlanejamento: $resumo->vinculoPlanejamento,
             vinculoCadeiaValor: $resumo->vinculoCadeiaValor,
@@ -127,6 +134,9 @@ class EntregaDetalheDTO
             'unidade_nome' => $this->unidadeNome,
             'ponto_focal_id' => $this->pontoFocalId,
             'ponto_focal_nome' => $this->pontoFocalNome,
+            'situacao' => $this->situacao,
+            'situacao_label' => $this->situacaoLabel,
+            'situacao_complementar' => $this->situacaoComplementar,
             'etiquetas' => $this->etiquetas,
             'vinculo_planejamento' => $this->vinculoPlanejamento,
             'vinculo_cadeia_valor' => $this->vinculoCadeiaValor,

@@ -29,6 +29,7 @@ beforeEach(function () {
     $this->entregaRepository = Mockery::mock(PlanoEntregaEntregaRepository::class);
     $this->catalogoRepository = Mockery::mock(EntregaRepository::class);
     $this->planoAuthorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
+    $this->situacaoPolicy = new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy();
 
     $this->service = new PlanoEntregaEntregaService(
         $this->authorizationValidator,
@@ -37,6 +38,7 @@ beforeEach(function () {
         $this->entregaRepository,
         $this->catalogoRepository,
         $this->planoAuthorizationValidator,
+        $this->situacaoPolicy,
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -215,6 +217,9 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $entrega->repeticao_valor = null;
         $entrega->repeticao_unidade = null;
         $entrega->destinatario = 'Unidades';
+        $entrega->ponto_focal_id = null;
+        $entrega->situacao = \App\Enums\EntregaSituacao::EM_ANDAMENTO;
+        $entrega->setRelation('pontoFocal', null);
         $entrega->etiquetas = [
             ['key' => 'k1', 'icon' => 'bi bi-bar-chart', 'color' => '#1bac4b', 'value' => 'Atividade'],
         ];

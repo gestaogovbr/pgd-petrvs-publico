@@ -12,10 +12,40 @@
     <!-- Cabeçalho -->
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2 class="mb-0">{{ e.nome }}</h2>
-      <div class="flex-shrink-0">
+      <div class="flex-shrink-0 d-flex align-items-center gap-2 flex-wrap justify-content-end me-0">
+        <!-- #2499 Situação (principal + complementar) -->
+        <br-tag shape="rounded" density="small"
+          [bgColor]="e.situacao === 'FINALIZADA' ? '#168821' : (e.situacao === 'PAUSADA' ? '#e52207' : (e.situacao === 'EM_ANDAMENTO' ? '#155bcb' : '#686868'))"
+          [title]="e.situacao_complementar || e.situacao_label">
+          {{ e.situacao_label }}
+        </br-tag>
+        @if (e.situacao_complementar) {
+          <span class="text-danger text-down-01" title="Situação complementar">
+            <i class="fas fa-clock mr-1" aria-hidden="true"></i>{{ e.situacao_complementar }}
+          </span>
+        }
+        @if (podeIniciar()) {
+          <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="iniciar()">Iniciar</br-button>
+        }
+        @if (podePausar()) {
+          <br-button emphasis="secondary" density="small" [disabled]="salvandoAcao()" (click)="abrirPausar()">Pausar</br-button>
+        }
+        @if (podeContinuar()) {
+          <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="continuar()">Continuar</br-button>
+        }
+        @if (podeFinalizar()) {
+          <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="finalizar()">Finalizar</br-button>
+        }
+        @if (podeCancelarFinalizacao()) {
+          <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="cancelarFinalizacao()">Cancelar finalização</br-button>
+        }
         <br-button (click)="voltar()">Voltar</br-button>
       </div>
     </div>
+
+    @if (erroAcao()) {
+      <br-message state="danger" class="mb-3" [showIcon]="true">{{ erroAcao() }}</br-message>
+    }
 
     <!-- BLOCO: RESUMO EXECUTIVO (RN02-RN30) -->
     <div class="br-card mb-3">
@@ -235,5 +265,20 @@
       (saved)="onEntregaSalva()"
       (modalClosed)="fecharModal()"
     />
+
+    <!-- #2499 RN48: modal de justificativa para Pausar -->
+    <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">
+      <br-modal titleText="Pausar Entrega" size="small" alignFooter="end" [show]="pausarModalAberto()" (brModalBeforeClose)="fecharPausar()">
+        <div class="br-textarea">
+          <label for="justificativa-pausa">Justificativa</label>
+          <textarea id="justificativa-pausa" maxlength="500" placeholder="Informe o motivo da pausa"
+            [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
+        </div>
+        <div slot="footer" class="d-flex justify-content-end gap-2">
+          <br-button emphasis="secondary" (click)="fecharPausar()">Cancelar</br-button>
+          <br-button emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
+        </div>
+      </br-modal>
+    </br-scrim>
   }
 </div>

@@ -20,6 +20,7 @@ class PlanoEntregaEntregaController extends Controller
 {
     public function __construct(
         private readonly PlanoEntregaEntregaService $service,
+        private readonly PlanoEntregaEntregaLifecycleService $lifecycleService,
     ) {}
 
     public function store(Request $request, string $planoEntregaId): JsonResponse
@@ -78,6 +79,58 @@ class PlanoEntregaEntregaController extends Controller
             return response()->json(['success' => true, 'data' => $entrega], Response::HTTP_OK);
         } catch (ValidationException $e) {
             return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function iniciar(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        return $this->executarAcaoSituacao(fn () => $this->lifecycleService->iniciar($planoEntregaId, $entregaId));
+    }
+
+    public function pausar(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        try {
+            $data = PlanoEntregaEntregaRequestValidator::pausar($request);
+            $entrega = $this->lifecycleService->pausar($planoEntregaId, $entregaId, $data['justificativa']);
+
+            return response()->json(['success' => true, 'data' => $entrega], Response::HTTP_OK);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function continuar(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        return $this->executarAcaoSituacao(fn () => $this->lifecycleService->continuar($planoEntregaId, $entregaId));
+    }
+
+    public function finalizar(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        return $this->executarAcaoSituacao(fn () => $this->lifecycleService->finalizar($planoEntregaId, $entregaId));
+    }
+
+    public function cancelarFinalizacao(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        return $this->executarAcaoSituacao(fn () => $this->lifecycleService->cancelarFinalizacao($planoEntregaId, $entregaId));
+    }
+
+    /**
+     * Executa uma ação de situação sem corpo de request e padroniza o tratamento de erros.
+     */
+    private function executarAcaoSituacao(callable $acao): JsonResponse
+    {
+        try {
+            return response()->json(['success' => true, 'data' => $acao()], Response::HTTP_OK);
         } catch (IBaseException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {
