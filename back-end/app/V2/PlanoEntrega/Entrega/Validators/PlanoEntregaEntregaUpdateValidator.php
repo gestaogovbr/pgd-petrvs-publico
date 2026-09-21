@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\Validators;
 
-use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\UnidadeRepository;

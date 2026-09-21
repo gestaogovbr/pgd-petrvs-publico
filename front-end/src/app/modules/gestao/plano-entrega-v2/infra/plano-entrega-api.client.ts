@@ -142,6 +142,8 @@ export interface EntregaDetalhe {
   unidade_id: string | null;
   unidade_sigla: string | null;
   unidade_nome: string | null;
+  ponto_focal_id: string | null;
+  ponto_focal_nome: string | null;
   etiquetas: EntregaEtiqueta[];
   vinculo_planejamento: boolean;
   vinculo_cadeia_valor: boolean;
@@ -150,6 +152,11 @@ export interface EntregaDetalhe {
 }
 
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
+
+export interface ElegivelPontoFocal {
+  id: string;
+  nome: string;
+}
 
 export interface PlanoEntregaEntregaPayload {
   descricao_entrega: string;
@@ -182,6 +189,7 @@ export interface PlanoEntregaEntregaResponse {
   unidade_id: string;
   unidade?: { id: string; sigla: string; nome: string } | null;
   destinatario: string;
+  ponto_focal_id?: string | null;
 }
 
 @Injectable()
@@ -242,6 +250,18 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .put<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`), payload)
       .pipe(map(r => r.data));
+  }
+
+  elegiveisPontoFocal(planoEntregaId: string, entregaId: string): Observable<ElegivelPontoFocal[]> {
+    return this.http
+      .get<{ success: boolean; data: ElegivelPontoFocal[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/elegiveis-ponto-focal`))
+      .pipe(map(r => r.data));
+  }
+
+  definirPontoFocal(planoEntregaId: string, entregaId: string, pontoFocalId: string | null): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
+      .pipe(map(() => void 0));
   }
 
   // --- Ações de ciclo de vida ---

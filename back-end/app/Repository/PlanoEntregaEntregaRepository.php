@@ -52,6 +52,12 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->contribuicoesIndividuais($entregaId);
     }
 
+    /** @return array<int, array{id: string, nome: string}> */
+    public function usuariosElegiveisPontoFocal(string $unidadeId): array
+    {
+        return $this->readRepository->usuariosElegiveisPontoFocal($unidadeId);
+    }
+
     /**
      * Cria a entrega e a retorna com a unidade demandante carregada.
      *

@@ -31,6 +31,12 @@
                   <span>{{ et.value || '' }}</span>
                 </br-tag>
               }
+              @if (e.ponto_focal_nome) {
+                <br-tag shape="rounded" density="small" bgColor="#155bcb" title="Ponto Focal da Entrega">
+                  <i class="fas fa-user-check mr-1" aria-hidden="true"></i>
+                  <span>{{ e.ponto_focal_nome }}</span>
+                </br-tag>
+              }
               @if (e.vinculo_planejamento) {
                 <span title="Vinculada a um ou mais itens do Planejamento Institucional">🎯</span>
               }
@@ -129,7 +135,30 @@
       </div>
       @if (organizacaoExpandido()) {
         <div class="card-content">
-          <p class="text-muted mb-0">Gerenciamento de Ponto Focal, Etiquetas, Etapas e Vínculos — em construção (dependente do card #2495).</p>
+          <!-- #2431 RN39/RN40: Ponto Focal (lotados/vinculados/delegados da unidade da entrega) -->
+          <div class="row align-items-end">
+            <div class="col-md-6">
+              @if (carregandoPontosFocais()) {
+                <br-loading medium></br-loading>
+              } @else {
+                <br-select
+                  label="Ponto Focal"
+                  placeholder="Selecione o Ponto Focal"
+                  [options]="pontoFocalOptions()"
+                  (valueChange)="onPontoFocalSelected($event)">
+                </br-select>
+              }
+            </div>
+            <div class="col-md-6 mt-2 mt-md-0">
+              <br-button emphasis="primary" class="mb-2" [isLoading]="salvandoPontoFocal()" (click)="salvarPontoFocal()">
+                Salvar Ponto Focal
+              </br-button>
+            </div>
+          </div>
+          @if (erroPontoFocal()) {
+            <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroPontoFocal() }}</br-message>
+          }
+          <p class="text-muted mb-0 mt-3">Etiquetas, Etapas e Vínculos — em construção (dependente do card #2495).</p>
         </div>
       }
     </div>

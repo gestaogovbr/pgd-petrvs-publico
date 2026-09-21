@@ -3,6 +3,7 @@
 namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
 use App\Enums\RepeticaoUnidade;
+use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use Tests\TestCase;
@@ -157,5 +158,26 @@ describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
         expect($model['repeticao_ativa'])->toBeTrue()
             ->and($model['repeticao_valor'])->toBe(1)
             ->and($model['repeticao_unidade'])->toBe('MES');
+    });
+});
+
+describe('DefinirPontoFocalDTO - mapeamento (RN39/RN40)', function () {
+
+    test('mapeia ponto_focal_id informado', function () {
+        $dto = DefinirPontoFocalDTO::fromArray(['ponto_focal_id' => 'user-1'], 'plano-1', 'entrega-1');
+
+        expect($dto->planoEntregaId)->toBe('plano-1')
+            ->and($dto->entregaId)->toBe('entrega-1')
+            ->and($dto->pontoFocalId)->toBe('user-1');
+    });
+
+    test('ponto_focal_id ausente ou vazio vira null (remoção)', function () {
+        $ausente = DefinirPontoFocalDTO::fromArray([], 'plano-1', 'entrega-1');
+        $vazio = DefinirPontoFocalDTO::fromArray(['ponto_focal_id' => ''], 'plano-1', 'entrega-1');
+        $nulo = DefinirPontoFocalDTO::fromArray(['ponto_focal_id' => null], 'plano-1', 'entrega-1');
+
+        expect($ausente->pontoFocalId)->toBeNull()
+            ->and($vazio->pontoFocalId)->toBeNull()
+            ->and($nulo->pontoFocalId)->toBeNull();
     });
 });

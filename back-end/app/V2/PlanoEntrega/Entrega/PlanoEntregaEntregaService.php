@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
+use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
@@ -88,6 +90,63 @@ class PlanoEntregaEntregaService
         $contribuicoes = $this->planoEntregaEntregaRepository->contribuicoesIndividuais($entrega->id);
 
         return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes);
+    }
+
+    /**
+     * #2431 RN40: lista de agentes elegíveis a Ponto Focal da entrega (lotados,
+     * vinculados ou delegados da unidade responsável pela entrega).
+     *
+     * @return array<int, array{id: string, nome: string}>
+     */
+    public function elegiveisPontoFocal(string $planoEntregaId, string $entregaId): array
+    {
+        $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
+
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($entregaId, $planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        return $this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($entrega->unidade_id);
+    }
+
+    /**
+     * #2431 RN39/RN40: define (ou remove) o Ponto Focal da entrega. O Ponto Focal
+     * deve ser agente lotado, vinculado ou delegado da unidade responsável pela entrega.
+     */
+    public function definirPontoFocal(DefinirPontoFocalDTO $dto): PlanoEntregaEntrega
+    {
+        $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($dto->entregaId, $dto->planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        $this->validarPontoFocalElegivel($dto->pontoFocalId, $entrega->unidade_id);
+
+        $atualizada = $this->planoEntregaEntregaRepository->update($entrega->id, ['ponto_focal_id' => $dto->pontoFocalId]);
+
+        if ($atualizada === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        return $atualizada;
+    }
+
+    private function validarPontoFocalElegivel(?string $pontoFocalId, string $unidadeId): void
+    {
+        if ($pontoFocalId === null) {
+            return;
+        }
+
+        $ids = array_column($this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($unidadeId), 'id');
+
+        if (!in_array($pontoFocalId, $ids, true)) {
+            throw new ValidateException('O Ponto Focal deve estar lotado, vinculado ou ser delegado da unidade responsável pela Entrega.');
+        }
     }
 
     /**

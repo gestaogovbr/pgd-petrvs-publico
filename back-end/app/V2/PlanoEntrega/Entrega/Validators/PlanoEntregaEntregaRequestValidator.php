@@ -20,6 +20,16 @@ class PlanoEntregaEntregaRequestValidator
         return $request->validate(self::rules(), self::messages());
     }
 
+    /** @return array<string, mixed> */
+    public static function pontoFocal(Request $request): array
+    {
+        return $request->validate([
+            'ponto_focal_id' => ['present', 'nullable', 'uuid'],
+        ], [
+            'ponto_focal_id.uuid' => 'O valor informado para o Ponto Focal é inválido.',
+        ]);
+    }
+
     /** @return array<string, array<int, mixed>> */
     private static function rules(): array
     {

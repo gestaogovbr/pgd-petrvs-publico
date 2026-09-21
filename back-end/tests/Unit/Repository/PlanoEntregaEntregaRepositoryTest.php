@@ -138,4 +138,17 @@ describe('PlanoEntregaEntregaRepository', function () {
 
         expect($repository->contribuicoesIndividuais('entrega-1'))->toBe($contribuicoes);
     });
+
+    test('delega listagem de elegíveis a ponto focal por unidade', function () {
+        $elegiveis = [['id' => 'u-1', 'nome' => 'Ana'], ['id' => 'u-2', 'nome' => 'Bruno']];
+
+        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
+        $readRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')->andReturn($elegiveis);
+
+        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
+
+        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
+
+        expect($repository->usuariosElegiveisPontoFocal('unidade-1'))->toBe($elegiveis);
+    });
 });

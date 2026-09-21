@@ -38,7 +38,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         return $this->query()
             ->where('id', $id)
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero'])
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome'])
             ->first();
     }
 
@@ -167,5 +167,33 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 'esforco_realizado' => $realizado,
             ];
         })->all();
+    }
+
+    /**
+     * #2431 RN40: agentes elegíveis a Ponto Focal de uma entrega — agentes públicos
+     * com vínculo LOTADO, COLABORADOR (vinculados) ou GESTOR_DELEGADO (delegados) na
+     * unidade responsável pela entrega. Ignora vínculos/usuários soft-deleted.
+     *
+     * @return array<int, array{id: string, nome: string}>
+     */
+    public function usuariosElegiveisPontoFocal(string $unidadeId): array
+    {
+        $rows = DB::table('unidades_integrantes as ui')
+            ->join('unidades_integrantes_atribuicoes as uia', 'uia.unidade_integrante_id', '=', 'ui.id')
+            ->join('usuarios as u', 'u.id', '=', 'ui.usuario_id')
+            ->where('ui.unidade_id', $unidadeId)
+            ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR', 'GESTOR_DELEGADO'])
+            ->whereNull('ui.deleted_at')
+            ->whereNull('uia.deleted_at')
+            ->whereNull('u.deleted_at')
+            ->orderBy('u.nome')
+            ->select('u.id', 'u.nome')
+            ->distinct()
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'id' => $r->id,
+            'nome' => $r->nome,
+        ])->all();
     }
 }

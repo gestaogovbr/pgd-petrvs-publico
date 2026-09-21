@@ -6,6 +6,7 @@ namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\Contracts\IBaseException;
 use App\Http\Controllers\Controller;
+use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaRequestValidator;
@@ -45,6 +46,38 @@ class PlanoEntregaEntregaController extends Controller
             $detalhe = $this->service->detalhe($planoEntregaId, $entregaId);
 
             return response()->json(['success' => true, 'data' => $detalhe->toArray()]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function elegiveisPontoFocal(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        try {
+            $elegiveis = $this->service->elegiveisPontoFocal($planoEntregaId, $entregaId);
+
+            return response()->json(['success' => true, 'data' => $elegiveis]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function definirPontoFocal(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        try {
+            $data = PlanoEntregaEntregaRequestValidator::pontoFocal($request);
+            $dto = DefinirPontoFocalDTO::fromArray($data, $planoEntregaId, $entregaId);
+            $entrega = $this->service->definirPontoFocal($dto);
+
+            return response()->json(['success' => true, 'data' => $entrega], Response::HTTP_OK);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
         } catch (IBaseException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {

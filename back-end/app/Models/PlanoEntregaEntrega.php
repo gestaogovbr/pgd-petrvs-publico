@@ -10,12 +10,14 @@ use App\Models\PlanoTrabalhoEntrega;
 use App\Models\PlanoEntrega;
 use App\Models\Entrega;
 use App\Models\Unidade;
+use App\Models\Usuario;
 use App\Models\Reacao;
 
 /**
  * @property PlanoEntrega $planoEntrega
  * @property Entrega|null $entrega
  * @property Unidade $unidade
+ * @property Usuario|null $pontoFocal
  * @property PlanoEntregaEntrega|null $entregaPai
  * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaObjetivo[] $objetivos
  * @property \Illuminate\Database\Eloquent\Collection|PlanoEntregaEntregaProcesso[] $processos
@@ -40,6 +42,7 @@ class PlanoEntregaEntrega extends ModelBase
     'progresso_esperado', /* decimal(5,2); DEFAULT: '0.00'; */ // Percentual esperado de progresso do Plano de Entregas
     'progresso_realizado', /* decimal(5,2); DEFAULT: '0.00'; */ // Percentual realizado de progresso do Plano de Entregas
     'unidade_id', /* char(36); NOT NULL; */
+    'ponto_focal_id', /* char(36); NULL; */ // Participante responsável (Ponto Focal) pela entrega
     'plano_entrega_id', /* char(36); NOT NULL; */
     'entrega_id', /* char(36); */
     'entrega_pai_id', /* char(36); */
@@ -103,6 +106,10 @@ class PlanoEntregaEntrega extends ModelBase
   {
     return $this->belongsTo(Unidade::class, 'unidade_id');
   }
+  public function pontoFocal(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+  {
+    return $this->belongsTo(Usuario::class, 'ponto_focal_id');
+  }        //nullable
   public function entregaPai(): \Illuminate\Database\Eloquent\Relations\BelongsTo
   {
     return $this->belongsTo(PlanoEntregaEntrega::class, 'entrega_pai_id');
@@ -116,5 +123,10 @@ class PlanoEntregaEntrega extends ModelBase
   public function setEntregaPaiIdAttribute($value)
   {
     $this->attributes['entrega_pai_id'] = empty($value) ? null : $value;
+  }
+
+  public function setPontoFocalIdAttribute($value)
+  {
+    $this->attributes['ponto_focal_id'] = empty($value) ? null : $value;
   }
 }

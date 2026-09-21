@@ -271,3 +271,71 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $this->service->detalhe('plano-1', 'entrega-x');
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });
+
+describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
+
+    test('RN40 - define o ponto focal quando elegível na unidade da entrega', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
+            ->andReturn([['id' => 'user-2', 'nome' => 'Bruno']]);
+        $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => 'user-2'])->andReturn($entrega);
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', 'user-2');
+
+        expect($this->service->definirPontoFocal($dto))->toBe($entrega);
+    });
+
+    test('remove o ponto focal quando id é nulo, sem checar elegibilidade', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->entregaRepository->shouldNotReceive('usuariosElegiveisPontoFocal');
+        $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => null])->andReturn($entrega);
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', null);
+
+        expect($this->service->definirPontoFocal($dto))->toBe($entrega);
+    });
+
+    test('RN40 - rejeita ponto focal não elegível na unidade da entrega', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+
+        $this->authorizationValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
+            ->andReturn([['id' => 'user-1', 'nome' => 'Ana']]);
+        $this->entregaRepository->shouldNotReceive('update');
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', 'estranho');
+
+        $this->service->definirPontoFocal($dto);
+    })->throws(\App\Exceptions\ValidateException::class, 'O Ponto Focal deve estar lotado, vinculado ou ser delegado da unidade responsável pela Entrega.');
+
+    test('lança NotFoundException quando a entrega não existe', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $this->authorizationValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn(null);
+        $this->entregaRepository->shouldNotReceive('update');
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-x', 'user-1');
+
+        $this->service->definirPontoFocal($dto);
+    })->throws(NotFoundException::class, 'Entrega não encontrada.');
+});
