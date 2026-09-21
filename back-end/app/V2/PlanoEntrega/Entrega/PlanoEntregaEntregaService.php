@@ -6,6 +6,7 @@ namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
+use App\Enums\EntregaSituacao;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
@@ -17,6 +18,7 @@ use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
+use App\V2\StatusService;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +37,7 @@ class PlanoEntregaEntregaService
         private readonly EntregaRepository $catalogoEntregaRepository,
         private readonly PlanoEntregaAuthorizationValidator $planoAuthorizationValidator,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
+        private readonly StatusService $statusService,
     ) {}
 
     public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
@@ -48,7 +51,12 @@ class PlanoEntregaEntregaService
 
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
-            return $this->planoEntregaEntregaRepository->create($data);
+            $entrega = $this->planoEntregaEntregaRepository->create($data);
+
+            // #2431 RN92: registra a Inclusão no histórico (responsável = usuário logado).
+            $this->statusService->atualizaStatus($entrega, EntregaSituacao::INCLUIDA->value, 'Entrega incluída.');
+
+            return $entrega;
         });
     }
 
@@ -116,30 +124,18 @@ class PlanoEntregaEntregaService
     }
 
     /**
-     * #2431 RN90-95: monta o histórico da entrega — a linha Incluir (derivada da
-     * criação) seguida das transições de situação registradas, em ordem cronológica.
+     * #2431 RN90-95: monta o histórico da entrega a partir das transições de situação
+     * registradas (a Inclusão é registrada no store via StatusService), em ordem
+     * cronológica.
      *
      * @return array<int, array<string, mixed>>
      */
     private function montarHistorico(PlanoEntregaEntrega $entrega): array
     {
-        $linhas = [];
-
-        $linhas[] = (new HistoricoEntregaLinhaDTO(
-            acao: 'Incluir',
-            dataHora: $entrega->created_at?->toDateTimeString(),
-            responsavel: null,
-            justificativa: 'Não se aplica',
-        ))->toArray();
-
-        foreach ($this->planoEntregaEntregaRepository->historicoEntrega($entrega->id) as $row) {
-            if ($row['codigo'] === 'INCLUIDA') {
-                continue;
-            }
-            $linhas[] = HistoricoEntregaLinhaDTO::fromStatus($row)->toArray();
-        }
-
-        return $linhas;
+        return array_map(
+            fn (array $row) => HistoricoEntregaLinhaDTO::fromStatus($row)->toArray(),
+            $this->planoEntregaEntregaRepository->historicoEntrega($entrega->id),
+        );
     }
 
     /**

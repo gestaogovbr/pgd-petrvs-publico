@@ -206,7 +206,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     }
   }
 
-  entregaPodeIniciar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'INCLUIDA'; }
+  entregaPodeIniciar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'INCLUIDO'; }
   entregaPodePausar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'EM_ANDAMENTO'; }
   entregaPodeContinuar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'PAUSADA'; }
   entregaPodeFinalizar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'EM_ANDAMENTO' || e.situacao === 'PAUSADA'; }

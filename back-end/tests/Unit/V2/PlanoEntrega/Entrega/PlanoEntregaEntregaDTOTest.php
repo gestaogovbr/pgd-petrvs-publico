@@ -108,7 +108,7 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
     test('#2499 RN15 - store define a situação inicial como INCLUIDA', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 
-        expect($dto->toModelArray()['situacao'])->toBe('INCLUIDA');
+        expect($dto->toModelArray()['situacao'])->toBe('INCLUIDO');
     });
 
     test('RN31 - repetição inativa não persiste valor/unidade', function () {

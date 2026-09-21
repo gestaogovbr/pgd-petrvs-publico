@@ -19,8 +19,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('planos_entregas_entregas', function (Blueprint $table) {
-            $table->enum('situacao', ['INCLUIDA', 'EM_ANDAMENTO', 'PAUSADA', 'FINALIZADA'])
-                ->default('INCLUIDA')
+            $table->enum('situacao', ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA', 'FINALIZADA'])
+                ->default('INCLUIDO')
                 ->after('homologado')
                 ->comment('Situação principal da entrega no ciclo de vida (#2499 RN01)');
 
@@ -47,7 +47,8 @@ return new class extends Migration
         });
 
         // #2499: o histórico da Entrega usa a mesma tabela; o codigo passa a aceitar
-        // também as situações da Entrega (EM_ANDAMENTO, PAUSADA, FINALIZADA).
+        // também as situações da Entrega (EM_ANDAMENTO, PAUSADA, FINALIZADA). A inclusão
+        // reusa o valor masculino INCLUIDO já existente (a exibição "Incluída" é do front).
         DB::statement("ALTER TABLE `status_justificativas` MODIFY `codigo`
             ENUM('ATIVO','AVALIADO','CANCELADO','CONCLUIDO','HOMOLOGANDO','AGUARDANDO_ASSINATURA','INCLUIDO','INICIADO','EM_RECURSO','SUSPENSO','EM_ANDAMENTO','PAUSADA','FINALIZADA')
             NOT NULL COMMENT 'Status do artefato (plano de entregas, entrega, plano de trabalho, consolidação ou atividade)'");

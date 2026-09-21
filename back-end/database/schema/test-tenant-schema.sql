@@ -1752,7 +1752,7 @@ CREATE TABLE `planos_entregas_entregas` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `homologado` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'Se a entrega foi ou não homologada',
-  `situacao` enum('INCLUIDA','EM_ANDAMENTO','PAUSADA','FINALIZADA') NOT NULL DEFAULT 'INCLUIDA' COMMENT 'Situação principal da entrega no ciclo de vida',
+  `situacao` enum('INCLUIDO','EM_ANDAMENTO','PAUSADA','FINALIZADA') NOT NULL DEFAULT 'INCLUIDO' COMMENT 'Situação principal da entrega no ciclo de vida',
   `situacao_anterior_finalizacao` enum('EM_ANDAMENTO','PAUSADA') DEFAULT NULL COMMENT 'Situação anterior à finalização',
   `iniciada_em` timestamp NULL DEFAULT NULL COMMENT 'Início efetivo da entrega',
   `finalizada_em` timestamp NULL DEFAULT NULL COMMENT 'Finalização efetiva da entrega',

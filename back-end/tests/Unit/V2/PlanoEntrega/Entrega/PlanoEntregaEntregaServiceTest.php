@@ -30,6 +30,7 @@ beforeEach(function () {
     $this->catalogoRepository = Mockery::mock(EntregaRepository::class);
     $this->planoAuthorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
     $this->situacaoPolicy = new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy();
+    $this->statusService = Mockery::mock(\App\V2\StatusService::class);
 
     $this->service = new PlanoEntregaEntregaService(
         $this->authorizationValidator,
@@ -39,6 +40,7 @@ beforeEach(function () {
         $this->catalogoRepository,
         $this->planoAuthorizationValidator,
         $this->situacaoPolicy,
+        $this->statusService,
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -120,6 +122,8 @@ describe('PlanoEntregaEntregaService::store', function () {
             }))
             ->andReturn($entrega);
 
+        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
+
         expect($this->service->store(storeDTO()))->toBe($entrega);
     });
 
@@ -141,6 +145,8 @@ describe('PlanoEntregaEntregaService::store', function () {
             ->once()
             ->with(Mockery::on(fn (array $data) => $data['entrega_id'] === 'catalogo-novo'))
             ->andReturn($entrega);
+
+        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
 
         expect($this->service->store(storeDTO()))->toBe($entrega);
     });
@@ -291,6 +297,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->once()->with('entrega-1')->andReturn([]);
         $this->entregaRepository->shouldReceive('historicoEntrega')
             ->once()->with('entrega-1')->andReturn([
+                ['codigo' => 'INCLUIDO', 'justificativa' => 'Entrega incluída.', 'data_hora' => '2026-09-01 10:00:00', 'responsavel' => 'Ana'],
                 ['codigo' => 'EM_ANDAMENTO', 'justificativa' => 'Entrega iniciada.', 'data_hora' => '2026-09-02 09:00:00', 'responsavel' => 'Ana'],
                 ['codigo' => 'PAUSADA', 'justificativa' => 'Aguardando insumo', 'data_hora' => '2026-09-03 09:00:00', 'responsavel' => 'Ana'],
             ]);
@@ -309,10 +316,10 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->and($arr['vinculo_planejamento'])->toBeTrue()
             ->and($arr['vinculo_cadeia_valor'])->toBeFalse();
 
-        // #2431 RN90-95: Incluir (derivada) + transições, em ordem
+        // #2431 RN90-95: Incluir (registrado no store) + transições, em ordem
         expect($arr['historico'])->toHaveCount(3)
             ->and($arr['historico'][0]['acao'])->toBe('Incluir')
-            ->and($arr['historico'][0]['justificativa'])->toBe('Não se aplica')
+            ->and($arr['historico'][0]['responsavel'])->toBe('Ana')
             ->and($arr['historico'][1]['acao'])->toBe('Iniciar')
             ->and($arr['historico'][2]['acao'])->toBe('Pausar')
             ->and($arr['historico'][2]['justificativa'])->toBe('Aguardando insumo');

@@ -53,7 +53,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
 
   /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */
-  readonly podeIniciar = computed(() => this.entrega()?.situacao === 'INCLUIDA');
+  readonly podeIniciar = computed(() => this.entrega()?.situacao === 'INCLUIDO');
   readonly podePausar = computed(() => this.entrega()?.situacao === 'EM_ANDAMENTO');
   readonly podeContinuar = computed(() => this.entrega()?.situacao === 'PAUSADA');
   readonly podeFinalizar = computed(() => ['EM_ANDAMENTO', 'PAUSADA'].includes(this.entrega()?.situacao ?? ''));

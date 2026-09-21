@@ -39,7 +39,7 @@ class HistoricoEntregaLinhaDTO
             'EM_ANDAMENTO' => str_starts_with((string) $justificativa, 'Entrega retomada') ? 'Continuar' : 'Iniciar',
             'PAUSADA' => 'Pausar',
             'FINALIZADA' => 'Finalizar',
-            'INCLUIDA' => 'Incluir',
+            'INCLUIDO' => 'Incluir',
             default => $codigo,
         };
     }

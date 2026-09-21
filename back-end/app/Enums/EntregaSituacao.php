@@ -7,7 +7,7 @@ namespace App\Enums;
  */
 enum EntregaSituacao: string
 {
-    case INCLUIDA = 'INCLUIDA';
+    case INCLUIDA = 'INCLUIDO';
     case EM_ANDAMENTO = 'EM_ANDAMENTO';
     case PAUSADA = 'PAUSADA';
     case FINALIZADA = 'FINALIZADA';
