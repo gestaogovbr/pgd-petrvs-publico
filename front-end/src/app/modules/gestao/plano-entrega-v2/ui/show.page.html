@@ -112,24 +112,90 @@
         @if (entregas().length === 0) {
           <p class="text-muted mb-0">Cadastre a primeira Entrega do Plano por meio do botão "Incluir Entrega".</p>
         } @else {
+          @if (erroEntrega()) {
+            <br-message state="danger" class="mb-2" [showIcon]="true">{{ erroEntrega() }}</br-message>
+          }
           <div class="br-table">
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
                     <th scope="col">Entrega</th>
-                    <th scope="col">Detalhamento</th>
+                    <th scope="col">Período</th>
+                    <th scope="col">Esforço</th>
+                    <th scope="col">Progresso da Meta</th>
+                    <th scope="col">Participantes</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col" class="text-right">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (e of entregas(); track e.id) {
                     <tr>
                       <td data-th="Entrega">
-                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]">
-                          {{ e.descricao_entrega || e.entrega?.nome || '-' }}
+                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
+                          {{ e.nome || '-' }}
                         </a>
+                        <div class="d-flex align-items-center gap-1 mt-1">
+                          @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
+                          @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
+                          @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
+                          @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
+                          @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                        </div>
+                        @if (e.ponto_focal_nome) {
+                          <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
+                        }
                       </td>
-                      <td data-th="Detalhamento">{{ e.descricao || '-' }}</td>
+                      <td data-th="Período">
+                        {{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}<br>
+                        <small class="text-muted">a {{ (e.data_fim | date:'dd/MM/yyyy') || '-' }}</small>
+                      </td>
+                      <td data-th="Esforço">
+                        {{ e.esforco_planejado | number:'1.0-1' }} h
+                        <small class="d-block text-muted">Real.: {{ e.esforco_realizado | number:'1.0-1' }} h</small>
+                      </td>
+                      <td data-th="Progresso da Meta">
+                        <div style="height:8px; background:#e6e6e6; border-radius:4px; overflow:hidden; min-width:90px;">
+                          <div [style.width.%]="e.meta_valor > 0 ? (e.valor_atingido / e.meta_valor * 100 > 100 ? 100 : e.valor_atingido / e.meta_valor * 100) : 0"
+                            style="height:100%; background:#1351b4;"></div>
+                        </div>
+                        <small class="text-muted">{{ e.valor_atingido | number:'1.0-2' }} / {{ e.meta_valor | number:'1.0-2' }} ({{ e.percentual_alcance | number:'1.0-0' }}%)</small>
+                      </td>
+                      <td data-th="Participantes">
+                        <div class="d-flex align-items-center flex-wrap gap-1">
+                          @for (p of e.participantes; track p.nome) {
+                            <span class="d-inline-flex align-items-center justify-content-center"
+                              style="width:28px; height:28px; border-radius:50%; background:#1351b4; color:#fff; font-size:11px;"
+                              [title]="p.nome">{{ iniciais(p.nome) }}</span>
+                          }
+                          @if (e.participantes.length === 0) { <small class="text-muted">-</small> }
+                        </div>
+                      </td>
+                      <td data-th="Situação">
+                        <br-tag shape="rounded" density="small" [bgColor]="situacaoColor(e.situacao)">{{ e.situacao_label }}</br-tag>
+                        @if (e.situacao_complementar) {
+                          <small class="d-block text-danger">{{ e.situacao_complementar }}</small>
+                        }
+                      </td>
+                      <td data-th="Ações" class="text-right position-relative">
+                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="br-button circle small" title="Consultar Entrega">
+                          <i class="fas fa-search" aria-hidden="true"></i>
+                        </a>
+                        <button type="button" class="br-button circle small" title="Mais ações" (click)="toggleMenuEntrega(e.id)">
+                          <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
+                        </button>
+                        @if (menuEntregaAberto() === e.id) {
+                          <div class="br-list" style="position:absolute; right:0; z-index:20; min-width:200px; box-shadow:0 2px 8px rgba(0,0,0,.2); background:#fff;">
+                            <button type="button" class="br-item" (click)="editarEntrega(e)"><i class="fas fa-pen mr-2"></i>Editar</button>
+                            @if (entregaPodeIniciar(e)) { <button type="button" class="br-item" (click)="iniciarEntrega(e)"><i class="fas fa-play mr-2"></i>Iniciar</button> }
+                            @if (entregaPodePausar(e)) { <button type="button" class="br-item" (click)="abrirPausarEntrega(e)"><i class="fas fa-pause mr-2"></i>Pausar</button> }
+                            @if (entregaPodeContinuar(e)) { <button type="button" class="br-item" (click)="continuarEntrega(e)"><i class="fas fa-play mr-2"></i>Continuar</button> }
+                            @if (entregaPodeFinalizar(e)) { <button type="button" class="br-item" (click)="finalizarEntrega(e)"><i class="fas fa-flag-checkered mr-2"></i>Finalizar</button> }
+                            @if (entregaPodeCancelarFinalizacao(e)) { <button type="button" class="br-item" (click)="cancelarFinalizacaoEntrega(e)"><i class="fas fa-undo mr-2"></i>Cancelar finalização</button> }
+                          </div>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -163,6 +229,25 @@
       <div class="card-footer d-flex justify-content-end gap-2 p-3">
         <br-button emphasis="secondary" (click)="cancelarAcao()" [disabled]="processandoAcao()">Cancelar</br-button>
         <br-button emphasis="primary" (click)="confirmarAcao()" [loading]="processandoAcao()">Confirmar</br-button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (pausarEntregaId()) {
+  <div class="br-scrim-util foco is-visible" style="position:fixed; inset:0; z-index:1050; display:flex; align-items:center; justify-content:center;">
+    <div class="br-card" style="max-width:520px; width:90%;">
+      <div class="card-header text-weight-semi-bold p-3">Pausar Entrega</div>
+      <div class="card-content">
+        <div class="br-textarea">
+          <label for="justificativa-pausa-entrega">Justificativa</label>
+          <textarea id="justificativa-pausa-entrega" maxlength="500" placeholder="Informe o motivo da pausa"
+            [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
+        </div>
+      </div>
+      <div class="card-footer d-flex justify-content-end gap-2 p-3">
+        <br-button emphasis="secondary" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
+        <br-button emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
       </div>
     </div>
   </div>

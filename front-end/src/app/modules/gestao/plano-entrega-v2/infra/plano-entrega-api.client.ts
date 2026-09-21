@@ -86,11 +86,25 @@ export interface PlanoEntregaDetalhe {
 
 export interface PlanoEntregaEntregaItem {
   id: string;
-  plano_entrega_id: string;
-  entrega_id: string | null;
+  nome: string;
   descricao: string | null;
-  descricao_entrega: string | null;
-  entrega: { id: string; nome: string } | null;
+  data_inicio: string | null;
+  data_fim: string | null;
+  meta_valor: number;
+  valor_atingido: number;
+  percentual_alcance: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
+  repeticao_ativa: boolean;
+  vinculo_planejamento: boolean;
+  vinculo_cadeia_valor: boolean;
+  vinculo_entrega_superior: boolean;
+  vinculo_entrega_subordinada: boolean;
+  ponto_focal_nome: string | null;
+  situacao: string;
+  situacao_label: string;
+  situacao_complementar: string | null;
+  participantes: { nome: string }[];
 }
 
 export interface EntregaEtiqueta {

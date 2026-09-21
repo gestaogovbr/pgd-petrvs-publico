@@ -45,6 +45,12 @@ interface PlanoEntregaReadRepositoryContract
 
     public function findAllEntregasByPlanoId(string $planoEntregaId): Collection;
 
+    /** @return array<int, array<string, mixed>> */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array;
+
+    /** @return array<string, array<int, array{nome: string}>> */
+    public function participantesPorPlano(string $planoEntregaId): array;
+
     /** @return \App\Models\PlanoEntregaEntrega|null */
     public function findEntregaById(string $entregaId): ?\App\Models\PlanoEntregaEntrega;
 

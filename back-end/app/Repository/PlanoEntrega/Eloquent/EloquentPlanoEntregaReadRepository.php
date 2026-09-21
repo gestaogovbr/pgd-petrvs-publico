@@ -166,6 +166,71 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->get();
     }
 
+    /**
+     * #2461 RN43: resumo consolidado das entregas de um plano para a tabela da Tela
+     * Específica. Traz por entrega: datas, meta/realizado, esforço ponderado dos PTs
+     * vinculados, flags de vínculo (planejamento/cadeia de valor/superior/subordinada),
+     * ponto focal e situação. Uma linha por entrega (esforços via subquery correlacionada).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array
+    {
+        $rows = DB::table('planos_entregas_entregas as pee')
+            ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->orderBy('pee.data_inicio')
+            ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
+                pee.meta, pee.realizado, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, pf.nome as ponto_focal_nome')
+            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0)
+                FROM planos_trabalhos_entregas pte
+                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
+                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_planejado')
+            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0)
+                FROM planos_trabalhos_entregas pte
+                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
+                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_realizado')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
+                WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_processos pep
+                WHERE pep.entrega_id = pee.id AND pep.deleted_at IS NULL) as vinculo_cadeia_valor')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas filhas
+                WHERE filhas.entrega_pai_id = pee.id AND filhas.deleted_at IS NULL) as vinculo_entrega_subordinada')
+            ->get();
+
+        return $rows->map(fn ($r) => (array) $r)->all();
+    }
+
+    /**
+     * #2461 RN43: participantes (com contribuição) por entrega de um plano, agregados
+     * numa única consulta. Retorna mapa entregaId => lista de {nome}.
+     *
+     * @return array<string, array<int, array{nome: string}>>
+     */
+    public function participantesPorPlano(string $planoEntregaId): array
+    {
+        $rows = DB::table('planos_trabalhos_entregas as pte')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->join('planos_entregas_entregas as pee', 'pee.id', '=', 'pte.plano_entrega_entrega_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->whereNull('pee.deleted_at')
+            ->orderBy('u.nome')
+            ->select('pte.plano_entrega_entrega_id as entrega_id', 'u.nome')
+            ->distinct()
+            ->get();
+
+        $mapa = [];
+        foreach ($rows as $r) {
+            $mapa[$r->entrega_id][] = ['nome' => $r->nome];
+        }
+
+        return $mapa;
+    }
+
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega
     {
         return PlanoEntregaEntrega::find($entregaId);

@@ -149,6 +149,18 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->findAllEntregasByPlanoId($planoEntregaId);
     }
 
+    /** @return array<int, array<string, mixed>> */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->resumoEntregasPorPlano($planoEntregaId);
+    }
+
+    /** @return array<string, array<int, array{nome: string}>> */
+    public function participantesPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->participantesPorPlano($planoEntregaId);
+    }
+
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega
     {
         return $this->readRepository->findEntregaById($entregaId);

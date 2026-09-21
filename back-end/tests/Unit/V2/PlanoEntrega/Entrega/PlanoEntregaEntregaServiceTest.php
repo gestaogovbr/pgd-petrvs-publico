@@ -154,11 +154,14 @@ describe('PlanoEntregaEntregaService::update', function () {
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+        $entrega->ponto_focal_id = null;
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')
             ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
 
         $this->updateValidator->shouldReceive('validar')->once()->with(Mockery::type(PlanoEntregaEntregaUpdateDTO::class), $entrega);
+        $this->entregaRepository->shouldNotReceive('usuariosElegiveisPontoFocal');
 
         $atualizada = Mockery::mock(PlanoEntregaEntrega::class);
 
@@ -166,6 +169,47 @@ describe('PlanoEntregaEntregaService::update', function () {
             ->once()->with('entrega-1', Mockery::type('array'))->andReturn($atualizada);
 
         expect($this->service->update(updateDTO()))->toBe($atualizada);
+    });
+
+    test('#2431 RN40 - limpa o ponto focal quando a unidade muda e ele deixa de ser elegível', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->authorizationValidator->shouldReceive('validar')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-antiga';
+        $entrega->ponto_focal_id = 'user-1';
+
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->updateValidator->shouldReceive('validar')->once();
+        // updateDTO() usa demandanteId 'unidade-1' (diferente de 'unidade-antiga')
+        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
+            ->andReturn([['id' => 'outro', 'nome' => 'Outro']]);
+        $this->entregaRepository->shouldReceive('update')->once()
+            ->with('entrega-1', Mockery::on(fn (array $d) => array_key_exists('ponto_focal_id', $d) && $d['ponto_focal_id'] === null))
+            ->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
+
+        $this->service->update(updateDTO());
+    });
+
+    test('#2431 RN40 - mantém o ponto focal quando a unidade muda mas ele continua elegível', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->authorizationValidator->shouldReceive('validar')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-antiga';
+        $entrega->ponto_focal_id = 'user-1';
+
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->updateValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
+            ->andReturn([['id' => 'user-1', 'nome' => 'Ana']]);
+        $this->entregaRepository->shouldReceive('update')->once()
+            ->with('entrega-1', Mockery::on(fn (array $d) => !array_key_exists('ponto_focal_id', $d)))
+            ->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
+
+        $this->service->update(updateDTO());
     });
 
     test('lança NotFoundException quando a entrega não pertence ao plano', function () {

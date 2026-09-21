@@ -94,7 +94,7 @@ describe('GET /api/v2/plano-entrega/{id}/entrega (happy path)', function () {
         $data = $this->getJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega')
             ->json('data');
 
-        expect($data[0])->toHaveKeys(['id', 'descricao', 'descricao_entrega', 'entrega']);
+        expect($data[0])->toHaveKeys(['id', 'nome', 'descricao', 'data_inicio', 'data_fim', 'meta_valor', 'esforco_planejado', 'situacao', 'situacao_label', 'participantes']);
     });
 
     test('não retorna entregas de outro plano', function () {

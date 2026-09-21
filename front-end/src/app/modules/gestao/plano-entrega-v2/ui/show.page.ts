@@ -35,6 +35,13 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly processandoAcao = signal(false);
   readonly erroAcao = signal<string | null>(null);
 
+  /** #2461 RN47-50 - ações por entrega */
+  readonly menuEntregaAberto = signal<string | null>(null);
+  readonly processandoEntrega = signal(false);
+  readonly erroEntrega = signal<string | null>(null);
+  readonly pausarEntregaId = signal<string | null>(null);
+  readonly justificativaPausa = signal('');
+
   /** Mensagens de confirmação por ação (ciclo-de-vida.md). */
   private readonly mensagensAcao: Record<PlanoEntregaAcao, string> = {
     'editar': '',
@@ -180,6 +187,87 @@ export class PlanoEntregaV2ShowPage implements OnInit {
       case 'arquivar': return this.api.arquivar(id);
       default: return this.api.desarquivar(id);
     }
+  }
+
+  // --- #2461 RN43-50 Tabela de Entregas ---
+
+  iniciais(nome: string): string {
+    const p = (nome || '').trim().split(/\s+/);
+    if (p.length === 1) return p[0].substring(0, 2).toUpperCase();
+    return (p[0][0] + p[p.length - 1][0]).toUpperCase();
+  }
+
+  situacaoColor(situacao: string): string {
+    switch (situacao) {
+      case 'FINALIZADA': return '#168821';
+      case 'PAUSADA': return '#e52207';
+      case 'EM_ANDAMENTO': return '#155bcb';
+      default: return '#686868';
+    }
+  }
+
+  entregaPodeIniciar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'INCLUIDA'; }
+  entregaPodePausar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'EM_ANDAMENTO'; }
+  entregaPodeContinuar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'PAUSADA'; }
+  entregaPodeFinalizar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'EM_ANDAMENTO' || e.situacao === 'PAUSADA'; }
+  entregaPodeCancelarFinalizacao(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'FINALIZADA'; }
+
+  toggleMenuEntrega(id: string): void {
+    this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
+  }
+
+  editarEntrega(e: PlanoEntregaEntregaItem): void {
+    this.menuEntregaAberto.set(null);
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId, 'entrega', e.id]);
+  }
+
+  iniciarEntrega(e: PlanoEntregaEntregaItem): void {
+    this.executarAcaoEntrega(this.api.iniciarEntrega(this.planoEntregaId, e.id));
+  }
+
+  continuarEntrega(e: PlanoEntregaEntregaItem): void {
+    this.executarAcaoEntrega(this.api.continuarEntrega(this.planoEntregaId, e.id));
+  }
+
+  finalizarEntrega(e: PlanoEntregaEntregaItem): void {
+    this.executarAcaoEntrega(this.api.finalizarEntrega(this.planoEntregaId, e.id));
+  }
+
+  cancelarFinalizacaoEntrega(e: PlanoEntregaEntregaItem): void {
+    this.executarAcaoEntrega(this.api.cancelarFinalizacaoEntrega(this.planoEntregaId, e.id));
+  }
+
+  abrirPausarEntrega(e: PlanoEntregaEntregaItem): void {
+    this.menuEntregaAberto.set(null);
+    this.justificativaPausa.set('');
+    this.pausarEntregaId.set(e.id);
+  }
+
+  fecharPausarEntrega(): void {
+    this.pausarEntregaId.set(null);
+  }
+
+  onJustificativaPausa(event: any): void {
+    this.justificativaPausa.set(event?.target?.value ?? event?.detail ?? '');
+  }
+
+  confirmarPausarEntrega(): void {
+    const id = this.pausarEntregaId();
+    const justificativa = this.justificativaPausa().trim();
+    if (!id || !justificativa) return;
+    this.pausarEntregaId.set(null);
+    this.executarAcaoEntrega(this.api.pausarEntrega(this.planoEntregaId, id, justificativa));
+  }
+
+  private executarAcaoEntrega(obs: import('rxjs').Observable<void>): void {
+    if (this.processandoEntrega()) return;
+    this.menuEntregaAberto.set(null);
+    this.processandoEntrega.set(true);
+    this.erroEntrega.set(null);
+    obs.pipe(finalize(() => this.processandoEntrega.set(false))).subscribe({
+      next: () => { this.carregar(); this.carregarEntregas(); },
+      error: () => this.erroEntrega.set('Não foi possível concluir a ação na Entrega. Verifique a situação atual.'),
+    });
   }
 
   private carregar(): void {

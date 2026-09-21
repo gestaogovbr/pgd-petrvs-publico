@@ -29,6 +29,7 @@ beforeEach(function () {
         $this->indexValidator,
         $this->storeValidator,
         $this->authorizationValidator,
+        new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
     );
 });
 
@@ -393,5 +394,70 @@ describe('PlanoEntregaService::buscarPorUnidade', function () {
         $result = $this->service->buscarPorUnidade($dto);
 
         expect($result)->toHaveCount(1);
+    });
+});
+
+describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function () {
+
+    test('monta a linha do resumo com meta, esforço, situação e participantes', function () {
+        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->with('pe-1')->andReturn([
+            [
+                'id' => 'entrega-1',
+                'descricao_entrega' => 'Relatório elaborado',
+                'descricao' => 'Detalhe',
+                'data_inicio' => '2026-01-01',
+                'data_fim' => '2026-06-30',
+                'meta' => ['quantitativo' => 100],
+                'realizado' => ['quantitativo' => 75],
+                'repeticao_ativa' => 0,
+                'situacao' => 'EM_ANDAMENTO',
+                'entrega_pai_id' => null,
+                'ponto_focal_nome' => 'Ana Souza',
+                'esforco_planejado' => 40.0,
+                'esforco_realizado' => 10.0,
+                'vinculo_planejamento' => 1,
+                'vinculo_cadeia_valor' => 0,
+                'vinculo_entrega_subordinada' => 0,
+            ],
+        ]);
+        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->with('pe-1')
+            ->andReturn(['entrega-1' => [['nome' => 'Ana Souza'], ['nome' => 'Bruno Lima']]]);
+
+        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
+        $linhas = $this->service->buscarEntregasPorPlano($dto);
+
+        expect($linhas)->toHaveCount(1);
+        expect($linhas[0]['id'])->toBe('entrega-1')
+            ->and($linhas[0]['nome'])->toBe('Relatório elaborado')
+            ->and($linhas[0]['meta_valor'])->toBe(100.0)
+            ->and($linhas[0]['valor_atingido'])->toBe(75.0)
+            ->and($linhas[0]['percentual_alcance'])->toBe(75.0)
+            ->and($linhas[0]['esforco_planejado'])->toBe(40.0)
+            ->and($linhas[0]['situacao'])->toBe('EM_ANDAMENTO')
+            ->and($linhas[0]['situacao_label'])->toBe('Em andamento')
+            ->and($linhas[0]['vinculo_planejamento'])->toBeTrue()
+            ->and($linhas[0]['vinculo_entrega_superior'])->toBeFalse()
+            ->and($linhas[0]['ponto_focal_nome'])->toBe('Ana Souza')
+            ->and($linhas[0]['participantes'])->toHaveCount(2);
+    });
+
+    test('deriva situação complementar Finalização atrasada quando Em andamento e vencida', function () {
+        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
+            [
+                'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => null,
+                'data_inicio' => '2020-01-01', 'data_fim' => '2020-06-30',
+                'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
+                'repeticao_ativa' => 0, 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
+                'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
+                'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
+            ],
+        ]);
+        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
+
+        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
+        $linhas = $this->service->buscarEntregasPorPlano($dto);
+
+        expect($linhas[0]['situacao_complementar'])->toBe('Finalização atrasada')
+            ->and($linhas[0]['participantes'])->toBe([]);
     });
 });

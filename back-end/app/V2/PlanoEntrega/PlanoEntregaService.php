@@ -9,9 +9,12 @@ use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaStoreDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLinhaResumoDTO;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use App\Enums\EntregaSituacao;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +27,7 @@ class PlanoEntregaService
         private readonly PlanoEntregaIndexValidator $indexValidator,
         private readonly PlanoEntregaStoreValidator $storeValidator,
         private readonly PlanoEntregaAuthorizationValidator $authorizationValidator,
+        private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
     ) {}
 
     public function store(array $data): PlanoEntrega
@@ -103,8 +107,77 @@ class PlanoEntregaService
         return $this->planoEntregaRepository->findAllByUnidadeId($dto->unidadeId, $dto->dataInicio, $dto->dataFim);
     }
 
-    public function buscarEntregasPorPlano(PlanoEntregaEntregaBuscaDTO $dto): Collection
+    /**
+     * #2461 RN43: retorna as entregas do plano no formato consolidado da tabela
+     * da Tela Específica (uma linha por entrega, com esforços, meta, situação,
+     * ponto focal, vínculos e participantes).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function buscarEntregasPorPlano(PlanoEntregaEntregaBuscaDTO $dto): array
     {
-        return $this->planoEntregaRepository->findAllEntregasByPlanoId($dto->planoEntregaId);
+        $linhas = $this->planoEntregaRepository->resumoEntregasPorPlano($dto->planoEntregaId);
+        $participantesPorEntrega = $this->planoEntregaRepository->participantesPorPlano($dto->planoEntregaId);
+        $hoje = now();
+
+        return array_map(function (array $linha) use ($participantesPorEntrega, $hoje) {
+            return $this->montarLinhaResumo($linha, $participantesPorEntrega[$linha['id']] ?? [], $hoje)->toArray();
+        }, $linhas);
+    }
+
+    /**
+     * @param array<string, mixed> $linha
+     * @param array<int, array{nome: string}> $participantes
+     */
+    private function montarLinhaResumo(array $linha, array $participantes, \Carbon\CarbonInterface $hoje): EntregaLinhaResumoDTO
+    {
+        $meta = $this->decodeJson($linha['meta']);
+        $realizado = $this->decodeJson($linha['realizado']);
+        $metaValor = (float) ($meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
+        $valorAtingido = (float) ($realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $percentual = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
+
+        $situacao = EntregaSituacao::from($linha['situacao']);
+
+        return new EntregaLinhaResumoDTO(
+            id: $linha['id'],
+            nome: $linha['descricao_entrega'] ?? '',
+            descricao: $linha['descricao'],
+            dataInicio: $linha['data_inicio'],
+            dataFim: $linha['data_fim'],
+            metaValor: $metaValor,
+            valorAtingido: $valorAtingido,
+            percentualAlcance: $percentual,
+            esforcoPlanejado: round((float) $linha['esforco_planejado'], 1),
+            esforcoRealizado: round((float) $linha['esforco_realizado'], 1),
+            repeticaoAtiva: (bool) $linha['repeticao_ativa'],
+            vinculoPlanejamento: (bool) $linha['vinculo_planejamento'],
+            vinculoCadeiaValor: (bool) $linha['vinculo_cadeia_valor'],
+            vinculoEntregaSuperior: $linha['entrega_pai_id'] !== null,
+            vinculoEntregaSubordinada: (bool) $linha['vinculo_entrega_subordinada'],
+            pontoFocalNome: $linha['ponto_focal_nome'],
+            situacao: $situacao->value,
+            situacaoLabel: $situacao->label(),
+            situacaoComplementar: $this->situacaoPolicy->situacaoComplementar($situacao, $linha['data_inicio'], $linha['data_fim'], $hoje),
+            participantes: $participantes,
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeJson(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if (is_string($value) && $value !== '') {
+            $decoded = json_decode($value, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
     }
 }

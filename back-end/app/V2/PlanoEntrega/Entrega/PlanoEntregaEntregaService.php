@@ -66,7 +66,19 @@ class PlanoEntregaEntregaService
         return DB::transaction(function () use ($entrega, $dto) {
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
-            $atualizada = $this->planoEntregaEntregaRepository->update($entrega->id, $dto->toModelArray());
+            $dados = $dto->toModelArray();
+
+            // #2431 RN40: se a unidade responsável mudar e o Ponto Focal atual não for
+            // mais elegível na nova unidade, a designação é removida (o Ponto Focal
+            // acompanha a unidade responsável pela Entrega).
+            if ($entrega->ponto_focal_id !== null && $dto->demandanteId !== $entrega->unidade_id) {
+                $ids = array_column($this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($dto->demandanteId), 'id');
+                if (!in_array($entrega->ponto_focal_id, $ids, true)) {
+                    $dados['ponto_focal_id'] = null;
+                }
+            }
+
+            $atualizada = $this->planoEntregaEntregaRepository->update($entrega->id, $dados);
 
             if ($atualizada === null) {
                 throw new NotFoundException('Entrega não encontrada.');
