@@ -39,4 +39,7 @@ interface PlanoEntregaEntregaReadRepositoryContract
 
     /** @return array<int, array{id: string, nome: string}> */
     public function usuariosElegiveisPontoFocal(string $unidadeId): array;
+
+    /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
+    public function historicoEntrega(string $entregaId): array;
 }

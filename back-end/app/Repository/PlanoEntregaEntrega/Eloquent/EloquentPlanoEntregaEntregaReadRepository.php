@@ -32,6 +32,30 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     /**
      * @return \App\Models\PlanoEntregaEntrega|null
      */
+    /**
+     * #2431 RN90-95: histórico de transições de situação da entrega (status_justificativas),
+     * com responsável e justificativa, em ordem cronológica.
+     *
+     * @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}>
+     */
+    public function historicoEntrega(string $entregaId): array
+    {
+        $rows = DB::table('status_justificativas as sj')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'sj.usuario_id')
+            ->where('sj.plano_entrega_entrega_id', $entregaId)
+            ->whereNull('sj.deleted_at')
+            ->orderBy('sj.created_at')
+            ->select('sj.codigo', 'sj.justificativa', 'sj.created_at as data_hora', 'u.nome as responsavel')
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'codigo' => $r->codigo,
+            'justificativa' => $r->justificativa,
+            'data_hora' => $r->data_hora,
+            'responsavel' => $r->responsavel,
+        ])->all();
+    }
+
     public function findByIdComRelacoes(string $id, string $planoEntregaId): ?Model
     {
         /** @var \App\Models\PlanoEntregaEntrega|null */

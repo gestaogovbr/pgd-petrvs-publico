@@ -166,6 +166,7 @@ export interface EntregaDetalhe {
   vinculo_cadeia_valor: boolean;
   participantes: EntregaParticipante[];
   contribuicoes: EntregaContribuicao[];
+  historico: { acao: string; data_hora: string | null; responsavel: string | null; justificativa: string }[];
 }
 
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';

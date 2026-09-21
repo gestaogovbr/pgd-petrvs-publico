@@ -248,13 +248,41 @@
       </div>
     </div>
 
-    <!-- BLOCO: HISTÓRICO (RN90-RN95) — scaffolding -->
+    <!-- BLOCO: HISTÓRICO (RN90-RN95) -->
     <div class="br-card mb-3">
       <div class="card-header p-2x bg-gray-10">
         <span class="text-weight-semi-bold text-up-02">Histórico</span>
       </div>
       <div class="card-content">
-        <p class="text-muted mb-0">Histórico de ações da entrega — em construção.</p>
+        @if (e.historico.length === 0) {
+          <p class="text-muted mb-0">Nenhum registro no histórico.</p>
+        } @else {
+          <div class="br-table">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Ação</th>
+                    <th scope="col">Data, Hora e Responsável</th>
+                    <th scope="col">Justificativa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (h of e.historico; track $index) {
+                    <tr>
+                      <td data-th="Ação">{{ h.acao }}</td>
+                      <td data-th="Data, Hora e Responsável">
+                        {{ (h.data_hora | date:'dd/MM/yyyy HH:mm') || '-' }}
+                        @if (h.responsavel) { <small class="d-block text-muted">{{ h.responsavel }}</small> }
+                      </td>
+                      <td data-th="Justificativa">{{ h.justificativa }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
       </div>
     </div>
 

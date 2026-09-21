@@ -58,6 +58,12 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->usuariosElegiveisPontoFocal($unidadeId);
     }
 
+    /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
+    public function historicoEntrega(string $entregaId): array
+    {
+        return $this->readRepository->historicoEntrega($entregaId);
+    }
+
     /**
      * Cria a entrega e a retorna com a unidade demandante carregada.
      *

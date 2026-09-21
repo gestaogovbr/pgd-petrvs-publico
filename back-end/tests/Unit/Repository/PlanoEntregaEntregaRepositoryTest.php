@@ -151,4 +151,17 @@ describe('PlanoEntregaEntregaRepository', function () {
 
         expect($repository->usuariosElegiveisPontoFocal('unidade-1'))->toBe($elegiveis);
     });
+
+    test('delega histórico da entrega', function () {
+        $historico = [['codigo' => 'PAUSADA', 'justificativa' => 'x', 'data_hora' => '2026-09-01 10:00:00', 'responsavel' => 'Ana']];
+
+        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
+        $readRepository->shouldReceive('historicoEntrega')->once()->with('entrega-1')->andReturn($historico);
+
+        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
+
+        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
+
+        expect($repository->historicoEntrega('entrega-1'))->toBe($historico);
+    });
 });

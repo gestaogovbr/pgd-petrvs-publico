@@ -11,6 +11,7 @@ use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\HistoricoEntregaLinhaDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
@@ -109,7 +110,36 @@ class PlanoEntregaEntregaService
             now(),
         );
 
-        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar);
+        $historico = $this->montarHistorico($entrega);
+
+        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar, $historico);
+    }
+
+    /**
+     * #2431 RN90-95: monta o histórico da entrega — a linha Incluir (derivada da
+     * criação) seguida das transições de situação registradas, em ordem cronológica.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function montarHistorico(PlanoEntregaEntrega $entrega): array
+    {
+        $linhas = [];
+
+        $linhas[] = (new HistoricoEntregaLinhaDTO(
+            acao: 'Incluir',
+            dataHora: $entrega->created_at?->toDateTimeString(),
+            responsavel: null,
+            justificativa: 'Não se aplica',
+        ))->toArray();
+
+        foreach ($this->planoEntregaEntregaRepository->historicoEntrega($entrega->id) as $row) {
+            if ($row['codigo'] === 'INCLUIDA') {
+                continue;
+            }
+            $linhas[] = HistoricoEntregaLinhaDTO::fromStatus($row)->toArray();
+        }
+
+        return $linhas;
     }
 
     /**

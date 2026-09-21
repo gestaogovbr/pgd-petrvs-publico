@@ -45,6 +45,7 @@ class EntregaDetalheDTO
         public readonly bool $vinculoCadeiaValor,
         public readonly array $participantes,
         public readonly array $contribuicoes,
+        public readonly array $historico,
     ) {}
 
     /**
@@ -60,6 +61,7 @@ class EntregaDetalheDTO
         array $participantes,
         array $contribuicoes,
         ?string $situacaoComplementar = null,
+        array $historico = [],
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
@@ -99,6 +101,7 @@ class EntregaDetalheDTO
             vinculoCadeiaValor: $resumo->vinculoCadeiaValor,
             participantes: $participantes,
             contribuicoes: $contribuicoes,
+            historico: $historico,
         );
     }
 
@@ -142,6 +145,7 @@ class EntregaDetalheDTO
             'vinculo_cadeia_valor' => $this->vinculoCadeiaValor,
             'participantes' => $this->participantes,
             'contribuicoes' => $this->contribuicoes,
+            'historico' => $this->historico,
         ];
     }
 }

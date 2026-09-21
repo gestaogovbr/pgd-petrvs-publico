@@ -263,6 +263,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $entrega->destinatario = 'Unidades';
         $entrega->ponto_focal_id = null;
         $entrega->situacao = \App\Enums\EntregaSituacao::EM_ANDAMENTO;
+        $entrega->created_at = \Carbon\Carbon::parse('2026-09-01 10:00:00');
         $entrega->setRelation('pontoFocal', null);
         $entrega->etiquetas = [
             ['key' => 'k1', 'icon' => 'bi bi-bar-chart', 'color' => '#1bac4b', 'value' => 'Atividade'],
@@ -288,6 +289,11 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->once()->with('entrega-1')->andReturn([]);
         $this->entregaRepository->shouldReceive('contribuicoesIndividuais')
             ->once()->with('entrega-1')->andReturn([]);
+        $this->entregaRepository->shouldReceive('historicoEntrega')
+            ->once()->with('entrega-1')->andReturn([
+                ['codigo' => 'EM_ANDAMENTO', 'justificativa' => 'Entrega iniciada.', 'data_hora' => '2026-09-02 09:00:00', 'responsavel' => 'Ana'],
+                ['codigo' => 'PAUSADA', 'justificativa' => 'Aguardando insumo', 'data_hora' => '2026-09-03 09:00:00', 'responsavel' => 'Ana'],
+            ]);
 
         $dto = $this->service->detalhe('plano-1', 'entrega-1');
         $arr = $dto->toArray();
@@ -302,6 +308,14 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->and($arr['esforco_realizado_percentual'])->toBe(25.0)
             ->and($arr['vinculo_planejamento'])->toBeTrue()
             ->and($arr['vinculo_cadeia_valor'])->toBeFalse();
+
+        // #2431 RN90-95: Incluir (derivada) + transições, em ordem
+        expect($arr['historico'])->toHaveCount(3)
+            ->and($arr['historico'][0]['acao'])->toBe('Incluir')
+            ->and($arr['historico'][0]['justificativa'])->toBe('Não se aplica')
+            ->and($arr['historico'][1]['acao'])->toBe('Iniciar')
+            ->and($arr['historico'][2]['acao'])->toBe('Pausar')
+            ->and($arr['historico'][2]['justificativa'])->toBe('Aguardando insumo');
 
         expect(json_encode($arr['etiquetas']))
             ->toBe('[{"key":"k1","icon":"bi bi-bar-chart","color":"#1bac4b","value":"Atividade"}]');
