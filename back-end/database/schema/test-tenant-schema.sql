@@ -2928,7 +2928,7 @@ CREATE TABLE `status_justificativas` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
-  `codigo` enum('ATIVO','AVALIADO','CANCELADO','CONCLUIDO','HOMOLOGANDO','AGUARDANDO_ASSINATURA','INCLUIDO','INICIADO','EM_RECURSO','SUSPENSO') NOT NULL COMMENT 'Status do artefato (plano de entregas, plano de trabalho, consolidação ou atividade)',
+  `codigo` enum('ATIVO','AVALIADO','CANCELADO','CONCLUIDO','HOMOLOGANDO','AGUARDANDO_ASSINATURA','INCLUIDO','INICIADO','EM_RECURSO','SUSPENSO','EM_ANDAMENTO','PAUSADA','FINALIZADA') NOT NULL COMMENT 'Status do artefato (plano de entregas, entrega, plano de trabalho, consolidação ou atividade)',
   `justificativa` text NOT NULL COMMENT 'Justificativa da mudança para este status',
   `plano_entrega_id` char(36) DEFAULT NULL,
   `plano_entrega_entrega_id` char(36) DEFAULT NULL,
