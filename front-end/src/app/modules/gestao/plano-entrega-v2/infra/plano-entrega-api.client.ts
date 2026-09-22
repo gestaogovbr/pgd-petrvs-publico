@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { TenantV2ResourceApiBase } from 'src/app/v2/infra/tenant-v2-resource-api.base';
 import { normalizeQueryParams } from 'src/app/v2/infra/normalize-query-params';
+import { Page } from 'src/app/v2/domain/pagination';
 
 export interface PlanoEntregaListItem {
   id: string;
@@ -210,6 +211,36 @@ export interface PlanoEntregaEntregaResponse {
   ponto_focal_id?: string | null;
 }
 
+export interface PlanoEntregaAuditLog {
+  id: string;
+  event: string;
+  auditable_type: string;
+  auditable_type_class: string;
+  usuario: string;
+  created_at: string;
+  old_values: Record<string, unknown>;
+  new_values: Record<string, unknown>;
+}
+
+export interface PlanoEntregaLogModelOption {
+  key: string;
+  value: string;
+}
+
+export interface PlanoEntregaLogsQueryParams {
+  page?: number;
+  size?: number;
+  filters?: {
+    usuario_id?: string;
+    usuario_nome?: string;
+    data_inicio?: string;
+    data_fim?: string;
+    event?: string;
+    search?: string;
+    modelo?: string;
+  };
+}
+
 @Injectable()
 export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   protected readonly apiPath = '/api/v2/plano-entrega';
@@ -350,5 +381,38 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .delete<{ success: boolean }>(this.resourceUrl(`/${id}`))
       .pipe(map(() => void 0));
+  }
+
+  listLogs(planoEntregaId: string, params: PlanoEntregaLogsQueryParams): Observable<Page<PlanoEntregaAuditLog>> {
+    const query = normalizeQueryParams({
+      page: params.page ?? 1,
+      pageSize: params.size ?? 20,
+      filters: params.filters ?? {},
+    });
+
+    return this.http
+      .get<unknown>(this.resourceUrl(`/${planoEntregaId}/logs`), { params: query })
+      .pipe(map((response) => PlanoEntregaApiClient.mapLogsPage(response, params.size ?? 20)));
+  }
+
+  listLogModelos(planoEntregaId: string): Observable<PlanoEntregaLogModelOption[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaLogModelOption[] }>(this.resourceUrl(`/${planoEntregaId}/logs/modelos`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  private static mapLogsPage(response: unknown, defaultPerPage: number): Page<PlanoEntregaAuditLog> {
+    const r = response as { data?: Record<string, unknown> };
+    const data = r?.data ?? {};
+    const items = Array.isArray(data['data']) ? (data['data'] as PlanoEntregaAuditLog[]) : [];
+    const total = typeof data['total'] === 'number' ? data['total'] : 0;
+    const page = typeof data['current_page'] === 'number' ? data['current_page'] : 1;
+    const perPage = typeof data['per_page'] === 'number' ? data['per_page'] : defaultPerPage;
+    const lastPage =
+      typeof data['last_page'] === 'number'
+        ? data['last_page']
+        : Math.max(1, Math.ceil(total / Math.max(1, perPage)));
+
+    return { items, total, page, perPage, lastPage };
   }
 }

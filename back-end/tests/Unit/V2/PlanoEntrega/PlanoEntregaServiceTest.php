@@ -22,6 +22,8 @@ beforeEach(function () {
     $this->indexValidator = Mockery::mock(PlanoEntregaIndexValidator::class);
     $this->storeValidator = Mockery::mock(PlanoEntregaStoreValidator::class);
     $this->authorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
+    $this->statusService = Mockery::mock(\App\V2\StatusService::class);
+    app()->instance(\App\V2\StatusService::class, $this->statusService);
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
@@ -31,6 +33,8 @@ beforeEach(function () {
         $this->authorizationValidator,
         new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
     );
+
+    \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
 });
 
 afterEach(function () {
@@ -61,6 +65,9 @@ describe('PlanoEntregaService::store', function () {
             ->with(Mockery::on(fn ($attrs) => $attrs['nome'] === 'Plano A'
                 && $attrs['criacao_usuario_id'] === 'criador-1'))
             ->andReturn($planoCriado);
+
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($planoCriado, 'INCLUIDO', 'O Plano de Entregas foi criado nesta data.');
 
         $result = $this->service->store($data);
 

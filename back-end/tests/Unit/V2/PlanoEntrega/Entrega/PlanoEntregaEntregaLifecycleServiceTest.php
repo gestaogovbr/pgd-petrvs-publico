@@ -28,12 +28,14 @@ beforeEach(function () {
     $this->progressoRepo = Mockery::mock(PlanoEntregaEntregaProgressoRepository::class);
     $this->statusService = Mockery::mock(StatusService::class);
 
+    // O StatusTemplate resolve o StatusService via container (app()); injetamos o mock.
+    app()->instance(StatusService::class, $this->statusService);
+
     $this->service = new PlanoEntregaEntregaLifecycleService(
         $this->authValidator,
         $this->entregaRepo,
         $this->progressoRepo,
         new PlanoEntregaEntregaSituacaoPolicy(),
-        $this->statusService,
     );
 
     Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();

@@ -18,6 +18,7 @@ use App\Enums\EntregaSituacao;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PlanoEntregaService
 {
@@ -37,7 +38,14 @@ class PlanoEntregaService
         $this->storeValidator->validarAutorizacao($dto);
         $this->storeValidator->validar($dto);
 
-        return $this->planoEntregaRepository->create($dto->toArray());
+        return DB::transaction(function () use ($dto) {
+            $plano = $this->planoEntregaRepository->create($dto->toArray());
+
+            // #2461/#2498: toda transição de status do PE passa pelo StatusTemplate.
+            StatusTemplate::incluido($plano);
+
+            return $plano;
+        });
     }
 
     /**

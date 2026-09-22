@@ -22,12 +22,14 @@ beforeEach(function () {
     $this->statusService = Mockery::mock(StatusService::class);
     $this->updateValidator = Mockery::mock(\App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator::class);
 
+    // O StatusTemplate resolve o StatusService via container (app()); injetamos o mock.
+    app()->instance(StatusService::class, $this->statusService);
+
     $this->service = new PlanoEntregaLifecycleService(
         $this->planoRepo,
         $this->unidadeRepo,
         $this->authValidator,
         new PlanoEntregaStatusPolicy(),
-        $this->statusService,
         $this->updateValidator,
     );
 

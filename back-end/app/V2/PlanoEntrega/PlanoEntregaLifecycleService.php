@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega;
 
-use App\Enums\PlanoEntregaStatus;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
 use App\Repository\PlanoEntregaRepository;
@@ -12,7 +11,6 @@ use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaLifecycleAuthorizationValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator;
-use App\V2\StatusService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * Ações de ciclo de vida do Plano de Entregas (ciclo-de-vida.md).
  *
  * Cada ação: autoriza (validator) → valida guard de status/requisitos →
- * aplica a transição via StatusService (registra histórico) em transação.
+ * aplica a transição via StatusTemplate (semântica + histórico) em transação.
  */
 class PlanoEntregaLifecycleService
 {
@@ -29,7 +27,6 @@ class PlanoEntregaLifecycleService
         private readonly UnidadeRepository $unidadeRepository,
         private readonly PlanoEntregaLifecycleAuthorizationValidator $authorizationValidator,
         private readonly PlanoEntregaStatusPolicy $statusPolicy,
-        private readonly StatusService $statusService,
         private readonly PlanoEntregaUpdateValidator $updateValidator,
     ) {}
 
@@ -73,13 +70,11 @@ class PlanoEntregaLifecycleService
         }
 
         $dispensado = $this->isImediatamenteSubordinadaAUnidadeMaxima($plano->unidade_id);
-        $novoStatus = $dispensado ? PlanoEntregaStatus::ATIVO->value : PlanoEntregaStatus::HOMOLOGANDO->value;
-        $justificativa = $dispensado
-            ? 'Plano dispensado de homologação; enviado diretamente para execução.'
-            : 'Plano enviado para homologação.';
 
-        return DB::transaction(function () use ($plano, $novoStatus, $justificativa) {
-            $this->statusService->atualizaStatus($plano, $novoStatus, $justificativa);
+        return DB::transaction(function () use ($plano, $dispensado) {
+            $dispensado
+                ? StatusTemplate::dispensadoDeHomologacao($plano)
+                : StatusTemplate::enviadoParaHomologacao($plano);
 
             return $plano;
         });
@@ -101,11 +96,7 @@ class PlanoEntregaLifecycleService
         }
 
         return DB::transaction(function () use ($plano) {
-            $this->statusService->atualizaStatus(
-                $plano,
-                PlanoEntregaStatus::INCLUIDO->value,
-                'Envio para homologação cancelado; plano retornado ao planejamento.',
-            );
+            StatusTemplate::homologacaoCancelada($plano);
 
             return $plano;
         });
@@ -123,11 +114,7 @@ class PlanoEntregaLifecycleService
         }
 
         return DB::transaction(function () use ($plano) {
-            $this->statusService->atualizaStatus(
-                $plano,
-                PlanoEntregaStatus::ATIVO->value,
-                'Plano homologado; disponível para vinculação de Planos de Trabalho.',
-            );
+            StatusTemplate::homologado($plano);
 
             return $plano;
         });
@@ -216,11 +203,7 @@ class PlanoEntregaLifecycleService
         }
 
         return DB::transaction(function () use ($plano) {
-            $this->statusService->atualizaStatus(
-                $plano,
-                PlanoEntregaStatus::CONCLUIDO->value,
-                'Plano enviado para avaliação do nível hierárquico superior.',
-            );
+            StatusTemplate::enviadoParaAvaliacao($plano);
 
             return $plano;
         });
@@ -242,11 +225,7 @@ class PlanoEntregaLifecycleService
         }
 
         return DB::transaction(function () use ($plano) {
-            $this->statusService->atualizaStatus(
-                $plano,
-                PlanoEntregaStatus::ATIVO->value,
-                'Envio para avaliação cancelado; plano retornado à execução.',
-            );
+            StatusTemplate::envioAvaliacaoCancelado($plano);
 
             return $plano;
         });

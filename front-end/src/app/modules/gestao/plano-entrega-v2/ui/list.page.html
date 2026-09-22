@@ -266,11 +266,13 @@
                             <i class="fas fa-clone"></i> Clonar
                           </a>
                         </li>
-                        <li>
-                          <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="logs(p)">
-                            <i class="fas fa-history"></i> Logs
-                          </a>
-                        </li>
+                        @if (podeVerLogs()) {
+                          <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="logs(p)">
+                              <i class="fas fa-history"></i> Logs
+                            </a>
+                          </li>
+                        }
                       </ul>
                     </div>
                   </div>

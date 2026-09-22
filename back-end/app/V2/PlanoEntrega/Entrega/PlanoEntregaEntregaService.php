@@ -6,7 +6,6 @@ namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
-use App\Enums\EntregaSituacao;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
@@ -18,7 +17,6 @@ use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
-use App\V2\StatusService;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +35,6 @@ class PlanoEntregaEntregaService
         private readonly EntregaRepository $catalogoEntregaRepository,
         private readonly PlanoEntregaAuthorizationValidator $planoAuthorizationValidator,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
-        private readonly StatusService $statusService,
     ) {}
 
     public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
@@ -54,7 +51,7 @@ class PlanoEntregaEntregaService
             $entrega = $this->planoEntregaEntregaRepository->create($data);
 
             // #2431 RN92: registra a Inclusão no histórico (responsável = usuário logado).
-            $this->statusService->atualizaStatus($entrega, EntregaSituacao::INCLUIDA->value, 'Entrega incluída.');
+            StatusTemplate::incluida($entrega);
 
             return $entrega;
         });
@@ -125,7 +122,7 @@ class PlanoEntregaEntregaService
 
     /**
      * #2431 RN90-95: monta o histórico da entrega a partir das transições de situação
-     * registradas (a Inclusão é registrada no store via StatusService), em ordem
+     * registradas (a Inclusão é registrada no store via StatusTemplate), em ordem
      * cronológica.
      *
      * @return array<int, array<string, mixed>>

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
@@ -17,7 +17,7 @@ import { PlanoEntregaApiClient } from '../infra/plano-entrega-api.client';
   selector: 'app-plano-entrega-v2-new-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent],
+  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, BreadcrumbComponent],
   templateUrl: './new.page.html',
 })
 export class PlanoEntregaV2NewPage implements OnInit {
@@ -141,7 +141,7 @@ export class PlanoEntregaV2NewPage implements OnInit {
     this.api.create(payload)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: res => this.router.navigate(['gestao', 'plano-entrega-v2', 'editar', res.id]),
+        next: res => this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', res.id]),
         error: () => this.erro.set('Não foi possível salvar o plano de entregas.'),
       });
   }

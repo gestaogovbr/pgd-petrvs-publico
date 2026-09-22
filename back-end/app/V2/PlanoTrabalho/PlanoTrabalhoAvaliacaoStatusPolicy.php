@@ -8,7 +8,7 @@ use App\Enums\StatusEnum;
 use App\Models\PlanoTrabalhoConsolidacao;
 use App\Repository\PlanoTrabalhoConsolidacaoRepository;
 use App\V2\PlanoTrabalho\Consolidacao\DispensaAvaliacaoPolicy;
-use App\V2\StatusTemplates;
+use App\V2\PlanoTrabalho\StatusTemplate;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 
@@ -54,7 +54,7 @@ class PlanoTrabalhoAvaliacaoStatusPolicy
 
         if ($todasAvaliadas && $planoTrabalho->status === StatusEnum::ATIVO->value) {
             $planoTrabalho->update(['avaliado_at' => date('Y-m-d')]);
-            StatusTemplates::concluirPTPorAvaliacoes($planoTrabalho);
+            StatusTemplate::concluirPTPorAvaliacoes($planoTrabalho);
 
             return;
         }
@@ -71,7 +71,7 @@ class PlanoTrabalhoAvaliacaoStatusPolicy
             $planoTrabalho->update(['avaliado_at' => null]);
 
             if (!$planoTrabalho->encerrado_at && !$foiRecurso) {
-                StatusTemplates::reabrirPTPorAvaliacoes($planoTrabalho);
+                StatusTemplate::reabrirPTPorAvaliacoes($planoTrabalho);
             }
         }
     }

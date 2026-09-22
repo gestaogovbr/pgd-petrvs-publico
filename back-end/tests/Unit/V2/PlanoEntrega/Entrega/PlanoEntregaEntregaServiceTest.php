@@ -31,6 +31,7 @@ beforeEach(function () {
     $this->planoAuthorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
     $this->situacaoPolicy = new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy();
     $this->statusService = Mockery::mock(\App\V2\StatusService::class);
+    app()->instance(\App\V2\StatusService::class, $this->statusService);
 
     $this->service = new PlanoEntregaEntregaService(
         $this->authorizationValidator,
@@ -40,7 +41,6 @@ beforeEach(function () {
         $this->catalogoRepository,
         $this->planoAuthorizationValidator,
         $this->situacaoPolicy,
-        $this->statusService,
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();

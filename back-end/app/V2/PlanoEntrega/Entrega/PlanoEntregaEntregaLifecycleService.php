@@ -12,14 +12,14 @@ use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
-use App\V2\StatusService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Ações de ciclo de vida da Entrega (#2499): Iniciar, Pausar, Continuar, Finalizar
  * e Cancelar finalização. Cada ação: autoriza (RN10) → valida guard de situação
- * (SituacaoPolicy) → aplica a transição e registra o histórico, em transação.
+ * (SituacaoPolicy) → aplica a transição via StatusTemplate (semântica + histórico),
+ * em transação.
  */
 class PlanoEntregaEntregaLifecycleService
 {
@@ -28,7 +28,6 @@ class PlanoEntregaEntregaLifecycleService
         private readonly PlanoEntregaEntregaRepository $entregaRepository,
         private readonly PlanoEntregaEntregaProgressoRepository $progressoRepository,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
-        private readonly StatusService $statusService,
     ) {}
 
     /** #2499 RN43-RN46: Iniciar (Incluída → Em andamento; plano Em execução). */
@@ -40,9 +39,11 @@ class PlanoEntregaEntregaLifecycleService
             throw new ValidateException('A Entrega só pode ser iniciada quando estiver na situação Incluída.');
         }
 
-        return $this->aplicar($entrega, EntregaSituacao::EM_ANDAMENTO, 'Entrega iniciada.', [
-            'iniciada_em' => now(),
-        ]);
+        return DB::transaction(function () use ($entrega) {
+            StatusTemplate::iniciada($entrega);
+
+            return $entrega;
+        });
     }
 
     /** #2499 RN47-RN50: Pausar (Em andamento → Pausada), exige justificativa. */
@@ -54,7 +55,11 @@ class PlanoEntregaEntregaLifecycleService
             throw new ValidateException('A Entrega só pode ser pausada quando estiver na situação Em andamento.');
         }
 
-        return $this->aplicar($entrega, EntregaSituacao::PAUSADA, $justificativa);
+        return DB::transaction(function () use ($entrega, $justificativa) {
+            StatusTemplate::pausada($entrega, $justificativa);
+
+            return $entrega;
+        });
     }
 
     /** #2499 RN51-RN53: Continuar (Pausada → Em andamento). */
@@ -66,7 +71,11 @@ class PlanoEntregaEntregaLifecycleService
             throw new ValidateException('A Entrega só pode ser continuada quando estiver na situação Pausada.');
         }
 
-        return $this->aplicar($entrega, EntregaSituacao::EM_ANDAMENTO, 'Entrega retomada.');
+        return DB::transaction(function () use ($entrega) {
+            StatusTemplate::continuada($entrega);
+
+            return $entrega;
+        });
     }
 
     /** #2499 RN54-RN58: Finalizar (Em andamento/Pausada → Finalizada), exige ≥1 registro de execução. */
@@ -82,10 +91,11 @@ class PlanoEntregaEntregaLifecycleService
             throw new ValidateException('A Entrega só pode ser finalizada quando possuir ao menos um registro de execução.');
         }
 
-        return $this->aplicar($entrega, EntregaSituacao::FINALIZADA, 'Entrega finalizada.', [
-            'situacao_anterior_finalizacao' => $entrega->situacao->value,
-            'finalizada_em' => now(),
-        ]);
+        return DB::transaction(function () use ($entrega) {
+            StatusTemplate::finalizada($entrega);
+
+            return $entrega;
+        });
     }
 
     /** #2499 RN60-RN64: Cancelar finalização (Finalizada → situação anterior). */
@@ -101,10 +111,11 @@ class PlanoEntregaEntregaLifecycleService
             ? EntregaSituacao::PAUSADA
             : EntregaSituacao::EM_ANDAMENTO;
 
-        return $this->aplicar($entrega, $anterior, 'Finalização cancelada.', [
-            'situacao_anterior_finalizacao' => null,
-            'finalizada_em' => null,
-        ]);
+        return DB::transaction(function () use ($entrega, $anterior) {
+            StatusTemplate::finalizacaoCancelada($entrega, $anterior);
+
+            return $entrega;
+        });
     }
 
     /**
@@ -126,25 +137,5 @@ class PlanoEntregaEntregaLifecycleService
         }
 
         return $entrega;
-    }
-
-    /**
-     * Aplica a nova situação via StatusService (registra o histórico e atualiza a
-     * coluna `situacao` do model), definindo antes os campos extras da transição
-     * (datas, situação anterior), tudo em uma transação.
-     *
-     * @param array<string, mixed> $extra
-     */
-    private function aplicar(PlanoEntregaEntrega $entrega, EntregaSituacao $nova, string $justificativa, array $extra = []): PlanoEntregaEntrega
-    {
-        return DB::transaction(function () use ($entrega, $nova, $justificativa, $extra) {
-            foreach ($extra as $campo => $valor) {
-                $entrega->setAttribute($campo, $valor);
-            }
-
-            $this->statusService->atualizaStatus($entrega, $nova->value, $justificativa);
-
-            return $entrega;
-        });
     }
 }

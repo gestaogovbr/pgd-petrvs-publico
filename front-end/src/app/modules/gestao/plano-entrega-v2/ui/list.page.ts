@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, Injector, inject, signal, computed } from '@angular/core';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -8,6 +10,7 @@ import { PaginationV2Component } from 'src/app/v2/components/pagination/paginati
 import { AuthService } from 'src/app/services/auth.service';
 import { UnidadeService } from 'src/app/services/unidade.service';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from 'rxjs';
 
 @Component({
@@ -23,7 +26,10 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly unidadeService = inject(UnidadeService);
+  private readonly overlay = inject(Overlay);
+  private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
+  private logsOverlayRef: OverlayRef | null = null;
 
   get podeIncluir(): boolean {
     return this.auth.isGestorAlgumaAreaTrabalho();
@@ -95,6 +101,11 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     return this.auth.isUsuarioConsulta();
   }
 
+  /** #Log do PE: só quem tem MOD_AUDIT_LOG vê a ação Logs (espelha o PT). */
+  podeVerLogs(): boolean {
+    return this.auth.hasPermissionTo('MOD_AUDIT_LOG');
+  }
+
   ngOnInit(): void {
     if (this.isConsulta) {
       this.erro.set('Usuários com perfil Consulta não possuem acesso à listagem de Planos de Entregas.');
@@ -122,6 +133,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.fecharLogs();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -215,8 +227,33 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }
 
   logs(p: PlanoEntregaListItem): void {
-    // TODO: implementar visualização de logs do PE
-    console.log('logs', p.id);
+    document.querySelectorAll('.dropdown-menu.show').forEach(el => el.classList.remove('show'));
+    document.querySelectorAll('[data-bs-toggle="dropdown"][aria-expanded="true"]').forEach(el => {
+      el.setAttribute('aria-expanded', 'false');
+    });
+
+    this.fecharLogs();
+
+    this.logsOverlayRef = this.overlay.create({
+      hasBackdrop: true,
+      backdropClass: 'cdk-overlay-dark-backdrop',
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+      positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),
+      width: '80vw',
+      height: '80vh',
+      maxWidth: '80vw',
+      maxHeight: '80vh',
+    });
+
+    const portal = new ComponentPortal(PlanoEntregaLogsModalComponent, null, this.injector);
+    const componentRef = this.logsOverlayRef.attach(portal);
+    componentRef.setInput('plano', p);
+    componentRef.instance.modalClosed.subscribe(() => this.fecharLogs());
+  }
+
+  fecharLogs(): void {
+    this.logsOverlayRef?.dispose();
+    this.logsOverlayRef = null;
   }
 
   isArquivavel(p: PlanoEntregaListItem): boolean {

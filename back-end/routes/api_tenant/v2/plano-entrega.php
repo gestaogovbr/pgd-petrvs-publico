@@ -2,6 +2,7 @@
 
 use App\V2\PlanoEntrega\PlanoEntregaController as PlanoEntregaV2;
 use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaController as PlanoEntregaEntregaV2;
+use App\V2\PlanoEntrega\Log\PlanoEntregaLogController as PlanoEntregaLogV2;
 use Illuminate\Support\Facades\Route;
 
 Route::get('plano-entrega/listagem', [PlanoEntregaV2::class, 'index']);
@@ -28,5 +29,8 @@ Route::patch('plano-entrega/{id}/arquivar', [PlanoEntregaV2::class, 'arquivar'])
 Route::patch('plano-entrega/{id}/desarquivar', [PlanoEntregaV2::class, 'desarquivar'])->whereUuid('id');
 Route::put('plano-entrega/{id}', [PlanoEntregaV2::class, 'update'])->whereUuid('id');
 Route::delete('plano-entrega/{id}', [PlanoEntregaV2::class, 'excluir'])->whereUuid('id');
+
+Route::get('plano-entrega/{planoEntregaId}/logs/modelos', [PlanoEntregaLogV2::class, 'modelos'])->whereUuid('planoEntregaId');
+Route::get('plano-entrega/{planoEntregaId}/logs', [PlanoEntregaLogV2::class, 'index'])->whereUuid('planoEntregaId');
 
 Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');
