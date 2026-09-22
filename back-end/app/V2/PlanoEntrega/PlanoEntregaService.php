@@ -11,6 +11,7 @@ use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLinhaResumoDTO;
 use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
+use App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
@@ -29,6 +30,7 @@ class PlanoEntregaService
         private readonly PlanoEntregaStoreValidator $storeValidator,
         private readonly PlanoEntregaAuthorizationValidator $authorizationValidator,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
+        private readonly HistoricoPlanoDataProvider $historicoDataProvider,
     ) {}
 
     public function store(array $data): PlanoEntrega
@@ -49,7 +51,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, permissoes: array<string, bool>}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, historico: array<int, array<string, mixed>>, permissoes: array<string, bool>}
      */
     public function show(string $id): array
     {
@@ -61,11 +63,23 @@ class PlanoEntregaService
         return [
             'plano' => $plano,
             'indicadores' => $indicadores->toArray(),
+            'historico' => $this->montarHistorico($plano),
             'permissoes' => [
                 'pode_gerir' => $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true),
                 'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
             ],
         ];
+    }
+
+    /**
+     * #2461 RN66-69: histórico do PE (log-lite) montado a partir da auditoria do PE
+     * e de suas Entregas, curado para as ações da RN67 com Especificação em diff (RN68).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function montarHistorico(PlanoEntrega $plano): array
+    {
+        return $this->historicoDataProvider->historico($plano);
     }
 
     public function index(array $data): LengthAwarePaginator

@@ -82,6 +82,7 @@ export interface PlanoEntregaDetalhe {
     programa: { id: string; nome: string } | null;
   };
   indicadores: PlanoEntregaIndicadores;
+  historico: { acao: string; data_hora: string | null; responsavel: string | null; especificacao: string }[];
   permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
 }
 

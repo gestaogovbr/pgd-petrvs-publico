@@ -24,6 +24,7 @@ beforeEach(function () {
     $this->authorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
     $this->statusService = Mockery::mock(\App\V2\StatusService::class);
     app()->instance(\App\V2\StatusService::class, $this->statusService);
+    $this->historicoProvider = Mockery::mock(\App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider::class);
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
@@ -32,6 +33,7 @@ beforeEach(function () {
         $this->storeValidator,
         $this->authorizationValidator,
         new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
+        $this->historicoProvider,
     );
 
     \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -102,6 +104,11 @@ describe('PlanoEntregaService::show', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
         $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+        $plano->created_at = \Carbon\Carbon::parse('2026-01-10 08:00:00');
+        $criador = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $criador->nome = 'Chefe X';
+        $plano->setRelation('criacaoUsuario', $criador);
 
         $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: 3,
@@ -123,6 +130,15 @@ describe('PlanoEntregaService::show', function () {
             ->with('pe-1')
             ->andReturn($indicadores);
 
+        $this->historicoProvider
+            ->shouldReceive('historico')
+            ->once()
+            ->andReturn([
+                ['acao' => 'Incluir', 'data_hora' => '2026-01-10 08:00:00', 'responsavel' => 'Chefe X', 'especificacao' => 'Não se aplica'],
+                ['acao' => 'Editar Informações Gerais', 'data_hora' => '2026-01-20 09:00:00', 'responsavel' => 'Chefe X', 'especificacao' => 'Nome: teste → teste 2'],
+                ['acao' => 'Homologação', 'data_hora' => '2026-02-01 09:00:00', 'responsavel' => 'Chefe Sup', 'especificacao' => 'Não se aplica'],
+            ]);
+
         $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
             ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
         $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
@@ -137,6 +153,15 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['indicadores']['quantidade_participantes'])->toBe(7)
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
             ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse();
+
+        // #2461 RN66-69: histórico montado pelo HistoricoPlanoDataProvider (auditoria).
+        expect($result['historico'])->toHaveCount(3)
+            ->and($result['historico'][0]['acao'])->toBe('Incluir')
+            ->and($result['historico'][0]['responsavel'])->toBe('Chefe X')
+            ->and($result['historico'][0]['especificacao'])->toBe('Não se aplica')
+            ->and($result['historico'][1]['acao'])->toBe('Editar Informações Gerais')
+            ->and($result['historico'][1]['especificacao'])->toBe('Nome: teste → teste 2')
+            ->and($result['historico'][2]['acao'])->toBe('Homologação');
     });
 
     test('propaga exceção de autorização e não busca indicadores', function () {
