@@ -51,7 +51,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, historico: array<int, array<string, mixed>>, permissoes: array<string, bool>}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, permissoes: array<string, bool>}
      */
     public function show(string $id): array
     {
@@ -63,7 +63,6 @@ class PlanoEntregaService
         return [
             'plano' => $plano,
             'indicadores' => $indicadores->toArray(),
-            'historico' => $this->montarHistorico($plano),
             'permissoes' => [
                 'pode_gerir' => $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true),
                 'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
@@ -72,13 +71,17 @@ class PlanoEntregaService
     }
 
     /**
-     * #2461 RN66-69: histórico do PE (log-lite) montado a partir da auditoria do PE
-     * e de suas Entregas, curado para as ações da RN67 com Especificação em diff (RN68).
+     * #2461 RN66-69: histórico do PE (log-lite) a partir da auditoria do PE e de
+     * suas Entregas. Carregado sob demanda (endpoint dedicado) para não onerar o
+     * show com a consulta à tabela audits, que pode ser volumosa.
      *
      * @return array<int, array<string, mixed>>
      */
-    private function montarHistorico(PlanoEntrega $plano): array
+    public function historico(string $id): array
     {
+        $usuarioId = (string) Auth::id();
+        $plano = $this->authorizationValidator->autorizarLeitura($id, $usuarioId);
+
         return $this->historicoDataProvider->historico($plano);
     }
 

@@ -33,4 +33,6 @@ Route::delete('plano-entrega/{id}', [PlanoEntregaV2::class, 'excluir'])->whereUu
 Route::get('plano-entrega/{planoEntregaId}/logs/modelos', [PlanoEntregaLogV2::class, 'modelos'])->whereUuid('planoEntregaId');
 Route::get('plano-entrega/{planoEntregaId}/logs', [PlanoEntregaLogV2::class, 'index'])->whereUuid('planoEntregaId');
 
+Route::get('plano-entrega/{id}/historico', [PlanoEntregaV2::class, 'historico'])->whereUuid('id');
+
 Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');

@@ -30,7 +30,7 @@ function payloadEntregaValido(array $overrides = []): array
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
         'iniciar_automaticamente' => false,
-        'meta_valor' => 20.0,
+        'meta_valor' => 20,
         'descricao_meta' => 'Percentual de servidores capacitados em relação ao total previsto.',
         'repeticao_ativa' => false,
         'repeticao_valor' => null,
@@ -211,17 +211,16 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
 
     // ── Meta (RN22, RN23) ───────────────────────────────────────────────
 
-    describe('RN22/RN23 - Meta (numérico positivo, até 1 casa decimal, sem %)', function () {
+    describe('RN22/RN23 - Meta (número natural: inteiro positivo, sem %)', function () {
 
         test('RN22 - aceita inteiro positivo', function () {
             $validado = validarRequest(payloadEntregaValido(['meta_valor' => 20]));
-            expect((float) $validado['meta_valor'])->toBe(20.0);
+            expect((int) $validado['meta_valor'])->toBe(20);
         });
 
-        test('RN22 - aceita uma casa decimal', function () {
-            $validado = validarRequest(payloadEntregaValido(['meta_valor' => 20.5]));
-            expect((float) $validado['meta_valor'])->toBe(20.5);
-        });
+        test('RN22 - rejeita uma casa decimal', function () {
+            validarRequest(payloadEntregaValido(['meta_valor' => 20.5]));
+        })->throws(ValidationException::class);
 
         test('RN22 - rejeita duas casas decimais', function () {
             validarRequest(payloadEntregaValido(['meta_valor' => 20.55]));

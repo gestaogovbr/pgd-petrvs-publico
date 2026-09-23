@@ -5,7 +5,7 @@ import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
-import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 
 @Component({
@@ -41,6 +41,16 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly erroEntrega = signal<string | null>(null);
   readonly pausarEntregaId = signal<string | null>(null);
   readonly justificativaPausa = signal('');
+
+  /** Índices das linhas do Histórico com a Especificação expandida (RN66/RN68). */
+  readonly historicoExpandido = signal<Set<number>>(new Set());
+
+  /** Bloco Histórico é carregado sob demanda (audits é volumoso): estado do bloco. */
+  readonly historicoAberto = signal(false);
+  readonly historicoCarregado = signal(false);
+  readonly historicoCarregando = signal(false);
+  readonly historicoErro = signal<string | null>(null);
+  readonly historico = signal<PlanoEntregaHistoricoItem[]>([]);
 
   /** Mensagens de confirmação por ação (ciclo-de-vida.md). */
   private readonly mensagensAcao: Record<PlanoEntregaAcao, string> = {
@@ -214,6 +224,65 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   toggleMenuEntrega(id: string): void {
     this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
+  }
+
+  historicoEstaExpandido(index: number): boolean {
+    return this.historicoExpandido().has(index);
+  }
+
+  /** Abre/fecha o bloco Histórico; na primeira abertura, busca os dados (lazy). */
+  toggleBlocoHistorico(): void {
+    const abrindo = !this.historicoAberto();
+    this.historicoAberto.set(abrindo);
+
+    if (abrindo && !this.historicoCarregado() && !this.historicoCarregando()) {
+      this.carregarHistorico();
+    }
+  }
+
+  private carregarHistorico(): void {
+    this.historicoCarregando.set(true);
+    this.historicoErro.set(null);
+    this.api.getHistorico(this.planoEntregaId)
+      .pipe(finalize(() => this.historicoCarregando.set(false)))
+      .subscribe({
+        next: itens => {
+          this.historico.set(itens);
+          this.historicoCarregado.set(true);
+        },
+        error: () => this.historicoErro.set('Não foi possível carregar o histórico.'),
+      });
+  }
+
+  toggleHistorico(index: number): void {
+    const atual = new Set(this.historicoExpandido());
+    atual.has(index) ? atual.delete(index) : atual.add(index);
+    this.historicoExpandido.set(atual);
+  }
+
+  /**
+   * Quebra a Especificação em linhas com rótulo (campo) e valor, para destacar o
+   * campo em negrito. Cada linha tem o formato "Campo: anterior -> atual".
+   */
+  linhasEspecificacao(texto: string): { rotulo: string; valor: string }[] {
+    if (!texto) {
+      return [];
+    }
+    return texto.split('\n').map(linha => {
+      const sep = linha.indexOf(': ');
+      if (sep === -1) {
+        return { rotulo: '', valor: linha };
+      }
+      return { rotulo: linha.slice(0, sep), valor: linha.slice(sep + 2) };
+    });
+  }
+
+  /** Considera "grande" quando tem múltiplas linhas ou texto longo (RN68 com vários campos). */
+  especificacaoEhLonga(texto: string): boolean {
+    if (!texto) {
+      return false;
+    }
+    return texto.includes('\n') || texto.length > 60;
   }
 
   editarEntrega(e: PlanoEntregaEntregaItem): void {

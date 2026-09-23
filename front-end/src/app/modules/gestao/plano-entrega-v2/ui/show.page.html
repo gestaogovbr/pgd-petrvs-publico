@@ -206,13 +206,26 @@
       </div>
     </div>
 
-    <!-- BLOCO: HISTÓRICO (RN66-69) -->
+    <!-- BLOCO: HISTÓRICO (RN66-69) — carregado sob demanda -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10">
+      <button type="button" class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center w-100"
+        style="background: none; border: none; cursor: pointer;"
+        [attr.aria-expanded]="historicoAberto()" (click)="toggleBlocoHistorico()">
         <span class="text-weight-semi-bold text-up-02">Histórico</span>
-      </div>
+        <span class="d-inline-block" style="transition: transform 0.2s;"
+          [style.transform]="historicoAberto() ? 'rotate(180deg)' : 'rotate(0deg)'">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </span>
+      </button>
+      @if (historicoAberto()) {
       <div class="card-content">
-        @if (d.historico.length === 0) {
+        @if (historicoCarregando()) {
+          <div class="d-flex justify-content-center p-3">
+            <div class="br-loading" role="progressbar" aria-label="carregando histórico"></div>
+          </div>
+        } @else if (historicoErro()) {
+          <br-message state="danger" [showIcon]="true">{{ historicoErro() }}</br-message>
+        } @else if (historico().length === 0) {
           <p class="text-muted mb-0">Nenhum registro no histórico.</p>
         } @else {
           <div class="br-table">
@@ -226,14 +239,46 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (h of d.historico; track $index) {
+                  @for (h of historico(); track $index) {
                     <tr>
                       <td data-th="Ação">{{ h.acao }}</td>
                       <td data-th="Data, Hora e Responsável">
                         {{ (h.data_hora | date:'dd/MM/yyyy HH:mm') || '-' }}
                         @if (h.responsavel) { <small class="d-block text-muted">{{ h.responsavel }}</small> }
                       </td>
-                      <td data-th="Especificação">{{ h.especificacao }}</td>
+                      <td data-th="Especificação">
+                        @if (especificacaoEhLonga(h.especificacao)) {
+                          <div class="d-flex align-items-start gap-1">
+                            <div class="flex-fill"
+                              [style.max-height]="historicoEstaExpandido($index) ? 'none' : '2.6em'"
+                              style="overflow: hidden; font-family: monospace;"
+                              [style.-webkit-mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 55%, transparent)'"
+                              [style.mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 55%, transparent)'">
+                              @for (l of linhasEspecificacao(h.especificacao); track $index) {
+                                <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
+                              }
+                            </div>
+                            <button type="button" class="btn-toggle-hist flex-shrink-0"
+                              style="background: none; border: none; cursor: pointer; color: #1351b4; padding: 2px 6px;"
+                              [title]="historicoEstaExpandido($index) ? 'Ocultar' : 'Mostrar tudo'"
+                              [attr.aria-label]="historicoEstaExpandido($index) ? 'Ocultar especificação' : 'Mostrar especificação completa'"
+                              [attr.aria-expanded]="historicoEstaExpandido($index)"
+                              (click)="toggleHistorico($index)">
+                              <span class="d-inline-block"
+                                style="transition: transform 0.2s;"
+                                [style.transform]="historicoEstaExpandido($index) ? 'rotate(180deg)' : 'rotate(0deg)'">
+                                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                              </span>
+                            </button>
+                          </div>
+                        } @else {
+                          <div style="font-family: monospace;">
+                            @for (l of linhasEspecificacao(h.especificacao); track $index) {
+                              <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
+                            }
+                          </div>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -242,6 +287,7 @@
           </div>
         }
       </div>
+      }
     </div>
   }
 </div>
@@ -273,20 +319,17 @@
 }
 
 @if (pausarEntregaId()) {
-  <div class="br-scrim-util foco is-visible" style="position:fixed; inset:0; z-index:1050; display:flex; align-items:center; justify-content:center;">
-    <div class="br-card" style="max-width:520px; width:90%;">
-      <div class="card-header text-weight-semi-bold p-3">Pausar Entrega</div>
-      <div class="card-content">
-        <div class="br-textarea">
-          <label for="justificativa-pausa-entrega">Justificativa</label>
-          <textarea id="justificativa-pausa-entrega" maxlength="500" placeholder="Informe o motivo da pausa"
-            [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
-        </div>
+  <br-scrim [isOpen]="!!pausarEntregaId()" [disableCloseOnClick]="true">
+    <br-modal titleText="Pausar Entrega" size="small" alignFooter="end" [show]="!!pausarEntregaId()" (brModalBeforeClose)="fecharPausarEntrega()">
+      <div class="br-textarea">
+        <label for="justificativa-pausa-entrega">Justificativa</label>
+        <textarea id="justificativa-pausa-entrega" maxlength="500" placeholder="Informe o motivo da pausa"
+          [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
       </div>
-      <div class="card-footer d-flex justify-content-end gap-2 p-3">
+      <div slot="footer" class="d-flex justify-content-end gap-2">
         <br-button emphasis="secondary" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
         <br-button emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
       </div>
-    </div>
-  </div>
+    </br-modal>
+  </br-scrim>
 }

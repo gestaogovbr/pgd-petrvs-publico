@@ -82,8 +82,14 @@ export interface PlanoEntregaDetalhe {
     programa: { id: string; nome: string } | null;
   };
   indicadores: PlanoEntregaIndicadores;
-  historico: { acao: string; data_hora: string | null; responsavel: string | null; especificacao: string }[];
   permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
+}
+
+export interface PlanoEntregaHistoricoItem {
+  acao: string;
+  data_hora: string | null;
+  responsavel: string | null;
+  especificacao: string;
 }
 
 export interface PlanoEntregaEntregaItem {
@@ -276,6 +282,12 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaDetalhe }>(this.resourceUrl(`/${id}`))
       .pipe(map(r => r.data));
+  }
+
+  getHistorico(id: string): Observable<PlanoEntregaHistoricoItem[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaHistoricoItem[] }>(this.resourceUrl(`/${id}/historico`))
+      .pipe(map(r => r.data ?? []));
   }
 
   listEntregas(planoEntregaId: string): Observable<PlanoEntregaEntregaItem[]> {

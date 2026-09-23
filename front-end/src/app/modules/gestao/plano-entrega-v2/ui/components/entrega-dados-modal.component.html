@@ -97,7 +97,8 @@
           type="number"
           formControlName="meta_valor"
           placeholder="Ex.: 20"
-          [step]="0.1"
+          [step]="1"
+          [min]="1"
           class="w-100"
           [attr.state]="getState('meta_valor')">
           <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
