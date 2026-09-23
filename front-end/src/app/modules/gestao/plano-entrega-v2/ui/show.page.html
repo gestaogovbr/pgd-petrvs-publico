@@ -320,16 +320,14 @@
 
 @if (pausarEntregaId()) {
   <br-scrim [isOpen]="!!pausarEntregaId()" [disableCloseOnClick]="true">
-    <br-modal titleText="Pausar Entrega" size="small" alignFooter="end" [show]="!!pausarEntregaId()" (brModalBeforeClose)="fecharPausarEntrega()">
+    <br-modal titleText="Pausar Entrega" size="medium" alignFooter="end" [show]="!!pausarEntregaId()" (brModalBeforeClose)="fecharPausarEntrega()">
       <div class="br-textarea">
         <label for="justificativa-pausa-entrega">Justificativa</label>
         <textarea id="justificativa-pausa-entrega" maxlength="500" placeholder="Informe o motivo da pausa"
           [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
       </div>
-      <div slot="footer" class="d-flex justify-content-end gap-2">
-        <br-button emphasis="secondary" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
-        <br-button emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
-      </div>
+      <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
+      <br-button slot="footer" emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
     </br-modal>
   </br-scrim>
 }

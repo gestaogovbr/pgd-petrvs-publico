@@ -299,16 +299,14 @@
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->
     <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">
-      <br-modal titleText="Pausar Entrega" size="small" alignFooter="end" [show]="pausarModalAberto()" (brModalBeforeClose)="fecharPausar()">
+      <br-modal titleText="Pausar Entrega" size="medium" alignFooter="end" [show]="pausarModalAberto()" (brModalBeforeClose)="fecharPausar()">
         <div class="br-textarea">
           <label for="justificativa-pausa">Justificativa</label>
           <textarea id="justificativa-pausa" maxlength="500" placeholder="Informe o motivo da pausa"
             [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
         </div>
-        <div slot="footer" class="d-flex justify-content-end gap-2">
-          <br-button emphasis="secondary" (click)="fecharPausar()">Cancelar</br-button>
-          <br-button emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
-        </div>
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausar()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
       </br-modal>
     </br-scrim>
   }
