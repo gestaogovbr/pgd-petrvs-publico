@@ -314,10 +314,17 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
       .pipe(map(r => r.data));
   }
 
-  elegiveisPontoFocal(planoEntregaId: string, entregaId: string): Observable<ElegivelPontoFocal[]> {
+  elegiveisPontoFocal(planoEntregaId: string, entregaId: string, search?: string, page = 1, perPage = 20): Observable<{ items: ElegivelPontoFocal[]; total: number }> {
+    const params: Record<string, string> = { page: String(page), per_page: String(perPage) };
+    if (search) {
+      params['search'] = search;
+    }
     return this.http
-      .get<{ success: boolean; data: ElegivelPontoFocal[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/elegiveis-ponto-focal`))
-      .pipe(map(r => r.data));
+      .get<{ success: boolean; data: { items: ElegivelPontoFocal[]; total: number } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/elegiveis-ponto-focal`),
+        { params },
+      )
+      .pipe(map(r => r.data ?? { items: [], total: 0 }));
   }
 
   definirPontoFocal(planoEntregaId: string, entregaId: string, pontoFocalId: string | null): Observable<void> {

@@ -7,6 +7,7 @@ namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -198,26 +199,52 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
      * com vínculo LOTADO, COLABORADOR (vinculados) ou GESTOR_DELEGADO (delegados) na
      * unidade responsável pela entrega. Ignora vínculos/usuários soft-deleted.
      *
-     * @return array<int, array{id: string, nome: string}>
+     * @return array{items: array<int, array{id: string, nome: string}>, total: int}
      */
-    public function usuariosElegiveisPontoFocal(string $unidadeId): array
+    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): array
     {
-        $rows = DB::table('unidades_integrantes as ui')
+        $base = DB::table('unidades_integrantes as ui')
             ->join('unidades_integrantes_atribuicoes as uia', 'uia.unidade_integrante_id', '=', 'ui.id')
             ->join('usuarios as u', 'u.id', '=', 'ui.usuario_id')
             ->where('ui.unidade_id', $unidadeId)
             ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR', 'GESTOR_DELEGADO'])
             ->whereNull('ui.deleted_at')
             ->whereNull('uia.deleted_at')
-            ->whereNull('u.deleted_at')
+            ->whereNull('u.deleted_at');
+
+        if ($query->search !== null) {
+            $base->where('u.nome', 'like', '%' . $query->search . '%');
+        }
+
+        $total = (clone $base)->distinct()->count('u.id');
+
+        $offset = ($query->page - 1) * $query->perPage;
+        $rows = $base
             ->orderBy('u.nome')
             ->select('u.id', 'u.nome')
             ->distinct()
+            ->offset($offset)
+            ->limit($query->perPage)
             ->get();
 
-        return $rows->map(fn ($r) => [
-            'id' => $r->id,
-            'nome' => $r->nome,
-        ])->all();
+        return [
+            'items' => $rows->map(fn ($r) => [
+                'id' => $r->id,
+                'nome' => $r->nome,
+            ])->all(),
+            'total' => $total,
+        ];
+    }
+
+    public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool
+    {
+        return DB::table('unidades_integrantes as ui')
+            ->join('unidades_integrantes_atribuicoes as uia', 'uia.unidade_integrante_id', '=', 'ui.id')
+            ->where('ui.unidade_id', $unidadeId)
+            ->where('ui.usuario_id', $usuarioId)
+            ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR', 'GESTOR_DELEGADO'])
+            ->whereNull('ui.deleted_at')
+            ->whereNull('uia.deleted_at')
+            ->exists();
     }
 }

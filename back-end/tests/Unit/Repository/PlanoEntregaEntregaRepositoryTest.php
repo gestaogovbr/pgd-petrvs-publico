@@ -140,16 +140,28 @@ describe('PlanoEntregaEntregaRepository', function () {
     });
 
     test('delega listagem de elegíveis a ponto focal por unidade', function () {
-        $elegiveis = [['id' => 'u-1', 'nome' => 'Ana'], ['id' => 'u-2', 'nome' => 'Bruno']];
+        $elegiveis = ['items' => [['id' => 'u-1', 'nome' => 'Ana'], ['id' => 'u-2', 'nome' => 'Bruno']], 'total' => 2];
+        $query = new \App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO('plano-1', 'entrega-1', null, 1, 20);
 
         $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-        $readRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')->andReturn($elegiveis);
+        $readRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1', $query)->andReturn($elegiveis);
 
         $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
 
         $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
 
-        expect($repository->usuariosElegiveisPontoFocal('unidade-1'))->toBe($elegiveis);
+        expect($repository->usuariosElegiveisPontoFocal('unidade-1', $query))->toBe($elegiveis);
+    });
+
+    test('delega verificação de elegibilidade a ponto focal', function () {
+        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
+        $readRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'u-1')->andReturn(true);
+
+        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
+
+        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
+
+        expect($repository->isUsuarioElegivelPontoFocal('unidade-1', 'u-1'))->toBeTrue();
     });
 
     test('delega histórico da entrega', function () {

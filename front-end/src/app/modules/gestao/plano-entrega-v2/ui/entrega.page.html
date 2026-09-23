@@ -167,14 +167,17 @@
         <div class="card-content">
           <!-- #2431 RN39/RN40: Ponto Focal (lotados/vinculados/delegados da unidade da entrega) -->
           <div class="row align-items-end">
-            <div class="col-md-6">
+            <div class="col-md-6" style="position: relative; z-index: 100;">
               @if (carregandoPontosFocais()) {
                 <br-loading medium></br-loading>
               } @else {
                 <br-select
                   label="Ponto Focal"
                   placeholder="Selecione o Ponto Focal"
+                  searchMode="remote"
                   [options]="pontoFocalOptions()"
+                  (brSelectSearch)="onSelectPontoFocalBusca($event)"
+                  (brSelectStateChange)="onSelectPontoFocalStateChange($event)"
                   (valueChange)="onPontoFocalSelected($event)">
                 </br-select>
               }

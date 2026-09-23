@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
@@ -34,10 +35,23 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização */
   readonly pontosFocais = signal<ElegivelPontoFocal[]>([]);
+  /** Paginação por scroll (infinite scroll) do br-select de elegíveis. */
+  private readonly pontoFocalPerPage = 20;
+  private pontoFocalPage = 1;
+  private pontoFocalTotal = 0;
+  private carregandoMaisPontosFocais = false;
+  private scrollListenerLigado = false;
+  /** Termo de busca remota (server-side) digitado no br-select. */
+  private readonly pontoFocalSearch = signal('');
+  private readonly pontoFocalSearch$ = new Subject<string>();
   readonly pontoFocalSelecionado = signal<string>('');
+  /** Nome do ponto focal atualmente selecionado (preserva o rótulo mesmo fora da página/busca atual). */
+  readonly pontoFocalSelecionadoNome = signal<string>('');
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
   readonly carregandoPontosFocais = signal(false);
+  /** Marca a 1a carga concluída: depois disso o select permanece montado (busca/paginação atualizam as opções sem desmontá-lo). */
+  readonly pontoFocalInicializado = signal(false);
 
   /** Unidade para a qual a lista de elegíveis foi carregada (RN40 depende da unidade da entrega). */
   private readonly unidadeElegiveisCarregada = signal<string | null>(null);
@@ -45,7 +59,18 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   /** Options do br-select de Ponto Focal (opção vazia + elegíveis), com `selected` na atual. */
   readonly pontoFocalOptions = computed(() => {
     const atual = this.pontoFocalSelecionado();
-    const opcoes = this.pontosFocais().map(u => ({ value: u.id, label: u.nome, selected: u.id === atual }));
+    const lista = this.pontosFocais();
+    const opcoes = lista.map(u => ({ value: u.id, label: u.nome, selected: u.id === atual }));
+
+    // Em busca/paginação remota, o selecionado pode não estar na página atual:
+    // preserva o rótulo incluindo-o explicitamente (somente se tivermos o nome,
+    // para não renderizar uma linha em branco).
+    const nomeAtual = this.pontoFocalSelecionadoNome();
+    if (atual && nomeAtual && !lista.some(u => u.id === atual)) {
+      opcoes.unshift({ value: atual, label: nomeAtual, selected: true });
+    }
+
+    // A opção "Nenhum" (limpar seleção) fica sempre disponível.
     return [{ value: '', label: 'Nenhum', selected: atual === '' }, ...opcoes];
   });
 
@@ -99,6 +124,17 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     SUSPENSO: 'Suspenso',
     CANCELADO: 'Cancelado',
   };
+
+  constructor() {
+    // #2461: busca remota do br-select com debounce (o componente delega debounce
+    // e transporte à aplicação). Cada termo reinicia a paginação a partir da pág. 1.
+    this.pontoFocalSearch$
+      .pipe(debounceTime(600), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(termo => {
+        this.pontoFocalSearch.set(termo);
+        this.carregarElegiveisPontoFocal();
+      });
+  }
 
   ngOnInit(): void {
     this.carregar();
@@ -161,6 +197,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   onPontoFocalSelected(event: any): void {
     const id: string = event?.detail ?? event?.target?.value ?? event ?? '';
     this.pontoFocalSelecionado.set(id);
+    const escolhido = this.pontosFocais().find(u => u.id === id);
+    this.pontoFocalSelecionadoNome.set(escolhido?.nome ?? '');
   }
 
   /** #2431 RN39/RN40 - salva o Ponto Focal via endpoint dedicado e recarrega a entrega. */
@@ -178,21 +216,99 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       });
   }
 
+  /**
+   * #2431 RN39/RN40: carrega a 1a pagina de elegiveis a Ponto Focal. As paginas
+   * seguintes sao anexadas via infinite scroll no br-select (ver onScrollListaPontoFocal).
+   */
   private carregarElegiveisPontoFocal(): void {
     const unidadeId = this.entrega()?.unidade_id ?? null;
-    this.carregandoPontosFocais.set(true);
-    this.api.elegiveisPontoFocal(this.planoEntregaId, this.entregaId)
-      .pipe(finalize(() => this.carregandoPontosFocais.set(false)))
+    this.pontoFocalPage = 1;
+    // O loading só aparece na 1a carga (antes de o select existir). Buscas e
+    // paginação NÃO desmontam o select — apenas atualizam as opções — para não
+    // perder o texto digitado e o dropdown aberto.
+    if (!this.pontoFocalInicializado()) {
+      this.carregandoPontosFocais.set(true);
+    }
+    this.api.elegiveisPontoFocal(this.planoEntregaId, this.entregaId, this.pontoFocalSearch() || undefined, 1, this.pontoFocalPerPage)
+      .pipe(finalize(() => {
+        this.carregandoPontosFocais.set(false);
+        this.pontoFocalInicializado.set(true);
+      }))
       .subscribe({
-        next: (elegiveis) => {
-          this.pontosFocais.set(elegiveis);
+        next: (res) => {
+          this.pontosFocais.set(res.items);
+          this.pontoFocalTotal = res.total;
           this.unidadeElegiveisCarregada.set(unidadeId);
         },
         error: () => {
           this.pontosFocais.set([]);
+          this.pontoFocalTotal = 0;
           this.unidadeElegiveisCarregada.set(null);
         },
       });
+  }
+
+  /** Anexa a proxima pagina de elegiveis ao br-select (nao substitui). */
+  private carregarMaisPontosFocais(): void {
+    if (this.carregandoMaisPontosFocais || this.pontosFocais().length >= this.pontoFocalTotal) {
+      return;
+    }
+    this.carregandoMaisPontosFocais = true;
+    const proximaPagina = this.pontoFocalPage + 1;
+    this.api.elegiveisPontoFocal(this.planoEntregaId, this.entregaId, this.pontoFocalSearch() || undefined, proximaPagina, this.pontoFocalPerPage)
+      .pipe(finalize(() => { this.carregandoMaisPontosFocais = false; }))
+      .subscribe({
+        next: (res) => {
+          this.pontoFocalPage = proximaPagina;
+          this.pontoFocalTotal = res.total;
+          this.pontosFocais.update(atual => [...atual, ...res.items]);
+        },
+      });
+  }
+
+  /**
+   * #2461: infinite scroll do br-select. Ao abrir a lista, localiza o elemento
+   * rolavel virtualizado (.br-select-list) dentro do shadow DOM e escuta o scroll;
+   * proximo ao fim, carrega a proxima pagina.
+   */
+  /** #2461: recebe o termo digitado no br-select (search-mode remote) e debounça. */
+  onSelectPontoFocalBusca(event: Event): void {
+    const query = (event as CustomEvent<{ query: string }>).detail?.query ?? '';
+    this.pontoFocalSearch$.next(query.trim());
+  }
+
+  onSelectPontoFocalStateChange(event: Event): void {
+    const detail = (event as CustomEvent<{ isOpen: boolean }>).detail;
+    if (!detail?.isOpen || this.scrollListenerLigado) {
+      return;
+    }
+    const host = event.target as HTMLElement | null;
+    if (!host) {
+      return;
+    }
+    // A lista rolável fica no shadow do subcomponente <br-select-list>, que por sua
+    // vez está no shadow do <br-select>. Ela pode não existir no exato instante do
+    // open, então tentamos algumas vezes.
+    this.tentarLigarScrollPontoFocal(host, 10);
+  }
+
+  private tentarLigarScrollPontoFocal(host: HTMLElement, tentativas: number): void {
+    const listEl = host.shadowRoot?.querySelector('br-select-list') as HTMLElement | null;
+    const scrollable = listEl?.shadowRoot?.querySelector('[part="list"], .br-select-list') as HTMLElement | null;
+
+    if (!scrollable) {
+      if (tentativas > 0) {
+        setTimeout(() => this.tentarLigarScrollPontoFocal(host, tentativas - 1), 60);
+      }
+      return;
+    }
+
+    scrollable.addEventListener('scroll', () => {
+      if (scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 32) {
+        this.carregarMaisPontosFocais();
+      }
+    });
+    this.scrollListenerLigado = true;
   }
 
   /**
@@ -276,6 +392,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         next: entrega => {
           this.entrega.set(entrega);
           this.pontoFocalSelecionado.set(entrega.ponto_focal_id ?? '');
+          this.pontoFocalSelecionadoNome.set(entrega.ponto_focal_nome ?? '');
           this.atualizarBreadcrumb(entrega);
           if (this.organizacaoExpandido()) {
             this.sincronizarElegiveisPontoFocal();

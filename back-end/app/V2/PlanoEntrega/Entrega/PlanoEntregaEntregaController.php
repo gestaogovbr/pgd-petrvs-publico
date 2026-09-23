@@ -7,6 +7,7 @@ namespace App\V2\PlanoEntrega\Entrega;
 use App\Exceptions\Contracts\IBaseException;
 use App\Http\Controllers\Controller;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaRequestValidator;
@@ -58,7 +59,8 @@ class PlanoEntregaEntregaController extends Controller
     public function elegiveisPontoFocal(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
     {
         try {
-            $elegiveis = $this->service->elegiveisPontoFocal($planoEntregaId, $entregaId);
+            $query = ElegiveisPontoFocalQueryDTO::fromRequest($request->all(), $planoEntregaId, $entregaId);
+            $elegiveis = $this->service->elegiveisPontoFocal($query);
 
             return response()->json(['success' => true, 'data' => $elegiveis]);
         } catch (IBaseException $e) {
