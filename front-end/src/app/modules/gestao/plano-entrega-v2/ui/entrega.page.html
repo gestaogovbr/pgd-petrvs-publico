@@ -126,7 +126,10 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleDados()">
         <span class="text-weight-semi-bold text-up-02">Dados da Entrega</span>
-        <i class="fas" [ngClass]="dadosExpandido() ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+        <span class="d-inline-block" style="transition: transform 0.2s;"
+          [style.transform]="dadosExpandido() ? 'rotate(180deg)' : 'rotate(0deg)'">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </span>
       </div>
       @if (dadosExpandido()) {
         <div class="card-content">
@@ -161,7 +164,10 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleOrganizacao()">
         <span class="text-weight-semi-bold text-up-02">Organização da Entrega</span>
-        <i class="fas" [ngClass]="organizacaoExpandido() ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+        <span class="d-inline-block" style="transition: transform 0.2s;"
+          [style.transform]="organizacaoExpandido() ? 'rotate(180deg)' : 'rotate(0deg)'">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </span>
       </div>
       @if (organizacaoExpandido()) {
         <div class="card-content">
