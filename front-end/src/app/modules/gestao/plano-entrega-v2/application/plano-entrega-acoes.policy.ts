@@ -43,6 +43,11 @@ export class PlanoEntregaAcoesPolicy {
     return podeHomologarAvaliar && status === 'HOMOLOGANDO';
   }
 
+  /** #2461 RN64: avaliar por chefia de unidade superior, em Aguardando Avaliação. */
+  static podeAvaliar(status: string, podeHomologarAvaliar: boolean): boolean {
+    return podeHomologarAvaliar && status === 'CONCLUIDO';
+  }
+
   /** RN47/RN49: enviar para avaliação por chefia da unidade, em Em Execução. */
   static podeEnviarAvaliacao(status: string, podeGerir: boolean): boolean {
     return podeGerir && status === 'ATIVO';

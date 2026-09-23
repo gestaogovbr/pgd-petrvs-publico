@@ -51,7 +51,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, permissoes: array<string, bool>}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array<string, bool>}
      */
     public function show(string $id): array
     {
@@ -59,15 +59,30 @@ class PlanoEntregaService
         $plano = $this->authorizationValidator->autorizarLeitura($id, $usuarioId);
 
         $indicadores = $this->planoEntregaRepository->buscarIndicadores($id);
+        $avaliacao = $this->planoEntregaRepository->buscarAvaliacao($id);
 
         return [
             'plano' => $plano,
             'indicadores' => $indicadores->toArray(),
+            'avaliacao' => $avaliacao?->toArray(),
             'permissoes' => [
                 'pode_gerir' => $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true),
                 'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
             ],
         ];
+    }
+
+    /**
+     * #2461 RN64: notas possíveis para avaliar o PE (escala do regramento).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function notasAvaliacao(string $id): array
+    {
+        $usuarioId = (string) Auth::id();
+        $this->authorizationValidator->autorizarLeitura($id, $usuarioId);
+
+        return $this->planoEntregaRepository->buscarNotasAvaliacao($id);
     }
 
     /**

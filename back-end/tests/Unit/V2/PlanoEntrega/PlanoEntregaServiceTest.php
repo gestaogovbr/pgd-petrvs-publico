@@ -108,7 +108,10 @@ describe('PlanoEntregaService::show', function () {
 
         $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: 3,
+            esforcoPlanejado: 40.0,
+            esforcoRealizado: 25.5,
             mediaAlcanceMetas: 62.5,
+            quantidadePlanosTrabalhoVinculados: 4,
             quantidadeParticipantes: 7,
             entregasVinculadasPlanejamento: 2,
             entregasVinculadasCadeiaValor: 1,
@@ -126,6 +129,18 @@ describe('PlanoEntregaService::show', function () {
             ->with('pe-1')
             ->andReturn($indicadores);
 
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarAvaliacao')
+            ->once()
+            ->with('pe-1')
+            ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO(
+                nota: 'Adequado',
+                notaDescricao: 'Plano executado dentro do esperado',
+                justificativa: null,
+                dataAvaliacao: '2026-05-01 10:00:00',
+                avaliador: 'Chefe Sup',
+            ));
+
         // #2461: histórico NÃO é montado no show (carregado sob demanda).
         $this->historicoProvider->shouldNotReceive('historico');
 
@@ -139,8 +154,12 @@ describe('PlanoEntregaService::show', function () {
         expect($result['plano'])->toBe($plano)
             ->and($result['indicadores'])->toBe($indicadores->toArray())
             ->and($result['indicadores']['quantidade_entregas'])->toBe(3)
+            ->and($result['indicadores']['esforco_planejado'])->toBe(40.0)
+            ->and($result['indicadores']['esforco_realizado'])->toBe(25.5)
+            ->and($result['indicadores']['quantidade_planos_trabalho_vinculados'])->toBe(4)
             ->and($result['indicadores']['media_alcance_metas'])->toBe(62.5)
-            ->and($result['indicadores']['quantidade_participantes'])->toBe(7)
+            ->and($result['avaliacao']['nota'])->toBe('Adequado')
+            ->and($result['avaliacao']['nota_descricao'])->toBe('Plano executado dentro do esperado')
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
             ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse()
             ->and($result)->not->toHaveKey('historico');

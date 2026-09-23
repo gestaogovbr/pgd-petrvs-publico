@@ -69,7 +69,10 @@ export interface PlanoEntrega {
 
 export interface PlanoEntregaIndicadores {
   quantidade_entregas: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
   media_alcance_metas: number;
+  quantidade_planos_trabalho_vinculados: number;
   quantidade_participantes: number;
   entregas_vinculadas_planejamento: number;
   entregas_vinculadas_cadeia_valor: number;
@@ -82,7 +85,26 @@ export interface PlanoEntregaDetalhe {
     programa: { id: string; nome: string } | null;
   };
   indicadores: PlanoEntregaIndicadores;
+  avaliacao: PlanoEntregaAvaliacao | null;
   permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
+}
+
+export interface PlanoEntregaAvaliacao {
+  nota: string | null;
+  nota_descricao: string | null;
+  justificativa: string | null;
+  data_avaliacao: string | null;
+  avaliador: string | null;
+}
+
+export interface PlanoEntregaNotaAvaliacao {
+  id: string;
+  nota: string | null;
+  descricao: string | null;
+  cor: string | null;
+  icone: string | null;
+  justifica: boolean;
+  aprova: boolean;
 }
 
 export interface PlanoEntregaHistoricoItem {
@@ -387,6 +409,21 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
   cancelarAvaliacao(id: string): Observable<void> {
     return this.acao(id, 'cancelar-avaliacao');
+  }
+
+  getNotasAvaliacao(id: string): Observable<PlanoEntregaNotaAvaliacao[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaNotaAvaliacao[] }>(this.resourceUrl(`/${id}/notas-avaliacao`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  avaliar(id: string, tipoAvaliacaoNotaId: string, justificativa: string | null): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/avaliar`), {
+        tipo_avaliacao_nota_id: tipoAvaliacaoNotaId,
+        justificativa: justificativa,
+      })
+      .pipe(map(() => void 0));
   }
 
   arquivar(id: string): Observable<void> {

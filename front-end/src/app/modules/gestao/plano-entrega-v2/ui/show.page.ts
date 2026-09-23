@@ -5,7 +5,7 @@ import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
-import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 
 @Component({
@@ -41,6 +41,15 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly erroEntrega = signal<string | null>(null);
   readonly pausarEntregaId = signal<string | null>(null);
   readonly justificativaPausa = signal('');
+
+  /** #2461 RN64/RN65 + #2498 RN57-62 - avaliação do PE (inline, modelo do PT). */
+  readonly notasAvaliacao = signal<PlanoEntregaNotaAvaliacao[]>([]);
+  readonly carregandoNotas = signal(false);
+  readonly notaSelecionada = signal<string>('');
+  readonly justificativaAvaliacao = signal('');
+  readonly salvandoAvaliacao = signal(false);
+  readonly erroAvaliacao = signal<string | null>(null);
+  readonly confirmandoAvaliacao = signal(false);
 
   /** Índices das linhas do Histórico com a Especificação expandida (RN66/RN68). */
   readonly historicoExpandido = signal<Set<number>>(new Set());
@@ -123,10 +132,102 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   podeEnviarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarHomologacao(this.status(), this.podeGerir()); }
   podeCancelarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarHomologacao(this.status(), this.podeGerir()); }
   podeHomologar(): boolean { return PlanoEntregaAcoesPolicy.podeHomologar(this.status(), this.podeHomologarAvaliar()); }
+  podeAvaliar(): boolean { return PlanoEntregaAcoesPolicy.podeAvaliar(this.status(), this.podeHomologarAvaliar()); }
   podeEnviarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarAvaliacao(this.status(), this.podeGerir()); }
   podeCancelarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarAvaliacao(this.status(), this.podeGerir()); }
   podeArquivar(): boolean { return PlanoEntregaAcoesPolicy.podeArquivar(this.status(), this.arquivado(), this.podeGerir()); }
   podeDesarquivar(): boolean { return PlanoEntregaAcoesPolicy.podeDesarquivar(this.arquivado(), this.podeGerir()); }
+
+  /** Paleta/ícones de fallback quando a nota não traz cor/ícone (espelha a avaliação do PT). */
+  private readonly notaPalette = ['#c0392b', '#e67e22', '#27ae60', '#1589c0', '#1351b4'];
+  private readonly notaIcones = ['fa-frown', 'fa-frown', 'fa-smile', 'fa-smile', 'fa-smile'];
+
+  notaCor(index: number, total: number): string {
+    const daNota = this.notasAvaliacao()[index]?.cor;
+    if (daNota) { return daNota; }
+    if (total <= 1) { return this.notaPalette[2]; }
+    const step = (this.notaPalette.length - 1) / (total - 1);
+    return this.notaPalette[Math.round(index * step)];
+  }
+
+  notaIcone(index: number, total: number): string {
+    if (total <= 1) { return this.notaIcones[2]; }
+    const step = (this.notaIcones.length - 1) / (total - 1);
+    return this.notaIcones[Math.round(index * step)];
+  }
+
+  /** True quando a nota selecionada exige justificativa: apenas descumprimento —
+   * nota que não aprova (Art. 22, IV da IN). */
+  notaExigeJustificativa(): boolean {
+    const nota = this.notasAvaliacao().find(n => n.id === this.notaSelecionada());
+    if (!nota) { return false; }
+    return !nota.aprova;
+  }
+
+  private podeSalvarAvaliacao(): boolean {
+    return !!this.notaSelecionada() && (!this.notaExigeJustificativa() || !!this.justificativaAvaliacao().trim());
+  }
+
+  selecionarNota(id: string): void {
+    this.notaSelecionada.set(id);
+    this.erroAvaliacao.set(null);
+  }
+
+  onJustificativaAvaliacao(event: Event): void {
+    this.justificativaAvaliacao.set((event.target as HTMLTextAreaElement).value ?? '');
+  }
+
+  /** Carrega as notas quando o bloco de avaliação fica disponível (uma vez). */
+  garantirNotasAvaliacao(): void {
+    if (this.notasAvaliacao().length > 0 || this.carregandoNotas()) {
+      return;
+    }
+    this.carregandoNotas.set(true);
+    this.api.getNotasAvaliacao(this.planoEntregaId)
+      .pipe(finalize(() => this.carregandoNotas.set(false)))
+      .subscribe({
+        next: notas => this.notasAvaliacao.set(notas),
+        error: () => this.erroAvaliacao.set('Não foi possível carregar as notas de avaliação.'),
+      });
+  }
+
+  /** #2498 RN61: abre a confirmação com a nota escolhida antes de submeter. */
+  solicitarAvaliacao(): void {
+    if (!this.podeSalvarAvaliacao()) {
+      if (this.notaExigeJustificativa()) {
+        this.erroAvaliacao.set('A justificativa é obrigatória para esta nota.');
+      }
+      return;
+    }
+    this.confirmandoAvaliacao.set(true);
+  }
+
+  cancelarConfirmacaoAvaliacao(): void {
+    this.confirmandoAvaliacao.set(false);
+  }
+
+  /** Texto da nota selecionada (para a mensagem de confirmação RN61). */
+  notaSelecionadaLabel(): string {
+    return this.notasAvaliacao().find(n => n.id === this.notaSelecionada())?.nota ?? '';
+  }
+
+  confirmarAvaliacao(): void {
+    if (this.salvandoAvaliacao() || !this.podeSalvarAvaliacao()) return;
+    this.salvandoAvaliacao.set(true);
+    this.erroAvaliacao.set(null);
+    this.api.avaliar(this.planoEntregaId, this.notaSelecionada(), this.justificativaAvaliacao().trim() || null)
+      .pipe(finalize(() => this.salvandoAvaliacao.set(false)))
+      .subscribe({
+        next: () => {
+          this.confirmandoAvaliacao.set(false);
+          this.carregar();
+        },
+        error: () => {
+          this.confirmandoAvaliacao.set(false);
+          this.erroAvaliacao.set('Não foi possível registrar a avaliação.');
+        },
+      });
+  }
 
   abrirModalNovaEntrega(): void {
     this.entregaParaEdicao.set(null);
@@ -345,7 +446,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     this.api.getById(this.planoEntregaId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: detalhe => this.detalhe.set(detalhe),
+        next: detalhe => {
+          this.detalhe.set(detalhe);
+          if (this.podeAvaliar()) {
+            this.garantirNotasAvaliacao();
+          }
+        },
         error: () => this.erro.set('Não foi possível carregar o plano de entregas.'),
       });
   }

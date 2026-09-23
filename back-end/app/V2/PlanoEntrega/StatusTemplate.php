@@ -86,6 +86,16 @@ class StatusTemplate
         );
     }
 
+    /** Avaliação do plano pela chefia superior (Aguardando Avaliação → Avaliado). */
+    public static function avaliado(PlanoEntrega $plano): void
+    {
+        self::statusService()->atualizaStatus(
+            $plano,
+            PlanoEntregaStatus::AVALIADO->value,
+            'Plano de Entregas avaliado pela chefia do nível hierárquico superior.',
+        );
+    }
+
     private static function statusService(): StatusService
     {
         return app(StatusService::class);
