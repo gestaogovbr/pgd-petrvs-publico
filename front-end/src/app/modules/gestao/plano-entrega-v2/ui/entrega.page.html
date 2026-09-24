@@ -173,20 +173,17 @@
         <div class="card-content">
           <!-- #2431 RN39/RN40: Ponto Focal (lotados/vinculados/delegados da unidade da entrega) -->
           <div class="row align-items-end">
-            <div class="col-md-6" style="position: relative; z-index: 100;">
-              @if (carregandoPontosFocais()) {
-                <br-loading medium></br-loading>
-              } @else {
-                <br-select
-                  label="Ponto Focal"
-                  placeholder="Selecione o Ponto Focal"
-                  searchMode="remote"
-                  [options]="pontoFocalOptions()"
-                  (brSelectSearch)="onSelectPontoFocalBusca($event)"
-                  (brSelectStateChange)="onSelectPontoFocalStateChange($event)"
-                  (valueChange)="onPontoFocalSelected($event)">
-                </br-select>
-              }
+            <div class="col-md-6">
+              <busca-select
+                label="Ponto Focal"
+                placeholder="Pesquise pelo nome"
+                opcaoVaziaLabel="Nenhum"
+                [searchFn]="buscarPontosFocais"
+                [idOf]="pontoFocalId"
+                [labelOf]="pontoFocalNome"
+                [selectedLabel]="pontoFocalSelecionadoNome()"
+                (itemSelected)="onPontoFocalSelecionado($event)">
+              </busca-select>
             </div>
             <div class="col-md-6 mt-2 mt-md-0">
               <br-button emphasis="primary" class="mb-2" [isLoading]="salvandoPontoFocal()" (click)="salvarPontoFocal()">

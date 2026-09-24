@@ -388,7 +388,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   editarEntrega(e: PlanoEntregaEntregaItem): void {
     this.menuEntregaAberto.set(null);
-    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId, 'entrega', e.id]);
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId, 'entrega', e.id], { queryParams: { editar: 1 } });
   }
 
   iniciarEntrega(e: PlanoEntregaEntregaItem): void {
