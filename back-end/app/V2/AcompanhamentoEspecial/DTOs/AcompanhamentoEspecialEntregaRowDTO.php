@@ -49,18 +49,8 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
     {
         $tipoIndicador = is_string($row->tipo_indicador ?? null) ? $row->tipo_indicador : null;
         $temRegistroExecucao = ((int) ($row->qtd_registros_execucao ?? 0)) > 0;
-        $metaPlanejado = RelatorioEntregaMetaHelper::valorMetaRelatorio(
-            $row->progresso_meta ?? null,
-            $row->cadastro_meta ?? null,
-            $tipoIndicador,
-            $temRegistroExecucao,
-        );
-        $metaAlcancado = RelatorioEntregaMetaHelper::valorMetaRelatorio(
-            $row->progresso_realizado ?? null,
-            $row->cadastro_realizado ?? null,
-            $tipoIndicador,
-            $temRegistroExecucao,
-        );
+        $metaPlanejado = self::valorMeta($row, 'progresso_meta', 'cadastro_meta', $tipoIndicador, $temRegistroExecucao);
+        $metaAlcancado = self::valorMeta($row, 'progresso_realizado', 'cadastro_realizado', $tipoIndicador, $temRegistroExecucao);
 
         return new self(
             id: (string) ($row->id ?? ''),
@@ -140,6 +130,23 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
         $decoded = json_decode($value, true);
 
         return is_array($decoded) ? array_values($decoded) : [];
+    }
+
+    /**
+     * Com registro de execução usa o progresso mais recente; sem registro, o valor do cadastro.
+     */
+    private static function valorMeta(
+        object $row,
+        string $campoProgresso,
+        string $campoCadastro,
+        ?string $tipoIndicador,
+        bool $temRegistroExecucao,
+    ): float {
+        $json = $temRegistroExecucao
+            ? ($row->{$campoProgresso} ?? null)
+            : ($row->{$campoCadastro} ?? null);
+
+        return RelatorioEntregaMetaHelper::valorNumericoAbsoluto($json, $tipoIndicador) ?? 0.0;
     }
 
     private static function formatMeta(float $valor, ?string $tipoIndicador): string
