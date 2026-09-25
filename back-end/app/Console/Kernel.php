@@ -18,6 +18,13 @@ use App\Jobs\InativacaoUnidadesSiape;
 use App\Jobs\InativacaoUnidadesTemporarios;
 use App\Jobs\InativacaoUsuariosSiape;
 use App\Jobs\InativacaoUsuariosTemporarios;
+use App\Jobs\ConsolidarSerieAdesao;
+use App\Jobs\ExcluirRelatorioGeracaoJob;
+use App\Jobs\ExpirarRelatorioGeracaoJob;
+use App\Jobs\InativacaoUnidadesSiape;
+use App\Jobs\InativacaoUnidadesTemporarios;
+use App\Jobs\InativacaoUsuariosSiape;
+use App\Jobs\InativacaoUsuariosTemporarios;
 use App\Jobs\JobBase;
 use App\Jobs\JobWithoutTenant;
 use App\Models\JobSchedule;
@@ -84,6 +91,22 @@ class Kernel extends ConsoleKernel
                 InativacaoUnidadesTemporarios::dispatch($tenant->id);
             }
         })->dailyAt('00:30')->name('Inativação Unidades Temporários')->withoutOverlapping();
+
+        $schedule->call(function () {
+            $tenants = Tenant::all();
+            foreach ($tenants as $tenant) {
+                /** @var Tenant $tenant */
+                ExpirarRelatorioGeracaoJob::dispatch($tenant->id);
+            }
+        })->hourly()->name('Expirar Exportação de Relatórios')->withoutOverlapping();
+
+        $schedule->call(function () {
+            $tenants = Tenant::all();
+            foreach ($tenants as $tenant) {
+                /** @var Tenant $tenant */
+                ExcluirRelatorioGeracaoJob::dispatch($tenant->id);
+            }
+        })->dailyAt('01:00')->name('Excluir Exportação de Relatórios')->withoutOverlapping();
 
         // Job para consolidar série histórica de adesão ao PGD no último de cada mês
         $schedule->call(function () {
