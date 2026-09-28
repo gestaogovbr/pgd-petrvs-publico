@@ -6,6 +6,7 @@ use App\V2\PlanoEntrega\Log\PlanoEntregaLogController as PlanoEntregaLogV2;
 use Illuminate\Support\Facades\Route;
 
 Route::get('plano-entrega/listagem', [PlanoEntregaV2::class, 'index']);
+Route::get('plano-entrega/acompanhamento-especial', [PlanoEntregaV2::class, 'acompanhamentoEspecial']);
 Route::post('plano-entrega', [PlanoEntregaV2::class, 'store']);
 Route::get('plano-entrega', [PlanoEntregaV2::class, 'buscarPorUnidade']);
 Route::get('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaV2::class, 'buscarEntregasPorPlano'])->whereUuid('planoEntregaId');
@@ -14,6 +15,7 @@ Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/elegiveis-ponto-f
 Route::post('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaEntregaV2::class, 'store'])->whereUuid('planoEntregaId');
 Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEntregaV2::class, 'update'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/ponto-focal', [PlanoEntregaEntregaV2::class, 'definirPontoFocal'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/acompanhamento-especial', [PlanoEntregaEntregaV2::class, 'acompanhamentoEspecial'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/iniciar', [PlanoEntregaEntregaV2::class, 'iniciar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/pausar', [PlanoEntregaEntregaV2::class, 'pausar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/continuar', [PlanoEntregaEntregaV2::class, 'continuar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');

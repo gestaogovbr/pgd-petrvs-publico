@@ -134,7 +134,19 @@ export interface PlanoEntregaEntregaItem {
   situacao: string;
   situacao_label: string;
   situacao_complementar: string | null;
+  acompanhamento_especial: boolean;
   participantes: { nome: string }[];
+}
+
+export interface AcompanhamentoEspecialItem {
+  id: string;
+  nome: string | null;
+  situacao: string;
+  data_inicio: string | null;
+  data_fim: string | null;
+  plano_entrega_id: string;
+  plano_numero: number | null;
+  unidade_sigla: string | null;
 }
 
 export interface EntregaEtiqueta {
@@ -353,6 +365,21 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
       .pipe(map(() => void 0));
+  }
+
+  /** #2461 RN46: marca/desmarca (toggle) a Entrega para Acompanhamento Especial; retorna o novo estado. */
+  toggleAcompanhamentoEspecial(planoEntregaId: string, entregaId: string): Observable<boolean> {
+    return this.http
+      .patch<{ success: boolean; data: { acompanhamento_especial: boolean } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/acompanhamento-especial`), {})
+      .pipe(map(r => r.data?.acompanhamento_especial ?? false));
+  }
+
+  /** #2461 RN46-A: lista as Entregas marcadas para Acompanhamento Especial pelo usuário logado. */
+  listarAcompanhamentoEspecial(): Observable<AcompanhamentoEspecialItem[]> {
+    return this.http
+      .get<{ success: boolean; data: AcompanhamentoEspecialItem[] }>(this.resourceUrl('/acompanhamento-especial'))
+      .pipe(map(r => r.data ?? []));
   }
 
   // --- #2499 Ciclo de vida da Entrega (seccionado) ---

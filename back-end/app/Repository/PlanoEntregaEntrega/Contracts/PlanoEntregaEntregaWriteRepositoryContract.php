@@ -22,4 +22,7 @@ interface PlanoEntregaEntregaWriteRepositoryContract
      * @return \App\Models\PlanoEntregaEntrega|null
      */
     public function update(string|int $id, array $attributes): ?Model;
+
+    /** #2461 RN46: toggle da marcação de Acompanhamento Especial; retorna o novo estado. */
+    public function toggleAcompanhamentoEspecial(string $usuarioId, string $entregaId): bool;
 }

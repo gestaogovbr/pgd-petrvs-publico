@@ -25,6 +25,7 @@ beforeEach(function () {
     $this->statusService = Mockery::mock(\App\V2\StatusService::class);
     app()->instance(\App\V2\StatusService::class, $this->statusService);
     $this->historicoProvider = Mockery::mock(\App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider::class);
+    $this->entregaRepository = Mockery::mock(\App\Repository\PlanoEntregaEntregaRepository::class);
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
@@ -34,6 +35,7 @@ beforeEach(function () {
         $this->authorizationValidator,
         new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
         $this->historicoProvider,
+        $this->entregaRepository,
     );
 
     \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -484,6 +486,9 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
         ]);
         $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->with('pe-1')
             ->andReturn(['entrega-1' => [['nome' => 'Ana Souza'], ['nome' => 'Bruno Lima']]]);
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->entregaRepository->shouldReceive('entregasAcompanhadas')->once()->with('usuario-1', 'pe-1')
+            ->andReturn(['entrega-1']);
 
         $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
         $linhas = $this->service->buscarEntregasPorPlano($dto);
@@ -500,6 +505,7 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ->and($linhas[0]['vinculo_planejamento'])->toBeTrue()
             ->and($linhas[0]['vinculo_entrega_superior'])->toBeFalse()
             ->and($linhas[0]['ponto_focal_nome'])->toBe('Ana Souza')
+            ->and($linhas[0]['acompanhamento_especial'])->toBeTrue()
             ->and($linhas[0]['participantes'])->toHaveCount(2);
     });
 
@@ -515,11 +521,21 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ],
         ]);
         $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->entregaRepository->shouldReceive('entregasAcompanhadas')->once()->andReturn([]);
 
         $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
         $linhas = $this->service->buscarEntregasPorPlano($dto);
 
         expect($linhas[0]['situacao_complementar'])->toBe('Finalização atrasada')
             ->and($linhas[0]['participantes'])->toBe([]);
+    });
+
+    test('lista o acompanhamento especial do usuário logado', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $lista = [['id' => 'entrega-1', 'nome' => 'X', 'situacao' => 'EM_ANDAMENTO', 'plano_entrega_id' => 'pe-1', 'plano_numero' => 10, 'unidade_sigla' => 'UND', 'data_inicio' => null, 'data_fim' => null]];
+        $this->entregaRepository->shouldReceive('listarEntregasAcompanhadas')->once()->with('usuario-1')->andReturn($lista);
+
+        expect($this->service->listarAcompanhamentoEspecial())->toBe($lista);
     });
 });

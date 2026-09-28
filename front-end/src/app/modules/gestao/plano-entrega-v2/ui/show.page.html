@@ -206,19 +206,33 @@
                   @for (e of entregas(); track e.id) {
                     <tr>
                       <td data-th="Entrega">
-                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
-                          {{ e.nome || '-' }}
-                        </a>
-                        <div class="d-flex align-items-center gap-1 mt-1">
-                          @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
-                          @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
-                          @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
-                          @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
-                          @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                        <div class="d-flex align-items-start gap-2">
+                          <button type="button"
+                            class="btn-acompanhamento flex-shrink-0"
+                            style="background:none; border:none; cursor:pointer; padding:0; line-height:1;"
+                            [style.color]="e.acompanhamento_especial ? '#e6a70a' : '#c0c0c0'"
+                            [attr.aria-pressed]="e.acompanhamento_especial"
+                            [attr.aria-label]="e.acompanhamento_especial ? 'Remover do Acompanhamento Especial' : 'Adicionar ao Acompanhamento Especial'"
+                            title="Selecione a Entrega que você gostaria de acompanhar na Tela de Acompanhamento Especial. O Acompanhamento Especial é individual e as Entregas marcadas por você não são visualizadas pelos demais usuários"
+                            (click)="toggleAcompanhamentoEspecial(e)">
+                            <i class="fas fa-star" aria-hidden="true"></i>
+                          </button>
+                          <div>
+                            <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
+                              {{ e.nome || '-' }}
+                            </a>
+                            <div class="d-flex align-items-center gap-1 mt-1">
+                              @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
+                              @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
+                              @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
+                              @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
+                              @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                            </div>
+                            @if (e.ponto_focal_nome) {
+                              <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
+                            }
+                          </div>
                         </div>
-                        @if (e.ponto_focal_nome) {
-                          <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
-                        }
                       </td>
                       <td data-th="Período">
                         {{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}<br>

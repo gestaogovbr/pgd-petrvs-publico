@@ -58,6 +58,20 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function acompanhamentoEspecial(): JsonResponse
+    {
+        try {
+            $entregas = $this->service->listarAcompanhamentoEspecial();
+
+            return response()->json(['success' => true, 'data' => $entregas]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function store(Request $request): JsonResponse
     {
         try {

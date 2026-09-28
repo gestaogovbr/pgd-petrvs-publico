@@ -327,6 +327,15 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
   }
 
+  /** #2461 RN46: marca/desmarca a Entrega para Acompanhamento Especial (individual). */
+  toggleAcompanhamentoEspecial(e: PlanoEntregaEntregaItem): void {
+    this.api.toggleAcompanhamentoEspecial(this.planoEntregaId, e.id).subscribe({
+      next: (marcada) => this.entregas.update(lista =>
+        lista.map(item => item.id === e.id ? { ...item, acompanhamento_especial: marcada } : item)),
+      error: () => this.erroEntrega.set('Não foi possível atualizar o Acompanhamento Especial.'),
+    });
+  }
+
   historicoEstaExpandido(index: number): boolean {
     return this.historicoExpandido().has(index);
   }
