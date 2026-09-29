@@ -6,7 +6,9 @@ namespace App\V2\PlanoEntrega\Historico;
 
 use App\Models\Audit;
 use App\Models\PlanoEntrega;
+use App\Models\PlanoEntregaCiencia;
 use App\Models\PlanoEntregaEntrega;
+use App\Repository\PlanoEntregaCienciaRepository;
 use Illuminate\Support\Carbon;
 
 /**
@@ -59,8 +61,12 @@ class HistoricoPlanoDataProvider
         'iniciar_automaticamente' => 'Iniciar Automaticamente',
     ];
 
+    public function __construct(
+        private readonly PlanoEntregaCienciaRepository $cienciaRepository,
+    ) {}
+
     /**
-     * @return array<int, array{acao: string, data_hora: ?string, responsavel: ?string, especificacao: string}>
+     * @return array<int, array{acao: string, data_hora: ?string, responsavel: ?string, especificacao: string, ciencia?: ?string}>
      */
     public function historico(PlanoEntrega $plano): array
     {
@@ -85,9 +91,12 @@ class HistoricoPlanoDataProvider
             ->orderBy('created_at')
             ->get();
 
+        // #2461 RN31: ciências indexadas por audit_id da edição que as originou.
+        $cienciasPorAudit = $this->cienciaRepository->indexadasPorAudit($plano->id);
+
         $linhas = [];
         foreach ($audits as $audit) {
-            $linha = $this->mapear($audit);
+            $linha = $this->mapear($audit, $cienciasPorAudit[$audit->id] ?? null);
             if ($linha !== null) {
                 $linhas[] = $linha;
             }
@@ -97,9 +106,25 @@ class HistoricoPlanoDataProvider
     }
 
     /**
-     * @return array{acao: string, data_hora: ?string, responsavel: ?string, especificacao: string}|null
+     * #2461 RN31: texto da ciência exibido na coluna Ação (subtexto da edição).
+     * "Ciência pendente" enquanto não registrada; senão "Ciência dada por <nome> em <data/hora>".
      */
-    private function mapear(Audit $audit): ?array
+    private function textoCiencia(PlanoEntregaCiencia $ciencia): string
+    {
+        if ($ciencia->data_ciencia === null) {
+            return 'Ciência pendente';
+        }
+
+        $nome = $ciencia->usuarioCiente?->nome ?? 'chefia do nível hierárquico superior';
+        $quando = Carbon::parse($ciencia->data_ciencia)->format('d/m/Y H:i');
+
+        return "Ciência dada por {$nome} em {$quando}";
+    }
+
+    /**
+     * @return array{acao: string, data_hora: ?string, responsavel: ?string, especificacao: string, ciencia?: ?string}|null
+     */
+    private function mapear(Audit $audit, ?PlanoEntregaCiencia $ciencia = null): ?array
     {
         $acao = $this->resolverAcao($audit);
         if ($acao === null) {
@@ -111,6 +136,7 @@ class HistoricoPlanoDataProvider
             'data_hora' => $this->formatarDataHora($audit),
             'responsavel' => $audit->user?->nome,
             'especificacao' => $this->resolverEspecificacao($audit, $acao),
+            'ciencia' => $ciencia !== null ? $this->textoCiencia($ciencia) : null,
         ];
     }
 

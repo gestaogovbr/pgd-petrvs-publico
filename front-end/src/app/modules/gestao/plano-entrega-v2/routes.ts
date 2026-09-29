@@ -35,6 +35,11 @@ export const routes: Routes = [
         loadComponent: () => import('./ui/acompanhamento-especial.page').then(m => m.PlanoEntregaV2AcompanhamentoEspecialPage),
       },
       {
+        path: 'ciencias',
+        data: { breadcrumb: 'Ciências de Alteração' },
+        loadComponent: () => import('./ui/ciencias.page').then(m => m.PlanoEntregaV2CienciasPage),
+      },
+      {
         path: 'editar/:id',
         data: { breadcrumb: 'Editar' },
         loadComponent: () => import('./ui/edit.page').then(m => m.PlanoEntregaV2EditPage),

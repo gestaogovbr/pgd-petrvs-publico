@@ -3,10 +3,16 @@
 use App\V2\PlanoEntrega\PlanoEntregaController as PlanoEntregaV2;
 use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaController as PlanoEntregaEntregaV2;
 use App\V2\PlanoEntrega\Log\PlanoEntregaLogController as PlanoEntregaLogV2;
+use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaController as PlanoEntregaCienciaV2;
 use Illuminate\Support\Facades\Route;
 
 Route::get('plano-entrega/listagem', [PlanoEntregaV2::class, 'index']);
 Route::get('plano-entrega/acompanhamento-especial', [PlanoEntregaV2::class, 'acompanhamentoEspecial']);
+
+// #2461 RN29-RN31: pendências de ciência de alterações do Plano de Entregas.
+Route::get('plano-entrega/ciencias', [PlanoEntregaCienciaV2::class, 'index']);
+Route::patch('plano-entrega/ciencias/{cienciaId}/confirmar', [PlanoEntregaCienciaV2::class, 'confirmar'])->whereUuid('cienciaId');
+
 Route::post('plano-entrega', [PlanoEntregaV2::class, 'store']);
 Route::get('plano-entrega', [PlanoEntregaV2::class, 'buscarPorUnidade']);
 Route::get('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaV2::class, 'buscarEntregasPorPlano'])->whereUuid('planoEntregaId');

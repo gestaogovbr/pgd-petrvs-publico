@@ -112,6 +112,8 @@ export interface PlanoEntregaHistoricoItem {
   data_hora: string | null;
   responsavel: string | null;
   especificacao: string;
+  /** #2461 RN31: texto da ciência da edição (subtexto na coluna Ação); null se não houver. */
+  ciencia?: string | null;
 }
 
 export interface PlanoEntregaEntregaItem {
@@ -266,6 +268,22 @@ export interface PlanoEntregaAuditLog {
 export interface PlanoEntregaLogModelOption {
   key: string;
   value: string;
+}
+
+/**
+ * #2461 RN28-RN31: pendência de ciência de alteração de PE Em Execução.
+ * `audit` traz os valores anterior/novo da edição para a chefia decidir Confirmar ou Reverter.
+ */
+export interface PlanoEntregaCienciaPendente {
+  id: string;
+  created_at: string | null;
+  unidade: { id: string; sigla: string; nome: string } | null;
+  plano_entrega: { id: string; numero: number; nome: string } | null;
+  audit: {
+    performed_by?: string;
+    old_values?: Record<string, unknown>;
+    new_values?: Record<string, unknown>;
+  } | null;
 }
 
 export interface PlanoEntregaLogsQueryParams {
@@ -459,6 +477,22 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
   desarquivar(id: string): Observable<void> {
     return this.acao(id, 'desarquivar');
+  }
+
+  // --- #2461 RN28-RN31 Pendência de Ciência ---
+
+  /** Lista as pendências de ciência das unidades geridas pelo usuário logado. */
+  listarCienciasPendentes(): Observable<PlanoEntregaCienciaPendente[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaCienciaPendente[] }>(this.resourceUrl('/ciencias'))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  /** RN30: registra a ciência da alteração. */
+  confirmarCiencia(cienciaId: string): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/ciencias/${cienciaId}/confirmar`), {})
+      .pipe(map(() => void 0));
   }
 
   excluir(id: string): Observable<void> {

@@ -55,6 +55,13 @@
             {{ data()!.avaliacoes_pe_pendentes }}
           </a>
         </li>
+        <li class="d-flex justify-content-between py-1">
+          <span>Ciências de alteração de PE pendentes</span>
+          <a class="fw-bold text-decoration-none" role="link" tabindex="0"
+            (click)="irParaCienciasPE()" (keydown.enter)="irParaCienciasPE()">
+            {{ data()!.ciencias_pe_pendentes }}
+          </a>
+        </li>
       </ul>
     } @else if (erro()) {
       <div class="text-center text-muted small pb-3">

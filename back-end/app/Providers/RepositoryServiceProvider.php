@@ -93,6 +93,11 @@ use App\Repository\PlanoEntrega\Eloquent\EloquentPlanoEntregaReadRepository;
 
 use App\Repository\PlanoEntrega\Eloquent\EloquentPlanoEntregaWriteRepository;
 
+use App\Repository\PlanoEntregaCiencia\Contracts\PlanoEntregaCienciaReadRepositoryContract;
+use App\Repository\PlanoEntregaCiencia\Contracts\PlanoEntregaCienciaWriteRepositoryContract;
+use App\Repository\PlanoEntregaCiencia\Eloquent\EloquentPlanoEntregaCienciaReadRepository;
+use App\Repository\PlanoEntregaCiencia\Eloquent\EloquentPlanoEntregaCienciaWriteRepository;
+
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoReadRepositoryContract;
 
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoWriteRepositoryContract;
@@ -283,6 +288,15 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             PlanoEntregaWriteRepositoryContract::class,
             EloquentPlanoEntregaWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaCienciaReadRepositoryContract::class,
+            EloquentPlanoEntregaCienciaReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoEntregaCienciaWriteRepositoryContract::class,
+            EloquentPlanoEntregaCienciaWriteRepository::class,
         );
 
         $this->app->bind(

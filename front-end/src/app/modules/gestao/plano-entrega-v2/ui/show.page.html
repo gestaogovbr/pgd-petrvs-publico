@@ -328,7 +328,14 @@
                 <tbody>
                   @for (h of historico(); track $index) {
                     <tr>
-                      <td data-th="Ação">{{ h.acao }}</td>
+                      <td data-th="Ação">
+                        {{ h.acao }}
+                        @if (h.ciencia) {
+                          <small class="d-block text-muted" style="font-size: 0.7rem; line-height: 1.3;">
+                            <i class="fas fa-level-up-alt fa-rotate-90 mr-1" aria-hidden="true" style="font-size: 0.6rem;"></i>{{ h.ciencia }}
+                          </small>
+                        }
+                      </td>
                       <td data-th="Data, Hora e Responsável">
                         {{ (h.data_hora | date:'dd/MM/yyyy HH:mm') || '-' }}
                         @if (h.responsavel) { <small class="d-block text-muted">{{ h.responsavel }}</small> }
@@ -337,10 +344,10 @@
                         @if (especificacaoEhLonga(h.especificacao)) {
                           <div class="d-flex align-items-start gap-1">
                             <div class="flex-fill"
-                              [style.max-height]="historicoEstaExpandido($index) ? 'none' : '2.6em'"
+                              [style.max-height]="historicoEstaExpandido($index) ? 'none' : '4em'"
                               style="overflow: hidden; font-family: monospace;"
-                              [style.-webkit-mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 55%, transparent)'"
-                              [style.mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 55%, transparent)'">
+                              [style.-webkit-mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 70%, transparent)'"
+                              [style.mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 70%, transparent)'">
                               @for (l of linhasEspecificacao(h.especificacao); track $index) {
                                 <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
                               }

@@ -387,12 +387,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     });
   }
 
-  /** Considera "grande" quando tem múltiplas linhas ou texto longo (RN68 com vários campos). */
+  /** Colapsável apenas quando a especificação tem 3 ou mais linhas (RN68 com vários campos). */
   especificacaoEhLonga(texto: string): boolean {
     if (!texto) {
       return false;
     }
-    return texto.includes('\n') || texto.length > 60;
+    return this.linhasEspecificacao(texto).length >= 3;
   }
 
   editarEntrega(e: PlanoEntregaEntregaItem): void {

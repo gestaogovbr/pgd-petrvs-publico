@@ -1789,6 +1789,35 @@ CREATE TABLE `planos_entregas_entregas` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `planos_entregas_ciencias`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_ciencias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_ciencias` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `plano_entrega_id` char(36) NOT NULL,
+  `audit_id` bigint(20) unsigned NOT NULL COMMENT 'Registro de auditoria (audits.id) da edição que originou a ciência',
+  `unidade_id` char(36) NOT NULL,
+  `usuario_ciente_id` char(36) DEFAULT NULL,
+  `data_ciencia` datetime DEFAULT NULL COMMENT 'Data/hora do registro da ciência (null enquanto pendente)',
+  PRIMARY KEY (`id`),
+  KEY `planos_entregas_ciencias_usuario_ciente_id_foreign` (`usuario_ciente_id`),
+  KEY `planos_entregas_ciencias_audit_id_foreign` (`audit_id`),
+  KEY `pe_ciencias_unidade_pendente_idx` (`unidade_id`,`data_ciencia`),
+  KEY `pe_ciencias_plano_idx` (`plano_entrega_id`),
+  CONSTRAINT `planos_entregas_ciencias_audit_id_foreign` FOREIGN KEY (`audit_id`) REFERENCES `audits` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_ciencias_plano_entrega_id_foreign` FOREIGN KEY (`plano_entrega_id`) REFERENCES `planos_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_ciencias_unidade_id_foreign` FOREIGN KEY (`unidade_id`) REFERENCES `unidades` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_ciencias_usuario_ciente_id_foreign` FOREIGN KEY (`usuario_ciente_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `planos_entregas_entregas_objetivos`
 --
 

@@ -71,6 +71,10 @@ export class PendenciasUsuarioComponent implements OnInit {
     });
   }
 
+  irParaCienciasPE(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'ciencias']);
+  }
+
   private salvarFiltrosPT(filtros: Record<string, unknown>): void {
     const userId = this.auth.usuario?.id;
     const key = userId ? `plano-trabalho-v2:filters:${userId}` : 'plano-trabalho-v2:filters';
