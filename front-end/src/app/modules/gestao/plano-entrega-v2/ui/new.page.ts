@@ -9,6 +9,7 @@ import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
+import { AuthService } from 'src/app/services/auth.service';
 import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
 import { ProgramaService } from 'src/app/services/programa.service';
 import { Programa } from 'src/app/models/programa.model';
@@ -26,6 +27,7 @@ export class PlanoEntregaV2NewPage implements OnInit {
   private readonly router = inject(Router);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly unidadeService = inject(UnidadeService);
+  private readonly auth = inject(AuthService);
   private readonly programaApi = inject(ProgramaApiService);
   private readonly programaService = inject(ProgramaService);
   private readonly destroyRef = inject(DestroyRef);
@@ -151,7 +153,25 @@ export class PlanoEntregaV2NewPage implements OnInit {
   private carregarUnidades(): void {
     this.unidadeService.gerenciadasExecutoras().pipe(
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe(unidades => this.unidades.set(unidades));
+    ).subscribe(unidades => {
+      this.unidades.set(unidades);
+      this.preselecionarUnidadePrioritaria(unidades);
+    });
+  }
+
+  /**
+   * #2461 RN02: pré-seleciona a unidade de maior prioridade — a unidade atual do
+   * usuário logado quando ela está entre as gerenciáveis; caso contrário, a primeira
+   * da lista (ordenada por prioridade pelo back-end).
+   */
+  private preselecionarUnidadePrioritaria(unidades: UnidadeResumo[]): void {
+    if (unidades.length === 0) return;
+
+    const unidadeAtualId = this.auth.unidade?.id;
+    const prioritaria = unidades.find(u => u.id === unidadeAtualId) ?? unidades[0];
+
+    this.selectedUnidadeId.set(prioritaria.id);
+    this.form.controls.unidade_id.setValue(prioritaria.id);
   }
 
   private async carregarRegramento(unidadeId: string): Promise<void> {
