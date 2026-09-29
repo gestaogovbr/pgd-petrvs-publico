@@ -29,6 +29,13 @@ interface PlanoEntregaEntregaReadRepositoryContract
      */
     public function findByIdComRelacoes(string $id, string $planoEntregaId): ?Model;
 
+    /**
+     * Busca a entrega com a relação de catálogo (tipo_indicador) carregada.
+     *
+     * @return \App\Models\PlanoEntregaEntrega|null
+     */
+    public function findByIdAndPlanoComTipoIndicador(string $id, string $planoEntregaId): ?Model;
+
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO;
 
     /** @return array<int, array<string, mixed>> */

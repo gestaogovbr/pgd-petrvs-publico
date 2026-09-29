@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\V2\RelatorioEntrega\Support;
 
+use App\V2\PlanoEntrega\Entrega\Support\MetaValorHelper;
+
 final class RelatorioEntregaMetaHelper
 {
     /**
@@ -12,16 +14,8 @@ final class RelatorioEntregaMetaHelper
     public static function valorNumericoAbsoluto(mixed $jsonValue, ?string $tipoIndicador): float
     {
         $data = self::normalizarJsonMeta($jsonValue);
-        if ($data === null) {
-            return 0.0;
-        }
 
-        return match ($tipoIndicador) {
-            'PORCENTAGEM' => (float) ($data['porcentagem'] ?? 0),
-            'QUANTIDADE' => (float) ($data['quantitativo'] ?? 0),
-            'VALOR' => (float) ($data['valor'] ?? 0),
-            default => 0.0,
-        };
+        return MetaValorHelper::valorAbsoluto($data, $tipoIndicador);
     }
 
     /**

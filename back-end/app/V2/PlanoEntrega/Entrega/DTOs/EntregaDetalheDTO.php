@@ -15,6 +15,7 @@ class EntregaDetalheDTO
      */
     public function __construct(
         public readonly string $id,
+        public readonly int $numero,
         public readonly string $planoEntregaId,
         public readonly ?int $planoEntregaNumero,
         public readonly string $nome,
@@ -46,6 +47,7 @@ class EntregaDetalheDTO
         public readonly array $participantes,
         public readonly array $contribuicoes,
         public readonly array $historico,
+        public readonly bool $podeGerir = false,
     ) {}
 
     /**
@@ -62,6 +64,7 @@ class EntregaDetalheDTO
         array $contribuicoes,
         ?string $situacaoComplementar = null,
         array $historico = [],
+        bool $podeGerir = false,
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
@@ -71,6 +74,7 @@ class EntregaDetalheDTO
 
         return new self(
             id: $entrega->id,
+            numero: (int) $entrega->numero,
             planoEntregaId: $entrega->plano_entrega_id,
             planoEntregaNumero: $entrega->planoEntrega?->numero !== null ? (int) $entrega->planoEntrega->numero : null,
             nome: $entrega->descricao_entrega ?? '',
@@ -102,6 +106,7 @@ class EntregaDetalheDTO
             participantes: $participantes,
             contribuicoes: $contribuicoes,
             historico: $historico,
+            podeGerir: $podeGerir,
         );
     }
 
@@ -114,6 +119,7 @@ class EntregaDetalheDTO
 
         return [
             'id' => $this->id,
+            'numero' => $this->numero,
             'plano_entrega_id' => $this->planoEntregaId,
             'plano_entrega_numero' => $this->planoEntregaNumero,
             'nome' => $this->nome,
@@ -146,6 +152,9 @@ class EntregaDetalheDTO
             'participantes' => $this->participantes,
             'contribuicoes' => $this->contribuicoes,
             'historico' => $this->historico,
+            'permissoes' => [
+                'pode_gerir' => $this->podeGerir,
+            ],
         ];
     }
 }

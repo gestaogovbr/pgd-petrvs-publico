@@ -1,0 +1,28 @@
+// Corpo do modal com scroll interno; header/footer (slots) permanecem fixos.
+br-modal::part(container) {
+  max-height: 90vh;
+}
+
+// Realce visual da timeline: borda lateral no item (não coberto pelo br-item).
+.execucao-timeline .execucao-item::part(item),
+.execucao-timeline .execucao-item {
+  border-left: 3px solid var(--interactive, #1351b4);
+}
+
+// O br-item aplica `white-space: nowrap`, o que corta textos longos do
+// Detalhamento à direita. Restaura a quebra normal e força quebra de palavras
+// muito longas (ex.: URLs) dentro do item da timeline.
+.execucao-timeline .execucao-item {
+  white-space: normal;
+}
+
+.execucao-timeline .execucao-item,
+.execucao-timeline .execucao-item * {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+// Separadores "|" entre as informações da 1ª linha do registro.
+.text-divider {
+  color: var(--border-color, #ccc);
+}

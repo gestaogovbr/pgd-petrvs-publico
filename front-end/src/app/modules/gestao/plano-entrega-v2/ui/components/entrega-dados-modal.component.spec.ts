@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { of, throwError } from 'rxjs';
 
@@ -303,25 +303,29 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
   // ── RN56: edição ────────────────────────────────────────────────────
   describe('RN50/RN56 - edição', () => {
-    beforeEach(() => {
+    function abrirEmEdicao(): void {
       fixture.componentRef.setInput('entrega', respostaEntrega);
       fixture.componentRef.setInput('visivel', true);
       fixture.detectChanges();
-    });
+    }
 
-    it('RN50 - abre com os campos preenchidos', () => {
+    it('RN50 - abre com os campos preenchidos', fakeAsync(() => {
+      abrirEmEdicao();
+      tick(); // executa o setTimeout do effect que preenche o formulário em modo edição
       expect(component.isEdicao).toBeTrue();
       expect(component.form.controls.descricao_entrega.value).toBe('Relatório elaborado');
       expect(component.form.controls.meta_valor.value).toBe('20');
       expect(component.form.controls.demandante_id.value).toBe('unidade-1');
-    });
+    }));
 
-    it('RN56 - Salvar chama updateEntrega', () => {
+    it('RN56 - Salvar chama updateEntrega', fakeAsync(() => {
+      abrirEmEdicao();
+      tick(); // aguarda o preenchimento do formulário antes de salvar
       apiSpy.updateEntrega.and.returnValue(of(respostaEntrega));
       component.onSalvar();
       expect(apiSpy.updateEntrega).toHaveBeenCalledWith('plano-1', 'entrega-1', jasmine.any(Object));
       expect(apiSpy.storeEntrega).not.toHaveBeenCalled();
-    });
+    }));
   });
 
   // ── RN57-60: botão Voltar ───────────────────────────────────────────

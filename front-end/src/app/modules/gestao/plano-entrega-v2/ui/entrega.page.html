@@ -193,13 +193,14 @@
       }
     </div>
 
-    <!-- BLOCO: EXECUÇÃO (RN48-RN74) — scaffolding (#2514) -->
+    <!-- BLOCO: EXECUÇÃO (RN48-RN74) — Registros de Execução (#2514) -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10">
+      <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center">
         <span class="text-weight-semi-bold text-up-02">Execução</span>
-      </div>
-      <div class="card-content">
-        <p class="text-muted mb-0">Gráfico de evolução e registros de execução — em construção (dependente do card #2514).</p>
+        <br-button emphasis="primary" density="small" (click)="abrirExecucao()">
+          <i class="fas fa-list-check mr-1"></i>
+          {{ e.permissoes.pode_gerir ? 'Registrar Execução' : 'Ver Registros de Execução' }}
+        </br-button>
       </div>
     </div>
 
@@ -292,6 +293,13 @@
       [entrega]="entregaParaModal()"
       (saved)="onEntregaSalva()"
       (modalClosed)="fecharModal()"
+    />
+
+    <app-entrega-execucao-modal
+      [visivel]="execucaoModalAberto()"
+      [planoEntregaId]="planoEntregaId"
+      [entrega]="e"
+      (modalClosed)="onExecucaoModalClosed($event)"
     />
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->

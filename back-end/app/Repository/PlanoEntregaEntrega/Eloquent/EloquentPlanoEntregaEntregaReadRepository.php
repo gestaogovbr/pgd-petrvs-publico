@@ -66,6 +66,16 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->first();
     }
 
+    public function findByIdAndPlanoComTipoIndicador(string $id, string $planoEntregaId): ?Model
+    {
+        /** @var \App\Models\PlanoEntregaEntrega|null */
+        return $this->query()
+            ->where('id', $id)
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->with('entrega:id,tipo_indicador')
+            ->first();
+    }
+
     /**
      * Resumo escalar da entrega em uma única consulta: esforço planejado/realizado
      * (soma ponderada dos PTs vinculados) e flags de vínculo com planejamento e

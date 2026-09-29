@@ -6,13 +6,14 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
+import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -31,6 +32,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly dadosExpandido = signal(true);
   readonly organizacaoExpandido = signal(false);
   readonly modalAberto = signal(false);
+  readonly execucaoModalAberto = signal(false);
 
   /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização */
   readonly pontosFocais = signal<ElegivelPontoFocal[]>([]);
@@ -219,6 +221,19 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.modalAberto.set(false);
   }
 
+  // --- Modal Execução da Entrega (Registros de Execução) ---
+
+  abrirExecucao(): void {
+    this.execucaoModalAberto.set(true);
+  }
+
+  onExecucaoModalClosed(evento: { houveAlteracao: boolean }): void {
+    this.execucaoModalAberto.set(false);
+    if (evento.houveAlteracao) {
+      this.carregar(); // RN35-36: reflete valor/alcance/barra atualizados
+    }
+  }
+
   // --- #2499 Ações do ciclo de vida da entrega ---
 
   iniciar(): void {
@@ -293,6 +308,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         url: `/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`,
       },
     ]);
-    this.breadcrumb.setLastLabel(`Entrega ${entrega.id}`);
+    this.breadcrumb.setLastLabel(`Entrega #${entrega.numero}`);
   }
 }

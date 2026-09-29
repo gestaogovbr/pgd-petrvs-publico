@@ -1,0 +1,210 @@
+<br-scrim [isOpen]="visivel()" [disableCloseOnClick]="true">
+<br-modal size="large" [scrollable]="true" [show]="visivel()" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+
+  <!-- Cabeçalho: identificador + nome da Entrega (RN05-I/II) -->
+  <header slot="header">
+    <div class="d-flex align-items-baseline gap-2 flex-wrap">
+      <span class="text-secondary text-weight-semi-bold">#{{ entrega().numero }}</span>
+      <h2 class="mb-0">{{ entrega().nome }}</h2>
+    </div>
+  </header>
+
+  <div class="execucao-modal-body">
+
+    <!-- Barra de progresso do cabeçalho (RN05-III/RN07-09).
+         Fica no topo do corpo porque o slot "header" do br-modal (.modal-title)
+         tem max-height + overflow:hidden e cortaria a barra. -->
+    <div class="mb-3">
+      <div class="progress" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
+        <div [style.width.%]="progressoVisual()" style="height:100%; background:#1351b4;"></div>
+      </div>
+      <small class="text-muted">
+        {{ entrega().valor_atingido | number:'1.0-2' }} / {{ entrega().meta_valor | number:'1.0-2' }}
+        ({{ entrega().percentual_alcance | number:'1.0-0' }}%)
+      </small>
+    </div>
+
+    <!-- Bloco de inclusão (RN12-31) — somente para quem pode gerir e Entrega não Finalizada -->
+    @if (controlesHabilitados()) {
+      <div class="br-card mb-3" [formGroup]="form">
+        <div class="card-header p-2x bg-gray-10">
+          <span class="text-weight-semi-bold">Novo Registro de Execução</span>
+        </div>
+        <div class="card-content">
+          <div class="mb-3">
+            <label for="data_referencia" class="br-field-label">Registro referente a... *</label>
+            <!-- Recriado a cada abertura: o br-datetime-picker lê o valor apenas na
+                 inicialização; sem isso, ao reabrir o modal a data ficaria desatualizada. -->
+            @if (visivel()) {
+              <br-datetime-picker
+                customId="data_referencia"
+                mode="date"
+                formControlName="data_referencia">
+              </br-datetime-picker>
+            }
+          </div>
+
+          <div class="row">
+            <div class="col-12 col-md-6 mb-3">
+              <br-input
+                label="Valor Atingido"
+                formControlName="valor_atingido"
+                placeholder="Ex.: 10,5"
+                [attr.state]="getErroValor() ? 'danger' : undefined">
+                <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+                  {{ getErroValor() }}
+                </br-message>
+              </br-input>
+            </div>
+
+            <div class="col-12 col-md-6 mb-3">
+              <label class="br-field-label">Alcance da Meta</label>
+              <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
+                {{ alcancePreview() !== null ? (alcancePreview() | number:'1.0-1') + '%' : '—' }}
+              </p>
+            </div>
+          </div>
+
+          <br-textarea
+            label="Detalhamento da Execução"
+            formControlName="detalhamento"
+            placeholder="Descreva a execução (opcional)"
+            [maxlength]="1000"
+            [rows]="3"
+            show-counter
+            class="w-100">
+          </br-textarea>
+
+          <div class="d-flex justify-content-end mt-3">
+            <br-button emphasis="primary" [disabled]="isSalvarDesabilitado" [isLoading]="salvando()" (click)="onSalvar()">
+              Salvar
+            </br-button>
+          </div>
+        </div>
+      </div>
+    } @else if (finalizada() && podeGerir()) {
+      <br-message state="info" class="mb-3" [showIcon]="true">
+        A Entrega está Finalizada. Os controles de inclusão e edição estão desabilitados.
+      </br-message>
+    }
+
+    <!-- Histórico dos Registros de Execução (timeline decrescente — RN37-40) -->
+    <h3 class="text-up-01 mb-2">Histórico dos Registros de Execução</h3>
+
+    @if (carregando()) {
+      <div class="d-flex justify-content-center p-4">
+        <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+      </div>
+    } @else if (registros().length === 0) {
+      <p class="text-muted">Nenhum Registro de Execução até o momento.</p>
+    } @else {
+      <br-list class="execucao-timeline">
+        @for (r of registros(); track r.id) {
+          <br-item class="execucao-item" density="large">
+            <div class="d-flex flex-column w-100">
+              <!-- Linha 1: referência | valor | alcance (RN40 / RN40-A) -->
+              <div class="d-flex flex-wrap gap-2 mb-1">
+                <span><strong>Registro referente a:</strong> {{ r.data_referencia | date:'dd/MM/yyyy' }}</span>
+                <span class="text-divider">|</span>
+                <span><strong>Valor Atingido:</strong> {{ r.valor_atingido | number:'1.0-1' }}</span>
+                <span class="text-divider">|</span>
+                <span><strong>Alcance da Meta:</strong> {{ r.percentual_alcance | number:'1.0-1' }}%</span>
+              </div>
+
+              <!-- Linha 2: detalhamento ou "Sem informação" (RN40-B) -->
+              <div class="mb-1">
+                @if (editandoId() === r.id) {
+                  @if (r.pode_editar_valor) {
+                    <br-input
+                      label="Valor Atingido"
+                      [value]="editValor()"
+                      (input)="onEditValor($event)"
+                      placeholder="Ex.: 10,5"
+                      class="mb-2">
+                    </br-input>
+                  }
+                  @if (r.pode_editar_detalhamento) {
+                    <br-textarea
+                      label="Detalhamento da Execução"
+                      [value]="editDetalhamento()"
+                      (input)="onEditDetalhamento($event)"
+                      [maxlength]="1000"
+                      [rows]="3"
+                      show-counter
+                      class="w-100">
+                    </br-textarea>
+                  }
+                } @else {
+                  <span class="text-muted">{{ r.detalhamento || 'Sem informação' }}</span>
+                }
+              </div>
+
+              <!-- Linha 3: registrado em / responsável (RN40-C) -->
+              <div class="text-down-01 text-secondary">
+                Registrado em:
+                {{ r.registrado_em ? (r.registrado_em | date:'dd/MM/yyyy') : '—' }}
+                @if (r.registrado_em) { às {{ r.registrado_em | date:'HH:mm' }} }
+                por {{ r.responsavel || 'Não identificado' }}
+              </div>
+
+              @if (editandoId() === r.id) {
+                <div class="d-flex justify-content-center mt-2 w-100">
+                  <br-button density="small" emphasis="primary" (click)="salvarEdicao(r)" [isLoading]="salvando()">
+                      Salvar
+                  </br-button>
+                </div>
+              }
+            </div>
+
+            <!-- Ações (RN41-42): edição conforme permissão/regra -->
+            @if (controlesHabilitados() && (r.pode_editar_valor || r.pode_editar_detalhamento)) {
+              <div class="d-flex flex-column gap-2" slot="end">
+                @if (editandoId() === r.id) {
+                  <br-button shape="circle" density="small" emphasis="secondary" (click)="cancelarEdicao()" [disabled]="salvando()">
+                    <i class="fas fa-xmark"></i> 
+                  </br-button>
+                } @else {
+                  <br-button shape="circle" density="small" emphasis="secondary" (click)="iniciarEdicao(r)">
+                    <i class="fas fa-pen"></i> 
+                  </br-button>
+                }
+              </div>
+            }
+          </br-item>
+        }
+      </br-list>
+    }
+
+  </div>
+
+  <footer slot="footer">
+    <br-button class="mx-1" emphasis="secondary" (click)="onVoltar()" [disabled]="salvando()">Voltar</br-button>
+  </footer>
+</br-modal>
+</br-scrim>
+
+<!-- Confirmação: descarte de alterações não salvas (RN10-11) -->
+@if (confirmandoVoltar()) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarVoltar()" (cancel)="$event.preventDefault()">
+      <p>{{ textoDescarte }}</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarVoltar()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" (click)="confirmarVoltar()">Continuar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}
+
+<!-- Confirmação prévia à inclusão (RN33-34) -->
+@if (confirmandoInclusao()) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarInclusao()" (cancel)="$event.preventDefault()">
+      <p>{{ textoPreInclusao }}</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarInclusao()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" (click)="confirmarInclusao()">Confirmar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}

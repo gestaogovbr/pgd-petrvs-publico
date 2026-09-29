@@ -117,7 +117,9 @@ class PlanoEntregaEntregaService
 
         $historico = $this->montarHistorico($entrega);
 
-        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar, $historico);
+        $podeGerir = $this->authorizationValidator->podeGerirEntrega($entrega, (string) Auth::id());
+
+        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar, $historico, $podeGerir);
     }
 
     /**

@@ -35,6 +35,12 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->findByIdComRelacoes($id, $planoEntregaId);
     }
 
+    public function findByIdAndPlanoComTipoIndicador(string $id, string $planoEntregaId): ?PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega|null */
+        return $this->readRepository->findByIdAndPlanoComTipoIndicador($id, $planoEntregaId);
+    }
+
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
         return $this->readRepository->resumoEscalarEntrega($entregaId);
