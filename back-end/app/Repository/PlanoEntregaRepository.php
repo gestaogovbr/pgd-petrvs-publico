@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaWriteRepositoryContract;
@@ -38,6 +39,17 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO
     {
         return $this->readRepository->buscarIndicadores($planoEntregaId);
+    }
+
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
+    {
+        return $this->readRepository->buscarAvaliacao($planoEntregaId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array
+    {
+        return $this->readRepository->buscarNotasAvaliacao($planoEntregaId);
     }
 
     /**

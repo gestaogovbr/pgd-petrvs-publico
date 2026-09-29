@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-select.component';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
@@ -13,7 +14,7 @@ import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntrega
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, BuscaSelectComponent],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -24,6 +25,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   readonly planoEntregaId: string = this.route.snapshot.params['peId'] ?? this.route.snapshot.params['id'] ?? '';
   readonly entregaId: string = this.route.snapshot.params['entregaId'] ?? '';
+  /** Abre a modal de edicao automaticamente quando navegado com ?editar=1 (acao Editar na tabela). */
+  private abrirEdicaoAoCarregar = this.route.snapshot.queryParams['editar'] === '1';
 
   readonly loading = signal(true);
   readonly erro = signal<string | null>(null);
@@ -34,22 +37,12 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
 
-  /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização */
-  readonly pontosFocais = signal<ElegivelPontoFocal[]>([]);
+  /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização (via busca-select). */
   readonly pontoFocalSelecionado = signal<string>('');
+  /** Nome do ponto focal selecionado (preserva o rótulo exibido no busca-select). */
+  readonly pontoFocalSelecionadoNome = signal<string>('');
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
-  readonly carregandoPontosFocais = signal(false);
-
-  /** Unidade para a qual a lista de elegíveis foi carregada (RN40 depende da unidade da entrega). */
-  private readonly unidadeElegiveisCarregada = signal<string | null>(null);
-
-  /** Options do br-select de Ponto Focal (opção vazia + elegíveis), com `selected` na atual. */
-  readonly pontoFocalOptions = computed(() => {
-    const atual = this.pontoFocalSelecionado();
-    const opcoes = this.pontosFocais().map(u => ({ value: u.id, label: u.nome, selected: u.id === atual }));
-    return [{ value: '', label: 'Nenhum', selected: atual === '' }, ...opcoes];
-  });
 
   /** Percentual visual da barra de progresso, limitado a 100% (RN14). */
   readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
@@ -155,14 +148,18 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   toggleOrganizacao(): void {
     const abrindo = !this.organizacaoExpandido();
     this.organizacaoExpandido.set(abrindo);
-    if (abrindo) {
-      this.sincronizarElegiveisPontoFocal();
-    }
   }
 
-  onPontoFocalSelected(event: any): void {
-    const id: string = event?.detail ?? event?.target?.value ?? event ?? '';
-    this.pontoFocalSelecionado.set(id);
+  /** searchFn do busca-select: página de elegíveis a Ponto Focal (nome + paginação). */
+  readonly buscarPontosFocais = (termo: string | null, page: number, size: number) =>
+    this.api.elegiveisPontoFocal(this.planoEntregaId, this.entregaId, termo ?? undefined, page, size);
+
+  readonly pontoFocalId = (u: ElegivelPontoFocal) => u.id;
+  readonly pontoFocalNome = (u: ElegivelPontoFocal) => u.nome;
+
+  onPontoFocalSelecionado(u: ElegivelPontoFocal | null): void {
+    this.pontoFocalSelecionado.set(u?.id ?? '');
+    this.pontoFocalSelecionadoNome.set(u?.nome ?? '');
   }
 
   /** #2431 RN39/RN40 - salva o Ponto Focal via endpoint dedicado e recarrega a entrega. */
@@ -178,34 +175,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         next: () => this.carregar(),
         error: () => this.erroPontoFocal.set('Não foi possível salvar o Ponto Focal. Verifique se o servidor está lotado, vinculado ou é delegado da unidade.'),
       });
-  }
-
-  private carregarElegiveisPontoFocal(): void {
-    const unidadeId = this.entrega()?.unidade_id ?? null;
-    this.carregandoPontosFocais.set(true);
-    this.api.elegiveisPontoFocal(this.planoEntregaId, this.entregaId)
-      .pipe(finalize(() => this.carregandoPontosFocais.set(false)))
-      .subscribe({
-        next: (elegiveis) => {
-          this.pontosFocais.set(elegiveis);
-          this.unidadeElegiveisCarregada.set(unidadeId);
-        },
-        error: () => {
-          this.pontosFocais.set([]);
-          this.unidadeElegiveisCarregada.set(null);
-        },
-      });
-  }
-
-  /**
-   * Carrega os elegíveis quando ainda não foram buscados ou quando a unidade da
-   * entrega mudou (RN40 depende da unidade responsável) — ex.: após editar os Dados.
-   */
-  private sincronizarElegiveisPontoFocal(): void {
-    const unidadeId = this.entrega()?.unidade_id ?? null;
-    if (this.pontosFocais().length === 0 || this.unidadeElegiveisCarregada() !== unidadeId) {
-      this.carregarElegiveisPontoFocal();
-    }
   }
 
   editarDados(): void {
@@ -291,9 +260,11 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         next: entrega => {
           this.entrega.set(entrega);
           this.pontoFocalSelecionado.set(entrega.ponto_focal_id ?? '');
+          this.pontoFocalSelecionadoNome.set(entrega.ponto_focal_nome ?? '');
           this.atualizarBreadcrumb(entrega);
-          if (this.organizacaoExpandido()) {
-            this.sincronizarElegiveisPontoFocal();
+          if (this.abrirEdicaoAoCarregar) {
+            this.abrirEdicaoAoCarregar = false;
+            this.modalAberto.set(true);
           }
         },
         error: () => this.erro.set('Não foi possível carregar a entrega.'),

@@ -69,7 +69,10 @@ export interface PlanoEntrega {
 
 export interface PlanoEntregaIndicadores {
   quantidade_entregas: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
   media_alcance_metas: number;
+  quantidade_planos_trabalho_vinculados: number;
   quantidade_participantes: number;
   entregas_vinculadas_planejamento: number;
   entregas_vinculadas_cadeia_valor: number;
@@ -82,8 +85,33 @@ export interface PlanoEntregaDetalhe {
     programa: { id: string; nome: string } | null;
   };
   indicadores: PlanoEntregaIndicadores;
-  historico: { acao: string; data_hora: string | null; responsavel: string | null; especificacao: string }[];
+  avaliacao: PlanoEntregaAvaliacao | null;
   permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
+}
+
+export interface PlanoEntregaAvaliacao {
+  nota: string | null;
+  nota_descricao: string | null;
+  justificativa: string | null;
+  data_avaliacao: string | null;
+  avaliador: string | null;
+}
+
+export interface PlanoEntregaNotaAvaliacao {
+  id: string;
+  nota: string | null;
+  descricao: string | null;
+  cor: string | null;
+  icone: string | null;
+  justifica: boolean;
+  aprova: boolean;
+}
+
+export interface PlanoEntregaHistoricoItem {
+  acao: string;
+  data_hora: string | null;
+  responsavel: string | null;
+  especificacao: string;
 }
 
 export interface PlanoEntregaEntregaItem {
@@ -106,7 +134,19 @@ export interface PlanoEntregaEntregaItem {
   situacao: string;
   situacao_label: string;
   situacao_complementar: string | null;
+  acompanhamento_especial: boolean;
   participantes: { nome: string }[];
+}
+
+export interface AcompanhamentoEspecialItem {
+  id: string;
+  nome: string | null;
+  situacao: string;
+  data_inicio: string | null;
+  data_fim: string | null;
+  plano_entrega_id: string;
+  plano_numero: number | null;
+  unidade_sigla: string | null;
 }
 
 export interface EntregaEtiqueta {
@@ -306,6 +346,12 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
       .pipe(map(r => r.data));
   }
 
+  getHistorico(id: string): Observable<PlanoEntregaHistoricoItem[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaHistoricoItem[] }>(this.resourceUrl(`/${id}/historico`))
+      .pipe(map(r => r.data ?? []));
+  }
+
   listEntregas(planoEntregaId: string): Observable<PlanoEntregaEntregaItem[]> {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaEntregaItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega`))
@@ -350,16 +396,38 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
       .pipe(map(r => r.data ?? []));
   }
 
-  elegiveisPontoFocal(planoEntregaId: string, entregaId: string): Observable<ElegivelPontoFocal[]> {
+  elegiveisPontoFocal(planoEntregaId: string, entregaId: string, search?: string, page = 1, perPage = 20): Observable<{ items: ElegivelPontoFocal[]; total: number }> {
+    const params: Record<string, string> = { page: String(page), per_page: String(perPage) };
+    if (search) {
+      params['search'] = search;
+    }
     return this.http
-      .get<{ success: boolean; data: ElegivelPontoFocal[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/elegiveis-ponto-focal`))
-      .pipe(map(r => r.data));
+      .get<{ success: boolean; data: { items: ElegivelPontoFocal[]; total: number } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/elegiveis-ponto-focal`),
+        { params },
+      )
+      .pipe(map(r => r.data ?? { items: [], total: 0 }));
   }
 
   definirPontoFocal(planoEntregaId: string, entregaId: string, pontoFocalId: string | null): Observable<void> {
     return this.http
       .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
       .pipe(map(() => void 0));
+  }
+
+  /** #2461 RN46: marca/desmarca (toggle) a Entrega para Acompanhamento Especial; retorna o novo estado. */
+  toggleAcompanhamentoEspecial(planoEntregaId: string, entregaId: string): Observable<boolean> {
+    return this.http
+      .patch<{ success: boolean; data: { acompanhamento_especial: boolean } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/acompanhamento-especial`), {})
+      .pipe(map(r => r.data?.acompanhamento_especial ?? false));
+  }
+
+  /** #2461 RN46-A: lista as Entregas marcadas para Acompanhamento Especial pelo usuário logado. */
+  listarAcompanhamentoEspecial(): Observable<AcompanhamentoEspecialItem[]> {
+    return this.http
+      .get<{ success: boolean; data: AcompanhamentoEspecialItem[] }>(this.resourceUrl('/acompanhamento-especial'))
+      .pipe(map(r => r.data ?? []));
   }
 
   // --- #2499 Ciclo de vida da Entrega (seccionado) ---
@@ -416,6 +484,21 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
   cancelarAvaliacao(id: string): Observable<void> {
     return this.acao(id, 'cancelar-avaliacao');
+  }
+
+  getNotasAvaliacao(id: string): Observable<PlanoEntregaNotaAvaliacao[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaNotaAvaliacao[] }>(this.resourceUrl(`/${id}/notas-avaliacao`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  avaliar(id: string, tipoAvaliacaoNotaId: string, justificativa: string | null): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/avaliar`), {
+        tipo_avaliacao_nota_id: tipoAvaliacaoNotaId,
+        justificativa: justificativa,
+      })
+      .pipe(map(() => void 0));
   }
 
   arquivar(id: string): Observable<void> {

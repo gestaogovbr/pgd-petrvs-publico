@@ -81,12 +81,20 @@
             <small class="text-muted">Quantidade de Entregas</small>
           </div>
           <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.esforco_planejado | number:'1.1-1' }}h</span>
+            <small class="text-muted">Esforço Planejado</small>
+          </div>
+          <div class="col-6 col-md mb-3">
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.esforco_realizado | number:'1.1-1' }}h</span>
+            <small class="text-muted">Esforço Realizado</small>
+          </div>
+          <div class="col-6 col-md mb-3">
             <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.media_alcance_metas | number:'1.1-1' }}%</span>
             <small class="text-muted">Média de Alcance das Metas</small>
           </div>
           <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.quantidade_participantes }}</span>
-            <small class="text-muted">Quantidade de Participantes</small>
+            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.quantidade_planos_trabalho_vinculados }}</span>
+            <small class="text-muted">Planos de Trabalho Vinculados</small>
           </div>
           <div class="col-6 col-md mb-3">
             <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.entregas_vinculadas_planejamento }}</span>
@@ -99,6 +107,71 @@
         </div>
       </div>
     </div>
+
+    <!-- BLOCO: AVALIAÇÃO (RN64/RN65) — exibido quando aguardando avaliação ou avaliado -->
+    @if (d.plano.status === 'CONCLUIDO' || d.plano.status === 'AVALIADO') {
+      <div class="br-card mb-3">
+        <div class="card-header p-2x bg-gray-10">
+          <span class="text-weight-semi-bold text-up-02">Avaliação</span>
+        </div>
+        <div class="card-content">
+          @if (d.avaliacao?.nota) {
+            <div class="row">
+              <div class="col-md-3 mb-3">
+                <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Nota</span>
+                <span class="text-up-01 text-weight-semi-bold">{{ d.avaliacao?.nota }}</span>
+                @if (d.avaliacao?.nota_descricao) {
+                  <small class="d-block text-muted">{{ d.avaliacao?.nota_descricao }}</small>
+                }
+              </div>
+              <div class="col-md-3 mb-3">
+                <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Data-Hora e Avaliador</span>
+                <span>{{ (d.avaliacao?.data_avaliacao | date:'dd/MM/yyyy HH:mm') || '-' }}</span>
+                @if (d.avaliacao?.avaliador) { <small class="d-block text-muted">{{ d.avaliacao?.avaliador }}</small> }
+              </div>
+              @if (d.avaliacao?.justificativa) {
+                <div class="col-md-6 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Justificativa</span>
+                  <span>{{ d.avaliacao?.justificativa }}</span>
+                </div>
+              }
+            </div>
+          } @else if (podeAvaliar()) {
+            <!-- #2498 RN59: mesmo modelo visual da avaliação do PT (cards de nota) -->
+            <p class="text-muted">Selecione a nota para avaliar a execução deste Plano de Entregas.</p>
+            @if (carregandoNotas()) {
+              <div class="d-flex justify-content-center p-3"><div class="br-loading" role="progressbar" aria-label="carregando notas"></div></div>
+            } @else {
+              <div class="d-flex justify-content-center flex-wrap gap-3 mb-4">
+                @for (n of notasAvaliacao(); track n.id; let i = $index) {
+                  @let cor = notaCor(i, notasAvaliacao().length);
+                  <div class="text-center p-3"
+                    style="border-radius:10px; width:160px; cursor:pointer; transition:background-color .15s;"
+                    [style.border]="'2px solid ' + cor"
+                    [style.background-color]="notaSelecionada() === n.id ? cor + '22' : 'white'"
+                    (click)="selecionarNota(n.id)">
+                    <div [style.color]="cor" style="font-size:2rem; line-height:1;"><i class="fas {{ notaIcone(i, notasAvaliacao().length) }}"></i></div>
+                    <small class="d-block mt-1 text-weight-semi-bold" [style.color]="cor">{{ n.nota }}</small>
+                  </div>
+                }
+              </div>
+              <p class="mb-1">Justificativa @if (notaExigeJustificativa()) {<span class="text-danger">*</span>}</p>
+              <div class="d-flex gap-3 align-items-start">
+                <br-textarea class="flex-grow-1" show-counter [maxlength]="500" [rows]="3"
+                  [placeholder]="notaExigeJustificativa() ? 'Justificativa obrigatória para esta nota...' : 'Justificativa (opcional)...'"
+                  [value]="justificativaAvaliacao()" (input)="onJustificativaAvaliacao($event)"></br-textarea>
+                <br-button emphasis="primary" [disabled]="!notaSelecionada()" (click)="solicitarAvaliacao()">Avaliar</br-button>
+              </div>
+              @if (erroAvaliacao()) {
+                <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAvaliacao() }}</br-message>
+              }
+            }
+          } @else {
+            <p class="text-muted mb-0">Aguardando avaliação do nível hierárquico superior.</p>
+          }
+        </div>
+      </div>
+    }
 
     <!-- BLOCO: ENTREGAS DO PLANO -->
     <div class="br-card mb-3">
@@ -133,19 +206,33 @@
                   @for (e of entregas(); track e.id) {
                     <tr>
                       <td data-th="Entrega">
-                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
-                          {{ e.nome || '-' }}
-                        </a>
-                        <div class="d-flex align-items-center gap-1 mt-1">
-                          @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
-                          @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
-                          @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
-                          @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
-                          @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                        <div class="d-flex align-items-start gap-2">
+                          <button type="button"
+                            class="btn-acompanhamento flex-shrink-0"
+                            style="background:none; border:none; cursor:pointer; padding:0; line-height:1;"
+                            [style.color]="e.acompanhamento_especial ? '#e6a70a' : '#c0c0c0'"
+                            [attr.aria-pressed]="e.acompanhamento_especial"
+                            [attr.aria-label]="e.acompanhamento_especial ? 'Remover do Acompanhamento Especial' : 'Adicionar ao Acompanhamento Especial'"
+                            title="Selecione a Entrega que você gostaria de acompanhar na Tela de Acompanhamento Especial. O Acompanhamento Especial é individual e as Entregas marcadas por você não são visualizadas pelos demais usuários"
+                            (click)="toggleAcompanhamentoEspecial(e)">
+                            <i class="fas fa-star" aria-hidden="true"></i>
+                          </button>
+                          <div>
+                            <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
+                              {{ e.nome || '-' }}
+                            </a>
+                            <div class="d-flex align-items-center gap-1 mt-1">
+                              @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
+                              @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
+                              @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
+                              @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
+                              @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                            </div>
+                            @if (e.ponto_focal_nome) {
+                              <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
+                            }
+                          </div>
                         </div>
-                        @if (e.ponto_focal_nome) {
-                          <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
-                        }
                       </td>
                       <td data-th="Período">
                         {{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}<br>
@@ -206,13 +293,26 @@
       </div>
     </div>
 
-    <!-- BLOCO: HISTÓRICO (RN66-69) -->
+    <!-- BLOCO: HISTÓRICO (RN66-69) — carregado sob demanda -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10">
+      <button type="button" class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center w-100"
+        style="background: none; border: none; cursor: pointer;"
+        [attr.aria-expanded]="historicoAberto()" (click)="toggleBlocoHistorico()">
         <span class="text-weight-semi-bold text-up-02">Histórico</span>
-      </div>
+        <span class="d-inline-block" style="transition: transform 0.2s;"
+          [style.transform]="historicoAberto() ? 'rotate(180deg)' : 'rotate(0deg)'">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </span>
+      </button>
+      @if (historicoAberto()) {
       <div class="card-content">
-        @if (d.historico.length === 0) {
+        @if (historicoCarregando()) {
+          <div class="d-flex justify-content-center p-3">
+            <div class="br-loading" role="progressbar" aria-label="carregando histórico"></div>
+          </div>
+        } @else if (historicoErro()) {
+          <br-message state="danger" [showIcon]="true">{{ historicoErro() }}</br-message>
+        } @else if (historico().length === 0) {
           <p class="text-muted mb-0">Nenhum registro no histórico.</p>
         } @else {
           <div class="br-table">
@@ -226,14 +326,46 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (h of d.historico; track $index) {
+                  @for (h of historico(); track $index) {
                     <tr>
                       <td data-th="Ação">{{ h.acao }}</td>
                       <td data-th="Data, Hora e Responsável">
                         {{ (h.data_hora | date:'dd/MM/yyyy HH:mm') || '-' }}
                         @if (h.responsavel) { <small class="d-block text-muted">{{ h.responsavel }}</small> }
                       </td>
-                      <td data-th="Especificação">{{ h.especificacao }}</td>
+                      <td data-th="Especificação">
+                        @if (especificacaoEhLonga(h.especificacao)) {
+                          <div class="d-flex align-items-start gap-1">
+                            <div class="flex-fill"
+                              [style.max-height]="historicoEstaExpandido($index) ? 'none' : '2.6em'"
+                              style="overflow: hidden; font-family: monospace;"
+                              [style.-webkit-mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 55%, transparent)'"
+                              [style.mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 55%, transparent)'">
+                              @for (l of linhasEspecificacao(h.especificacao); track $index) {
+                                <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
+                              }
+                            </div>
+                            <button type="button" class="btn-toggle-hist flex-shrink-0"
+                              style="background: none; border: none; cursor: pointer; color: #1351b4; padding: 2px 6px;"
+                              [title]="historicoEstaExpandido($index) ? 'Ocultar' : 'Mostrar tudo'"
+                              [attr.aria-label]="historicoEstaExpandido($index) ? 'Ocultar especificação' : 'Mostrar especificação completa'"
+                              [attr.aria-expanded]="historicoEstaExpandido($index)"
+                              (click)="toggleHistorico($index)">
+                              <span class="d-inline-block"
+                                style="transition: transform 0.2s;"
+                                [style.transform]="historicoEstaExpandido($index) ? 'rotate(180deg)' : 'rotate(0deg)'">
+                                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                              </span>
+                            </button>
+                          </div>
+                        } @else {
+                          <div style="font-family: monospace;">
+                            @for (l of linhasEspecificacao(h.especificacao); track $index) {
+                              <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
+                            }
+                          </div>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -242,6 +374,7 @@
           </div>
         }
       </div>
+      }
     </div>
   }
 </div>
@@ -273,20 +406,28 @@
 }
 
 @if (pausarEntregaId()) {
-  <div class="br-scrim-util foco is-visible" style="position:fixed; inset:0; z-index:1050; display:flex; align-items:center; justify-content:center;">
-    <div class="br-card" style="max-width:520px; width:90%;">
-      <div class="card-header text-weight-semi-bold p-3">Pausar Entrega</div>
-      <div class="card-content">
-        <div class="br-textarea">
-          <label for="justificativa-pausa-entrega">Justificativa</label>
-          <textarea id="justificativa-pausa-entrega" maxlength="500" placeholder="Informe o motivo da pausa"
-            [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
-        </div>
+  <br-scrim [isOpen]="!!pausarEntregaId()" [disableCloseOnClick]="true">
+    <br-modal titleText="Pausar Entrega" size="medium" alignFooter="end" [show]="!!pausarEntregaId()" (brModalBeforeClose)="fecharPausarEntrega()">
+      <div class="br-textarea">
+        <label for="justificativa-pausa-entrega">Justificativa</label>
+        <textarea id="justificativa-pausa-entrega" maxlength="500" placeholder="Informe o motivo da pausa"
+          [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
       </div>
-      <div class="card-footer d-flex justify-content-end gap-2 p-3">
-        <br-button emphasis="secondary" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
-        <br-button emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
-      </div>
-    </div>
-  </div>
+      <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
+      <br-button slot="footer" emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
+    </br-modal>
+  </br-scrim>
+}
+
+@if (confirmandoAvaliacao()) {
+  <br-scrim [isOpen]="confirmandoAvaliacao()" [disableCloseOnClick]="true">
+    <br-modal titleText="Confirmar Avaliação" size="medium" alignFooter="end" [show]="confirmandoAvaliacao()" (brModalBeforeClose)="cancelarConfirmacaoAvaliacao()">
+      <p>Você está atribuindo a nota <strong>{{ notaSelecionadaLabel() }}</strong> à execução deste Plano de Entregas. Após a confirmação, a avaliação somente poderá ser cancelada por um Administrador Master, mediante justificativa. Deseja confirmar?</p>
+      @if (erroAvaliacao()) {
+        <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAvaliacao() }}</br-message>
+      }
+      <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="cancelarConfirmacaoAvaliacao()" [disabled]="salvandoAvaliacao()">Cancelar</br-button>
+      <br-button slot="footer" emphasis="primary" (click)="confirmarAvaliacao()" [loading]="salvandoAvaliacao()">Confirmar</br-button>
+    </br-modal>
+  </br-scrim>
 }

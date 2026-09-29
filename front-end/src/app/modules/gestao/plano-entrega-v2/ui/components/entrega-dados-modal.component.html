@@ -38,6 +38,23 @@
       }
     </br-textarea>
 
+    <!-- Demandante (RN44-46) -->
+    <div class="mb-3">
+      <unidade-select
+        label="Demandante *"
+        formControlName="demandante_id"
+        [unidadeSigla]="demandanteSigla()"
+        [unidadeNome]="demandanteNome()"
+        [state]="getState('demandante_id')"
+        (unidadeSelected)="onDemandanteSelected($event)">
+        @if (getErro('demandante_id')) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('demandante_id') }}
+          </br-message>
+        }
+      </unidade-select>
+    </div>
+
     <!-- Início previsto + Fim previsto (lado a lado) (RN09-15) -->
     <div class="row mb-3">
       <div class="col-12 col-md-6">
@@ -97,7 +114,8 @@
           type="number"
           formControlName="meta_valor"
           placeholder="Ex.: 20"
-          [step]="0.1"
+          [step]="1"
+          [min]="1"
           class="w-100"
           [attr.state]="getState('meta_valor')">
           <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
@@ -182,23 +200,6 @@
         </br-message>
       }
     }
-
-    <!-- Demandante (RN44-46) -->
-    <div class="mb-3">
-      <unidade-select
-        label="Demandante *"
-        formControlName="demandante_id"
-        [unidadeSigla]="demandanteSigla()"
-        [unidadeNome]="demandanteNome()"
-        [state]="getState('demandante_id')"
-        (unidadeSelected)="onDemandanteSelected($event)">
-        @if (getErro('demandante_id')) {
-          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-            {{ getErro('demandante_id') }}
-          </br-message>
-        }
-      </unidade-select>
-    </div>
 
     <!-- Destinatário (RN47-48) -->
     <br-input

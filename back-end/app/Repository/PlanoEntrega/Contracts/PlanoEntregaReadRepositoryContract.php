@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\PlanoEntrega\Contracts;
 
 use App\Models\PlanoEntrega;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,6 +17,11 @@ interface PlanoEntregaReadRepositoryContract
     public function findByIdComRelacoes(string $id): ?PlanoEntrega;
 
     public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
+
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO;
+
+    /** @return array<int, array<string, mixed>> */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array;
 
     public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator;
 

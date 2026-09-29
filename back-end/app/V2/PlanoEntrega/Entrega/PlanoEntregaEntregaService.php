@@ -10,6 +10,7 @@ use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\HistoricoEntregaLinhaDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
@@ -78,8 +79,7 @@ class PlanoEntregaEntregaService
             // mais elegível na nova unidade, a designação é removida (o Ponto Focal
             // acompanha a unidade responsável pela Entrega).
             if ($entrega->ponto_focal_id !== null && $dto->demandanteId !== $entrega->unidade_id) {
-                $ids = array_column($this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($dto->demandanteId), 'id');
-                if (!in_array($entrega->ponto_focal_id, $ids, true)) {
+                if (!$this->planoEntregaEntregaRepository->isUsuarioElegivelPontoFocal($dto->demandanteId, $entrega->ponto_focal_id)) {
                     $dados['ponto_focal_id'] = null;
                 }
             }
@@ -143,7 +143,28 @@ class PlanoEntregaEntregaService
      *
      * @return array<int, array{id: string, nome: string}>
      */
-    public function elegiveisPontoFocal(string $planoEntregaId, string $entregaId): array
+    /**
+     * @return array{items: array<int, array{id: string, nome: string}>, total: int}
+     */
+    public function elegiveisPontoFocal(ElegiveisPontoFocalQueryDTO $query): array
+    {
+        $this->planoAuthorizationValidator->autorizarLeitura($query->planoEntregaId, (string) Auth::id());
+
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($query->entregaId, $query->planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        return $this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($entrega->unidade_id, $query);
+    }
+
+    /**
+     * #2461 RN45/RN46: marca/desmarca (toggle) a Entrega para Acompanhamento
+     * Especial do usuário logado. A marcação é individual — basta poder visualizar
+     * o plano. Retorna o novo estado (true = marcada).
+     */
+    public function toggleAcompanhamentoEspecial(string $planoEntregaId, string $entregaId): bool
     {
         $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
 
@@ -153,7 +174,7 @@ class PlanoEntregaEntregaService
             throw new NotFoundException('Entrega não encontrada.');
         }
 
-        return $this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($entrega->unidade_id);
+        return $this->planoEntregaEntregaRepository->toggleAcompanhamentoEspecial((string) Auth::id(), $entregaId);
     }
 
     /**
@@ -187,9 +208,7 @@ class PlanoEntregaEntregaService
             return;
         }
 
-        $ids = array_column($this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($unidadeId), 'id');
-
-        if (!in_array($pontoFocalId, $ids, true)) {
+        if (!$this->planoEntregaEntregaRepository->isUsuarioElegivelPontoFocal($unidadeId, $pontoFocalId)) {
             throw new ValidateException('O Ponto Focal deve estar lotado, vinculado ou ser delegado da unidade responsável pela Entrega.');
         }
     }

@@ -126,7 +126,10 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleDados()">
         <span class="text-weight-semi-bold text-up-02">Dados da Entrega</span>
-        <i class="fas" [ngClass]="dadosExpandido() ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+        <span class="d-inline-block" style="transition: transform 0.2s;"
+          [style.transform]="dadosExpandido() ? 'rotate(180deg)' : 'rotate(0deg)'">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </span>
       </div>
       @if (dadosExpandido()) {
         <div class="card-content">
@@ -161,23 +164,26 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleOrganizacao()">
         <span class="text-weight-semi-bold text-up-02">Organização da Entrega</span>
-        <i class="fas" [ngClass]="organizacaoExpandido() ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+        <span class="d-inline-block" style="transition: transform 0.2s;"
+          [style.transform]="organizacaoExpandido() ? 'rotate(180deg)' : 'rotate(0deg)'">
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </span>
       </div>
       @if (organizacaoExpandido()) {
         <div class="card-content">
           <!-- #2431 RN39/RN40: Ponto Focal (lotados/vinculados/delegados da unidade da entrega) -->
           <div class="row align-items-end">
             <div class="col-md-6">
-              @if (carregandoPontosFocais()) {
-                <br-loading medium></br-loading>
-              } @else {
-                <br-select
-                  label="Ponto Focal"
-                  placeholder="Selecione o Ponto Focal"
-                  [options]="pontoFocalOptions()"
-                  (valueChange)="onPontoFocalSelected($event)">
-                </br-select>
-              }
+              <busca-select
+                label="Ponto Focal"
+                placeholder="Pesquise pelo nome"
+                opcaoVaziaLabel="Nenhum"
+                [searchFn]="buscarPontosFocais"
+                [idOf]="pontoFocalId"
+                [labelOf]="pontoFocalNome"
+                [selectedLabel]="pontoFocalSelecionadoNome()"
+                (itemSelected)="onPontoFocalSelecionado($event)">
+              </busca-select>
             </div>
             <div class="col-md-6 mt-2 mt-md-0">
               <br-button emphasis="primary" class="mb-2" [isLoading]="salvandoPontoFocal()" (click)="salvarPontoFocal()">
@@ -304,16 +310,14 @@
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->
     <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">
-      <br-modal titleText="Pausar Entrega" size="small" alignFooter="end" [show]="pausarModalAberto()" (brModalBeforeClose)="fecharPausar()">
+      <br-modal titleText="Pausar Entrega" size="medium" alignFooter="end" [show]="pausarModalAberto()" (brModalBeforeClose)="fecharPausar()">
         <div class="br-textarea">
           <label for="justificativa-pausa">Justificativa</label>
           <textarea id="justificativa-pausa" maxlength="500" placeholder="Informe o motivo da pausa"
             [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
         </div>
-        <div slot="footer" class="d-flex justify-content-end gap-2">
-          <br-button emphasis="secondary" (click)="fecharPausar()">Cancelar</br-button>
-          <br-button emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
-        </div>
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausar()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
       </br-modal>
     </br-scrim>
   }

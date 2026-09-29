@@ -37,6 +37,7 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         $this->entrega = PlanoEntregaEntrega::factory()->create([
             'plano_entrega_id' => $this->plano->id,
             'unidade_id' => $unidade->id,
+            'descricao_entrega' => 'Entrega Alfa',
         ]);
 
         // Auditoria criada automaticamente pelos factories é limpa para o teste ser determinístico.
@@ -65,7 +66,10 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         $historico = $this->provider->historico($this->plano);
 
         $acoes = array_column($historico, 'acao');
-        $this->assertSame(['Incluir', 'Editar Informações Gerais', 'Homologação', 'Editar Dados da Entrega'], $acoes);
+        $this->assertSame(
+            ['Incluir', 'Editar Informações Gerais', 'Homologação', 'Editar Dados da Entrega (' . $this->entrega->id . ')'],
+            $acoes
+        );
 
         // RN68: diff na Especificação da edição de Informações Gerais
         $this->assertSame('Nome: Plano X → Plano Y', $historico[1]['especificacao']);
@@ -74,6 +78,75 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         // RN69: sem diff aplicável
         $this->assertSame('Não se aplica', $historico[0]['especificacao']);
         $this->assertSame('Chefe Teste', $historico[0]['responsavel']);
+    }
+
+    public function test_ignora_criacao_de_entrega_pois_nao_e_acao_da_rn67(): void
+    {
+        // A criação da Entrega (event=created) NAO deve virar "Editar Dados da Entrega".
+        $this->audit(
+            PlanoEntregaEntrega::class,
+            $this->entrega->id,
+            'created',
+            [],
+            ['descricao_entrega' => 'teste', 'descricao' => 'x', 'meta' => ['quantitativo' => 1]]
+        );
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertSame([], $historico);
+    }
+
+    public function test_transicoes_de_ciclo_de_vida_da_entrega_viram_acoes_especificas(): void
+    {
+        $id = $this->entrega->id;
+        // iniciada: INCLUIDO -> EM_ANDAMENTO
+        $this->audit(PlanoEntregaEntrega::class, $id, 'updated', ['situacao' => 'INCLUIDO'], ['situacao' => 'EM_ANDAMENTO']);
+        // pausada
+        $this->audit(PlanoEntregaEntrega::class, $id, 'updated', ['situacao' => 'EM_ANDAMENTO'], ['situacao' => 'PAUSADA']);
+        // continuada: PAUSADA -> EM_ANDAMENTO
+        $this->audit(PlanoEntregaEntrega::class, $id, 'updated', ['situacao' => 'PAUSADA'], ['situacao' => 'EM_ANDAMENTO']);
+        // finalizada
+        $this->audit(PlanoEntregaEntrega::class, $id, 'updated', ['situacao' => 'EM_ANDAMENTO'], ['situacao' => 'FINALIZADA']);
+        // finalizacao cancelada: FINALIZADA -> EM_ANDAMENTO
+        $this->audit(PlanoEntregaEntrega::class, $id, 'updated', ['situacao' => 'FINALIZADA'], ['situacao' => 'EM_ANDAMENTO']);
+
+        $historico = $this->provider->historico($this->plano);
+
+        $acoes = array_column($historico, 'acao');
+        $this->assertSame([
+            "Entrega iniciada ($id)",
+            "Entrega pausada ($id)",
+            "Entrega continuada ($id)",
+            "Entrega finalizada ($id)",
+            "Finalização da Entrega cancelada ($id)",
+        ], $acoes);
+        // transições não têm diff aplicável (RN69)
+        $this->assertSame('Não se aplica', $historico[0]['especificacao']);
+    }
+
+    public function test_formata_meta_como_quantitativo_e_booleanos_como_sim_nao(): void
+    {
+        $this->audit(
+            PlanoEntregaEntrega::class,
+            $this->entrega->id,
+            'updated',
+            ['meta' => '{"quantitativo":0.4}', 'repeticao_ativa' => 0, 'iniciar_automaticamente' => 0],
+            ['meta' => ['quantitativo' => 3], 'repeticao_ativa' => true, 'iniciar_automaticamente' => 0]
+        );
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertCount(1, $historico);
+        $espec = $historico[0]['especificacao'];
+
+        // meta exibe o quantitativo, nao o JSON cru
+        $this->assertStringContainsString('Meta: 0.4 → 3', $espec);
+        // booleano que mudou: Nao → Sim
+        $this->assertStringContainsString('Repetição da Meta: Não → Sim', $espec);
+        // booleano inalterado (0 vs 0) NAO aparece
+        $this->assertStringNotContainsString('Iniciar Automaticamente', $espec);
+        // separador por quebra de linha
+        $this->assertStringContainsString("\n", $espec);
     }
 
     public function test_ignora_transicoes_fora_da_rn67(): void

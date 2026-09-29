@@ -71,7 +71,7 @@ export class EntregaDadosModalComponent {
     data_inicio: this.fb.control<Date | string | null>(null, [Validators.required]),
     data_fim: this.fb.control<Date | string | null>(null, [Validators.required]),
     iniciar_automaticamente: this.fb.nonNullable.control(false),
-    meta_valor: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/^\d+(\.\d)?$/)]),
+    meta_valor: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/^\d+$/), Validators.min(1)]),
     descricao_meta: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
     repeticao_ativa: this.fb.nonNullable.control(false),
     repeticao_valor: this.fb.nonNullable.control(''),
@@ -215,7 +215,7 @@ export class EntregaDadosModalComponent {
     if (erros['min']) return `Valor mínimo: ${erros['min'].min}.`;
     if (erros['pattern']) {
       const mensagens: Partial<Record<keyof EntregaFormControls, string>> = {
-        meta_valor: 'Informe um valor numérico positivo com até uma casa decimal.',
+        meta_valor: 'Informe um número inteiro positivo (mínimo 1).',
         repeticao_valor: 'Informe um número inteiro positivo.',
       };
       return mensagens[controlName] ?? 'Formato inválido.';

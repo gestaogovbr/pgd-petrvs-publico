@@ -81,11 +81,11 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
     });
 
     test('RN22/RN27 - meta é persistida como quantitativo sem unidade automática', function () {
-        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(['meta_valor' => 20.5]), 'plano-1');
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(['meta_valor' => 20]), 'plano-1');
 
         $model = $dto->toModelArray();
 
-        expect($model['meta'])->toBe(['quantitativo' => 20.5]);
+        expect($model['meta'])->toBe(['quantitativo' => 20.0]);
     });
 
     test('realizado inicia zerado como estado inicial da meta quantitativa', function () {

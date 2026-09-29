@@ -7,6 +7,7 @@ namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -208,26 +209,111 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
      * com vínculo LOTADO, COLABORADOR (vinculados) ou GESTOR_DELEGADO (delegados) na
      * unidade responsável pela entrega. Ignora vínculos/usuários soft-deleted.
      *
-     * @return array<int, array{id: string, nome: string}>
+     * @return array{items: array<int, array{id: string, nome: string}>, total: int}
      */
-    public function usuariosElegiveisPontoFocal(string $unidadeId): array
+    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): array
     {
-        $rows = DB::table('unidades_integrantes as ui')
+        $base = DB::table('unidades_integrantes as ui')
             ->join('unidades_integrantes_atribuicoes as uia', 'uia.unidade_integrante_id', '=', 'ui.id')
             ->join('usuarios as u', 'u.id', '=', 'ui.usuario_id')
             ->where('ui.unidade_id', $unidadeId)
             ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR', 'GESTOR_DELEGADO'])
             ->whereNull('ui.deleted_at')
             ->whereNull('uia.deleted_at')
-            ->whereNull('u.deleted_at')
+            ->whereNull('u.deleted_at');
+
+        if ($query->search !== null) {
+            $base->where('u.nome', 'like', '%' . $query->search . '%');
+        }
+
+        $total = (clone $base)->distinct()->count('u.id');
+
+        $offset = ($query->page - 1) * $query->perPage;
+        $rows = $base
             ->orderBy('u.nome')
             ->select('u.id', 'u.nome')
             ->distinct()
+            ->offset($offset)
+            ->limit($query->perPage)
+            ->get();
+
+        return [
+            'items' => $rows->map(fn ($r) => [
+                'id' => $r->id,
+                'nome' => $r->nome,
+            ])->all(),
+            'total' => $total,
+        ];
+    }
+
+    public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool
+    {
+        return DB::table('unidades_integrantes as ui')
+            ->join('unidades_integrantes_atribuicoes as uia', 'uia.unidade_integrante_id', '=', 'ui.id')
+            ->where('ui.unidade_id', $unidadeId)
+            ->where('ui.usuario_id', $usuarioId)
+            ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR', 'GESTOR_DELEGADO'])
+            ->whereNull('ui.deleted_at')
+            ->whereNull('uia.deleted_at')
+            ->exists();
+    }
+
+    /**
+     * #2461 RN45/46: IDs das Entregas do plano marcadas para Acompanhamento
+     * Especial pelo usuário informado (marcação individual).
+     *
+     * @return array<int, string>
+     */
+    public function entregasAcompanhadas(string $usuarioId, string $planoEntregaId): array
+    {
+        return DB::table('plano_entrega_entrega_acompanhamentos as a')
+            ->join('planos_entregas_entregas as pee', 'pee.id', '=', 'a.plano_entrega_entrega_id')
+            ->where('a.usuario_id', $usuarioId)
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('a.deleted_at')
+            ->whereNull('pee.deleted_at')
+            ->pluck('a.plano_entrega_entrega_id')
+            ->all();
+    }
+
+    /**
+     * #2461 RN46-A: lista as Entregas marcadas para Acompanhamento Especial pelo
+     * usuário (Tela de Acompanhamento Especial), com dados do plano/unidade.
+     *
+     * @return array<int, array{id: string, nome: ?string, situacao: string, data_inicio: ?string, data_fim: ?string, plano_entrega_id: string, plano_numero: ?int, unidade_sigla: ?string}>
+     */
+    public function listarEntregasAcompanhadas(string $usuarioId): array
+    {
+        $rows = DB::table('plano_entrega_entrega_acompanhamentos as a')
+            ->join('planos_entregas_entregas as pee', 'pee.id', '=', 'a.plano_entrega_entrega_id')
+            ->join('planos_entregas as pe', 'pe.id', '=', 'pee.plano_entrega_id')
+            ->leftJoin('unidades as un', 'un.id', '=', 'pe.unidade_id')
+            ->where('a.usuario_id', $usuarioId)
+            ->whereNull('a.deleted_at')
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pe.deleted_at')
+            ->orderByDesc('a.created_at')
+            ->select(
+                'pee.id',
+                'pee.descricao_entrega as nome',
+                'pee.situacao',
+                'pee.data_inicio',
+                'pee.data_fim',
+                'pee.plano_entrega_id',
+                'pe.numero as plano_numero',
+                'un.sigla as unidade_sigla',
+            )
             ->get();
 
         return $rows->map(fn ($r) => [
             'id' => $r->id,
             'nome' => $r->nome,
+            'situacao' => $r->situacao,
+            'data_inicio' => $r->data_inicio,
+            'data_fim' => $r->data_fim,
+            'plano_entrega_id' => $r->plano_entrega_id,
+            'plano_numero' => $r->plano_numero !== null ? (int) $r->plano_numero : null,
+            'unidade_sigla' => $r->unidade_sigla,
         ])->all();
     }
 }

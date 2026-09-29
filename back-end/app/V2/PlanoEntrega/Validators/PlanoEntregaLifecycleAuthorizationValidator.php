@@ -47,6 +47,22 @@ class PlanoEntregaLifecycleAuthorizationValidator
         return $plano;
     }
 
+    /**
+     * #2461 RN64: avaliar o Plano de Entregas exige chefia titular/substituta em
+     * unidade hierarquicamente superior à Unidade Executora (mesma regra da
+     * homologação).
+     */
+    public function autorizarAvaliacao(string $planoEntregaId, string $usuarioLogadoId): PlanoEntrega
+    {
+        $plano = $this->buscar($planoEntregaId);
+
+        if (!$this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioLogadoId)) {
+            throw new ForbiddenException('Usuário sem atribuição de chefia em unidade hierarquicamente superior à unidade executora.');
+        }
+
+        return $plano;
+    }
+
     private function buscar(string $planoEntregaId): PlanoEntrega
     {
         $plano = $this->planoEntregaRepository->findById($planoEntregaId);

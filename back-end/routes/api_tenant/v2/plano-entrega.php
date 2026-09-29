@@ -7,6 +7,7 @@ use App\V2\PlanoEntrega\Log\PlanoEntregaLogController as PlanoEntregaLogV2;
 use Illuminate\Support\Facades\Route;
 
 Route::get('plano-entrega/listagem', [PlanoEntregaV2::class, 'index']);
+Route::get('plano-entrega/acompanhamento-especial', [PlanoEntregaV2::class, 'acompanhamentoEspecial']);
 Route::post('plano-entrega', [PlanoEntregaV2::class, 'store']);
 Route::get('plano-entrega', [PlanoEntregaV2::class, 'buscarPorUnidade']);
 Route::get('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaV2::class, 'buscarEntregasPorPlano'])->whereUuid('planoEntregaId');
@@ -15,6 +16,7 @@ Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/elegiveis-ponto-f
 Route::post('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaEntregaV2::class, 'store'])->whereUuid('planoEntregaId');
 Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEntregaV2::class, 'update'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/ponto-focal', [PlanoEntregaEntregaV2::class, 'definirPontoFocal'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/acompanhamento-especial', [PlanoEntregaEntregaV2::class, 'acompanhamentoEspecial'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/iniciar', [PlanoEntregaEntregaV2::class, 'iniciar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/pausar', [PlanoEntregaEntregaV2::class, 'pausar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/continuar', [PlanoEntregaEntregaV2::class, 'continuar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
@@ -30,6 +32,8 @@ Route::patch('plano-entrega/{id}/cancelar-homologacao', [PlanoEntregaV2::class, 
 Route::patch('plano-entrega/{id}/homologar', [PlanoEntregaV2::class, 'homologar'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/enviar-avaliacao', [PlanoEntregaV2::class, 'enviarAvaliacao'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/cancelar-avaliacao', [PlanoEntregaV2::class, 'cancelarEnvioAvaliacao'])->whereUuid('id');
+Route::get('plano-entrega/{id}/notas-avaliacao', [PlanoEntregaV2::class, 'notasAvaliacao'])->whereUuid('id');
+Route::patch('plano-entrega/{id}/avaliar', [PlanoEntregaV2::class, 'avaliar'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/arquivar', [PlanoEntregaV2::class, 'arquivar'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/desarquivar', [PlanoEntregaV2::class, 'desarquivar'])->whereUuid('id');
 Route::put('plano-entrega/{id}', [PlanoEntregaV2::class, 'update'])->whereUuid('id');
@@ -37,5 +41,7 @@ Route::delete('plano-entrega/{id}', [PlanoEntregaV2::class, 'excluir'])->whereUu
 
 Route::get('plano-entrega/{planoEntregaId}/logs/modelos', [PlanoEntregaLogV2::class, 'modelos'])->whereUuid('planoEntregaId');
 Route::get('plano-entrega/{planoEntregaId}/logs', [PlanoEntregaLogV2::class, 'index'])->whereUuid('planoEntregaId');
+
+Route::get('plano-entrega/{id}/historico', [PlanoEntregaV2::class, 'historico'])->whereUuid('id');
 
 Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');

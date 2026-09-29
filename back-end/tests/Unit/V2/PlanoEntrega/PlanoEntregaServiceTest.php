@@ -25,6 +25,7 @@ beforeEach(function () {
     $this->statusService = Mockery::mock(\App\V2\StatusService::class);
     app()->instance(\App\V2\StatusService::class, $this->statusService);
     $this->historicoProvider = Mockery::mock(\App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider::class);
+    $this->entregaRepository = Mockery::mock(\App\Repository\PlanoEntregaEntregaRepository::class);
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
@@ -34,6 +35,7 @@ beforeEach(function () {
         $this->authorizationValidator,
         new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
         $this->historicoProvider,
+        $this->entregaRepository,
     );
 
     \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -105,14 +107,13 @@ describe('PlanoEntregaService::show', function () {
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
         $plano->unidade_id = 'unidade-1';
         $plano->id = 'pe-1';
-        $plano->created_at = \Carbon\Carbon::parse('2026-01-10 08:00:00');
-        $criador = Mockery::mock(\App\Models\Usuario::class)->makePartial();
-        $criador->nome = 'Chefe X';
-        $plano->setRelation('criacaoUsuario', $criador);
 
         $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: 3,
+            esforcoPlanejado: 40.0,
+            esforcoRealizado: 25.5,
             mediaAlcanceMetas: 62.5,
+            quantidadePlanosTrabalhoVinculados: 4,
             quantidadeParticipantes: 7,
             entregasVinculadasPlanejamento: 2,
             entregasVinculadasCadeiaValor: 1,
@@ -130,14 +131,20 @@ describe('PlanoEntregaService::show', function () {
             ->with('pe-1')
             ->andReturn($indicadores);
 
-        $this->historicoProvider
-            ->shouldReceive('historico')
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarAvaliacao')
             ->once()
-            ->andReturn([
-                ['acao' => 'Incluir', 'data_hora' => '2026-01-10 08:00:00', 'responsavel' => 'Chefe X', 'especificacao' => 'Não se aplica'],
-                ['acao' => 'Editar Informações Gerais', 'data_hora' => '2026-01-20 09:00:00', 'responsavel' => 'Chefe X', 'especificacao' => 'Nome: teste → teste 2'],
-                ['acao' => 'Homologação', 'data_hora' => '2026-02-01 09:00:00', 'responsavel' => 'Chefe Sup', 'especificacao' => 'Não se aplica'],
-            ]);
+            ->with('pe-1')
+            ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO(
+                nota: 'Adequado',
+                notaDescricao: 'Plano executado dentro do esperado',
+                justificativa: null,
+                dataAvaliacao: '2026-05-01 10:00:00',
+                avaliador: 'Chefe Sup',
+            ));
+
+        // #2461: histórico NÃO é montado no show (carregado sob demanda).
+        $this->historicoProvider->shouldNotReceive('historico');
 
         $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
             ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
@@ -149,19 +156,44 @@ describe('PlanoEntregaService::show', function () {
         expect($result['plano'])->toBe($plano)
             ->and($result['indicadores'])->toBe($indicadores->toArray())
             ->and($result['indicadores']['quantidade_entregas'])->toBe(3)
+            ->and($result['indicadores']['esforco_planejado'])->toBe(40.0)
+            ->and($result['indicadores']['esforco_realizado'])->toBe(25.5)
+            ->and($result['indicadores']['quantidade_planos_trabalho_vinculados'])->toBe(4)
             ->and($result['indicadores']['media_alcance_metas'])->toBe(62.5)
-            ->and($result['indicadores']['quantidade_participantes'])->toBe(7)
+            ->and($result['avaliacao']['nota'])->toBe('Adequado')
+            ->and($result['avaliacao']['nota_descricao'])->toBe('Plano executado dentro do esperado')
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
-            ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse();
+            ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse()
+            ->and($result)->not->toHaveKey('historico');
+    });
 
-        // #2461 RN66-69: histórico montado pelo HistoricoPlanoDataProvider (auditoria).
-        expect($result['historico'])->toHaveCount(3)
-            ->and($result['historico'][0]['acao'])->toBe('Incluir')
-            ->and($result['historico'][0]['responsavel'])->toBe('Chefe X')
-            ->and($result['historico'][0]['especificacao'])->toBe('Não se aplica')
-            ->and($result['historico'][1]['acao'])->toBe('Editar Informações Gerais')
-            ->and($result['historico'][1]['especificacao'])->toBe('Nome: teste → teste 2')
-            ->and($result['historico'][2]['acao'])->toBe('Homologação');
+    test('historico é carregado sob demanda via provider', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+
+        $this->authorizationValidator
+            ->shouldReceive('autorizarLeitura')
+            ->once()
+            ->with('pe-1', 'usuario-1')
+            ->andReturn($plano);
+
+        $this->historicoProvider
+            ->shouldReceive('historico')
+            ->once()
+            ->with($plano)
+            ->andReturn([
+                ['acao' => 'Incluir', 'data_hora' => '2026-01-10 08:00:00', 'responsavel' => 'Chefe X', 'especificacao' => 'Não se aplica'],
+            ]);
+
+        // não deve tocar indicadores/permissoes ao montar só o histórico
+        $this->planoEntregaRepository->shouldNotReceive('buscarIndicadores');
+
+        $historico = $this->service->historico('pe-1');
+
+        expect($historico)->toHaveCount(1)
+            ->and($historico[0]['acao'])->toBe('Incluir');
     });
 
     test('propaga exceção de autorização e não busca indicadores', function () {
@@ -454,6 +486,9 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
         ]);
         $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->with('pe-1')
             ->andReturn(['entrega-1' => [['nome' => 'Ana Souza'], ['nome' => 'Bruno Lima']]]);
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->entregaRepository->shouldReceive('entregasAcompanhadas')->once()->with('usuario-1', 'pe-1')
+            ->andReturn(['entrega-1']);
 
         $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
         $linhas = $this->service->buscarEntregasPorPlano($dto);
@@ -470,6 +505,7 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ->and($linhas[0]['vinculo_planejamento'])->toBeTrue()
             ->and($linhas[0]['vinculo_entrega_superior'])->toBeFalse()
             ->and($linhas[0]['ponto_focal_nome'])->toBe('Ana Souza')
+            ->and($linhas[0]['acompanhamento_especial'])->toBeTrue()
             ->and($linhas[0]['participantes'])->toHaveCount(2);
     });
 
@@ -485,11 +521,21 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ],
         ]);
         $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->entregaRepository->shouldReceive('entregasAcompanhadas')->once()->andReturn([]);
 
         $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
         $linhas = $this->service->buscarEntregasPorPlano($dto);
 
         expect($linhas[0]['situacao_complementar'])->toBe('Finalização atrasada')
             ->and($linhas[0]['participantes'])->toBe([]);
+    });
+
+    test('lista o acompanhamento especial do usuário logado', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $lista = [['id' => 'entrega-1', 'nome' => 'X', 'situacao' => 'EM_ANDAMENTO', 'plano_entrega_id' => 'pe-1', 'plano_numero' => 10, 'unidade_sigla' => 'UND', 'data_inicio' => null, 'data_fim' => null]];
+        $this->entregaRepository->shouldReceive('listarEntregasAcompanhadas')->once()->with('usuario-1')->andReturn($lista);
+
+        expect($this->service->listarAcompanhamentoEspecial())->toBe($lista);
     });
 });

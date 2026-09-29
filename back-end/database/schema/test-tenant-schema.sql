@@ -1812,6 +1812,28 @@ CREATE TABLE `planos_entregas_entregas_objetivos` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `plano_entrega_entrega_acompanhamentos`
+--
+
+DROP TABLE IF EXISTS `plano_entrega_entrega_acompanhamentos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `plano_entrega_entrega_acompanhamentos` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `usuario_id` char(36) NOT NULL COMMENT 'Usuário que marcou a Entrega para acompanhamento especial',
+  `plano_entrega_entrega_id` char(36) NOT NULL COMMENT 'Entrega marcada para acompanhamento especial',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `peea_usuario_entrega_unique` (`usuario_id`,`plano_entrega_entrega_id`),
+  KEY `peea_entrega_fk` (`plano_entrega_entrega_id`),
+  CONSTRAINT `peea_entrega_fk` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `peea_usuario_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `planos_entregas_entregas_processos`
 --
 

@@ -11,6 +11,7 @@ use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -285,6 +286,21 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->distinct()
             ->count('pt.usuario_id');
 
+        // #2461 RN38/RN39: somatório do esforço planejado/realizado das Entregas do
+        // plano (mesma fórmula por-entrega usada no resumo: carga_horaria * % / 100).
+        // #2461 RN35-V: quantidade de Planos de Trabalho distintos vinculados.
+        $esforcos = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0) as esforco_planejado')
+            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0) as esforco_realizado')
+            ->selectRaw('COUNT(DISTINCT pt.id) as planos_trabalho')
+            ->first();
+
         $vinculadasPlanejamento = DB::table('planos_entregas_entregas as pee')
             ->join('planos_entregas_entregas_objetivos as peeo', 'peeo.entrega_id', '=', 'pee.id')
             ->where('pee.plano_entrega_id', $planoEntregaId)
@@ -303,11 +319,83 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return new PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: (int) ($entregas->total ?? 0),
+            esforcoPlanejado: round((float) ($esforcos->esforco_planejado ?? 0), 1),
+            esforcoRealizado: round((float) ($esforcos->esforco_realizado ?? 0), 1),
             mediaAlcanceMetas: round((float) ($entregas->media ?? 0), 1),
+            quantidadePlanosTrabalhoVinculados: (int) ($esforcos->planos_trabalho ?? 0),
             quantidadeParticipantes: $participantes,
             entregasVinculadasPlanejamento: $vinculadasPlanejamento,
             entregasVinculadasCadeiaValor: $vinculadasCadeiaValor,
         );
+    }
+
+    /**
+     * #2461 RN64/RN65: última avaliação do Plano de Entregas (nota, descrição,
+     * justificativa, data e avaliador). Retorna null quando ainda não avaliado.
+     */
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
+    {
+        $row = DB::table('avaliacoes as a')
+            ->leftJoin('tipos_avaliacoes_notas as tan', 'tan.id', '=', 'a.tipo_avaliacao_nota_id')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'a.avaliador_id')
+            ->where('a.plano_entrega_id', $planoEntregaId)
+            ->whereNull('a.deleted_at')
+            ->orderByDesc('a.data_avaliacao')
+            ->select('a.nota', 'a.justificativa', 'a.data_avaliacao', 'tan.descricao as nota_descricao', 'u.nome as avaliador')
+            ->first();
+
+        if ($row === null) {
+            return null;
+        }
+
+        return new PlanoEntregaAvaliacaoDTO(
+            nota: $this->extrairNota($row->nota),
+            notaDescricao: $row->nota_descricao,
+            justificativa: $row->justificativa,
+            dataAvaliacao: $row->data_avaliacao,
+            avaliador: $row->avaliador,
+        );
+    }
+
+    /** A coluna nota é JSON (ex.: "\"Alto desempenho\""); normaliza para string simples. */
+    private function extrairNota(?string $notaJson): ?string
+    {
+        if ($notaJson === null) {
+            return null;
+        }
+        $decoded = json_decode($notaJson, true);
+
+        return is_string($decoded) ? $decoded : (string) $notaJson;
+    }
+
+    /**
+     * #2461 RN64: notas possíveis para avaliar o PE — escala do tipo de avaliação
+     * do regramento (programa.tipo_avaliacao_plano_entrega_id), ordenadas por sequência.
+     *
+     * @return array<int, array{id: string, nota: ?string, descricao: ?string, cor: ?string, icone: ?string, justifica: bool, aprova: bool}>
+     */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array
+    {
+        $rows = DB::table('tipos_avaliacoes_notas as tan')
+            ->join('programas as prog', 'prog.tipo_avaliacao_plano_entrega_id', '=', 'tan.tipo_avaliacao_id')
+            ->join('planos_entregas as pe', 'pe.programa_id', '=', 'prog.id')
+            ->where('pe.id', $planoEntregaId)
+            ->whereNull('tan.deleted_at')
+            ->whereNull('prog.deleted_at')
+            ->whereNull('pe.deleted_at')
+            ->orderBy('tan.sequencia')
+            ->select('tan.id', 'tan.nota', 'tan.descricao', 'tan.cor', 'tan.icone', 'tan.justifica', 'tan.aprova')
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'id' => $r->id,
+            'nota' => $this->extrairNota($r->nota),
+            'descricao' => $r->descricao,
+            'cor' => $r->cor,
+            'icone' => $r->icone,
+            'justifica' => (bool) $r->justifica,
+            'aprova' => (bool) $r->aprova,
+        ])->all();
     }
 
     public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator

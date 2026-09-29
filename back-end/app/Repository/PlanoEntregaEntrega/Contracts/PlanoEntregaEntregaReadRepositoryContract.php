@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Contracts;
 
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Database\Eloquent\Model;
 
@@ -44,8 +45,16 @@ interface PlanoEntregaEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function contribuicoesIndividuais(string $entregaId): array;
 
-    /** @return array<int, array{id: string, nome: string}> */
-    public function usuariosElegiveisPontoFocal(string $unidadeId): array;
+    /** @return array{items: array<int, array{id: string, nome: string}>, total: int} */
+    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): array;
+
+    public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool;
+
+    /** @return array<int, string> */
+    public function entregasAcompanhadas(string $usuarioId, string $planoEntregaId): array;
+
+    /** @return array<int, array<string, mixed>> */
+    public function listarEntregasAcompanhadas(string $usuarioId): array;
 
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
     public function historicoEntrega(string $entregaId): array;

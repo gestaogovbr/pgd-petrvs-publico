@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 
 class PlanoEntregaEntregaRepository
@@ -58,10 +59,33 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->contribuicoesIndividuais($entregaId);
     }
 
-    /** @return array<int, array{id: string, nome: string}> */
-    public function usuariosElegiveisPontoFocal(string $unidadeId): array
+    /** @return array{items: array<int, array{id: string, nome: string}>, total: int} */
+    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): array
     {
-        return $this->readRepository->usuariosElegiveisPontoFocal($unidadeId);
+        return $this->readRepository->usuariosElegiveisPontoFocal($unidadeId, $query);
+    }
+
+    public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool
+    {
+        return $this->readRepository->isUsuarioElegivelPontoFocal($unidadeId, $usuarioId);
+    }
+
+    /** @return array<int, string> */
+    public function entregasAcompanhadas(string $usuarioId, string $planoEntregaId): array
+    {
+        return $this->readRepository->entregasAcompanhadas($usuarioId, $planoEntregaId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function listarEntregasAcompanhadas(string $usuarioId): array
+    {
+        return $this->readRepository->listarEntregasAcompanhadas($usuarioId);
+    }
+
+    /** #2461 RN46: toggle da marcação de Acompanhamento Especial; retorna o novo estado. */
+    public function toggleAcompanhamentoEspecial(string $usuarioId, string $entregaId): bool
+    {
+        return $this->writeRepository->toggleAcompanhamentoEspecial($usuarioId, $entregaId);
     }
 
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */

@@ -4,11 +4,15 @@ namespace App\V2\PlanoEntrega;
 
 use App\Exceptions\Contracts\IBaseException;
 use App\Http\Controllers\Controller;
+use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoStoreDTO;
+use App\V2\PlanoEntrega\Avaliacao\PlanoEntregaAvaliacaoService;
+use App\V2\PlanoEntrega\Avaliacao\Validators\PlanoEntregaAvaliacaoRequestValidator;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaRequestValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -18,6 +22,7 @@ class PlanoEntregaController extends Controller
     public function __construct(
         private readonly PlanoEntregaService $service,
         private readonly PlanoEntregaLifecycleService $lifecycleService,
+        private readonly PlanoEntregaAvaliacaoService $avaliacaoService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -53,6 +58,20 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function acompanhamentoEspecial(): JsonResponse
+    {
+        try {
+            $entregas = $this->service->listarAcompanhamentoEspecial();
+
+            return response()->json(['success' => true, 'data' => $entregas]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function store(Request $request): JsonResponse
     {
         try {
@@ -76,6 +95,52 @@ class PlanoEntregaController extends Controller
             $result = $this->service->show($id);
 
             return response()->json(['success' => true, 'data' => $result]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function historico(string $id): JsonResponse
+    {
+        try {
+            $historico = $this->service->historico($id);
+
+            return response()->json(['success' => true, 'data' => $historico]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function notasAvaliacao(string $id): JsonResponse
+    {
+        try {
+            $notas = $this->service->notasAvaliacao($id);
+
+            return response()->json(['success' => true, 'data' => $notas]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function avaliar(Request $request, string $id): JsonResponse
+    {
+        try {
+            $data = PlanoEntregaAvaliacaoRequestValidator::store($request);
+            $dto = PlanoEntregaAvaliacaoStoreDTO::fromArray($data, $id, (string) Auth::id());
+            $avaliacao = $this->avaliacaoService->avaliar($dto);
+
+            return response()->json(['success' => true, 'data' => ['id' => $avaliacao->id]], Response::HTTP_CREATED);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
         } catch (IBaseException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {

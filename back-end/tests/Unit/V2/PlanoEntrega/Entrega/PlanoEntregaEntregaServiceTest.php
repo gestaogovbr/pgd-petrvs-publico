@@ -167,7 +167,7 @@ describe('PlanoEntregaEntregaService::update', function () {
             ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
 
         $this->updateValidator->shouldReceive('validar')->once()->with(Mockery::type(PlanoEntregaEntregaUpdateDTO::class), $entrega);
-        $this->entregaRepository->shouldNotReceive('usuariosElegiveisPontoFocal');
+        $this->entregaRepository->shouldNotReceive('isUsuarioElegivelPontoFocal');
 
         $atualizada = Mockery::mock(PlanoEntregaEntrega::class);
 
@@ -189,8 +189,8 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->updateValidator->shouldReceive('validar')->once();
         // updateDTO() usa demandanteId 'unidade-1' (diferente de 'unidade-antiga')
-        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
-            ->andReturn([['id' => 'outro', 'nome' => 'Outro']]);
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-1')
+            ->andReturn(false);
         $this->entregaRepository->shouldReceive('update')->once()
             ->with('entrega-1', Mockery::on(fn (array $d) => array_key_exists('ponto_focal_id', $d) && $d['ponto_focal_id'] === null))
             ->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
@@ -209,8 +209,8 @@ describe('PlanoEntregaEntregaService::update', function () {
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->updateValidator->shouldReceive('validar')->once();
-        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
-            ->andReturn([['id' => 'user-1', 'nome' => 'Ana']]);
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-1')
+            ->andReturn(true);
         $this->entregaRepository->shouldReceive('update')->once()
             ->with('entrega-1', Mockery::on(fn (array $d) => !array_key_exists('ponto_focal_id', $d)))
             ->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
@@ -359,8 +359,8 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
 
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
-        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
-            ->andReturn([['id' => 'user-2', 'nome' => 'Bruno']]);
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-2')
+            ->andReturn(true);
         $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => 'user-2'])->andReturn($entrega);
 
         $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', 'user-2');
@@ -377,7 +377,7 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
 
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->entregaRepository->shouldNotReceive('usuariosElegiveisPontoFocal');
+        $this->entregaRepository->shouldNotReceive('isUsuarioElegivelPontoFocal');
         $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => null])->andReturn($entrega);
 
         $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', null);
@@ -394,8 +394,8 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
 
         $this->authorizationValidator->shouldReceive('validar')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->entregaRepository->shouldReceive('usuariosElegiveisPontoFocal')->once()->with('unidade-1')
-            ->andReturn([['id' => 'user-1', 'nome' => 'Ana']]);
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'estranho')
+            ->andReturn(false);
         $this->entregaRepository->shouldNotReceive('update');
 
         $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', 'estranho');

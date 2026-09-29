@@ -154,9 +154,9 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
-    it('aceita uma casa decimal', () => {
+    it('rejeita uma casa decimal (natural apenas)', () => {
       component.form.controls.meta_valor.setValue('20.5');
-      expect(component.form.controls.meta_valor.valid).toBeTrue();
+      expect(component.form.controls.meta_valor.hasError('pattern')).toBeTrue();
     });
 
     it('RN22 - rejeita duas casas decimais', () => {
