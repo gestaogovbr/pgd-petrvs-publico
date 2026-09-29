@@ -210,12 +210,17 @@
                           <button type="button"
                             class="btn-acompanhamento flex-shrink-0"
                             style="background:none; border:none; cursor:pointer; padding:0; line-height:1;"
-                            [style.color]="e.acompanhamento_especial ? '#e6a70a' : '#c0c0c0'"
                             [attr.aria-pressed]="e.acompanhamento_especial"
                             [attr.aria-label]="e.acompanhamento_especial ? 'Remover do Acompanhamento Especial' : 'Adicionar ao Acompanhamento Especial'"
                             title="Selecione a Entrega que você gostaria de acompanhar na Tela de Acompanhamento Especial. O Acompanhamento Especial é individual e as Entregas marcadas por você não são visualizadas pelos demais usuários"
                             (click)="toggleAcompanhamentoEspecial(e)">
-                            <i class="fas fa-star" aria-hidden="true"></i>
+                            <svg viewBox="0 0 24 24" width="22.5" height="22.5" aria-hidden="true"
+                              style="pointer-events:none; display:block;"
+                              [attr.fill]="e.acompanhamento_especial ? '#e6a70a' : 'none'"
+                              [attr.stroke]="e.acompanhamento_especial ? 'none' : '#c0c0c0'"
+                              stroke-width="1.5" stroke-linejoin="round">
+                              <path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.9l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.5z" />
+                            </svg>
                           </button>
                           <div>
                             <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
@@ -234,11 +239,11 @@
                           </div>
                         </div>
                       </td>
-                      <td data-th="Período">
+                      <td data-th="Período" style="white-space:nowrap">
                         {{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}<br>
                         <small class="text-muted">a {{ (e.data_fim | date:'dd/MM/yyyy') || '-' }}</small>
                       </td>
-                      <td data-th="Esforço">
+                      <td data-th="Esforço" style="white-space:nowrap">
                         {{ e.esforco_planejado | number:'1.0-1' }} h
                         <small class="d-block text-muted">Real.: {{ e.esforco_realizado | number:'1.0-1' }} h</small>
                       </td>
@@ -259,13 +264,13 @@
                           @if (e.participantes.length === 0) { <small class="text-muted">-</small> }
                         </div>
                       </td>
-                      <td data-th="Situação">
+                      <td data-th="Situação" style="white-space:nowrap">
                         <br-tag shape="rounded" density="small" [bgColor]="situacaoColor(e.situacao)">{{ e.situacao_label }}</br-tag>
                         @if (e.situacao_complementar) {
                           <small class="d-block text-danger">{{ e.situacao_complementar }}</small>
                         }
                       </td>
-                      <td data-th="Ações" class="text-right position-relative">
+                      <td data-th="Ações" class="text-right position-relative" style="white-space:nowrap">
                         <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="br-button circle small" title="Consultar Entrega">
                           <i class="fas fa-search" aria-hidden="true"></i>
                         </a>
