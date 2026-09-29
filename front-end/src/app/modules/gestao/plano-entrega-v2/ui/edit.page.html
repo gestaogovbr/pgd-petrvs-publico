@@ -90,7 +90,11 @@
     <div class="br-card" style="max-width:520px; width:90%;">
       <div class="card-header text-weight-semi-bold p-3">Confirmação</div>
       <div class="card-content">
-        <p>As alterações realizadas neste Plano de Entregas serão encaminhadas para ciência do nível hierárquico superior. Deseja confirmar?</p>
+        @if (emExecucao()) {
+          <p>As alterações realizadas neste Plano de Entregas serão encaminhadas para ciência do nível hierárquico superior. Deseja confirmar?</p>
+        } @else {
+          <p>Deseja salvar as alterações realizadas neste Plano de Entregas?</p>
+        }
       </div>
       <div class="card-footer d-flex justify-content-end gap-2 p-3">
         <br-button emphasis="secondary" (click)="cancelarConfirmacao()" [disabled]="saving()">Cancelar</br-button>

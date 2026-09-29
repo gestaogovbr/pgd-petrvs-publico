@@ -44,6 +44,10 @@ export class PlanoEntregaV2EditPage implements OnInit {
   readonly erroRegramento = signal('');
   readonly confirmando = signal(false);
   readonly numero = signal<number | null>(null);
+  readonly status = signal<string>('');
+
+  /** #2461 RN28: só há ciência (e mensagem correspondente) quando o plano está Em execução. */
+  readonly emExecucao = computed(() => this.status() === 'ATIVO');
 
   private readonly unidades = signal<UnidadeResumo[]>([]);
   private readonly selectedUnidadeId = signal('');
@@ -130,6 +134,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
     }
 
     this.numero.set(plano.numero);
+    this.status.set(plano.status ?? '');
     this.selectedUnidadeId.set(plano.unidade?.id ?? '');
     this.programaId.set(plano.programa?.id ?? '');
 
@@ -138,7 +143,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
       unidade_id: plano.unidade?.id ?? '',
       data_inicio: this.paraData(plano.data_inicio),
       data_fim: this.paraData(plano.data_fim),
-    });
+    }, { emitEvent: false });
     this.form.markAsPristine();
 
     if (plano.unidade?.id) {
@@ -242,10 +247,18 @@ export class PlanoEntregaV2EditPage implements OnInit {
       return;
     }
 
-    if (visiveis.length === 1) {
-      this.programaId.set(visiveis[0].id);
-    } else if (!visiveis.find(p => p.id === this.programaId())) {
-      this.programaId.set('');
+    // #2461 RN23: o Regramento é atribuído em função da Unidade; na edição, mantida a
+    // mesma unidade, preserva-se o regramento atual enquanto ele continuar válido para
+    // o período (não troca automaticamente quando há vários programas cobrindo o período).
+    // Nunca troca automaticamente quando há vários programas cobrindo o período.
+    const atualAindaValido = !!this.programaId() && visiveis.some(p => p.id === this.programaId());
+
+    if (!atualAindaValido) {
+      if (visiveis.length === 1) {
+        this.programaId.set(visiveis[0].id);
+      } else {
+        this.programaId.set('');
+      }
     }
 
     this.validarCoberturaProgramaSelecionado(dataInicio, dataFim);
