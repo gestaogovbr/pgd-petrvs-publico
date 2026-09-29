@@ -45,7 +45,7 @@ class AcompanhamentoEspecialAcessoResolver
         foreach ($comAtribuicao as $unidadeId) {
             $subordinadas = array_merge(
                 $subordinadas,
-                GestorHierarquiaCache::getSubordinadas(
+                GestorHierarquiaCache::getSubordinadasRecursivas(
                     $unidadeId,
                     fn () => $this->unidadeRepository->getSubordinadasRecursivasIds([$unidadeId]),
                 ),
