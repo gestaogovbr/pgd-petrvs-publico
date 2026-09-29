@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
 import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
@@ -28,6 +29,7 @@ export class PlanoEntregaV2NewPage implements OnInit {
   private readonly programaApi = inject(ProgramaApiService);
   private readonly programaService = inject(ProgramaService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly saving = signal(false);
   readonly carregandoRegramento = signal(false);
@@ -112,11 +114,11 @@ export class PlanoEntregaV2NewPage implements OnInit {
       this.confirmacao.set({
         titulo: 'Voltar',
         mensagem: 'Ao voltar, todos os dados serão descartados. Deseja confirmar?',
-        onConfirmar: () => this.router.navigate(['gestao', 'plano-entrega-v2']),
+        onConfirmar: () => this.voltarNav.voltar('/gestao/plano-entrega-v2'),
       });
       return;
     }
-    this.router.navigate(['gestao', 'plano-entrega-v2']);
+    this.voltarNav.voltar('/gestao/plano-entrega-v2');
   }
 
   salvar(): void {

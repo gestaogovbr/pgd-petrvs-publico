@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
@@ -19,6 +20,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
@@ -100,7 +102,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['gestao', 'plano-entrega-v2']);
+    this.voltarNav.voltar('/gestao/plano-entrega-v2');
   }
 
   statusLabel(status: string): string {

@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
 import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
@@ -33,6 +34,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
   private readonly programaApi = inject(ProgramaApiService);
   private readonly programaService = inject(ProgramaService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
@@ -203,7 +205,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId]);
+    this.voltarNav.voltar(`/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`);
   }
 
   private async carregarRegramento(unidadeId: string, manterProgramaId = ''): Promise<void> {
