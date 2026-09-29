@@ -61,7 +61,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly historicoErro = signal<string | null>(null);
   readonly historico = signal<PlanoEntregaHistoricoItem[]>([]);
 
-  /** Mensagens de confirmação por ação (ciclo-de-vida.md). */
+  /** Mensagens de confirmação por ação (#2498). */
   private readonly mensagensAcao: Record<PlanoEntregaAcao, string> = {
     'editar': '',
     'excluir': 'Ao excluir este Plano de Entregas, ele será removido definitivamente do sistema. Essa ação é irreversível. Deseja confirmar?',

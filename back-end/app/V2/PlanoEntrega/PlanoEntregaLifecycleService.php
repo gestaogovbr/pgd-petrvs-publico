@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ações de ciclo de vida do Plano de Entregas (ciclo-de-vida.md).
+ * Ações de ciclo de vida do Plano de Entregas (#2498).
  *
  * Cada ação: autoriza (validator) → valida guard de status/requisitos →
  * aplica a transição via StatusTemplate (semântica + histórico) em transação.

@@ -14,7 +14,7 @@ use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use Carbon\Carbon;
 
 /**
- * Regras de negócio da edição do Plano de Entregas (ciclo-de-vida.md RN16, RN22, RN07).
+ * Regras de negócio da edição do Plano de Entregas (#2498 RN16, RN22, RN07).
  *
  * Reversível: valida também a Unidade Executora e o Regramento porque a edição
  * permite alterá-los (ver PlanoEntregaUpdateDTO). Para torná-los imutáveis, remover

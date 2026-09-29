@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * #2461 RN28-RN31 (pe-v2) / RN18-RN21 (ciclo-de-vida): Pendência de Ciência.
+ * #2461 RN28-RN31 / #2498 RN18-RN21: Pendência de Ciência.
  *
  * Quando um Plano de Entregas Em Execução é editado, a chefia titular/substituta da
  * unidade imediatamente superior recebe uma pendência para dar ciência (apenas

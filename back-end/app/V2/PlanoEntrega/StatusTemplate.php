@@ -9,7 +9,7 @@ use App\Models\PlanoEntrega;
 use App\V2\StatusService;
 
 /**
- * Transições de status do Plano de Entregas (ciclo-de-vida.md), semânticas por
+ * Transições de status do Plano de Entregas (#2498), semânticas por
  * caso de negócio. Cada método nomeia o evento e embute a justificativa, delegando
  * a gravação (histórico em status_justificativas + atualização do status) ao
  * StatusService — mantendo um único padrão de transição entre PT, PE e Entrega.

@@ -14,7 +14,7 @@ import { Programa } from 'src/app/models/programa.model';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe } from '../infra/plano-entrega-api.client';
 
 // NOTA (reversível): esta tela permite alterar a Unidade Executora e o Regramento
-// na edição. O ciclo-de-vida.md (RN14-RN23) não proíbe isso — apenas a RN17 preserva
+// na edição. O #2498 (RN14-RN23) não proíbe isso — apenas a RN17 preserva
 // o status. Para torná-los imutáveis, exiba-os como leitura e remova os campos do
 // payload (e reverta as validações correspondentes no back-end).
 @Component({

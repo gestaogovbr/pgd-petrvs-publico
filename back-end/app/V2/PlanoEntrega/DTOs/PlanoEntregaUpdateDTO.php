@@ -8,7 +8,7 @@ class PlanoEntregaUpdateDTO
 {
     /*
      * DECISÃO DE IMPLEMENTAÇÃO (reversível): a edição permite alterar a Unidade
-     * Executora e o Regramento. O ciclo-de-vida.md (RN14-RN23) não proíbe essas
+     * Executora e o Regramento. O #2498 (RN14-RN23) não proíbe essas
      * alterações — apenas a RN17 preserva o status. Caso o negócio decida torná-los
      * imutáveis, basta remover unidadeId/programaId deste DTO, do RequestValidator
      * e das validações do UpdateValidator, voltando a editar somente nome e datas.
