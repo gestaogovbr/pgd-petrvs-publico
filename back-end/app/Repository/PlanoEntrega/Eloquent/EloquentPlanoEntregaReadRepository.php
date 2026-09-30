@@ -99,6 +99,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->baseAvaliacaoQuery($busca->unidadesIds, $busca->criadosApos)
             ->with(['unidade:id,sigla,nome', 'programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }
@@ -137,6 +138,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->baseHomologacaoQuery($busca->unidadesIds)
             ->with(['programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }
@@ -732,6 +734,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->basePlanosEntregaComRegistroAtrasoQuery($busca)
             ->with(['unidade:id,sigla,nome', 'programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }
@@ -748,6 +751,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->baseVigentesQuery($busca->unidadesIds)
             ->with(['unidade:id,sigla,nome', 'programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }

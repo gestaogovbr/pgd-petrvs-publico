@@ -124,6 +124,7 @@ class PlanoEntregaController extends Controller
             $perPage = (int) $request->input('size', 15);
 
             $result = $this->avaliacaoPendente->buscar(Auth::id(), $page, $perPage);
+            $this->service->enriquecerComDadosGerenciais($result);
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
@@ -154,6 +155,7 @@ class PlanoEntregaController extends Controller
             $perPage = (int) $request->input('size', 15);
 
             $result = $this->homologacaoPendente->buscar(Auth::id(), $page, $perPage);
+            $this->service->enriquecerComDadosGerenciais($result);
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
@@ -184,6 +186,7 @@ class PlanoEntregaController extends Controller
             $perPage = (int) $request->input('size', 15);
 
             $result = $this->registroExecucaoAtraso->buscar(Auth::id(), $page, $perPage);
+            $this->service->enriquecerComDadosGerenciais($result);
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
@@ -218,6 +221,7 @@ class PlanoEntregaController extends Controller
             $perPage = (int) $request->input('size', 15);
 
             $result = $this->vigentes->buscar(Auth::id(), $page, $perPage);
+            $this->service->enriquecerComDadosGerenciais($result);
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
