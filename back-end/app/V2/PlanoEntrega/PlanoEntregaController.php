@@ -7,22 +7,36 @@ use App\Http\Controllers\Controller;
 use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoStoreDTO;
 use App\V2\PlanoEntrega\Avaliacao\PlanoEntregaAvaliacaoService;
 use App\V2\PlanoEntrega\Avaliacao\Validators\PlanoEntregaAvaliacaoRequestValidator;
+use App\V2\PlanoEntrega\DataProviders\AvaliacaoPendentePEDataProvider;
+use App\V2\PlanoEntrega\DataProviders\HomologacaoPendentePEDataProvider;
+use App\V2\PlanoEntrega\DataProviders\RegistroExecucaoAtrasoPEDataProvider;
+use App\V2\PlanoEntrega\DataProviders\VigentesPEDataProvider;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaRequestValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
+/**
+ * TODO: a extensão de `Controller` (base V1) é apenas momentânea. Este controller deve se
+ * tornar uma classe stand-alone no futuro, sem herdar do controller base do Laravel/V1,
+ * alinhando-se ao padrão V2 (controller apenas orquestra request → DTO → service → JSON).
+ */
 class PlanoEntregaController extends Controller
 {
     public function __construct(
         private readonly PlanoEntregaService $service,
         private readonly PlanoEntregaLifecycleService $lifecycleService,
         private readonly PlanoEntregaAvaliacaoService $avaliacaoService,
+        private readonly AvaliacaoPendentePEDataProvider $avaliacaoPendente,
+        private readonly HomologacaoPendentePEDataProvider $homologacaoPendente,
+        private readonly RegistroExecucaoAtrasoPEDataProvider $registroExecucaoAtraso,
+        private readonly VigentesPEDataProvider $vigentes,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -103,6 +117,22 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function avaliacaoPendente(Request $request): JsonResponse
+    {
+        try {
+            $page = (int) $request->input('page', 1);
+            $perPage = (int) $request->input('size', 15);
+
+            $result = $this->avaliacaoPendente->buscar(Auth::id(), $page, $perPage);
+
+            return response()->json(['success' => true, 'data' => $result]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function historico(string $id): JsonResponse
     {
         try {
@@ -113,6 +143,22 @@ class PlanoEntregaController extends Controller
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {
             report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function homologacaoPendente(Request $request): JsonResponse
+    {
+        try {
+            $page = (int) $request->input('page', 1);
+            $perPage = (int) $request->input('size', 15);
+
+            $result = $this->homologacaoPendente->buscar(Auth::id(), $page, $perPage);
+
+            return response()->json(['success' => true, 'data' => $result]);
+        } catch (Throwable $e) {
+            report($e);
+
             return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -131,6 +177,22 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function registroExecucaoAtraso(Request $request): JsonResponse
+    {
+        try {
+            $page = (int) $request->input('page', 1);
+            $perPage = (int) $request->input('size', 15);
+
+            $result = $this->registroExecucaoAtraso->buscar(Auth::id(), $page, $perPage);
+
+            return response()->json(['success' => true, 'data' => $result]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function avaliar(Request $request, string $id): JsonResponse
     {
         try {
@@ -145,6 +207,22 @@ class PlanoEntregaController extends Controller
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {
             report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function vigentes(Request $request): JsonResponse
+    {
+        try {
+            $page = (int) $request->input('page', 1);
+            $perPage = (int) $request->input('size', 15);
+
+            $result = $this->vigentes->buscar(Auth::id(), $page, $perPage);
+
+            return response()->json(['success' => true, 'data' => $result]);
+        } catch (Throwable $e) {
+            report($e);
+
             return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -199,37 +277,37 @@ class PlanoEntregaController extends Controller
 
     public function enviarHomologacao(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->enviarHomologacao($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->enviarHomologacao($id));
     }
 
     public function enviarAvaliacao(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->enviarAvaliacao($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->enviarAvaliacao($id));
     }
 
     public function cancelarEnvioAvaliacao(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->cancelarEnvioAvaliacao($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->cancelarEnvioAvaliacao($id));
     }
 
     public function cancelarHomologacao(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->cancelarHomologacao($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->cancelarHomologacao($id));
     }
 
     public function homologar(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->homologar($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->homologar($id));
     }
 
     public function arquivar(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->arquivar($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->arquivar($id));
     }
 
     public function desarquivar(string $id): JsonResponse
     {
-        return $this->executarAcao(fn () => $this->lifecycleService->desarquivar($id));
+        return $this->executarAcao(fn() => $this->lifecycleService->desarquivar($id));
     }
 
     public function excluir(string $id): JsonResponse
