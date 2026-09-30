@@ -70,7 +70,7 @@ export class UnidadeService extends TenantV2ResourceApiBase {
    * (unidades geridas — gestor/substituto/delegado — e suas subordinadas).
    */
   gerenciadasExecutoras(): Observable<UnidadeResumo[]> {
-    return this.http.get<any>(`${this.gb.servidorURL}/${this.base}/gerenciadas-executoras`)
+    return this.http.get<any>(this.resourceUrl('/gerenciadas-executoras'))
       .pipe(map((r: any) => (r?.data as UnidadeResumo[]) ?? []));
   }
 }
