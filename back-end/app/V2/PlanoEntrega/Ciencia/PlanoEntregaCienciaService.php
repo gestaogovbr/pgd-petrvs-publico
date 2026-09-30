@@ -36,7 +36,7 @@ class PlanoEntregaCienciaService
         return DB::transaction(function () use ($ciencia) {
             return $this->cienciaRepository->update($ciencia->id, [
                 'usuario_ciente_id' => (string) Auth::id(),
-                'data_ciencia' => now(),
+                'confirmado_at' => now(),
             ]) ?? $ciencia;
         });
     }

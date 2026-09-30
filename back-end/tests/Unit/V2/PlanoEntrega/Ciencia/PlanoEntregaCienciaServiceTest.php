@@ -35,7 +35,7 @@ function mockCienciaPendente(): PlanoEntregaCiencia
     $ciencia->id = 'ciencia-1';
     $ciencia->plano_entrega_id = 'pe-1';
     $ciencia->unidade_id = 'unidade-superior-1';
-    $ciencia->data_ciencia = null;
+    $ciencia->confirmado_at = null;
 
     return $ciencia;
 }
@@ -52,7 +52,7 @@ describe('PlanoEntregaCienciaService::confirmar (RN30)', function () {
         $this->cienciaRepo->shouldReceive('update')->once()
             ->with('ciencia-1', Mockery::on(fn ($a) =>
                 $a['usuario_ciente_id'] === 'chefe-1'
-                && !empty($a['data_ciencia'])
+                && !empty($a['confirmado_at'])
             ))
             ->andReturn($ciencia);
 

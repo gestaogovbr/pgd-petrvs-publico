@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $audit_id
  * @property string $unidade_id
  * @property string|null $usuario_ciente_id
- * @property \DateTime|null $data_ciencia
+ * @property \DateTime|null $confirmado_at
  * @property-read PlanoEntrega $planoEntrega
  * @property-read Unidade $unidade
  * @property-read Usuario|null $usuarioCiente
@@ -30,17 +30,17 @@ class PlanoEntregaCiencia extends ModelBase
         'audit_id',
         'unidade_id',
         'usuario_ciente_id',
-        'data_ciencia',
+        'confirmado_at',
     ];
 
     protected $casts = [
-        'data_ciencia' => 'datetime',
+        'confirmado_at' => 'datetime',
         'audit_id' => 'integer',
     ];
 
     public function isPendente(): bool
     {
-        return $this->data_ciencia === null;
+        return $this->confirmado_at === null;
     }
 
     public function planoEntrega(): BelongsTo

@@ -132,7 +132,7 @@ class PlanoEntregaCienciaFluxoTest extends DatabaseTenantTestCase
 
         $this->assertNotNull($ciencia, 'A edição de PE Em Execução deve criar uma pendência de ciência.');
         $this->assertSame($this->unidadeSuperior->id, $ciencia->unidade_id, 'A ciência deve ser dirigida à unidade imediatamente superior.');
-        $this->assertNull($ciencia->data_ciencia, 'A ciência recém-criada deve estar pendente.');
+        $this->assertNull($ciencia->confirmado_at, 'A ciência recém-criada deve estar pendente.');
         $this->assertNotNull($ciencia->audit, 'A ciência deve apontar para o registro de auditoria da edição.');
         $this->assertSame('updated', $ciencia->audit->event);
         $this->assertSame('Nome Original', $ciencia->audit->old_values['nome'] ?? null);
@@ -148,7 +148,7 @@ class PlanoEntregaCienciaFluxoTest extends DatabaseTenantTestCase
         $this->cienciaService->confirmar($ciencia->id);
 
         $ciencia->refresh();
-        $this->assertNotNull($ciencia->data_ciencia, 'A ciência deve ficar registrada (data_ciencia preenchida).');
+        $this->assertNotNull($ciencia->confirmado_at, 'A ciência deve ficar registrada (confirmado_at preenchido).');
         $this->assertSame($this->chefeSuperior->id, $ciencia->usuario_ciente_id);
 
         $this->assertSame('Nome Editado', $this->plano->fresh()->nome, 'Confirmar não deve reverter a alteração.');

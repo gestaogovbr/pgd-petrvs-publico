@@ -30,7 +30,7 @@ class EloquentPlanoEntregaCienciaReadRepository extends AbstractEloquentReadRepo
         /** @var PlanoEntregaCiencia|null */
         return $this->query()
             ->whereKey($id)
-            ->whereNull('data_ciencia')
+            ->whereNull('confirmado_at')
             ->with(['audit', 'planoEntrega'])
             ->first();
     }
@@ -43,7 +43,7 @@ class EloquentPlanoEntregaCienciaReadRepository extends AbstractEloquentReadRepo
 
         return $this->query()
             ->whereIn('unidade_id', $unidadeIds)
-            ->whereNull('data_ciencia')
+            ->whereNull('confirmado_at')
             ->count();
     }
 
@@ -56,7 +56,7 @@ class EloquentPlanoEntregaCienciaReadRepository extends AbstractEloquentReadRepo
         /** @var Collection<int, PlanoEntregaCiencia> */
         return $this->query()
             ->whereIn('unidade_id', $unidadeIds)
-            ->whereNull('data_ciencia')
+            ->whereNull('confirmado_at')
             ->with(['planoEntrega:id,numero,nome,unidade_id', 'audit'])
             ->orderByDesc('created_at')
             ->get();

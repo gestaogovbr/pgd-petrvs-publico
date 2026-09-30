@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * Quando um Plano de Entregas Em Execução é editado, a chefia titular/substituta da
  * unidade imediatamente superior recebe uma pendência para dar ciência (apenas
  * informativa) da alteração. Cada ciência aponta para o registro de auditoria
- * (audits.id) da edição. O estado pendente/registrada é derivado de `data_ciencia`.
+ * (audits.id) da edição. O estado pendente/confirmada é derivado de `confirmado_at`.
  *
  * TODO(release): prefixo 9999_12_31_* PROPOSITAL para rodar por último (após as
  * migrations versionX_Y_Z). Na release, renomear para a data correta e remover o
@@ -47,16 +47,16 @@ return new class extends Migration
                 ->onUpdate('cascade')
                 ->comment('Chefia que registrou a ciência (null enquanto pendente)');
 
-            $table->datetime('data_ciencia')
+            $table->datetime('confirmado_at')
                 ->nullable()
-                ->comment('Data/hora do registro da ciência (null enquanto pendente)');
+                ->comment('Data/hora da confirmação da ciência (null enquanto pendente)');
 
             $table->foreign('audit_id')
                 ->references('id')->on('audits')
                 ->onDelete('cascade')
                 ->onUpdate('cascade');
 
-            $table->index(['unidade_id', 'data_ciencia'], 'pe_ciencias_unidade_pendente_idx');
+            $table->index(['unidade_id', 'confirmado_at'], 'pe_ciencias_unidade_pendente_idx');
             $table->index('plano_entrega_id', 'pe_ciencias_plano_idx');
         });
     }

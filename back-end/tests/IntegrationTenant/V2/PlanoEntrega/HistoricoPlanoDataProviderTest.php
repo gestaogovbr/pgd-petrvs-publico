@@ -188,7 +188,7 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
             'audit_id' => $auditEdicao->id,
             'unidade_id' => $this->plano->unidade_id,
             'usuario_ciente_id' => $chefe->id,
-            'data_ciencia' => '2026-05-10 14:30:00',
+            'confirmado_at' => '2026-05-10 14:30:00',
         ]);
 
         $historico = $this->provider->historico($this->plano);
@@ -212,7 +212,7 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
             'plano_entrega_id' => $this->plano->id,
             'audit_id' => $auditEdicao->id,
             'unidade_id' => $this->plano->unidade_id,
-            'data_ciencia' => null,
+            'confirmado_at' => null,
         ]);
 
         $historico = $this->provider->historico($this->plano);

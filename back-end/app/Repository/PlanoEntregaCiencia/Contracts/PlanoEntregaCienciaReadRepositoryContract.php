@@ -14,7 +14,7 @@ interface PlanoEntregaCienciaReadRepositoryContract
 {
     public function findById(string|int $id): ?PlanoEntregaCiencia;
 
-    /** Ciência pendente (data_ciencia null) com o audit e o plano carregados. */
+    /** Ciência pendente (confirmado_at null) com o audit e o plano carregados. */
     public function findPendenteComRelacoes(string $id): ?PlanoEntregaCiencia;
 
     /**

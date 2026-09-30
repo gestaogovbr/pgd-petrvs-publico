@@ -236,12 +236,12 @@ class HistoricoPlanoFormatter
      */
     private function textoCiencia(PlanoEntregaCiencia $ciencia): string
     {
-        if ($ciencia->data_ciencia === null) {
+        if ($ciencia->confirmado_at === null) {
             return 'Ciência pendente';
         }
 
         $nome = $ciencia->usuarioCiente?->nome ?? 'chefia do nível hierárquico superior';
-        $quando = Carbon::parse($ciencia->data_ciencia)->format('d/m/Y H:i');
+        $quando = Carbon::parse($ciencia->confirmado_at)->format('d/m/Y H:i');
 
         return "Ciência dada por {$nome} em {$quando}";
     }

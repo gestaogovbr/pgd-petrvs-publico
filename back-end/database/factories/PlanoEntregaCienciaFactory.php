@@ -30,7 +30,7 @@ class PlanoEntregaCienciaFactory extends Factory
             'audit_id' => $audit->id,
             'unidade_id' => $planoEntrega->unidade_id,
             'usuario_ciente_id' => null,
-            'data_ciencia' => null,
+            'confirmado_at' => null,
         ];
     }
 
@@ -43,7 +43,7 @@ class PlanoEntregaCienciaFactory extends Factory
     {
         return $this->state([
             'usuario_ciente_id' => $usuarioId,
-            'data_ciencia' => now(),
+            'confirmado_at' => now(),
         ]);
     }
 }
