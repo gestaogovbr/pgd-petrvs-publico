@@ -65,6 +65,10 @@ export class AcoesGerenciaisComponent {
     this.router.navigate(['gestao', 'plano-trabalho-v2', 'consultar', id]);
   }
 
+  irParaAcompanhamentoEspecial(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'acompanhamento-especial']);
+  }
+
   private fetch(unidadeId: string): void {
     this.loading.set(true);
     this.homeApi.getMeusPlanosVigentes(unidadeId).subscribe({
