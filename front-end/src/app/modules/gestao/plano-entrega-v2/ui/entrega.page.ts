@@ -234,8 +234,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.erroAcao.set(null);
     obs.pipe(finalize(() => this.salvandoAcao.set(false))).subscribe({
       next: () => this.carregar(),
-      error: () => this.erroAcao.set('Não foi possível concluir a ação. Verifique a situação atual da Entrega.'),
+      error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível concluir a ação. Verifique a situação atual da Entrega.')),
     });
+  }
+
+  /** Extrai a mensagem específica retornada pelo backend ({ error } | { message }); usa o fallback quando ausente. */
+  private mensagemErro(err: unknown, fallback: string): string {
+    const payload = (err as { error?: { error?: string; message?: string } })?.error;
+    return payload?.error ?? payload?.message ?? fallback;
   }
 
   private carregar(): void {

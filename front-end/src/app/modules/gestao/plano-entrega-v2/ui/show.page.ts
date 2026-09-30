@@ -284,7 +284,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
         this.carregar();
         this.carregarEntregas();
       },
-      error: () => this.erroAcao.set('Não foi possível concluir a ação. Verifique se você tem permissão e se o plano atende aos requisitos.'),
+      error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível concluir a ação. Verifique se você tem permissão e se o plano atende aos requisitos.')),
     });
   }
 
@@ -300,6 +300,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
       case 'arquivar': return this.api.arquivar(id);
       default: return this.api.desarquivar(id);
     }
+  }
+
+  /** Extrai a mensagem específica retornada pelo backend ({ error } | { message }); usa o fallback quando ausente. */
+  private mensagemErro(err: unknown, fallback: string): string {
+    const payload = (err as { error?: { error?: string; message?: string } })?.error;
+    return payload?.error ?? payload?.message ?? fallback;
   }
 
   // --- #2461 RN43-50 Tabela de Entregas ---
@@ -447,7 +453,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     this.erroEntrega.set(null);
     obs.pipe(finalize(() => this.processandoEntrega.set(false))).subscribe({
       next: () => { this.carregar(); this.carregarEntregas(); },
-      error: () => this.erroEntrega.set('Não foi possível concluir a ação na Entrega. Verifique a situação atual.'),
+      error: (err) => this.erroEntrega.set(this.mensagemErro(err, 'Não foi possível concluir a ação na Entrega. Verifique a situação atual.')),
     });
   }
 
