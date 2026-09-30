@@ -6,12 +6,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * TODO(release): esta migration usa o prefixo 9999_12_31_* PROPOSITALMENTE para
- * rodar SEMPRE por último (apos as migrations versionX_Y_Z existentes), evitando
- * conflito de ordenacao enquanto a migration de release do PE nao existe. Na release,
- * renomear para a data correta (entre a versionX_Y_(N-1) e a versionX_Y_N do bump do PE)
- * e remover o sufixo _TODO_reordenar_release do nome do arquivo.
- *
  * #2499: Situação da Entrega (ciclo de vida) + histórico das transições.
  */
 return new class extends Migration

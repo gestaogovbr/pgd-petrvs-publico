@@ -11,10 +11,6 @@ use Illuminate\Support\Facades\Schema;
  * unidade imediatamente superior recebe uma pendência para dar ciência (apenas
  * informativa) da alteração. Cada ciência aponta para o registro de auditoria
  * (audits.id) da edição. O estado pendente/confirmada é derivado de `confirmado_at`.
- *
- * TODO(release): prefixo 9999_12_31_* PROPOSITAL para rodar por último (após as
- * migrations versionX_Y_Z). Na release, renomear para a data correta e remover o
- * sufixo _TODO_reordenar_release.
  */
 return new class extends Migration
 {

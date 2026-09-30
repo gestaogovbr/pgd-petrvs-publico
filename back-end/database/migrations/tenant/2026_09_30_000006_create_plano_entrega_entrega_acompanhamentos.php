@@ -9,10 +9,6 @@ use Illuminate\Support\Facades\Schema;
  * (por usuário) de Entregas do Plano de Entregas. Tabela-pivô usuário × entrega:
  * a existência de uma linha (não soft-deletada) indica que aquele usuário marcou
  * aquela Entrega para acompanhamento especial. Não é visível a outros usuários.
- *
- * TODO(release): usa o prefixo 9999_12_31_* PROPOSITALMENTE para rodar SEMPRE por
- * último enquanto a migration de release do PE não existe. Na release, renomear
- * para a data correta e remover o sufixo _TODO_reordenar_release.
  */
 return new class extends Migration
 {
