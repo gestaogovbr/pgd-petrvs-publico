@@ -38,6 +38,13 @@ export interface PlanoEntregaQueryParams {
   filters?: Record<string, unknown>;
 }
 
+/** Origens de listagem servidas pelos data providers de pendência (mesmo contrato da listagem). */
+export type PlanoEntregaOrigem =
+  | 'avaliacao-pendente'
+  | 'homologacao-pendente'
+  | 'registro-execucao-atraso'
+  | 'vigentes';
+
 export interface PlanoEntregaCreatePayload {
   nome: string;
   unidade_id: string;
@@ -315,6 +322,20 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
     return this.http
       .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl('/listagem'), { params: query })
+      .pipe(map(r => r.data));
+  }
+
+  /**
+   * Listagem por origem: reutiliza os endpoints dos data providers de pendência
+   * (avaliacao-pendente, homologacao-pendente, registro-execucao-atraso, vigentes),
+   * que retornam o MESMO contrato da listagem (PlanoEntregaListItem). Usado quando o
+   * Home navega para exibir exatamente os PEs de uma pendência/atalho.
+   */
+  listagemPorOrigem(origem: PlanoEntregaOrigem, page = 1, size = 15): Observable<PlanoEntregaPage> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl(`/${origem}`), {
+        params: { page: String(page), size: String(size) },
+      })
       .pipe(map(r => r.data));
   }
 
