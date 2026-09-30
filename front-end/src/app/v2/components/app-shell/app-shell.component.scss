@@ -28,11 +28,30 @@ header.br-header {
   position: sticky;
   top: 0;
   z-index: 1030;
+  background-color: #1351B4;
+  color: #fff;
 
   .header-row {
     display: flex;
     align-items: center;
     padding: 0.25rem 0;
+  }
+
+  .header-title,
+  .header-subtitle {
+    color: #fff;
+  }
+
+  .br-button {
+    color: #fff;
+
+    i {
+      color: #fff;
+    }
+  }
+
+  .br-divider.vertical {
+    border-color: rgba(255, 255, 255, 0.4);
   }
 }
 
@@ -44,6 +63,7 @@ header.br-header {
   display: flex;
   flex-direction: column;
   overflow: auto;
+  background-color: #fff;
 }
 
 /* ── br-menu: drawer fixo lateral ────────────────────────── */
@@ -210,4 +230,18 @@ header.br-header {
   right: 1rem;
   width: 260px;
   z-index: 1050;
+}
+
+.unidade-antiga,
+.unidade-antiga-legenda {
+  color: #9c4f00;
+}
+
+.unidade-antiga {
+  font-weight: 600;
+}
+
+.unidade-antiga-legenda {
+  display: block;
+  margin-top: 0.5rem;
 }

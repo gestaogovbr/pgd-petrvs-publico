@@ -5,6 +5,12 @@ namespace App\Models;
 use App\Models\ModelBase;
 use App\Traits\AutoUuid;
 
+/**
+ * @property string|null $id_servo
+ * @property string|null $pai_servo
+ * @property string|null $nomeuorg
+ * @property string|null $siglauorg
+ */
 class IntegracaoUnidade extends ModelBase
 {
   use AutoUuid;
@@ -14,6 +20,7 @@ class IntegracaoUnidade extends ModelBase
   protected $with = [];
 
   public $fillable = [ /* TYPE; NULL?; DEFAULT?; */ // COMMENT
+    'codigo_orgao', /* varchar(20); NOT NULL; */
     'id_servo', /* varchar(50); */
     'pai_servo', /* varchar(50); */
     'codigo_siape', /* varchar(50); */
