@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
 import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
@@ -14,7 +15,7 @@ import { Programa } from 'src/app/models/programa.model';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe } from '../infra/plano-entrega-api.client';
 
 // NOTA (reversível): esta tela permite alterar a Unidade Executora e o Regramento
-// na edição. O ciclo-de-vida.md (RN14-RN23) não proíbe isso — apenas a RN17 preserva
+// na edição. O #2498 (RN14-RN23) não proíbe isso — apenas a RN17 preserva
 // o status. Para torná-los imutáveis, exiba-os como leitura e remova os campos do
 // payload (e reverta as validações correspondentes no back-end).
 @Component({
@@ -33,6 +34,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
   private readonly programaApi = inject(ProgramaApiService);
   private readonly programaService = inject(ProgramaService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
@@ -44,6 +46,10 @@ export class PlanoEntregaV2EditPage implements OnInit {
   readonly erroRegramento = signal('');
   readonly confirmando = signal(false);
   readonly numero = signal<number | null>(null);
+  readonly status = signal<string>('');
+
+  /** #2461 RN28: só há ciência (e mensagem correspondente) quando o plano está Em execução. */
+  readonly emExecucao = computed(() => this.status() === 'ATIVO');
 
   private readonly unidades = signal<UnidadeResumo[]>([]);
   private readonly selectedUnidadeId = signal('');
@@ -130,6 +136,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
     }
 
     this.numero.set(plano.numero);
+    this.status.set(plano.status ?? '');
     this.selectedUnidadeId.set(plano.unidade?.id ?? '');
     this.programaId.set(plano.programa?.id ?? '');
 
@@ -138,7 +145,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
       unidade_id: plano.unidade?.id ?? '',
       data_inicio: this.paraData(plano.data_inicio),
       data_fim: this.paraData(plano.data_fim),
-    });
+    }, { emitEvent: false });
     this.form.markAsPristine();
 
     if (plano.unidade?.id) {
@@ -198,7 +205,7 @@ export class PlanoEntregaV2EditPage implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId]);
+    this.voltarNav.voltar(`/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`);
   }
 
   private async carregarRegramento(unidadeId: string, manterProgramaId = ''): Promise<void> {
@@ -242,10 +249,18 @@ export class PlanoEntregaV2EditPage implements OnInit {
       return;
     }
 
-    if (visiveis.length === 1) {
-      this.programaId.set(visiveis[0].id);
-    } else if (!visiveis.find(p => p.id === this.programaId())) {
-      this.programaId.set('');
+    // #2461 RN23: o Regramento é atribuído em função da Unidade; na edição, mantida a
+    // mesma unidade, preserva-se o regramento atual enquanto ele continuar válido para
+    // o período (não troca automaticamente quando há vários programas cobrindo o período).
+    // Nunca troca automaticamente quando há vários programas cobrindo o período.
+    const atualAindaValido = !!this.programaId() && visiveis.some(p => p.id === this.programaId());
+
+    if (!atualAindaValido) {
+      if (visiveis.length === 1) {
+        this.programaId.set(visiveis[0].id);
+      } else {
+        this.programaId.set('');
+      }
     }
 
     this.validarCoberturaProgramaSelecionado(dataInicio, dataFim);

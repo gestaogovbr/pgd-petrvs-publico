@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
@@ -22,6 +23,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['peId'] ?? this.route.snapshot.params['id'] ?? '';
   readonly entregaId: string = this.route.snapshot.params['entregaId'] ?? '';
@@ -111,7 +113,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId]);
+    this.voltarNav.voltar(`/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`);
   }
 
   statusLabel(status: string): string {
@@ -245,8 +247,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.erroAcao.set(null);
     obs.pipe(finalize(() => this.salvandoAcao.set(false))).subscribe({
       next: () => this.carregar(),
-      error: () => this.erroAcao.set('Não foi possível concluir a ação. Verifique a situação atual da Entrega.'),
+      error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível concluir a ação. Verifique a situação atual da Entrega.')),
     });
+  }
+
+  /** Extrai a mensagem específica retornada pelo backend ({ error } | { message }); usa o fallback quando ausente. */
+  private mensagemErro(err: unknown, fallback: string): string {
+    const payload = (err as { error?: { error?: string; message?: string } })?.error;
+    return payload?.error ?? payload?.message ?? fallback;
   }
 
   private carregar(): void {

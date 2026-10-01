@@ -123,7 +123,15 @@ class PlanoEntregaService
         return $result;
     }
 
-    private function enriquecerComDadosGerenciais(LengthAwarePaginator $result): void
+    /**
+     * Enriquece um paginador de Planos de Entrega com os indicadores gerenciais do
+     * contrato de listagem (planos_trabalho_count, esforco_total, esforco_realizado,
+     * media_alcance_metas). Reutilizável pelos endpoints de pendência para que
+     * retornem o MESMO contrato da listagem (PlanoEntregaListItem).
+     *
+     * @param LengthAwarePaginator<PlanoEntrega> $result
+     */
+    public function enriquecerComDadosGerenciais(LengthAwarePaginator $result): void
     {
         $ids = collect($result->items())->pluck('id')->all();
 

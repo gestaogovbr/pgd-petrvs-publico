@@ -44,15 +44,16 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         Audit::query()->delete();
     }
 
-    private function audit(string $type, string $id, string $event, array $old, array $new): void
+    private function audit(string $type, string $id, string $event, array $old, array $new, ?string $tags = null): Audit
     {
-        Audit::create([
+        return Audit::create([
             'user_id' => $this->usuario->id,
             'event' => $event,
             'auditable_type' => $type,
             'auditable_id' => $id,
             'old_values' => $old,
             'new_values' => $new,
+            'tags' => $tags,
         ]);
     }
 
@@ -168,5 +169,65 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
 
         $this->assertCount(1, $historico);
         $this->assertSame('Avaliação', $historico[0]['acao']);
+    }
+
+    public function test_ciencia_confirmada_vem_no_campo_ciencia_da_edicao(): void
+    {
+        $chefe = \App\Models\Usuario::factory()->create(['nome' => 'Chefe Superior']);
+
+        $auditEdicao = $this->audit(
+            PlanoEntrega::class,
+            $this->plano->id,
+            'updated',
+            ['nome' => 'Plano X'],
+            ['nome' => 'Plano Y'],
+        );
+
+        \App\Models\PlanoEntregaCiencia::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'audit_id' => $auditEdicao->id,
+            'unidade_id' => $this->plano->unidade_id,
+            'usuario_ciente_id' => $chefe->id,
+            'confirmado_at' => '2026-05-10 14:30:00',
+        ]);
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertCount(1, $historico);
+        $this->assertSame('Editar Informações Gerais', $historico[0]['acao']);
+        $this->assertSame('Ciência dada por Chefe Superior em 10/05/2026 14:30', $historico[0]['ciencia']);
+    }
+
+    public function test_ciencia_pendente_vem_no_campo_ciencia_da_edicao(): void
+    {
+        $auditEdicao = $this->audit(
+            PlanoEntrega::class,
+            $this->plano->id,
+            'updated',
+            ['nome' => 'Plano X'],
+            ['nome' => 'Plano Y'],
+        );
+
+        \App\Models\PlanoEntregaCiencia::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'audit_id' => $auditEdicao->id,
+            'unidade_id' => $this->plano->unidade_id,
+            'confirmado_at' => null,
+        ]);
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertCount(1, $historico);
+        $this->assertSame('Ciência pendente', $historico[0]['ciencia']);
+    }
+
+    public function test_acoes_sem_ciencia_tem_campo_ciencia_nulo(): void
+    {
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'created', [], ['nome' => 'Plano X']);
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertCount(1, $historico);
+        $this->assertNull($historico[0]['ciencia']);
     }
 }

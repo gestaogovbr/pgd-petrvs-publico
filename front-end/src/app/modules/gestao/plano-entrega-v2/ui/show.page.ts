@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
@@ -20,6 +21,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
@@ -62,7 +64,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly historicoErro = signal<string | null>(null);
   readonly historico = signal<PlanoEntregaHistoricoItem[]>([]);
 
-  /** Mensagens de confirmação por ação (ciclo-de-vida.md). */
+  /** Mensagens de confirmação por ação (#2498). */
   private readonly mensagensAcao: Record<PlanoEntregaAcao, string> = {
     'editar': '',
     'excluir': 'Ao excluir este Plano de Entregas, ele será removido definitivamente do sistema. Essa ação é irreversível. Deseja confirmar?',
@@ -101,7 +103,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['gestao', 'plano-entrega-v2']);
+    this.voltarNav.voltar('/gestao/plano-entrega-v2');
   }
 
   statusLabel(status: string): string {
@@ -283,7 +285,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
         this.carregar();
         this.carregarEntregas();
       },
-      error: () => this.erroAcao.set('Não foi possível concluir a ação. Verifique se você tem permissão e se o plano atende aos requisitos.'),
+      error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível concluir a ação. Verifique se você tem permissão e se o plano atende aos requisitos.')),
     });
   }
 
@@ -299,6 +301,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
       case 'arquivar': return this.api.arquivar(id);
       default: return this.api.desarquivar(id);
     }
+  }
+
+  /** Extrai a mensagem específica retornada pelo backend ({ error } | { message }); usa o fallback quando ausente. */
+  private mensagemErro(err: unknown, fallback: string): string {
+    const payload = (err as { error?: { error?: string; message?: string } })?.error;
+    return payload?.error ?? payload?.message ?? fallback;
   }
 
   // --- #2461 RN43-50 Tabela de Entregas ---
@@ -388,12 +396,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     });
   }
 
-  /** Considera "grande" quando tem múltiplas linhas ou texto longo (RN68 com vários campos). */
+  /** Colapsável apenas quando a especificação tem 3 ou mais linhas (RN68 com vários campos). */
   especificacaoEhLonga(texto: string): boolean {
     if (!texto) {
       return false;
     }
-    return texto.includes('\n') || texto.length > 60;
+    return this.linhasEspecificacao(texto).length >= 3;
   }
 
   editarEntrega(e: PlanoEntregaEntregaItem): void {
@@ -446,7 +454,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     this.erroEntrega.set(null);
     obs.pipe(finalize(() => this.processandoEntrega.set(false))).subscribe({
       next: () => { this.carregar(); this.carregarEntregas(); },
-      error: () => this.erroEntrega.set('Não foi possível concluir a ação na Entrega. Verifique a situação atual.'),
+      error: (err) => this.erroEntrega.set(this.mensagemErro(err, 'Não foi possível concluir a ação na Entrega. Verifique a situação atual.')),
     });
   }
 

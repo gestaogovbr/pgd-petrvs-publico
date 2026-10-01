@@ -7,7 +7,7 @@ namespace App\V2\PlanoEntrega;
 use App\Enums\PlanoEntregaStatus;
 
 /**
- * Máquina de estados do Plano de Entregas (ciclo-de-vida.md RN95-RN97).
+ * Máquina de estados do Plano de Entregas (#2498 RN95-RN97).
  *
  * Mapeamento entre os rótulos da especificação e os valores persistidos (enum):
  * Rascunho=INCLUIDO, Aguardando Homologação=HOMOLOGANDO, Em execução=ATIVO,

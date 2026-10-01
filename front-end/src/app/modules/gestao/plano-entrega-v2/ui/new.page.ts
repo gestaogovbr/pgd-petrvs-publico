@@ -6,8 +6,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
+import { AuthService } from 'src/app/services/auth.service';
 import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
 import { ProgramaService } from 'src/app/services/programa.service';
 import { Programa } from 'src/app/models/programa.model';
@@ -25,9 +27,11 @@ export class PlanoEntregaV2NewPage implements OnInit {
   private readonly router = inject(Router);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly unidadeService = inject(UnidadeService);
+  private readonly auth = inject(AuthService);
   private readonly programaApi = inject(ProgramaApiService);
   private readonly programaService = inject(ProgramaService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly saving = signal(false);
   readonly carregandoRegramento = signal(false);
@@ -112,11 +116,11 @@ export class PlanoEntregaV2NewPage implements OnInit {
       this.confirmacao.set({
         titulo: 'Voltar',
         mensagem: 'Ao voltar, todos os dados serão descartados. Deseja confirmar?',
-        onConfirmar: () => this.router.navigate(['gestao', 'plano-entrega-v2']),
+        onConfirmar: () => this.voltarNav.voltar('/gestao/plano-entrega-v2'),
       });
       return;
     }
-    this.router.navigate(['gestao', 'plano-entrega-v2']);
+    this.voltarNav.voltar('/gestao/plano-entrega-v2');
   }
 
   salvar(): void {
@@ -149,7 +153,25 @@ export class PlanoEntregaV2NewPage implements OnInit {
   private carregarUnidades(): void {
     this.unidadeService.gerenciadasExecutoras().pipe(
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe(unidades => this.unidades.set(unidades));
+    ).subscribe(unidades => {
+      this.unidades.set(unidades);
+      this.preselecionarUnidadePrioritaria(unidades);
+    });
+  }
+
+  /**
+   * #2461 RN02: pré-seleciona a unidade de maior prioridade — a unidade atual do
+   * usuário logado quando ela está entre as gerenciáveis; caso contrário, a primeira
+   * da lista (ordenada por prioridade pelo back-end).
+   */
+  private preselecionarUnidadePrioritaria(unidades: UnidadeResumo[]): void {
+    if (unidades.length === 0) return;
+
+    const unidadeAtualId = this.auth.unidade?.id;
+    const prioritaria = unidades.find(u => u.id === unidadeAtualId) ?? unidades[0];
+
+    this.selectedUnidadeId.set(prioritaria.id);
+    this.form.controls.unidade_id.setValue(prioritaria.id);
   }
 
   private async carregarRegramento(unidadeId: string): Promise<void> {

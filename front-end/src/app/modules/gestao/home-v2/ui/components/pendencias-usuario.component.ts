@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { HomeApiClient, PendenciasUsuario } from '../../infra/home-api.client';
 import { HOME_ERRO_RECUPERAR_DADOS } from '../../home.constants';
 import { AuthService } from 'src/app/services/auth.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
-import { NavigateService } from 'src/app/services/navigate.service';
 
 @Component({
   selector: 'home-pendencias-usuario',
@@ -20,11 +19,22 @@ export class PendenciasUsuarioComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly filterStorage = inject(FilterStorageService);
-  private readonly go = inject(NavigateService);
 
   readonly data = signal<PendenciasUsuario | null>(null);
   readonly loading = signal(false);
   readonly erro = signal<string | null>(null);
+
+  readonly totalPendenciasPE = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    return d.assinaturas_pe_pendentes + d.registros_execucao_pe_atraso + d.avaliacoes_pe_pendentes + d.ciencias_pe_pendentes;
+  });
+
+  readonly totalPendenciasPT = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    return d.assinaturas_pt_pendentes + d.registros_execucao_pt_atraso + d.avaliacoes_pt_pendentes;
+  });
 
   ngOnInit(): void {
     this.loading.set(true);
@@ -36,10 +46,7 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaAssinaturasPE(): void {
-    this.go.navigate({
-      route: ['gestao', 'plano-entrega'],
-      params: { filter: { status: 'HOMOLOGANDO', meus_planos: false } },
-    });
+    this.router.navigate(['gestao', 'plano-entrega-v2'], { queryParams: { origem: 'homologacao-pendente' } });
   }
 
   irParaAssinaturasPT(): void {
@@ -48,14 +55,11 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaRegistrosExecucaoPE(): void {
-    this.go.navigate({
-      route: ['execucao', 'plano-entrega'],
-      params: { execucao: true, filter: { meus_planos: false } },
-    });
+    this.router.navigate(['gestao', 'plano-entrega-v2'], { queryParams: { origem: 'registro-execucao-atraso' } });
   }
 
   irParaRegistrosExecucaoPT(): void {
-    this.salvarFiltrosPT({ meus_planos: true, vigentes: false, status: 'ATIVO' });
+    this.salvarFiltrosPT({ registro_execucao_atraso: true, meus_planos: true });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
@@ -65,10 +69,11 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaAvaliacoesPE(): void {
-    this.go.navigate({
-      route: ['gestao', 'plano-entrega'],
-      params: { avaliacao: true, filter: { status: 'CONCLUIDO', meus_planos: false } },
-    });
+    this.router.navigate(['gestao', 'plano-entrega-v2'], { queryParams: { origem: 'avaliacao-pendente' } });
+  }
+
+  irParaCiencias(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'ciencias']);
   }
 
   private salvarFiltrosPT(filtros: Record<string, unknown>): void {
