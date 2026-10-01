@@ -62,4 +62,44 @@ describe('PlanoEntregaStoreDTO', function () {
             'cadeia_valor_id' => null,
         ]);
     });
+
+    test('isClone é false quando clone_de ausente', function () {
+        $dto = PlanoEntregaStoreDTO::fromArray([
+            'nome' => 'Plano D',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ], 'criador-1');
+
+        expect($dto->cloneDe)->toBeNull()
+            ->and($dto->isClone())->toBeFalse();
+    });
+
+    test('isClone é true e mapeia clone_de quando informado', function () {
+        $dto = PlanoEntregaStoreDTO::fromArray([
+            'nome' => 'Plano Clone',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+            'clone_de' => 'pe-origem',
+        ], 'criador-1');
+
+        expect($dto->cloneDe)->toBe('pe-origem')
+            ->and($dto->isClone())->toBeTrue();
+    });
+
+    test('toArray não inclui clone_de (não vai para o create do PE)', function () {
+        $dto = PlanoEntregaStoreDTO::fromArray([
+            'nome' => 'Plano Clone',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+            'clone_de' => 'pe-origem',
+        ], 'criador-1');
+
+        expect($dto->toArray())->not->toHaveKey('clone_de');
+    });
 });

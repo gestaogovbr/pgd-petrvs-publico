@@ -53,6 +53,8 @@ export interface PlanoEntregaCreatePayload {
   data_fim: string;
   planejamento_id?: string | null;
   cadeia_valor_id?: string | null;
+  /** #2498 RN81-90: id do PE de origem quando a criação é uma clonagem. */
+  clone_de?: string | null;
 }
 
 export interface PlanoEntregaUpdatePayload {

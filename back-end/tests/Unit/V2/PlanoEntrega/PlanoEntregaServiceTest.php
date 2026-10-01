@@ -21,6 +21,7 @@ beforeEach(function () {
     $this->unidadeRepository = Mockery::mock(UnidadeRepository::class);
     $this->indexValidator = Mockery::mock(PlanoEntregaIndexValidator::class);
     $this->storeValidator = Mockery::mock(PlanoEntregaStoreValidator::class);
+    $this->clonarValidator = Mockery::mock(\App\V2\PlanoEntrega\Validators\PlanoEntregaClonarValidator::class);
     $this->authorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
     $this->statusService = Mockery::mock(\App\V2\StatusService::class);
     app()->instance(\App\V2\StatusService::class, $this->statusService);
@@ -32,6 +33,7 @@ beforeEach(function () {
         $this->unidadeRepository,
         $this->indexValidator,
         $this->storeValidator,
+        $this->clonarValidator,
         $this->authorizationValidator,
         new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
         $this->historicoProvider,
@@ -97,6 +99,83 @@ describe('PlanoEntregaService::store', function () {
 
         expect(fn () => $this->service->store($data))
             ->toThrow(\App\Exceptions\ForbiddenException::class);
+    });
+
+    test('clona: valida origem, cria o novo PE e replica entregas preservando hierarquia', function () {
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $data = [
+            'nome' => 'Plano Clone',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2027-01-01',
+            'data_fim' => '2027-06-30',
+            'clone_de' => 'pe-origem',
+        ];
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $origem = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $origem->id = 'pe-origem';
+
+        $this->clonarValidator->shouldReceive('validar')->once()
+            ->with('pe-origem', 'criador-1')->andReturn($origem);
+
+        $clone = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $clone->id = 'pe-clone';
+
+        $this->planoEntregaRepository->shouldReceive('create')->once()
+            ->with(Mockery::on(fn ($attrs) => !array_key_exists('clone_de', $attrs)
+                && $attrs['nome'] === 'Plano Clone'))
+            ->andReturn($clone);
+
+        $this->statusService->shouldReceive('atualizaStatus')
+            ->once()->with($clone, 'INCLUIDO', 'O Plano de Entregas foi criado nesta data.');
+
+        $pai = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
+        $pai->id = 'ent-pai';
+        $pai->entrega_pai_id = null;
+        $pai->unidade_id = 'unidade-1';
+        $pai->descricao = 'Pai';
+        $pai->setRelation('objetivos', new Collection());
+        $pai->setRelation('processos', new Collection());
+
+        $filho = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
+        $filho->id = 'ent-filho';
+        $filho->entrega_pai_id = 'ent-pai';
+        $filho->unidade_id = 'unidade-1';
+        $filho->descricao = 'Filho';
+        $filho->setRelation('objetivos', new Collection());
+        $filho->setRelation('processos', new Collection());
+
+        $this->entregaRepository->shouldReceive('findAllByPlanoComVinculos')->once()
+            ->with('pe-origem')->andReturn(new Collection([$filho, $pai]));
+
+        $novoPai = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
+        $novoPai->id = 'novo-pai';
+        $novoFilho = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
+        $novoFilho->id = 'novo-filho';
+
+        // Pai criado primeiro (entrega_pai_id null), depois filho remapeado para o novo id do pai.
+        $this->entregaRepository->shouldReceive('createForPlano')->once()
+            ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Pai'
+                && $a['entrega_pai_id'] === null
+                && $a['data_inicio'] === '2027-01-01'
+                && $a['data_fim'] === null
+                && $a['situacao'] === 'INCLUIDO'))
+            ->andReturn($novoPai);
+
+        $this->entregaRepository->shouldReceive('createForPlano')->once()
+            ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Filho'
+                && $a['entrega_pai_id'] === 'novo-pai'))
+            ->andReturn($novoFilho);
+
+        $this->entregaRepository->shouldReceive('createVinculos')->twice();
+
+        $result = $this->service->store($data);
+
+        expect($result)->toBe($clone);
     });
 });
 

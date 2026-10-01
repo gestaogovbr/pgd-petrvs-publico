@@ -15,7 +15,14 @@ class PlanoEntregaStoreDTO
         public readonly string $criacaoUsuarioId,
         public readonly ?string $planejamentoId = null,
         public readonly ?string $cadeiaValorId = null,
+        public readonly ?string $cloneDe = null,
     ) {}
+
+    /** #2498 RN81-90: indica que este store é uma clonagem de um PE de origem. */
+    public function isClone(): bool
+    {
+        return $this->cloneDe !== null;
+    }
 
     public static function fromArray(array $data, string $criacaoUsuarioId): self
     {
@@ -28,6 +35,7 @@ class PlanoEntregaStoreDTO
             criacaoUsuarioId: $criacaoUsuarioId,
             planejamentoId: $data['planejamento_id'] ?? null,
             cadeiaValorId: $data['cadeia_valor_id'] ?? null,
+            cloneDe: $data['clone_de'] ?? null,
         );
     }
 

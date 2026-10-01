@@ -2,10 +2,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, finalize, merge } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
@@ -19,12 +22,13 @@ import { PlanoEntregaApiClient } from '../infra/plano-entrega-api.client';
   selector: 'app-plano-entrega-v2-new-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, BreadcrumbComponent],
+  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, BreadcrumbComponent, RouterLink],
   templateUrl: './new.page.html',
 })
 export class PlanoEntregaV2NewPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly unidadeService = inject(UnidadeService);
   private readonly auth = inject(AuthService);
@@ -32,9 +36,13 @@ export class PlanoEntregaV2NewPage implements OnInit {
   private readonly programaService = inject(ProgramaService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly voltarNav = inject(VoltarNavegacaoService);
+  private readonly breadcrumb = inject(BreadcrumbService);
 
   readonly saving = signal(false);
   readonly carregandoRegramento = signal(false);
+  /** #2498 RN81-90: id do PE de origem quando a tela está em modo clonagem. */
+  readonly cloneDe = signal<string | null>(null);
+  readonly cloneDeNumero = signal<number | null>(null);
   readonly erroPeriodo = signal(false);
   readonly erroRegramento = signal('');
   readonly erro = signal<string | null>(null);
@@ -80,6 +88,15 @@ export class PlanoEntregaV2NewPage implements OnInit {
     ).subscribe(status => this.formStatus.set(status));
 
     this.carregarUnidades();
+
+    // #2498 RN81-90: modo clonagem — pré-preenche nome e unidade do PE de origem
+    // (NÃO as datas, RN84). O regramento é resolvido quando as novas datas forem informadas.
+    const cloneDe = this.route.snapshot.queryParamMap.get('clone_de');
+    if (cloneDe) {
+      this.cloneDe.set(cloneDe);
+      this.breadcrumb.setLastLabel('Clonar');
+      this.prefillClone(cloneDe);
+    }
 
     this.form.controls.unidade_id.valueChanges.pipe(
       distinctUntilChanged(),
@@ -138,6 +155,8 @@ export class PlanoEntregaV2NewPage implements OnInit {
       programa_id: this.programaId(),
       data_inicio: this.form.controls.data_inicio.value,
       data_fim: this.form.controls.data_fim.value,
+      // #2498 RN81-90: quando presente, o back-end clona as Entregas do PE de origem.
+      ...(this.cloneDe() ? { clone_de: this.cloneDe() } : {}),
     };
 
     this.saving.set(true);
@@ -163,15 +182,37 @@ export class PlanoEntregaV2NewPage implements OnInit {
    * #2461 RN02: pré-seleciona a unidade de maior prioridade — a unidade atual do
    * usuário logado quando ela está entre as gerenciáveis; caso contrário, a primeira
    * da lista (ordenada por prioridade pelo back-end).
+   *
+   * #2498 RN81-90: em modo clonagem, não sobrescreve a unidade já pré-preenchida
+   * a partir do PE de origem.
    */
   private preselecionarUnidadePrioritaria(unidades: UnidadeResumo[]): void {
     if (unidades.length === 0) return;
+    if (this.cloneDe() && this.form.controls.unidade_id.value) return;
 
     const unidadeAtualId = this.auth.unidade?.id;
     const prioritaria = unidades.find(u => u.id === unidadeAtualId) ?? unidades[0];
 
     this.selectedUnidadeId.set(prioritaria.id);
     this.form.controls.unidade_id.setValue(prioritaria.id);
+  }
+
+  /**
+   * #2498 RN84/RN87: carrega o PE de origem e pré-preenche nome e unidade (NÃO as
+   * datas). As Entregas são clonadas no back-end a partir do clone_de no store.
+   */
+  private prefillClone(cloneDe: string): void {
+    this.api.getById(cloneDe).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: detalhe => {
+        this.form.controls.nome.setValue(detalhe.plano.nome);
+        this.form.controls.unidade_id.setValue(detalhe.plano.unidade_id);
+        this.cloneDeNumero.set(detalhe.plano.numero);
+        this.form.markAsPristine();
+      },
+      error: () => this.erro.set('Não foi possível carregar o Plano de Entregas de origem para clonagem.'),
+    });
   }
 
   private async carregarRegramento(unidadeId: string): Promise<void> {

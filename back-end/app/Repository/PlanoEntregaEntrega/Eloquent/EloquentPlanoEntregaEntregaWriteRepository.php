@@ -6,6 +6,8 @@ namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaAcompanhamento;
+use App\Models\PlanoEntregaEntregaObjetivo;
+use App\Models\PlanoEntregaEntregaProcesso;
 use App\Repository\Eloquent\AbstractEloquentWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use Illuminate\Database\Eloquent\Model;
@@ -68,5 +70,32 @@ class EloquentPlanoEntregaEntregaWriteRepository extends AbstractEloquentWriteRe
         $existente->delete();
 
         return false;
+    }
+
+    public function createForPlano(string $planoEntregaId, array $attributes): Model
+    {
+        /** @var PlanoEntregaEntrega $entrega */
+        $entrega = $this->model->newQuery()->create(array_merge($attributes, [
+            'plano_entrega_id' => $planoEntregaId,
+        ]));
+
+        return $entrega;
+    }
+
+    public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void
+    {
+        foreach ($objetivosIds as $objetivoId) {
+            PlanoEntregaEntregaObjetivo::create([
+                'planejamento_objetivo_id' => $objetivoId,
+                'entrega_id' => $entregaId,
+            ]);
+        }
+
+        foreach ($processosIds as $processoId) {
+            PlanoEntregaEntregaProcesso::create([
+                'cadeia_processo_id' => $processoId,
+                'entrega_id' => $entregaId,
+            ]);
+        }
     }
 }

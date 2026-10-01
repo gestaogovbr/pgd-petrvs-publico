@@ -51,4 +51,12 @@ interface PlanoEntregaEntregaReadRepositoryContract
 
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
     public function historicoEntrega(string $entregaId): array;
+
+    /**
+     * #2498 RN85/RN87: Entregas de um plano com os vínculos (objetivos/processos)
+     * carregados, para a clonagem. Ordenadas por hierarquia (pais antes dos filhos).
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\PlanoEntregaEntrega>
+     */
+    public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection;
 }

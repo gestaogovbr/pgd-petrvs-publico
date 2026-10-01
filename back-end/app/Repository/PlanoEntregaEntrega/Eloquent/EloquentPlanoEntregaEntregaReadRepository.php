@@ -57,6 +57,15 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         ])->all();
     }
 
+    public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->query()
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->with(['objetivos', 'processos'])
+            ->orderBy('created_at')
+            ->get();
+    }
+
     public function findByIdComRelacoes(string $id, string $planoEntregaId): ?Model
     {
         /** @var \App\Models\PlanoEntregaEntrega|null */

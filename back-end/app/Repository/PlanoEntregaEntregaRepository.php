@@ -109,4 +109,36 @@ class PlanoEntregaEntregaRepository
         /** @var PlanoEntregaEntrega|null */
         return $this->writeRepository->update($id, $attributes);
     }
+
+    /**
+     * #2498 RN85/RN87: cria uma Entrega vinculada a um Plano de Entregas (clonagem).
+     *
+     * @param array<string, mixed> $attributes
+     */
+    public function createForPlano(string $planoEntregaId, array $attributes): PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega */
+        return $this->writeRepository->createForPlano($planoEntregaId, $attributes);
+    }
+
+    /**
+     * #2498 RN87-IV: replica os vínculos (objetivos/processos) para a Entrega clonada.
+     *
+     * @param array<int, string> $objetivosIds
+     * @param array<int, string> $processosIds
+     */
+    public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void
+    {
+        $this->writeRepository->createVinculos($entregaId, $objetivosIds, $processosIds);
+    }
+
+    /**
+     * #2498 RN85/RN87: Entregas de um plano com vínculos carregados, para clonagem.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, PlanoEntregaEntrega>
+     */
+    public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->readRepository->findAllByPlanoComVinculos($planoEntregaId);
+    }
 }

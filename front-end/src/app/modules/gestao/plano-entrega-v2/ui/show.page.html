@@ -17,6 +17,9 @@
         @if (podeEditar()) {
           <br-button emphasis="secondary" density="small" (click)="editar()"><i class="fas fa-pen mr-1"></i>Editar</br-button>
         }
+        @if (podeClonar()) {
+          <br-button emphasis="secondary" density="small" (click)="clonar()"><i class="fas fa-clone mr-1"></i>Clonar</br-button>
+        }
         @if (podeEnviarHomologacao()) {
           <br-button emphasis="secondary" density="small" (click)="solicitarAcao('enviar-homologacao')">Enviar para Homologação</br-button>
         }

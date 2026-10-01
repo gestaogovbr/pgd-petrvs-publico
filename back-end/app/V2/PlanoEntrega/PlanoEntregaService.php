@@ -15,8 +15,11 @@ use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaIndexValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaStoreValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaClonarValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaCloneDTO;
 use App\Enums\EntregaSituacao;
+use App\Models\PlanoEntregaEntrega;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +32,7 @@ class PlanoEntregaService
         private readonly UnidadeRepository $unidadeRepository,
         private readonly PlanoEntregaIndexValidator $indexValidator,
         private readonly PlanoEntregaStoreValidator $storeValidator,
+        private readonly PlanoEntregaClonarValidator $clonarValidator,
         private readonly PlanoEntregaAuthorizationValidator $authorizationValidator,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
         private readonly HistoricoPlanoDataProvider $historicoDataProvider,
@@ -42,14 +46,127 @@ class PlanoEntregaService
         $this->storeValidator->validarAutorizacao($dto);
         $this->storeValidator->validar($dto);
 
-        return DB::transaction(function () use ($dto) {
-            $plano = $this->planoEntregaRepository->create($dto->toArray());
+        if (!$dto->isClone()) {
+            return DB::transaction(function () use ($dto) {
+                $plano = $this->planoEntregaRepository->create($dto->toArray());
 
-            // #2461/#2498: toda transição de status do PE passa pelo StatusTemplate.
-            StatusTemplate::incluido($plano);
+                // #2461/#2498: toda transição de status do PE passa pelo StatusTemplate.
+                StatusTemplate::incluido($plano);
 
-            return $plano;
+                return $plano;
+            });
+        }
+
+        return $this->clonar($dto);
+    }
+
+    /**
+     * #2498 RN81-90: cria o novo PE a partir de um PE de origem, copiando as Entregas
+     * (metas, repetição, etiquetas, vínculos, checklist resetado) e preservando a
+     * hierarquia (entrega_pai_id remapeada). Datas e dados derivados de PT não são
+     * copiados. O novo PE nasce em Rascunho (INCLUIDO) e a origem fica intacta.
+     */
+    private function clonar(PlanoEntregaStoreDTO $dto): PlanoEntrega
+    {
+        $planoOrigem = $this->clonarValidator->validar((string) $dto->cloneDe, (string) Auth::id());
+
+        return DB::transaction(function () use ($dto, $planoOrigem) {
+            $clone = $this->planoEntregaRepository->create($dto->toArray());
+
+            // #2498 RN90-III: novo PE em Rascunho (INCLUIDO).
+            StatusTemplate::incluido($clone);
+
+            $this->clonarEntregas($planoOrigem->id, $clone, $dto->dataInicio);
+
+            return $clone;
         });
+    }
+
+    /**
+     * #2498 RN85/RN87: clona as Entregas do PE de origem para o novo PE, remapeando a
+     * hierarquia (entrega_pai_id) dos ids antigos para os novos.
+     */
+    private function clonarEntregas(string $planoOrigemId, PlanoEntrega $clone, string $dataInicioPlano): void
+    {
+        $entregas = $this->planoEntregaEntregaRepository->findAllByPlanoComVinculos($planoOrigemId);
+        $this->recriarEntregasComHierarquia($entregas, $clone, $dataInicioPlano);
+    }
+
+    /**
+     * Processa as Entregas em ordem de hierarquia (pais antes dos filhos), criando cada
+     * uma no novo PE e registrando o mapeamento id antigo -> novo para remapear
+     * entrega_pai_id das filhas.
+     *
+     * @param Collection<int, PlanoEntregaEntrega> $entregas
+     */
+    private function recriarEntregasComHierarquia(Collection $entregas, PlanoEntrega $clone, string $dataInicioPlano): void
+    {
+        $dtos = $entregas->map(fn (PlanoEntregaEntrega $entrega) => PlanoEntregaEntregaCloneDTO::fromEntrega($entrega));
+        $mapaIds = [];
+        $pendentes = $dtos->all();
+
+        while ($pendentes !== []) {
+            $progrediu = false;
+
+            foreach ($pendentes as $chave => $entregaDTO) {
+                $paiOriginal = $entregaDTO->entregaPaiIdOriginal;
+
+                if ($paiOriginal !== null && !array_key_exists($paiOriginal, $mapaIds)) {
+                    continue;
+                }
+
+                $paiNovo = $paiOriginal !== null ? $mapaIds[$paiOriginal] : null;
+                $nova = $this->planoEntregaEntregaRepository->createForPlano(
+                    $clone->id,
+                    $entregaDTO->toArray($dataInicioPlano, $paiNovo),
+                );
+
+                $this->planoEntregaEntregaRepository->createVinculos(
+                    $nova->id,
+                    $entregaDTO->objetivosIds,
+                    $entregaDTO->processosIds,
+                );
+
+                if ($entregaDTO->entregaIdOriginal !== null) {
+                    $mapaIds[$entregaDTO->entregaIdOriginal] = $nova->id;
+                }
+
+                unset($pendentes[$chave]);
+                $progrediu = true;
+            }
+
+            if (!$progrediu) {
+                // #2498: pai órfão (fora do plano) — cria as restantes como raiz.
+                $pendentes = $this->criarPendentesComoRaiz($pendentes, $clone, $dataInicioPlano, $mapaIds);
+            }
+        }
+    }
+
+    /**
+     * @param array<int|string, PlanoEntregaEntregaCloneDTO> $pendentes
+     * @param array<string, string> $mapaIds
+     * @return array<int|string, PlanoEntregaEntregaCloneDTO>
+     */
+    private function criarPendentesComoRaiz(array $pendentes, PlanoEntrega $clone, string $dataInicioPlano, array &$mapaIds): array
+    {
+        foreach ($pendentes as $entregaDTO) {
+            $nova = $this->planoEntregaEntregaRepository->createForPlano(
+                $clone->id,
+                $entregaDTO->toArray($dataInicioPlano, null),
+            );
+
+            $this->planoEntregaEntregaRepository->createVinculos(
+                $nova->id,
+                $entregaDTO->objetivosIds,
+                $entregaDTO->processosIds,
+            );
+
+            if ($entregaDTO->entregaIdOriginal !== null) {
+                $mapaIds[$entregaDTO->entregaIdOriginal] = $nova->id;
+            }
+        }
+
+        return [];
     }
 
     /**

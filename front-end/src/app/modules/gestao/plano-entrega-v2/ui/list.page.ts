@@ -309,6 +309,11 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     this.router.navigate(['gestao', 'plano-entrega-v2', 'novo']);
   }
 
+  /** #2498 RN81/RN82: clona o PE a partir da listagem (Tela Geral), reusando a tela de criação. */
+  clonar(p: PlanoEntregaListItem): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'novo'], { queryParams: { clone_de: p.id } });
+  }
+
   isPlanoDoDia(p: PlanoEntregaListItem): boolean {
     if (!p.data_inicio || !p.data_fim) return false;
     const hoje = new Date();

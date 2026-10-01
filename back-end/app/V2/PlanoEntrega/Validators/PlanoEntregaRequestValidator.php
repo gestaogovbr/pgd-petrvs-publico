@@ -19,6 +19,8 @@ class PlanoEntregaRequestValidator
             'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
             'planejamento_id' => ['nullable', 'uuid'],
             'cadeia_valor_id' => ['nullable', 'uuid'],
+            // #2498 RN81-90: id do PE de origem quando a criação for uma clonagem.
+            'clone_de' => ['nullable', 'uuid'],
         ], [
             'nome.required' => 'O nome do plano de entregas é obrigatório.',
             'nome.max' => 'O nome do plano de entregas não pode exceder 256 caracteres.',

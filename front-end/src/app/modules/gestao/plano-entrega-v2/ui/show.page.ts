@@ -253,6 +253,15 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     this.router.navigate(['gestao', 'plano-entrega-v2', 'editar', this.planoEntregaId]);
   }
 
+  /** #2498 RN81/RN82: Clonar disponível na Tela Específica para quem tem gestão. */
+  podeClonar(): boolean {
+    return this.podeGerir() && this.status() !== 'CANCELADO';
+  }
+
+  clonar(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'novo'], { queryParams: { clone_de: this.planoEntregaId } });
+  }
+
   solicitarAcao(acao: PlanoEntregaAcao): void {
     this.erroAcao.set(null);
     this.acaoPendente.set(acao);
