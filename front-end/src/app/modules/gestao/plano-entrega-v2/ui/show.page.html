@@ -243,11 +243,28 @@
                         <small class="d-block text-muted">Real.: {{ e.esforco_realizado | number:'1.0-1' }} h</small>
                       </td>
                       <td data-th="Progresso da Meta">
+                        @let preenchimento = e.meta_valor > 0 ? (e.valor_atingido / e.meta_valor * 100 > 100 ? 100 : e.valor_atingido / e.meta_valor * 100) : 0;
                         <div style="height:8px; background:#e6e6e6; border-radius:4px; overflow:hidden; min-width:90px;">
-                          <div [style.width.%]="e.meta_valor > 0 ? (e.valor_atingido / e.meta_valor * 100 > 100 ? 100 : e.valor_atingido / e.meta_valor * 100) : 0"
+                          <div [style.width.%]="preenchimento"
+                            [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
                             style="height:100%; background:#1351b4;"></div>
                         </div>
-                        <small class="text-muted">{{ e.valor_atingido | number:'1.0-2' }} / {{ e.meta_valor | number:'1.0-2' }} ({{ e.percentual_alcance | number:'1.0-0' }}%)</small>
+                        <!-- Rótulos: progresso inicial (esq) e meta (dir) -->
+                        <div class="d-flex justify-content-between mt-1">
+                          <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
+                          <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
+                        </div>
+                        <!-- Valor atingido sob o preenchimento; quando excede a meta, exibe-se apenas
+                             a meta (o valor real fica no hover da barra preenchida). -->
+                        @if (e.valor_atingido > 0 && e.valor_atingido <= e.meta_valor) {
+                          <div class="position-relative" style="height: 1rem;">
+                            <small class="text-weight-semi-bold position-absolute"
+                              [style.left.%]="preenchimento"
+                              style="transform: translateX(-50%);">
+                              {{ e.valor_atingido | metaValor:e.tipo_meta }}
+                            </small>
+                          </div>
+                        }
                       </td>
                       <td data-th="Participantes">
                         <div class="d-flex align-items-center flex-wrap gap-1">

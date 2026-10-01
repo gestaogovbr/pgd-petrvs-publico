@@ -179,11 +179,12 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     {
         $rows = DB::table('planos_entregas_entregas as pee')
             ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
+            ->leftJoin('entregas as cat', 'cat.id', '=', 'pee.entrega_id')
             ->where('pee.plano_entrega_id', $planoEntregaId)
             ->whereNull('pee.deleted_at')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, pf.nome as ponto_focal_nome')
+                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, pf.nome as ponto_focal_nome')
             ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0)
                 FROM planos_trabalhos_entregas pte
                 JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id

@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
+import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 
@@ -12,7 +13,7 @@ import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, MetaValorPipe],
   templateUrl: './show.page.html',
 })
 export class PlanoEntregaV2ShowPage implements OnInit {

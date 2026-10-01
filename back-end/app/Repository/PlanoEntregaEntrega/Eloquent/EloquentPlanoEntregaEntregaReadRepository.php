@@ -63,7 +63,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         return $this->query()
             ->where('id', $id)
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome'])
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome', 'entrega:id,tipo_indicador'])
             ->first();
     }
 

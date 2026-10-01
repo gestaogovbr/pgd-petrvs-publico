@@ -6,6 +6,7 @@ namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
+use App\Enums\TipoMeta;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
@@ -24,9 +25,17 @@ use Illuminate\Support\Facades\DB;
 
 class PlanoEntregaEntregaService
 {
-    private const TIPO_INDICADOR_QUANTIDADE = 'QUANTIDADE';
-    private const ENTREGA_CATALOGO_NOME = 'Meta Quantitativa';
-    private const ENTREGA_CATALOGO_DESCRICAO = 'Meta quantitativa padrão para entregas do PGD';
+    /** @var array<string, array{nome: string, descricao: string}> Catálogo padrão por tipo de meta. */
+    private const CATALOGO_POR_TIPO = [
+        'QUANTIDADE' => [
+            'nome' => 'Meta Quantitativa',
+            'descricao' => 'Meta quantitativa padrão para entregas do PGD',
+        ],
+        'PORCENTAGEM' => [
+            'nome' => 'Meta Percentual',
+            'descricao' => 'Meta percentual padrão para entregas do PGD',
+        ],
+    ];
 
     public function __construct(
         private readonly PlanoEntregaEntregaAuthorizationValidator $authorizationValidator,
@@ -45,7 +54,7 @@ class PlanoEntregaEntregaService
 
         return DB::transaction(function () use ($dto) {
             $data = $dto->toModelArray();
-            $data['entrega_id'] = $this->resolverEntregaCatalogoId();
+            $data['entrega_id'] = $this->resolverEntregaCatalogoId($dto->tipoMeta);
 
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
@@ -74,6 +83,7 @@ class PlanoEntregaEntregaService
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
             $dados = $dto->toModelArray();
+            $dados['entrega_id'] = $this->resolverEntregaCatalogoId($dto->tipoMeta);
 
             // #2431 RN40: se a unidade responsável mudar e o Ponto Focal atual não for
             // mais elegível na nova unidade, a designação é removida (o Ponto Focal
@@ -212,21 +222,26 @@ class PlanoEntregaEntregaService
     }
 
     /**
-     * Busca no catálogo de entregas um registro com tipo_indicador = QUANTIDADE.
-     * Se não existir, cria um registro padrão.
+     * Busca no catálogo de entregas um registro cujo tipo_indicador corresponda ao
+     * tipo de meta selecionado (QUANTIDADE ou PORCENTAGEM). Se não existir, cria um
+     * registro padrão para aquele tipo.
      */
-    private function resolverEntregaCatalogoId(): string
+    private function resolverEntregaCatalogoId(TipoMeta $tipoMeta): string
     {
-        $entrega = $this->catalogoEntregaRepository->findFirstByTipoIndicador(self::TIPO_INDICADOR_QUANTIDADE);
+        $tipoIndicador = $tipoMeta->value;
+
+        $entrega = $this->catalogoEntregaRepository->findFirstByTipoIndicador($tipoIndicador);
 
         if ($entrega !== null) {
             return $entrega->id;
         }
 
+        $padrao = self::CATALOGO_POR_TIPO[$tipoIndicador];
+
         $nova = $this->catalogoEntregaRepository->create([
-            'nome' => self::ENTREGA_CATALOGO_NOME,
-            'descricao' => self::ENTREGA_CATALOGO_DESCRICAO,
-            'tipo_indicador' => self::TIPO_INDICADOR_QUANTIDADE,
+            'nome' => $padrao['nome'],
+            'descricao' => $padrao['descricao'],
+            'tipo_indicador' => $tipoIndicador,
         ]);
 
         return $nova->id;

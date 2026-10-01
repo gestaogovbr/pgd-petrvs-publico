@@ -189,8 +189,14 @@ class PlanoEntregaService
     {
         $meta = $this->decodeJson($linha['meta']);
         $realizado = $this->decodeJson($linha['realizado']);
-        $metaValor = (float) ($meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
-        $valorAtingido = (float) ($realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $progressoInicioJson = $this->decodeJson($linha['progresso_inicio'] ?? null);
+
+        $tipoIndicador = ($linha['tipo_indicador'] ?? null) === 'PORCENTAGEM' ? 'PORCENTAGEM' : 'QUANTIDADE';
+        $chave = $tipoIndicador === 'PORCENTAGEM' ? 'porcentagem' : 'quantitativo';
+
+        $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
+        $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
         $percentual = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
 
         $situacao = EntregaSituacao::from($linha['situacao']);
@@ -201,7 +207,9 @@ class PlanoEntregaService
             descricao: $linha['descricao'],
             dataInicio: $linha['data_inicio'],
             dataFim: $linha['data_fim'],
+            tipoMeta: $tipoIndicador,
             metaValor: $metaValor,
+            progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
             percentualAlcance: $percentual,
             esforcoPlanejado: round((float) $linha['esforco_planejado'], 1),

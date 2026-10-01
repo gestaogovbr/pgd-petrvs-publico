@@ -44,6 +44,12 @@ beforeEach(function () {
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+
+    // Catálogo padrão resolvido por tipo (QUANTIDADE por default); os testes de store
+    // específicos sobrescrevem com expectativas próprias (->once()->with(...)).
+    $catalogoPadrao = Mockery::mock(Entrega::class)->makePartial();
+    $catalogoPadrao->id = 'catalogo-1';
+    $this->catalogoRepository->shouldReceive('findFirstByTipoIndicador')->andReturn($catalogoPadrao)->byDefault();
 });
 
 afterEach(function () {
@@ -67,7 +73,9 @@ function storeDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
         dataInicio: '2026-01-01',
         dataFim: '2026-06-30',
         iniciarAutomaticamente: false,
+        tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
         metaValor: $data['meta_valor'],
+        progressoInicio: 0.0,
         descricaoMeta: 'Descrição da meta',
         repeticaoAtiva: $data['repeticao_ativa'],
         repeticaoValor: $data['repeticao_valor'],
@@ -87,7 +95,9 @@ function updateDTO(): PlanoEntregaEntregaUpdateDTO
         dataInicio: '2026-01-01',
         dataFim: '2026-06-30',
         iniciarAutomaticamente: false,
+        tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
         metaValor: 30.0,
+        progressoInicio: 0.0,
         descricaoMeta: 'Meta revisada',
         repeticaoAtiva: false,
         repeticaoValor: null,
@@ -149,6 +159,51 @@ describe('PlanoEntregaEntregaService::store', function () {
         $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
 
         expect($this->service->store(storeDTO()))->toBe($entrega);
+    });
+
+    test('RN24-A/B - tipo PORCENTAGEM resolve catálogo PORCENTAGEM e grava meta em porcentagem', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->authorizationValidator->shouldReceive('validar')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $catalogo = Mockery::mock(Entrega::class)->makePartial();
+        $catalogo->id = 'catalogo-pct';
+        $this->catalogoRepository->shouldReceive('findFirstByTipoIndicador')
+            ->once()->with('PORCENTAGEM')->andReturn($catalogo);
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class);
+
+        $this->entregaRepository->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(function (array $data) {
+                return $data['entrega_id'] === 'catalogo-pct'
+                    && $data['meta'] === ['porcentagem' => 80.0]
+                    && $data['progresso_inicio'] === ['porcentagem' => 0.0]
+                    && $data['realizado'] === ['porcentagem' => 0];
+            }))
+            ->andReturn($entrega);
+
+        $this->statusService->shouldReceive('atualizaStatus')->once();
+
+        $dto = new PlanoEntregaEntregaStoreDTO(
+            planoEntregaId: 'plano-1',
+            descricaoEntrega: 'Meta percentual',
+            descricao: 'Descrição',
+            dataInicio: '2026-01-01',
+            dataFim: '2026-06-30',
+            iniciarAutomaticamente: false,
+            tipoMeta: \App\Enums\TipoMeta::PORCENTAGEM,
+            metaValor: 80.0,
+            progressoInicio: 0.0,
+            descricaoMeta: 'Descrição da meta',
+            repeticaoAtiva: false,
+            repeticaoValor: null,
+            repeticaoUnidade: null,
+            demandanteId: 'unidade-1',
+            destinatario: 'Diretoria',
+        );
+
+        expect($this->service->store($dto))->toBe($entrega);
     });
 });
 
@@ -230,7 +285,9 @@ describe('PlanoEntregaEntregaService::update', function () {
             dataInicio: '2026-01-01',
             dataFim: '2026-06-30',
             iniciarAutomaticamente: false,
+            tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
             metaValor: 1.0,
+            progressoInicio: 0.0,
             descricaoMeta: 'x',
             repeticaoAtiva: false,
             repeticaoValor: null,

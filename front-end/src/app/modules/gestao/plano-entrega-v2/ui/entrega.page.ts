@@ -6,6 +6,7 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-select.component';
+import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
@@ -13,7 +14,7 @@ import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntrega
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, BuscaSelectComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, BuscaSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -42,8 +43,18 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
 
-  /** Percentual visual da barra de progresso, limitado a 100% (RN14). */
-  readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
+  /** Percentual visual do preenchimento (valor atingido / meta), limitado a 100% (RN14). */
+  readonly progressoVisual = computed(() => {
+    const e = this.entrega();
+    if (!e || e.meta_valor <= 0) return 0;
+    return Math.min((e.valor_atingido / e.meta_valor) * 100, 100);
+  });
+
+  /** RN: quando o valor atingido supera a meta, exibe-se apenas a meta (o real fica no hover). */
+  readonly valorAtingidoExcedeMeta = computed(() => {
+    const e = this.entrega();
+    return !!e && e.valor_atingido > e.meta_valor;
+  });
 
   /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */
   readonly podeIniciar = computed(() => this.entrega()?.situacao === 'INCLUIDO');
@@ -70,7 +81,9 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       data_inicio: e.data_inicio ?? '',
       data_fim: e.data_fim ?? '',
       iniciar_automaticamente: e.iniciar_automaticamente,
-      meta: { quantitativo: e.meta_valor },
+      tipo_meta: e.tipo_meta,
+      meta: e.tipo_meta === 'PORCENTAGEM' ? { porcentagem: e.meta_valor } : { quantitativo: e.meta_valor },
+      progresso_inicio: e.tipo_meta === 'PORCENTAGEM' ? { porcentagem: e.progresso_inicio } : { quantitativo: e.progresso_inicio },
       descricao_meta: e.descricao_meta ?? '',
       repeticao_ativa: e.repeticao_ativa,
       repeticao_valor: e.repeticao_valor,

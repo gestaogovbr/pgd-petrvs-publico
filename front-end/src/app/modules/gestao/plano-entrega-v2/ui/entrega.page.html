@@ -111,13 +111,30 @@
           </div>
         </div>
 
-        <!-- Barra de progresso (RN12-RN16) -->
+        <!-- Barra de progresso (RN12-RN16): valores, sem porcentagem -->
         <div class="mt-2">
           <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
-          <div class="progress" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
-            <div [style.width.%]="progressoVisual()" style="height:100%; background:#1351b4;"></div>
+          <div class="progress position-relative" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
+            <div [style.width.%]="progressoVisual()"
+              [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
+              style="height:100%; background:#1351b4;"></div>
           </div>
-          <small class="text-muted">{{ e.valor_atingido | number:'1.0-2' }} / {{ e.meta_valor | number:'1.0-2' }} ({{ e.percentual_alcance | number:'1.0-0' }}%)</small>
+          <!-- Rótulos: progresso inicial (esq), valor do último RE sob o preenchimento, meta (dir) -->
+          <div class="d-flex justify-content-between mt-1">
+            <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
+            <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
+          </div>
+          <!-- Valor atingido sob o preenchimento; quando excede a meta, exibe-se apenas a meta
+               (o valor real fica disponível no hover da barra preenchida). -->
+          @if (e.valor_atingido > 0 && !valorAtingidoExcedeMeta()) {
+            <div class="position-relative" style="height: 1rem;">
+              <small class="text-weight-semi-bold position-absolute"
+                [style.left.%]="progressoVisual()"
+                style="transform: translateX(-50%);">
+                {{ e.valor_atingido | metaValor:e.tipo_meta }}
+              </small>
+            </div>
+          }
         </div>
       </div>
     </div>

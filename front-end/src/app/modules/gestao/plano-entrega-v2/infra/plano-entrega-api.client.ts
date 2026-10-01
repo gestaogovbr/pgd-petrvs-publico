@@ -120,7 +120,9 @@ export interface PlanoEntregaEntregaItem {
   descricao: string | null;
   data_inicio: string | null;
   data_fim: string | null;
+  tipo_meta: TipoMeta;
   meta_valor: number;
+  progresso_inicio: number;
   valor_atingido: number;
   percentual_alcance: number;
   esforco_planejado: number;
@@ -184,7 +186,9 @@ export interface EntregaDetalhe {
   descricao_meta: string | null;
   data_inicio: string | null;
   data_fim: string | null;
+  tipo_meta: TipoMeta;
   meta_valor: number;
+  progresso_inicio: number;
   valor_atingido: number;
   percentual_alcance: number;
   esforco_planejado: number;
@@ -213,6 +217,9 @@ export interface EntregaDetalhe {
 
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
 
+/** Tipo de meta cadastrável no fluxo v2 (RN24-A). */
+export type TipoMeta = 'QUANTIDADE' | 'PORCENTAGEM';
+
 export interface ElegivelPontoFocal {
   id: string;
   nome: string;
@@ -224,7 +231,9 @@ export interface PlanoEntregaEntregaPayload {
   data_inicio: string;
   data_fim: string;
   iniciar_automaticamente: boolean;
+  tipo_meta: TipoMeta;
   meta_valor: number;
+  progresso_inicio: number;
   descricao_meta: string;
   repeticao_ativa: boolean;
   repeticao_valor: number | null;
@@ -241,7 +250,9 @@ export interface PlanoEntregaEntregaResponse {
   data_inicio: string;
   data_fim: string;
   iniciar_automaticamente: boolean;
-  meta: { quantitativo?: number };
+  tipo_meta: TipoMeta;
+  meta: { quantitativo?: number; porcentagem?: number };
+  progresso_inicio: { quantitativo?: number; porcentagem?: number };
   descricao_meta: string;
   repeticao_ativa: boolean;
   repeticao_valor: number | null;

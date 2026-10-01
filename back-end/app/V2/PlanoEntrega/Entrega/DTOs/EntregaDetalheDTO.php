@@ -22,7 +22,9 @@ class EntregaDetalheDTO
         public readonly ?string $descricaoMeta,
         public readonly ?string $dataInicio,
         public readonly ?string $dataFim,
+        public readonly string $tipoMeta,
         public readonly float $metaValor,
+        public readonly float $progressoInicio,
         public readonly float $valorAtingido,
         public readonly float $percentualAlcance,
         public readonly float $esforcoPlanejado,
@@ -65,8 +67,16 @@ class EntregaDetalheDTO
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
-        $metaValor = (float) ($meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
-        $valorAtingido = (float) ($realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $progressoInicioJson = (array) ($entrega->progresso_inicio ?? []);
+
+        // RN24-A/B: tipo da meta vem do catálogo (tipo_indicador), restrito a
+        // QUANTIDADE/PORCENTAGEM no fluxo v2; QUANTIDADE é o padrão (entregas legadas).
+        $tipoIndicador = $entrega->entrega?->tipo_indicador === 'PORCENTAGEM' ? 'PORCENTAGEM' : 'QUANTIDADE';
+        $chave = $tipoIndicador === 'PORCENTAGEM' ? 'porcentagem' : 'quantitativo';
+
+        $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
+        $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
+        $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
         $percentualAlcance = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
 
         return new self(
@@ -78,7 +88,9 @@ class EntregaDetalheDTO
             descricaoMeta: $entrega->descricao_meta,
             dataInicio: $entrega->data_inicio,
             dataFim: $entrega->data_fim,
+            tipoMeta: $tipoIndicador,
             metaValor: $metaValor,
+            progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
             percentualAlcance: $percentualAlcance,
             esforcoPlanejado: round($resumo->esforcoPlanejado, 1),
@@ -121,7 +133,9 @@ class EntregaDetalheDTO
             'descricao_meta' => $this->descricaoMeta,
             'data_inicio' => $this->dataInicio,
             'data_fim' => $this->dataFim,
+            'tipo_meta' => $this->tipoMeta,
             'meta_valor' => $this->metaValor,
+            'progresso_inicio' => $this->progressoInicio,
             'valor_atingido' => $this->valorAtingido,
             'percentual_alcance' => $this->percentualAlcance,
             'esforco_planejado' => $this->esforcoPlanejado,

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { of, throwError } from 'rxjs';
 
@@ -26,7 +26,9 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     data_inicio: '2026-01-01',
     data_fim: '2026-06-30',
     iniciar_automaticamente: false,
+    tipo_meta: 'QUANTIDADE',
     meta: { quantitativo: 20 },
+    progresso_inicio: { quantitativo: 5 },
     descricao_meta: 'Descrição da meta',
     repeticao_ativa: false,
     repeticao_valor: null,
@@ -43,7 +45,9 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       data_inicio: new Date(2026, 0, 1),
       data_fim: new Date(2026, 5, 30),
       iniciar_automaticamente: false,
-      meta_valor: '20',
+      tipo_meta: 'QUANTIDADE',
+      meta_valor: 20,
+      progresso_inicio: 5,
       descricao_meta: 'Percentual de servidores capacitados',
       repeticao_ativa: false,
       demandante_id: 'unidade-1',
@@ -90,7 +94,7 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       const controls = Object.keys(component.form.controls);
       expect(controls).toEqual(jasmine.arrayContaining([
         'descricao_entrega', 'descricao', 'data_inicio', 'data_fim',
-        'iniciar_automaticamente', 'meta_valor', 'descricao_meta',
+        'iniciar_automaticamente', 'tipo_meta', 'meta_valor', 'progresso_inicio', 'descricao_meta',
         'repeticao_ativa', 'repeticao_valor', 'repeticao_unidade',
         'demandante_id', 'destinatario',
       ]));
@@ -102,8 +106,8 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(control.valid).toBeTrue();
     });
 
-    it('RN17 - Iniciar Automaticamente inicia desabilitado (false)', () => {
-      expect(component.form.controls.iniciar_automaticamente.value).toBeFalse();
+    it('RN17 - Iniciar Automaticamente inicia habilitado (true) por padrão', () => {
+      expect(component.form.controls.iniciar_automaticamente.value).toBeTrue();
     });
 
     it('RN29 - Repetir Periodicamente inicia desabilitado (false)', () => {
@@ -147,26 +151,80 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
+  // ── RN24-A: Tipo de meta ────────────────────────────────────────────
+  describe('RN24-A - Tipo de meta', () => {
+    it('inicia como QUANTIDADE', () => {
+      expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
+    });
+
+    it('opções restritas a Quantidade e Percentual', () => {
+      const valores = component.tipoMetaSelectOptions.map(o => o.value);
+      expect(valores).toEqual(['QUANTIDADE', 'PORCENTAGEM']);
+    });
+
+    it('labels são Quantidade e Percentual', () => {
+      const labels = component.tipoMetaSelectOptions.map(o => o.label);
+      expect(labels).toEqual(['Quantidade', 'Percentual']);
+    });
+
+    it('RN24-B - isMetaPercentual reflete o tipo selecionado', () => {
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
+      expect(component.isMetaPercentual).toBeTrue();
+      component.form.controls.tipo_meta.setValue('QUANTIDADE');
+      expect(component.isMetaPercentual).toBeFalse();
+    });
+  });
+
   // ── RN22/RN23: Meta ─────────────────────────────────────────────────
   describe('RN22/RN23 - Meta', () => {
     it('aceita inteiro positivo', () => {
-      component.form.controls.meta_valor.setValue('20');
+      component.form.controls.meta_valor.setValue(20);
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
-    it('rejeita uma casa decimal (natural apenas)', () => {
-      component.form.controls.meta_valor.setValue('20.5');
-      expect(component.form.controls.meta_valor.hasError('pattern')).toBeTrue();
+    it('RN22 - aceita uma casa decimal', () => {
+      component.form.controls.meta_valor.setValue(20.5);
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
     it('RN22 - rejeita duas casas decimais', () => {
-      component.form.controls.meta_valor.setValue('20.55');
-      expect(component.form.controls.meta_valor.hasError('pattern')).toBeTrue();
+      component.form.controls.meta_valor.setValue(20.55);
+      expect(component.form.controls.meta_valor.hasError('umaCasaDecimal')).toBeTrue();
     });
 
-    it('RN23 - rejeita símbolo percentual', () => {
-      component.form.controls.meta_valor.setValue('20%');
-      expect(component.form.controls.meta_valor.hasError('pattern')).toBeTrue();
+    it('RN22 - rejeita zero (não positivo)', () => {
+      component.form.controls.meta_valor.setValue(0);
+      expect(component.form.controls.meta_valor.hasError('min')).toBeTrue();
+    });
+
+    it('RN22/RN23 - é um campo numérico (não aceita texto/símbolo %)', () => {
+      // O control é FormControl<number>; a entrada é type="number", que impede
+      // digitar o símbolo %. Valor nulo (campo vazio) é inválido por required.
+      component.form.controls.meta_valor.setValue(null);
+      expect(component.form.controls.meta_valor.hasError('required')).toBeTrue();
+    });
+  });
+
+  // ── RN24-C/D: Progresso ao início ───────────────────────────────────
+  describe('RN24-C/D - Progresso ao início', () => {
+    it('RN24-C - inicia com valor padrão 0 (válido)', () => {
+      expect(component.form.controls.progresso_inicio.value).toBe(0);
+      expect(component.form.controls.progresso_inicio.valid).toBeTrue();
+    });
+
+    it('RN24-D - aceita zero', () => {
+      component.form.controls.progresso_inicio.setValue(0);
+      expect(component.form.controls.progresso_inicio.valid).toBeTrue();
+    });
+
+    it('RN24-D - aceita uma casa decimal', () => {
+      component.form.controls.progresso_inicio.setValue(12.5);
+      expect(component.form.controls.progresso_inicio.valid).toBeTrue();
+    });
+
+    it('RN24-D - rejeita duas casas decimais', () => {
+      component.form.controls.progresso_inicio.setValue(12.55);
+      expect(component.form.controls.progresso_inicio.hasError('umaCasaDecimal')).toBeTrue();
     });
   });
 
@@ -290,38 +348,47 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(savedSpy).toHaveBeenCalledWith(respostaEntrega);
     });
 
-    it('RN22/RN27 - envia meta_valor como número', () => {
+    it('RN22/RN24 - envia tipo_meta, meta_valor e progresso_inicio como números', () => {
       apiSpy.storeEntrega.and.returnValue(of(respostaEntrega));
       preencherFormValido();
-      component.form.controls.meta_valor.setValue('20.5');
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
+      component.form.controls.meta_valor.setValue(20.5);
+      component.form.controls.progresso_inicio.setValue(7.5);
       component.onSalvar();
 
       const payload = apiSpy.storeEntrega.calls.mostRecent().args[1] as PlanoEntregaEntregaPayload;
+      expect(payload.tipo_meta).toBe('PORCENTAGEM');
       expect(payload.meta_valor).toBe(20.5);
+      expect(payload.progresso_inicio).toBe(7.5);
     });
   });
 
   // ── RN56: edição ────────────────────────────────────────────────────
   describe('RN50/RN56 - edição', () => {
-    beforeEach(() => {
+    function abrirParaEdicao(): void {
       fixture.componentRef.setInput('entrega', respostaEntrega);
       fixture.componentRef.setInput('visivel', true);
       fixture.detectChanges();
-    });
+      tick(); // flush do setTimeout do effect que preenche os campos
+    }
 
-    it('RN50 - abre com os campos preenchidos', () => {
+    it('RN50 - abre com os campos preenchidos', fakeAsync(() => {
+      abrirParaEdicao();
       expect(component.isEdicao).toBeTrue();
       expect(component.form.controls.descricao_entrega.value).toBe('Relatório elaborado');
-      expect(component.form.controls.meta_valor.value).toBe('20');
+      expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
+      expect(component.form.controls.meta_valor.value).toBe(20);
+      expect(component.form.controls.progresso_inicio.value).toBe(5);
       expect(component.form.controls.demandante_id.value).toBe('unidade-1');
-    });
+    }));
 
-    it('RN56 - Salvar chama updateEntrega', () => {
+    it('RN56 - Salvar chama updateEntrega', fakeAsync(() => {
+      abrirParaEdicao();
       apiSpy.updateEntrega.and.returnValue(of(respostaEntrega));
       component.onSalvar();
       expect(apiSpy.updateEntrega).toHaveBeenCalledWith('plano-1', 'entrega-1', jasmine.any(Object));
       expect(apiSpy.storeEntrega).not.toHaveBeenCalled();
-    });
+    }));
   });
 
   // ── RN57-60: botão Voltar ───────────────────────────────────────────
@@ -398,7 +465,13 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
     it('RN24 - tooltip da Meta', () => {
       expect(component.tooltips.meta_valor).toBe(
-        'Informe o valor da meta que deverá ser alcançado. Quando a meta representar um percentual, utilize a Descrição da Meta para explicar a que esse valor se refere. Exemplo: Meta: 20; Descrição da Meta: Percentual de servidores capacitados em relação ao total de servidores previstos.'
+        'Informe o valor da meta que deverá ser alcançado ao final deste Plano de Entregas.'
+      );
+    });
+
+    it('RN24-E - tooltip do Progresso ao início', () => {
+      expect(component.tooltips.progresso_inicio).toBe(
+        'Registre o progresso acumulado ao longo do(s) plano(s) de entregas anterior(es)'
       );
     });
 

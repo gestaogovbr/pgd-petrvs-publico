@@ -1765,6 +1765,7 @@ CREATE TABLE `planos_entregas_entregas` (
   `destinatario` varchar(255) DEFAULT NULL COMMENT 'Destinatário da entrega',
   `meta` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'Meta para a entrega' CHECK (json_valid(`meta`)),
   `realizado` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Valor realizado da entrega' CHECK (json_valid(`realizado`)),
+  `progresso_inicio` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Progresso acumulado ao início do plano (mesma unidade da meta)' CHECK (json_valid(`progresso_inicio`)),
   `plano_entrega_id` char(36) NOT NULL,
   `entrega_id` char(36) NOT NULL DEFAULT '1' COMMENT '(DC2Type:guid)',
   `entrega_pai_id` char(36) DEFAULT NULL,
