@@ -18,6 +18,7 @@ import { PlanoEntregaApiService, PlanoEntregaItem } from 'src/app/v2/services/pl
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { UnidadeService } from 'src/app/v2/services/unidade.service';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { MessageService } from 'src/app/v2/services/message.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { PlanoTrabalhoPolicy } from '../application/plano-trabalho.policy';
@@ -37,6 +38,7 @@ import type { SelectOption } from 'src/app/v2/domain/select-option';
 export class PlanoTrabalhoV2EditPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
   private readonly api = inject(PlanoApiClient);
   private readonly usuarioService = inject(UsuarioService);
   private readonly programaApi = inject(ProgramaApiService);
@@ -403,7 +405,7 @@ export class PlanoTrabalhoV2EditPage implements OnInit {
     });
   }
 
-  voltar() { this.router.navigate(['gestao', 'plano-trabalho-v2']); }
+  voltar() { this.voltarNav.voltar('/gestao/plano-trabalho-v2'); }
 
   irParaAssinar() {
     this.router.navigate(['gestao', 'plano-trabalho-v2', 'consultar', this.planoId()], { fragment: 'assinaturas' });
@@ -642,10 +644,22 @@ export class PlanoTrabalhoV2EditPage implements OnInit {
     if (outraUnidadeId) {
       this.sugestoesOutrasUnidades.set([]);
       this.carregarPlanosOutraUnidade(outraUnidadeId, outraUnidadePlanoId);
-      this.unidadeService.getById(outraUnidadeId).subscribe(unidade => {
-        this.outraUnidadeSelecionada.set({ id: unidade.id, codigo: unidade.codigo, sigla: unidade.sigla, nome: unidade.nome });
-        this.outraUnidadeQuery.setValue(`${unidade.codigo} - ${unidade.sigla} - ${unidade.nome}`, { emitEvent: false });
-      });
+      const unidade = entrega.plano_entrega_entrega?.plano_entrega?.unidade;
+      if (unidade) {
+        this.outraUnidadeSelecionada.set({
+          id: unidade.id,
+          codigo: unidade.codigo,
+          sigla: unidade.sigla,
+          nome: unidade.nome
+        });
+        this.outraUnidadeQuery.setValue(
+          [unidade.codigo, unidade.sigla, unidade.nome].filter(Boolean).join(' - '),
+          { emitEvent: false }
+        );
+      } else {
+        this.outraUnidadeSelecionada.set(null);
+        this.outraUnidadeQuery.setValue('', { emitEvent: false });
+      }
     } else {
       this.outraUnidadeSelecionada.set(null);
       this.outraUnidadeQuery.setValue('', { emitEvent: false });

@@ -9,7 +9,7 @@ use App\Models\PlanoEntregaEntrega;
 use App\V2\StatusService;
 
 /**
- * Transições de situação da Entrega (#2499 - ciclo-de-vida-entrega.md), semânticas
+ * Transições de situação da Entrega (#2499), semânticas
  * por caso de negócio. Cada método nomeia o evento e embute a justificativa,
  * delegando a gravação (histórico + atualização da coluna `situacao`) ao
  * StatusService — mantendo o mesmo padrão de transição de PT e PE.

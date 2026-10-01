@@ -5,7 +5,9 @@ import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-select.component';
+import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
@@ -14,7 +16,7 @@ import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntrega
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, BuscaSelectComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, BuscaSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -22,6 +24,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['peId'] ?? this.route.snapshot.params['id'] ?? '';
   readonly entregaId: string = this.route.snapshot.params['entregaId'] ?? '';
@@ -44,8 +47,18 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
 
-  /** Percentual visual da barra de progresso, limitado a 100% (RN14). */
-  readonly progressoVisual = computed(() => Math.min(this.entrega()?.percentual_alcance ?? 0, 100));
+  /** Percentual visual do preenchimento (valor atingido / meta), limitado a 100% (RN14). */
+  readonly progressoVisual = computed(() => {
+    const e = this.entrega();
+    if (!e || e.meta_valor <= 0) return 0;
+    return Math.min((e.valor_atingido / e.meta_valor) * 100, 100);
+  });
+
+  /** RN: quando o valor atingido supera a meta, exibe-se apenas a meta (o real fica no hover). */
+  readonly valorAtingidoExcedeMeta = computed(() => {
+    const e = this.entrega();
+    return !!e && e.valor_atingido > e.meta_valor;
+  });
 
   /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */
   readonly podeIniciar = computed(() => this.entrega()?.situacao === 'INCLUIDO');
@@ -72,7 +85,9 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       data_inicio: e.data_inicio ?? '',
       data_fim: e.data_fim ?? '',
       iniciar_automaticamente: e.iniciar_automaticamente,
-      meta: { quantitativo: e.meta_valor },
+      tipo_meta: e.tipo_meta,
+      meta: e.tipo_meta === 'PORCENTAGEM' ? { porcentagem: e.meta_valor } : { quantitativo: e.meta_valor },
+      progresso_inicio: e.tipo_meta === 'PORCENTAGEM' ? { porcentagem: e.progresso_inicio } : { quantitativo: e.progresso_inicio },
       descricao_meta: e.descricao_meta ?? '',
       repeticao_ativa: e.repeticao_ativa,
       repeticao_valor: e.repeticao_valor,
@@ -100,7 +115,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   }
 
   voltar(): void {
-    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId]);
+    this.voltarNav.voltar(`/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`);
   }
 
   statusLabel(status: string): string {
@@ -247,8 +262,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.erroAcao.set(null);
     obs.pipe(finalize(() => this.salvandoAcao.set(false))).subscribe({
       next: () => this.carregar(),
-      error: () => this.erroAcao.set('Não foi possível concluir a ação. Verifique a situação atual da Entrega.'),
+      error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível concluir a ação. Verifique a situação atual da Entrega.')),
     });
+  }
+
+  /** Extrai a mensagem específica retornada pelo backend ({ error } | { message }); usa o fallback quando ausente. */
+  private mensagemErro(err: unknown, fallback: string): string {
+    const payload = (err as { error?: { error?: string; message?: string } })?.error;
+    return payload?.error ?? payload?.message ?? fallback;
   }
 
   private carregar(): void {

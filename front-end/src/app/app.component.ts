@@ -146,7 +146,7 @@ export class AppComponent implements IAppComponent {
         icon: this.entity.getIcon('EixoTematico'),
       },
       ELEMENTOS_PLANEJAMENTO: {
-        name: this.lex.translate("Elementos do Planejamento"),
+        name: this.lex.translate("Elementos Institucionais"),
         permition: 'MOD_TIPO_OBJETIVO',
         route: ['cadastros', 'tipo-objetivo'],
         icon: this.entity.getIcon('TipoObjetivo'),
@@ -470,6 +470,12 @@ export class AppComponent implements IAppComponent {
         icon: 'bi bi-building-dash',
       },
       /* RELATORIOS */
+      RELATORIO_GERACAO: {
+        name: "Exportação de Relatórios",
+        permition: 'MOD_RELATORIOS',
+        route: ['relatorios', 'exportacao'],
+        icon: 'bi bi-file-earmark-arrow-down',
+      },
       RELATORIO_PLANO_TRABALHO: {
         name: this.lex.translate("Planos de Trabalho"),
         permition: 'MOD_RELATORIO_PT',
@@ -580,6 +586,7 @@ export class AppComponent implements IAppComponent {
           this.menuSchema.RELATORIO_USUARIOS,
           this.menuSchema.RELATORIO_UNIDADES,
           this.menuSchema.RELATORIO_CARGA_INDIVIDUAL_SIAPE,
+          this.menuSchema.RELATORIO_GERACAO,
         ],
       },
       {
@@ -621,6 +628,7 @@ export class AppComponent implements IAppComponent {
           this.menuSchema.RELATORIO_USUARIOS,
           this.menuSchema.RELATORIO_UNIDADES,
           this.menuSchema.RELATORIO_CARGA_INDIVIDUAL_SIAPE,
+          this.menuSchema.RELATORIO_GERACAO,
         ],
       },
       {

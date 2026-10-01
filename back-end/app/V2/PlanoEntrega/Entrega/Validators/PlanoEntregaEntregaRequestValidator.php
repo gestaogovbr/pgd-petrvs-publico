@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\V2\PlanoEntrega\Entrega\Validators;
 
 use App\Enums\RepeticaoUnidade;
+use App\Enums\TipoMeta;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -50,7 +51,9 @@ class PlanoEntregaEntregaRequestValidator
             'data_inicio' => ['required', 'date'],
             'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
             'iniciar_automaticamente' => ['sometimes', 'boolean'],
-            'meta_valor' => ['required', 'integer', 'min:1'],
+            'tipo_meta' => ['required', 'string', Rule::in(array_column(TipoMeta::cases(), 'value'))],
+            'meta_valor' => ['required', 'numeric', 'gt:0', 'decimal:0,1'],
+            'progresso_inicio' => ['required', 'numeric', 'gte:0', 'decimal:0,1'],
             'descricao_meta' => ['required', 'string', 'max:200'],
             'repeticao_ativa' => ['sometimes', 'boolean'],
             'repeticao_valor' => ['required_if:repeticao_ativa,true', 'nullable', 'integer', 'min:1'],
@@ -71,9 +74,16 @@ class PlanoEntregaEntregaRequestValidator
             'data_inicio.required' => 'A data de início previsto é obrigatória.',
             'data_fim.required' => 'A data de fim previsto é obrigatória.',
             'data_fim.after_or_equal' => 'A data de fim previsto deve ser igual ou posterior à data de início previsto.',
+            'tipo_meta.required' => 'O tipo de meta é obrigatório.',
+            'tipo_meta.in' => 'O tipo de meta deve ser Quantidade ou Percentual.',
             'meta_valor.required' => 'O valor da meta é obrigatório.',
-            'meta_valor.integer' => 'O valor da meta deve ser um número inteiro.',
-            'meta_valor.min' => 'O valor da meta deve ser no mínimo 1.',
+            'meta_valor.numeric' => 'O valor da meta deve ser um número.',
+            'meta_valor.gt' => 'O valor da meta deve ser positivo.',
+            'meta_valor.decimal' => 'O valor da meta deve ter no máximo uma casa decimal.',
+            'progresso_inicio.required' => 'O progresso ao início deste plano é obrigatório.',
+            'progresso_inicio.numeric' => 'O progresso ao início deste plano deve ser um número.',
+            'progresso_inicio.gte' => 'O progresso ao início deste plano não pode ser negativo.',
+            'progresso_inicio.decimal' => 'O progresso ao início deste plano deve ter no máximo uma casa decimal.',
             'descricao_meta.required' => 'A descrição da meta é obrigatória.',
             'descricao_meta.max' => 'A descrição da meta não pode exceder 200 caracteres.',
             'repeticao_valor.required_if' => 'O valor da repetição é obrigatório quando a repetição está ativa.',

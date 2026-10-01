@@ -43,6 +43,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Planejamento|null $planejamento
  * @property-read CadeiaValor|null $cadeiaValor
  * @property-read PlanoEntrega|null $planoEntregaPai
+ *
+ * Campos computados do contrato de listagem (preenchidos em runtime pelo enriquecimento
+ * gerencial e por withCount; não são colunas da tabela).
+ * @property int $entregas_count
+ * @property int $planos_trabalho_count
+ * @property float $esforco_total
+ * @property float $esforco_realizado
+ * @property float $media_alcance_metas
  */
 class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {

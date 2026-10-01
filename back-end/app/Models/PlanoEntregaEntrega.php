@@ -69,6 +69,7 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
     'finalizada_em', /* timestamp; NULL; */ // #2499 RN58 - Finalização efetiva
     'meta', /* json; NOT NULL; */ // Meta para a entrega
     'realizado', /* json; */ // Valor realizado da entrega
+    'progresso_inicio', /* json; */ // #2486 RN24-C: progresso acumulado ao início do plano (mesma unidade da meta)
     'destinatario', /* varchar(255); */ // Destinatário da entrega
     'progresso_esperado', /* decimal(5,2); DEFAULT: '0.00'; */ // Percentual esperado de progresso do Plano de Entregas
     'progresso_realizado', /* decimal(5,2); DEFAULT: '0.00'; */ // Percentual realizado de progresso do Plano de Entregas
@@ -93,6 +94,7 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
   protected $casts = [
     'meta' => AsJson::class,
     'realizado' => AsJson::class,
+    'progresso_inicio' => AsJson::class,
     'checklist' => AsJson::class,
     'etiquetas' => AsJson::class,
     'situacao' => \App\Enums\EntregaSituacao::class,

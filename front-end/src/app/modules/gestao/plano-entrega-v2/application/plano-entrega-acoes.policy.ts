@@ -1,6 +1,6 @@
 /**
  * Regras de habilitação das ações de ciclo de vida do Plano de Entregas na
- * Tela Específica (ciclo-de-vida.md). Decide quais ações são aplicáveis a partir
+ * Tela Específica (#2498). Decide quais ações são aplicáveis a partir
  * do status e da marcação de arquivamento. Stateless (guia de arquitetura §3).
  *
  * Status persistidos: INCLUIDO (Rascunho), HOMOLOGANDO (Aguardando Homologação),

@@ -9,9 +9,9 @@ import {
   untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
-import { PlanoEntregaApiClient, PlanoEntregaEntregaPayload, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaEntregaPayload, PlanoEntregaEntregaResponse, RepeticaoUnidade, TipoMeta } from '../../infra/plano-entrega-api.client';
 import { UnidadeSelectComponent, UnidadeSelectEvent } from 'src/app/v2/components/unidade-select/unidade-select.component';
 import { CalculoRepeticao, RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
 import { finalize } from 'rxjs';
@@ -22,13 +22,25 @@ interface EntregaFormControls {
   data_inicio: FormControl<Date | string | null>;
   data_fim: FormControl<Date | string | null>;
   iniciar_automaticamente: FormControl<boolean>;
-  meta_valor: FormControl<string>;
+  tipo_meta: FormControl<string>;
+  meta_valor: FormControl<number | null>;
+  progresso_inicio: FormControl<number>;
   descricao_meta: FormControl<string>;
   repeticao_ativa: FormControl<boolean>;
   repeticao_valor: FormControl<string>;
   repeticao_unidade: FormControl<string>;
   demandante_id: FormControl<string>;
   destinatario: FormControl<string>;
+}
+
+/**
+ * Valida que um valor numérico tem no máximo uma casa decimal (RN22/RN24-D).
+ * Ignora valores vazios (a obrigatoriedade é tratada por Validators.required).
+ */
+function umaCasaDecimal(control: AbstractControl): ValidationErrors | null {
+  const valor = control.value;
+  if (valor === null || valor === undefined || valor === '') return null;
+  return Math.round(Number(valor) * 10) === Number(valor) * 10 ? null : { umaCasaDecimal: true };
 }
 
 @Component({
@@ -70,8 +82,10 @@ export class EntregaDadosModalComponent {
     descricao: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(500)]),
     data_inicio: this.fb.control<Date | string | null>(null, [Validators.required]),
     data_fim: this.fb.control<Date | string | null>(null, [Validators.required]),
-    iniciar_automaticamente: this.fb.nonNullable.control(false),
-    meta_valor: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/^\d+$/), Validators.min(1)]),
+    iniciar_automaticamente: this.fb.nonNullable.control(true),
+    tipo_meta: this.fb.nonNullable.control('QUANTIDADE', [Validators.required]),
+    meta_valor: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.1), umaCasaDecimal]),
+    progresso_inicio: this.fb.nonNullable.control(0, [Validators.required, Validators.min(0), umaCasaDecimal]),
     descricao_meta: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
     repeticao_ativa: this.fb.nonNullable.control(false),
     repeticao_valor: this.fb.nonNullable.control(''),
@@ -92,6 +106,23 @@ export class EntregaDadosModalComponent {
       { value: 'SEMANA', label: 'Semana', selected: atual === 'SEMANA' },
       { value: 'MES', label: 'Mês', selected: atual === 'MES' },
     ];
+  }
+
+  /**
+   * Opções do Tipo de meta (RN24-A). Restrito a Quantidade e Percentual.
+   * Marca `selected` na opção atual pelo mesmo motivo do br-select de repetição.
+   */
+  get tipoMetaSelectOptions(): { value: TipoMeta; label: string; selected: boolean }[] {
+    const atual = this.form.controls.tipo_meta.value;
+    return [
+      { value: 'QUANTIDADE', label: 'Quantidade', selected: atual === 'QUANTIDADE' },
+      { value: 'PORCENTAGEM', label: 'Percentual', selected: atual === 'PORCENTAGEM' },
+    ];
+  }
+
+  /** RN24-B: quando o tipo de meta é Percentual, o valor é exibido como percentual. */
+  get isMetaPercentual(): boolean {
+    return this.form.controls.tipo_meta.value === 'PORCENTAGEM';
   }
 
   /**
@@ -172,7 +203,9 @@ export class EntregaDadosModalComponent {
     data_inicio: 'Informe a data prevista para o início da Entrega.',
     data_fim: 'Informe a data prevista para o fim da Entrega.',
     iniciar_automaticamente: 'Habilite esta opção para que a Entrega seja iniciada automaticamente na data prevista.',
-    meta_valor: 'Informe o valor da meta que deverá ser alcançado. Quando a meta representar um percentual, utilize a Descrição da Meta para explicar a que esse valor se refere. Exemplo: Meta: 20; Descrição da Meta: Percentual de servidores capacitados em relação ao total de servidores previstos.',
+    tipo_meta: 'Selecione se a meta será expressa em Quantidade ou em Percentual.',
+    meta_valor: 'Informe o valor da meta que deverá ser alcançado ao final deste Plano de Entregas.',
+    progresso_inicio: 'Registre o progresso acumulado ao longo do(s) plano(s) de entregas anterior(es)',
     descricao_meta: 'Descreva o que representa a meta e como o valor informado deverá ser interpretado. Quando a meta representar um percentual, informe a referência utilizada para o cálculo.',
     repeticao_ativa: 'Habilite esta opção quando a meta precisar ser alcançada de forma periódica durante o período de execução da Entrega. O prazo da primeira repetição será calculado a partir da data prevista para o início da Entrega. O prazo da última repetição deverá coincidir com a data prevista para o fim da Entrega.',
     demandante: 'Selecione a unidade que demandou ou solicitou a realização da Entrega.',
@@ -212,10 +245,14 @@ export class EntregaDadosModalComponent {
     const erros = control.errors;
     if (erros['required']) return 'Campo obrigatório.';
     if (erros['maxlength']) return `Máximo de ${erros['maxlength'].requiredLength} caracteres.`;
-    if (erros['min']) return `Valor mínimo: ${erros['min'].min}.`;
+    if (erros['umaCasaDecimal']) return 'Informe um valor com até uma casa decimal.';
+    if (erros['min']) {
+      if (controlName === 'meta_valor') return 'A meta deve ser um valor positivo.';
+      if (controlName === 'progresso_inicio') return 'O progresso não pode ser negativo.';
+      return `Valor mínimo: ${erros['min'].min}.`;
+    }
     if (erros['pattern']) {
       const mensagens: Partial<Record<keyof EntregaFormControls, string>> = {
-        meta_valor: 'Informe um número inteiro positivo (mínimo 1).',
         repeticao_valor: 'Informe um número inteiro positivo.',
       };
       return mensagens[controlName] ?? 'Formato inválido.';
@@ -303,7 +340,9 @@ export class EntregaDadosModalComponent {
       data_inicio: this.paraData(entrega.data_inicio),
       data_fim: this.paraData(entrega.data_fim),
       iniciar_automaticamente: entrega.iniciar_automaticamente ?? false,
-      meta_valor: entrega.meta?.quantitativo?.toString() ?? '',
+      tipo_meta: entrega.tipo_meta ?? 'QUANTIDADE',
+      meta_valor: entrega.meta?.porcentagem ?? entrega.meta?.quantitativo ?? null,
+      progresso_inicio: entrega.progresso_inicio?.porcentagem ?? entrega.progresso_inicio?.quantitativo ?? 0,
       descricao_meta: entrega.descricao_meta ?? '',
       repeticao_ativa: entrega.repeticao_ativa ?? false,
       repeticao_valor: entrega.repeticao_valor?.toString() ?? '',
@@ -344,7 +383,9 @@ export class EntregaDadosModalComponent {
       data_inicio: this.formatarData(raw.data_inicio),
       data_fim: this.formatarData(raw.data_fim),
       iniciar_automaticamente: raw.iniciar_automaticamente,
-      meta_valor: parseFloat(raw.meta_valor),
+      tipo_meta: raw.tipo_meta as TipoMeta,
+      meta_valor: raw.meta_valor ?? 0,
+      progresso_inicio: raw.progresso_inicio,
       descricao_meta: raw.descricao_meta.trim(),
       repeticao_ativa: raw.repeticao_ativa,
       repeticao_valor: raw.repeticao_ativa ? parseInt(raw.repeticao_valor, 10) : null,

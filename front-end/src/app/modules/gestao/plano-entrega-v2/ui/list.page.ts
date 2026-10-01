@@ -3,13 +3,13 @@ import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
 import { UnidadeService } from 'src/app/services/unidade.service';
-import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from 'rxjs';
 
@@ -25,11 +25,15 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly unidadeService = inject(UnidadeService);
   private readonly overlay = inject(Overlay);
   private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
   private logsOverlayRef: OverlayRef | null = null;
+
+  /** Quando presente (via ?origem=...), a listagem exibe os PEs do data provider correspondente. */
+  private readonly origem = signal<PlanoEntregaOrigem | null>(null);
 
   get podeIncluir(): boolean {
     return this.auth.isGestorAlgumaAreaTrabalho();
@@ -128,6 +132,9 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
       distinctUntilChanged(),
       takeUntil(this.destroy$),
     ).subscribe(() => this.onConsultar());
+
+    const origem = this.route.snapshot.queryParamMap.get('origem') as PlanoEntregaOrigem | null;
+    this.origem.set(origem);
 
     this.load();
   }
@@ -304,13 +311,18 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     this.loading.set(true);
     this.erro.set(null);
 
-    this.api.listagem({
-      page: this.page(),
-      size: 15,
-      orderBy: this.orderBy(),
-      orderDir: this.orderDir(),
-      filters: this.buildFilters(),
-    }).pipe(
+    const origem = this.origem();
+    const request$ = origem
+      ? this.api.listagemPorOrigem(origem, this.page(), 15)
+      : this.api.listagem({
+          page: this.page(),
+          size: 15,
+          orderBy: this.orderBy(),
+          orderDir: this.orderDir(),
+          filters: this.buildFilters(),
+        });
+
+    request$.pipe(
       finalize(() => this.loading.set(false)),
     ).subscribe({
       next: (result) => {

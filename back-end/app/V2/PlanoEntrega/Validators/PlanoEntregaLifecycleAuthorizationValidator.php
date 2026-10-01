@@ -11,7 +11,7 @@ use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 
 /**
- * Autorização das ações de ciclo de vida do Plano de Entregas (ciclo-de-vida.md).
+ * Autorização das ações de ciclo de vida do Plano de Entregas (#2498).
  *
  * - Ações de gestão (excluir, enviar/cancelar homologação, arquivar, desarquivar):
  *   chefia titular/substituta/delegado na Unidade Executora (gestor recursivo).
