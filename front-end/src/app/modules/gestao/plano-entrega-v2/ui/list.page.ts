@@ -9,6 +9,7 @@ import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
 import { UnidadeService } from 'src/app/services/unidade.service';
+import { MessageService } from 'src/app/v2/services/message.service';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from 'rxjs';
@@ -27,10 +28,15 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly unidadeService = inject(UnidadeService);
+  private readonly message = inject(MessageService);
   private readonly overlay = inject(Overlay);
   private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
   private logsOverlayRef: OverlayRef | null = null;
+
+  /** Confirmação pendente de uma ação de ciclo de vida (null = sem modal). */
+  readonly confirmacaoPendente = signal<{ titulo: string; mensagem: string; onConfirm: () => void } | null>(null);
+  readonly processandoAcao = signal(false);
 
   /** Quando presente (via ?origem=...), a listagem exibe os PEs do data provider correspondente. */
   private readonly origem = signal<PlanoEntregaOrigem | null>(null);
@@ -209,28 +215,60 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }
 
   arquivar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de arquivar PE
-    console.log('arquivar', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Arquivar Plano de Entregas',
+      mensagem: 'Ao arquivar este Plano de Entregas, ele deixará de ser exibido na listagem, ficando disponível apenas quando consultado. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.arquivar(p.id), 'Plano de Entregas arquivado com sucesso.'),
+    });
   }
 
   desarquivar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de desarquivar PE
-    console.log('desarquivar', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Desarquivar Plano de Entregas',
+      mensagem: 'Ao desarquivar este Plano de Entregas, ele voltará a ser exibido na listagem. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.desarquivar(p.id), 'Plano de Entregas desarquivado com sucesso.'),
+    });
   }
 
   excluir(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de excluir PE
-    console.log('excluir', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Excluir Plano de Entregas',
+      mensagem: 'Ao excluir este Plano de Entregas, ele será removido definitivamente do sistema. Essa ação é irreversível. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.excluir(p.id), 'Plano de Entregas excluído com sucesso.'),
+    });
   }
 
   homologar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de homologar PE
-    console.log('homologar', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Homologar Plano de Entregas',
+      mensagem: 'Ao homologar este Plano de Entregas, ele passará para Em Execução. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.homologar(p.id), 'Plano de Entregas homologado com sucesso.'),
+    });
   }
 
-  clonar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de clonar PE
-    console.log('clonar', p.id);
+  cancelarConfirmacao(): void {
+    this.confirmacaoPendente.set(null);
+  }
+
+  confirmarAcao(): void {
+    const acao = this.confirmacaoPendente();
+    if (!acao) return;
+    this.confirmacaoPendente.set(null);
+    acao.onConfirm();
+  }
+
+  /** Executa a ação, exibe feedback e recarrega a listagem. */
+  private executarAcao(obs: import('rxjs').Observable<void>, sucesso: string): void {
+    if (this.processandoAcao()) return;
+    this.processandoAcao.set(true);
+    obs.pipe(finalize(() => this.processandoAcao.set(false))).subscribe({
+      next: () => {
+        this.message.success(sucesso);
+        this.load();
+      },
+      // Em erro, o errorInterceptor já exibe a mensagem específica do backend (toast).
+      error: () => {},
+    });
   }
 
   logs(p: PlanoEntregaListItem): void {
