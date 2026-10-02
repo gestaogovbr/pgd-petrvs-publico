@@ -260,6 +260,12 @@ export class AppComponent implements IAppComponent {
         route: ['gestao', 'plano-entrega-v2'],
         icon: iconMenuPlanosEntregas,
       },
+      ACOMPANHAMENTO_ESPECIAL: {
+        name: this.lex.translate("Acompanhamento Especial"),
+        permition: '',
+        route: ['gestao', 'acompanhamento-especial'],
+        icon: 'bi bi-list',
+      },
       PLANOS_TRABALHOS: {
         name: this.lex.translate("Planos de Trabalho"),
         permition: 'MOD_PTR',
@@ -558,6 +564,7 @@ export class AppComponent implements IAppComponent {
           this.menuSchema.AVALIACAO_PLANOS_ENTREGAS,
         ],
       },
+      Object.assign({}, this.menuSchema.ACOMPANHAMENTO_ESPECIAL),
       Object.assign({}, this.menuSchema.PLANOS_TRABALHOS),
       Object.assign({}, this.menuSchema.PLANOS_ENTREGAS_V2),
       Object.assign({}, this.menuSchema.OCORRENCIAS),
@@ -598,6 +605,7 @@ export class AppComponent implements IAppComponent {
     ];
 
     this.moduloExecucao = [
+      Object.assign({}, this.menuSchema.ACOMPANHAMENTO_ESPECIAL),
       Object.assign({}, this.menuSchema.PLANOS_TRABALHOS, {
         metadata: {
           minha_unidade: true,

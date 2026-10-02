@@ -164,6 +164,10 @@ use App\Repository\MuralAvisoLeitura\Contracts\MuralAvisoLeituraReadRepositoryCo
 use App\Repository\MuralAvisoLeitura\Contracts\MuralAvisoLeituraWriteRepositoryContract;
 use App\Repository\MuralAvisoLeitura\Eloquent\EloquentMuralAvisoLeituraReadRepository;
 use App\Repository\MuralAvisoLeitura\Eloquent\EloquentMuralAvisoLeituraWriteRepository;
+use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialReadRepositoryContract;
+use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialWriteRepositoryContract;
+use App\Repository\AcompanhamentoEspecial\Eloquent\EloquentAcompanhamentoEspecialReadRepository;
+use App\Repository\AcompanhamentoEspecial\Eloquent\EloquentAcompanhamentoEspecialWriteRepository;
 use App\Repository\Sipec\SipecUnidade\Contracts\SipecUnidadeReadRepositoryContract;
 use App\Repository\Sipec\SipecUnidade\Contracts\SipecUnidadeWriteRepositoryContract;
 use App\Repository\Sipec\SipecUnidade\Eloquent\EloquentSipecUnidadeReadRepository;
@@ -673,6 +677,15 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             MuralAvisoLeituraWriteRepositoryContract::class,
             EloquentMuralAvisoLeituraWriteRepository::class,
+        );
+
+        $this->app->bind(
+            AcompanhamentoEspecialReadRepositoryContract::class,
+            EloquentAcompanhamentoEspecialReadRepository::class,
+        );
+        $this->app->bind(
+            AcompanhamentoEspecialWriteRepositoryContract::class,
+            EloquentAcompanhamentoEspecialWriteRepository::class,
         );
     }
 
