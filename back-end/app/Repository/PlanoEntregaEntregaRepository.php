@@ -64,24 +64,6 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->isUsuarioElegivelPontoFocal($unidadeId, $usuarioId);
     }
 
-    /** @return array<int, string> */
-    public function entregasAcompanhadas(string $usuarioId, string $planoEntregaId): array
-    {
-        return $this->readRepository->entregasAcompanhadas($usuarioId, $planoEntregaId);
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    public function listarEntregasAcompanhadas(string $usuarioId): array
-    {
-        return $this->readRepository->listarEntregasAcompanhadas($usuarioId);
-    }
-
-    /** #2461 RN46: toggle da marcação de Acompanhamento Especial; retorna o novo estado. */
-    public function toggleAcompanhamentoEspecial(string $usuarioId, string $entregaId): bool
-    {
-        return $this->writeRepository->toggleAcompanhamentoEspecial($usuarioId, $entregaId);
-    }
-
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
     public function historicoEntrega(string $entregaId): array
     {

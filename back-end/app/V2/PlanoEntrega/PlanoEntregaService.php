@@ -281,28 +281,14 @@ class PlanoEntregaService
      *
      * @return array<int, array<string, mixed>>
      */
-    /**
-     * #2461 RN46-A: lista as Entregas que o usuário logado marcou para
-     * Acompanhamento Especial (visão individual).
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function listarAcompanhamentoEspecial(): array
-    {
-        return $this->planoEntregaEntregaRepository->listarEntregasAcompanhadas((string) Auth::id());
-    }
-
     public function buscarEntregasPorPlano(PlanoEntregaEntregaBuscaDTO $dto): array
     {
         $linhas = $this->planoEntregaRepository->resumoEntregasPorPlano($dto->planoEntregaId);
         $participantesPorEntrega = $this->planoEntregaRepository->participantesPorPlano($dto->planoEntregaId);
-        // #2461 RN45/46: marcação de Acompanhamento Especial é individual (por usuário logado).
-        $acompanhadas = $this->planoEntregaEntregaRepository->entregasAcompanhadas((string) Auth::id(), $dto->planoEntregaId);
         $hoje = now();
 
-        return array_map(function (array $linha) use ($participantesPorEntrega, $acompanhadas, $hoje) {
-            $acompanhada = in_array($linha['id'], $acompanhadas, true);
-            return $this->montarLinhaResumo($linha, $participantesPorEntrega[$linha['id']] ?? [], $acompanhada, $hoje)->toArray();
+        return array_map(function (array $linha) use ($participantesPorEntrega, $hoje) {
+            return $this->montarLinhaResumo($linha, $participantesPorEntrega[$linha['id']] ?? [], $hoje)->toArray();
         }, $linhas);
     }
 
@@ -310,7 +296,7 @@ class PlanoEntregaService
      * @param array<string, mixed> $linha
      * @param array<int, array{nome: string}> $participantes
      */
-    private function montarLinhaResumo(array $linha, array $participantes, bool $acompanhamentoEspecial, \Carbon\CarbonInterface $hoje): EntregaLinhaResumoDTO
+    private function montarLinhaResumo(array $linha, array $participantes, \Carbon\CarbonInterface $hoje): EntregaLinhaResumoDTO
     {
         $meta = $this->decodeJson($linha['meta']);
         $realizado = $this->decodeJson($linha['realizado']);
@@ -348,7 +334,6 @@ class PlanoEntregaService
             situacao: $situacao->value,
             situacaoLabel: $situacao->label(),
             situacaoComplementar: $this->situacaoPolicy->situacaoComplementar($situacao, $linha['data_inicio'], $linha['data_fim'], $hoje),
-            acompanhamentoEspecial: $acompanhamentoEspecial,
             participantes: $participantes,
         );
     }

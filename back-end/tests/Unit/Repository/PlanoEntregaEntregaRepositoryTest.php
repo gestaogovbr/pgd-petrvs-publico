@@ -176,39 +176,4 @@ describe('PlanoEntregaEntregaRepository', function () {
 
         expect($repository->historicoEntrega('entrega-1'))->toBe($historico);
     });
-
-    test('delega entregas acompanhadas (leitura)', function () {
-        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-        $readRepository->shouldReceive('entregasAcompanhadas')->once()->with('user-1', 'plano-1')->andReturn(['entrega-1', 'entrega-2']);
-
-        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
-
-        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
-
-        expect($repository->entregasAcompanhadas('user-1', 'plano-1'))->toBe(['entrega-1', 'entrega-2']);
-    });
-
-    test('delega listagem de entregas acompanhadas do usuario', function () {
-        $lista = [['id' => 'entrega-1', 'nome' => 'X', 'situacao' => 'EM_ANDAMENTO', 'plano_entrega_id' => 'pe-1', 'plano_numero' => 10, 'unidade_sigla' => 'UND', 'data_inicio' => null, 'data_fim' => null]];
-
-        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-        $readRepository->shouldReceive('listarEntregasAcompanhadas')->once()->with('user-1')->andReturn($lista);
-
-        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
-
-        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
-
-        expect($repository->listarEntregasAcompanhadas('user-1'))->toBe($lista);
-    });
-
-    test('delega toggle de acompanhamento especial (escrita)', function () {
-        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-
-        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
-        $writeRepository->shouldReceive('toggleAcompanhamentoEspecial')->once()->with('user-1', 'entrega-1')->andReturn(true);
-
-        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
-
-        expect($repository->toggleAcompanhamentoEspecial('user-1', 'entrega-1'))->toBeTrue();
-    });
 });

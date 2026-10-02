@@ -33,7 +33,6 @@ class EntregaLinhaResumoDTO
         public readonly string $situacao,
         public readonly string $situacaoLabel,
         public readonly ?string $situacaoComplementar,
-        public readonly bool $acompanhamentoEspecial,
         public readonly array $participantes,
     ) {}
 
@@ -62,7 +61,6 @@ class EntregaLinhaResumoDTO
             'situacao' => $this->situacao,
             'situacao_label' => $this->situacaoLabel,
             'situacao_complementar' => $this->situacaoComplementar,
-            'acompanhamento_especial' => $this->acompanhamentoEspecial,
             'participantes' => $this->participantes,
         ];
     }

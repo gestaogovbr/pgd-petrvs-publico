@@ -168,24 +168,6 @@ class PlanoEntregaEntregaService
     }
 
     /**
-     * #2461 RN45/RN46: marca/desmarca (toggle) a Entrega para Acompanhamento
-     * Especial do usuário logado. A marcação é individual — basta poder visualizar
-     * o plano. Retorna o novo estado (true = marcada).
-     */
-    public function toggleAcompanhamentoEspecial(string $planoEntregaId, string $entregaId): bool
-    {
-        $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
-
-        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($entregaId, $planoEntregaId);
-
-        if ($entrega === null) {
-            throw new NotFoundException('Entrega não encontrada.');
-        }
-
-        return $this->planoEntregaEntregaRepository->toggleAcompanhamentoEspecial((string) Auth::id(), $entregaId);
-    }
-
-    /**
      * #2431 RN39/RN40: define (ou remove) o Ponto Focal da entrega. O Ponto Focal
      * deve ser agente lotado, vinculado ou delegado da unidade responsável pela entrega.
      */

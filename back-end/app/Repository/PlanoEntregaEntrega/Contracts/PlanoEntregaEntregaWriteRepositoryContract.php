@@ -23,9 +23,6 @@ interface PlanoEntregaEntregaWriteRepositoryContract
      */
     public function update(string|int $id, array $attributes): ?Model;
 
-    /** #2461 RN46: toggle da marcação de Acompanhamento Especial; retorna o novo estado. */
-    public function toggleAcompanhamentoEspecial(string $usuarioId, string $entregaId): bool;
-
     /**
      * #2498 RN85/RN87: cria uma Entrega vinculada a um Plano de Entregas (clonagem).
      *
