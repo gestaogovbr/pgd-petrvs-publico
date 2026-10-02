@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { DialogService } from 'src/app/services/dialog.service';
-import { NavigateService } from 'src/app/services/navigate.service';
 import { AcompanhamentoEspecialFacade } from '../application/list.facade';
 import { AcompanhamentoGrupoListaComponent } from './components/grupo-lista.component';
 import { AcompanhamentoTreePickerComponent } from './components/tree-picker.component';
@@ -36,7 +36,7 @@ import { AcompanhamentoEspecialApiClient } from '../infra/acompanhamento-especia
 })
 export class AcompanhamentoEspecialPage implements OnInit {
   readonly facade = inject(AcompanhamentoEspecialFacade);
-  readonly go = inject(NavigateService);
+  private readonly router = inject(Router);
   private readonly dialog = inject(DialogService);
   private readonly api = inject(AcompanhamentoEspecialApiClient);
 
@@ -77,17 +77,11 @@ export class AcompanhamentoEspecialPage implements OnInit {
   }
 
   abrirEntrega(row: AcompanhamentoEntregaRow): void {
-    this.go.navigate(
-      { route: ['gestao', 'plano-entrega', 'entrega', row.id, 'consult'] },
-      { modal: true },
-    );
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', row.plano_id, 'entrega', row.id]);
   }
 
   abrirPlano(row: AcompanhamentoEntregaRow): void {
-    this.go.navigate(
-      { route: ['gestao', 'plano-entrega', row.plano_id, 'consult'] },
-      { modal: true },
-    );
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', row.plano_id]);
   }
 
   async desmarcar(row: AcompanhamentoEntregaRow): Promise<void> {

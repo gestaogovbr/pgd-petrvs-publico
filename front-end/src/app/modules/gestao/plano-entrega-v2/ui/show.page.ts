@@ -9,6 +9,7 @@ import { EntregaDadosModalComponent } from './components/entrega-dados-modal.com
 import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
+import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-show-page',
@@ -22,6 +23,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly router = inject(Router);
   private readonly voltarNav = inject(VoltarNavegacaoService);
+  private readonly acompanhamentoApi = inject(AcompanhamentoEspecialApiClient);
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
@@ -345,11 +347,25 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
   }
 
-  /** #2461 RN46: marca/desmarca a Entrega para Acompanhamento Especial (individual). */
+  /** #2513 RN45/RN46: marca/desmarca a Entrega para Acompanhamento Especial (individual). */
   toggleAcompanhamentoEspecial(e: PlanoEntregaEntregaItem): void {
-    // #2513 TODO: integração real virá do branch dedicado de Acompanhamento Especial
+    const novoEstado = !e.acompanhamento_especial;
+
+    // Atualização otimista; reverte em caso de erro.
+    this.aplicarMarcacao(e.id, novoEstado);
+
+    const req = novoEstado
+      ? this.acompanhamentoApi.marcar(e.id)
+      : this.acompanhamentoApi.desmarcar(e.id);
+
+    req.subscribe({
+      error: () => this.aplicarMarcacao(e.id, !novoEstado),
+    });
+  }
+
+  private aplicarMarcacao(entregaId: string, marcada: boolean): void {
     this.entregas.update(lista =>
-      lista.map(item => item.id === e.id ? { ...item, acompanhamento_especial: !item.acompanhamento_especial } : item));
+      lista.map(item => item.id === entregaId ? { ...item, acompanhamento_especial: marcada } : item));
   }
 
   historicoEstaExpandido(index: number): boolean {
@@ -483,8 +499,26 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   private carregarEntregas(): void {
     this.api.listEntregas(this.planoEntregaId).subscribe({
-      next: entregas => this.entregas.set(entregas),
+      next: entregas => {
+        this.entregas.set(entregas);
+        this.carregarMarcacoesAcompanhamento(entregas);
+      },
       error: () => this.entregas.set([]),
+    });
+  }
+
+  /** #2513: marca na estrela as Entregas já incluídas no Acompanhamento Especial do usuário. */
+  private carregarMarcacoesAcompanhamento(entregas: PlanoEntregaEntregaItem[]): void {
+    const ids = entregas.map(e => e.id);
+    if (ids.length === 0) return;
+
+    this.acompanhamentoApi.marcacoes(ids).subscribe({
+      next: marcadas => {
+        const marcadasSet = new Set(marcadas);
+        this.entregas.update(lista =>
+          lista.map(item => ({ ...item, acompanhamento_especial: marcadasSet.has(item.id) })));
+      },
+      error: () => {},
     });
   }
 }
