@@ -87,6 +87,14 @@ describe('RegistroExecucaoStoreValidator', function () {
         $validator->validar($dto, entrega(false, EntregaSituacao::FINALIZADA), [], 'QUANTIDADE');
     })->throws(ValidateException::class, 'Finalizada');
 
+    test('recusa dois registros para a mesma data', function () {
+        $validator = new RegistroExecucaoStoreValidator(new RegistroExecucaoPolicy());
+        $dto = RegistroExecucaoStoreDTO::fromArray(['valor_atingido' => 20, 'data_referencia' => '2026-09-05', 'detalhamento' => 'x'], 'pe-1', 'e-1');
+        $registros = [progresso('r1', '2026-09-05', 10.0, '2026-09-05 09:00:00')];
+
+        $validator->validar($dto, entrega(false), $registros, 'QUANTIDADE');
+    })->throws(ValidateException::class, 'Já existe um Registro de Execução para a data informada.');
+
     test('recusa valor menor que o último em meta cumulativa (RN17)', function () {
         $validator = new RegistroExecucaoStoreValidator(new RegistroExecucaoPolicy());
         $dto = RegistroExecucaoStoreDTO::fromArray(['valor_atingido' => 3, 'data_referencia' => '2026-09-06'], 'pe-1', 'e-1');

@@ -28,7 +28,6 @@ describe('EntregaExecucaoModalComponent', () => {
       meta_valor: 200,
       progresso_inicio: 0,
       valor_atingido: 0,
-      percentual_alcance: 0,
       esforco_planejado: 0,
       esforco_realizado: 0,
       esforco_realizado_percentual: 0,
@@ -60,7 +59,6 @@ describe('EntregaExecucaoModalComponent', () => {
     id: 'r1',
     data_referencia: '2026-09-01',
     valor_atingido: 50,
-    percentual_alcance: 25,
     detalhamento: '',
     registrado_em: '2026-09-01 10:00:00',
     responsavel: 'Ana',
@@ -97,44 +95,103 @@ describe('EntregaExecucaoModalComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('RN13/RN26-28: calcula o Alcance da Meta do valor informado', () => {
-    component.form.controls.valor_atingido.setValue('50');
-    expect(component.alcancePreview()).toBe(25); // 50/200*100
+  it('Valor anterior: usa o progresso inicial quando não há registro anterior', () => {
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 15 }));
+    // sem registros carregados e sem data definida → progresso inicial
+    expect(component.valorAnterior()).toBe(15);
   });
 
-  it('RN13/RN19/RN29: preview reage a mudanças e aceita vírgula decimal', () => {
-    expect(component.alcancePreview()).toBeNull(); // vazio → sem preview
-
-    component.form.controls.valor_atingido.setValue('50,5');
-    expect(component.alcancePreview()).toBe(25.3); // 50.5/200*100 = 25.25 → 25.3
-
-    component.form.controls.valor_atingido.setValue('');
-    expect(component.alcancePreview()).toBeNull();
-  });
-
-  it('ao mudar a data, limpa o Valor Atingido default (não tocado)', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
+  it('Valor anterior: usa o último registro anterior à data de referência', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([
+      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
+      registro({ id: 'r2', data_referencia: '2026-09-10', valor_atingido: 80 }),
+    ]));
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 15 }));
     fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
-    tick(); // prepararFormulario define o default = '50'
+    tick();
 
-    expect(component.form.controls.valor_atingido.value).toBe('50');
+    // data entre r1 e r2 → anterior é r1 (50)
+    component.form.controls.data_referencia.setValue(new Date(2026, 8, 5));
+    expect(component.valorAnterior()).toBe(50);
 
+    // data após r2 → anterior é r2 (80)
     component.form.controls.data_referencia.setValue(new Date(2026, 8, 20));
+    expect(component.valorAnterior()).toBe(80);
 
-    expect(component.form.controls.valor_atingido.value).toBe(''); // default removido
+    // data antes de r1 → sem anterior → progresso inicial (15)
+    component.form.controls.data_referencia.setValue(new Date(2026, 7, 1));
+    expect(component.valorAnterior()).toBe(15);
   }));
 
-  it('ao mudar a data, mantém o Valor Atingido alterado manualmente', fakeAsync(() => {
+  it('abre com o Valor Atingido vazio (sem default)', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
     fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
-    component.form.controls.valor_atingido.setValue('80'); // usuário alterou
+    expect(component.form.controls.valor_atingido.value).toBe('');
+  }));
+
+  it('ao mudar a data, mantém o Valor Atingido informado', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    component.form.controls.valor_atingido.setValue('80'); // usuário informou
     component.form.controls.data_referencia.setValue(new Date(2026, 8, 20));
 
     expect(component.form.controls.valor_atingido.value).toBe('80'); // preservado
+  }));
+
+  it('cumulativa: Valor Atingido menor que o Valor anterior desabilita Salvar', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 30 }));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    component.form.controls.valor_atingido.setValue('20'); // < progresso inicial (30)
+    expect(component.erroValorMenorQueAnterior()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+
+    component.form.controls.valor_atingido.setValue('30'); // igual é permitido
+    expect(component.erroValorMenorQueAnterior()).toBeFalse();
+  }));
+
+  it('repetição: não valida o Valor Atingido contra o anterior (valor livre)', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ repeticao_ativa: true, progresso_inicio: 30 }));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    component.form.controls.valor_atingido.setValue('20'); // < inicial, mas repetição é livre
+    expect(component.erroValorMenorQueAnterior()).toBeFalse();
+  }));
+
+  it('RN14/RN31: valor igual ao anterior exige Detalhamento', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 30 }));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    component.form.controls.valor_atingido.setValue('30'); // igual ao Valor anterior (30)
+    expect(component.erroValorIgualSemDetalhamento()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+
+    // o erro só aparece depois que o Detalhamento é tocado (padrão dos demais campos)
+    expect(component.getErroDetalhamento()).toBe('');
+    component.form.controls.detalhamento.markAsTouched();
+    expect(component.getErroDetalhamento()).toContain('Detalhamento da Execução é obrigatório');
+    expect(component.getErroValor()).toBe(''); // o erro não aparece mais no Valor Atingido
+
+    component.form.controls.detalhamento.setValue('justificativa'); // agrega informação
+    expect(component.erroValorIgualSemDetalhamento()).toBeFalse();
+    expect(component.getErroDetalhamento()).toBe('');
+    expect(component.isSalvarDesabilitado).toBeFalse();
   }));
 
   it('RN31: Salvar desabilitado sem alteração de valor nem detalhamento', fakeAsync(() => {
@@ -144,7 +201,8 @@ describe('EntregaExecucaoModalComponent', () => {
 
     expect(component.isSalvarDesabilitado).toBeTrue();
 
-    component.form.controls.detalhamento.setValue('algum detalhe');
+    // Valor Atingido é obrigatório: habilita o Salvar ao informar um valor válido.
+    component.form.controls.valor_atingido.setValue('10');
     expect(component.isSalvarDesabilitado).toBeFalse();
   }));
 
@@ -154,6 +212,7 @@ describe('EntregaExecucaoModalComponent', () => {
     fixture.detectChanges();
     tick();
 
+    component.form.controls.valor_atingido.setValue('60'); // > último (50)
     component.form.controls.detalhamento.setValue('novo');
     component.onSalvar();
 
@@ -165,6 +224,22 @@ describe('EntregaExecucaoModalComponent', () => {
     tick();
 
     expect(apiSpy.storeRegistroExecucao).toHaveBeenCalled();
+  }));
+
+  it('não permite dois registros para o mesmo dia', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ data_referencia: '2026-09-10', valor_atingido: 50 })]));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    // mesma data de um registro existente → bloqueia
+    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
+    expect(component.erroDataDuplicada()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+
+    // outra data → liberado
+    component.form.controls.data_referencia.setValue(new Date(2026, 8, 11));
+    expect(component.erroDataDuplicada()).toBeFalse();
   }));
 
   it('RN11: texto de descarte exato', () => {

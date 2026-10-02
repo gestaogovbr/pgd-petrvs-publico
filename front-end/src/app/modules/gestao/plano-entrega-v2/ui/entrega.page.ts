@@ -48,16 +48,17 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly erroPontoFocal = signal<string | null>(null);
 
   /** Percentual visual do preenchimento (valor atingido / meta), limitado a 100% (RN14). */
+  /**
+   * Preenchimento (%) do progresso DESTE plano: avanço de `progresso_inicio` até
+   * `valor_atingido` relativo ao intervalo [progresso_inicio, meta]. Limitado a 0–100%.
+   */
   readonly progressoVisual = computed(() => {
     const e = this.entrega();
-    if (!e || e.meta_valor <= 0) return 0;
-    return Math.min((e.valor_atingido / e.meta_valor) * 100, 100);
-  });
-
-  /** RN: quando o valor atingido supera a meta, exibe-se apenas a meta (o real fica no hover). */
-  readonly valorAtingidoExcedeMeta = computed(() => {
-    const e = this.entrega();
-    return !!e && e.valor_atingido > e.meta_valor;
+    if (!e) return 0;
+    const intervalo = e.meta_valor - e.progresso_inicio;
+    if (intervalo <= 0) return 0;
+    const avanco = e.valor_atingido - e.progresso_inicio;
+    return Math.min(Math.max((avanco / intervalo) * 100, 0), 100);
   });
 
   /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */

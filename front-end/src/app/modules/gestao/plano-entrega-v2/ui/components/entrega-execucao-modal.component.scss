@@ -1,6 +1,10 @@
 // Corpo do modal com scroll interno; header/footer (slots) permanecem fixos.
+// Largura fixa (dentro do viewport) para o modal não "pular" quando mensagens de
+// erro aparecem/desaparecem e o conteúdo reflui.
 br-modal::part(container) {
   max-height: 90vh;
+  width: min(900px, 92vw);
+  max-width: 92vw;
 }
 
 // Realce visual da timeline: borda lateral no item (não coberto pelo br-item).
@@ -25,4 +29,12 @@ br-modal::part(container) {
 // Separadores "|" entre as informações da 1ª linha do registro.
 .text-divider {
   color: var(--border-color, #ccc);
+}
+
+// Placeholder quando o registro não tem Detalhamento: discreto, para não se
+// confundir com um detalhamento real.
+.sem-informacao {
+  font-style: italic;
+  color: var(--text-color-secondary, #888);
+  opacity: 0.7;
 }

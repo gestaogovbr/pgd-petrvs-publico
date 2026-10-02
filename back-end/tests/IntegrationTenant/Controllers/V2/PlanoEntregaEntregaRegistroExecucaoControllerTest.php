@@ -91,8 +91,7 @@ describe('POST registro-execucao', function () {
         expect((float) data_get($this->entrega->realizado, 'quantitativo'))->toEqual(50.0);
 
         expect($response->json('data'))->toHaveCount(1)
-            ->and($response->json('data.0.valor_atingido'))->toEqual(50)
-            ->and($response->json('data.0.percentual_alcance'))->toEqual(25);
+            ->and($response->json('data.0.valor_atingido'))->toEqual(50);
     });
 
     test('permite chefia titular da unidade da Entrega registrar (RN01)', function () {

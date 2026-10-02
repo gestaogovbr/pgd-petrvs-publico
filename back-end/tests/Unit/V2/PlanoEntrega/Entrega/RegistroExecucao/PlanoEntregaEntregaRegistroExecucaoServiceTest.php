@@ -8,7 +8,6 @@ use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaProgresso;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
-use App\V2\PlanoEntrega\Entrega\RegistroExecucao\AlcanceMetaPolicy;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs\RegistroExecucaoStoreDTO;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs\RegistroExecucaoUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\PlanoEntregaEntregaRegistroExecucaoService;
@@ -35,7 +34,6 @@ beforeEach(function () {
         new RegistroExecucaoStoreValidator(new RegistroExecucaoPolicy()),
         new RegistroExecucaoUpdateValidator(new RegistroExecucaoPolicy()),
         new RegistroExecucaoPolicy(),
-        new AlcanceMetaPolicy(),
         $this->entregaRepository,
         $this->progressoRepository,
     );
@@ -148,11 +146,11 @@ describe('RegistroExecucaoService::historico', function () {
 
         expect($linhas)->toHaveCount(2)
             ->and($linhas[0]['id'])->toBe('r2')
-            ->and($linhas[0]['percentual_alcance'])->toBe(50.0)   // 100/200
+            ->and($linhas[0]['valor_atingido'])->toBe(100.0)
             ->and($linhas[0]['detalhamento'])->toBe('')
             ->and($linhas[0]['pode_editar_valor'])->toBeTrue()    // r2 é o último por created_at
             ->and($linhas[1]['id'])->toBe('r1')
-            ->and($linhas[1]['percentual_alcance'])->toBe(25.0)   // 50/200
+            ->and($linhas[1]['valor_atingido'])->toBe(50.0)
             ->and($linhas[1]['pode_editar_valor'])->toBeFalse()
             ->and($linhas[1]['pode_editar_detalhamento'])->toBeTrue();
     });

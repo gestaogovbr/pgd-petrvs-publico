@@ -25,4 +25,7 @@ interface PlanoEntregaEntregaWriteRepositoryContract
 
     /** #2461 RN46: toggle da marcação de Acompanhamento Especial; retorna o novo estado. */
     public function toggleAcompanhamentoEspecial(string $usuarioId, string $entregaId): bool;
+
+    /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
+    public function proximoNumero(): int;
 }

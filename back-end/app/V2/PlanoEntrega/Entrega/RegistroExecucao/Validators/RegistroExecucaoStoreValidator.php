@@ -34,6 +34,10 @@ class RegistroExecucaoStoreValidator
             throw new ValidateException('Não é possível incluir Registros de Execução em uma Entrega Finalizada.');
         }
 
+        if ($this->policy->existeRegistroNaData($dto->dataReferencia, $registros)) {
+            throw new ValidateException('Já existe um Registro de Execução para a data informada.');
+        }
+
         if (!$this->policy->valorAtingidoValidoParaInclusao($entrega, $dto->valorAtingido, $dto->dataReferencia, $registros, $tipoIndicador)) {
             throw new ValidateException($this->mensagemValorInvalido($entrega));
         }
@@ -56,7 +60,8 @@ class RegistroExecucaoStoreValidator
             return 'O Valor Atingido informado é inválido para esta Entrega.';
         }
 
-        return 'Para metas cumulativas, o Valor Atingido deve ser igual ou superior ao último registrado; '
+        return 'Para metas cumulativas, o Valor Atingido deve ser maior ou igual ao Valor anterior '
+            . '(último registro antes da data de referência ou o progresso inicial); '
             . 'em registros retroativos, deve ficar entre o valor registrado antes e depois da data informada.';
     }
 }

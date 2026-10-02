@@ -133,7 +133,6 @@ export interface PlanoEntregaEntregaItem {
   meta_valor: number;
   progresso_inicio: number;
   valor_atingido: number;
-  percentual_alcance: number;
   esforco_planejado: number;
   esforco_realizado: number;
   repeticao_ativa: boolean;
@@ -200,7 +199,6 @@ export interface EntregaDetalhe {
   meta_valor: number;
   progresso_inicio: number;
   valor_atingido: number;
-  percentual_alcance: number;
   esforco_planejado: number;
   esforco_realizado: number;
   esforco_realizado_percentual: number;
@@ -241,7 +239,6 @@ export interface RegistroExecucaoItem {
   id: string;
   data_referencia: string;
   valor_atingido: number;
-  percentual_alcance: number;
   detalhamento: string;
   registrado_em: string | null;
   responsavel: string | null;

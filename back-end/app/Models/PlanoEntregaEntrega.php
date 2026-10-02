@@ -13,7 +13,6 @@ use App\Models\Entrega;
 use App\Models\Unidade;
 use App\Models\Usuario;
 use App\Models\Reacao;
-use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $numero
@@ -32,19 +31,6 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
   protected $filhos;
 
   protected $with = [];
-
-  /**
-   * Gera o identificador amigável (numero) da entrega ao criá-la, via sequência
-   * (mesmo padrão de PlanoEntrega/PlanoTrabalho).
-   */
-  protected static function booted(): void
-  {
-    static::creating(function (PlanoEntregaEntrega $entrega) {
-      if (empty($entrega->numero)) {
-        $entrega->numero = DB::select('CALL sequence_plano_entrega_entrega_numero()')[0]->number;
-      }
-    });
-  }
 
   /** #2499: histórico da situação da entrega registrado via StatusService. */
   public function getStatusFkColumn(): string

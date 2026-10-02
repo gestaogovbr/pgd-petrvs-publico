@@ -11,19 +11,6 @@
 
   <div class="execucao-modal-body">
 
-    <!-- Barra de progresso do cabeçalho (RN05-III/RN07-09).
-         Fica no topo do corpo porque o slot "header" do br-modal (.modal-title)
-         tem max-height + overflow:hidden e cortaria a barra. -->
-    <div class="mb-3">
-      <div class="progress" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
-        <div [style.width.%]="progressoVisual()" style="height:100%; background:#1351b4;"></div>
-      </div>
-      <small class="text-muted">
-        {{ entrega().valor_atingido | number:'1.0-2' }} / {{ entrega().meta_valor | number:'1.0-2' }}
-        ({{ entrega().percentual_alcance | number:'1.0-0' }}%)
-      </small>
-    </div>
-
     <!-- Bloco de inclusão (RN12-31) — somente para quem pode gerir e Entrega não Finalizada -->
     @if (controlesHabilitados()) {
       <div class="br-card mb-3" [formGroup]="form">
@@ -42,26 +29,34 @@
                 formControlName="data_referencia">
               </br-datetime-picker>
             }
+            @if (erroDataDuplicada()) {
+              <br-message state="danger" [isFeedback]="true" [showIcon]="true">
+                Já existe um Registro de Execução para a data informada.
+              </br-message>
+            }
           </div>
 
           <div class="row">
+            <div class="col-12 col-md-6 mb-3">
+              <label class="br-field-label">Valor anterior</label>
+              <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
+                {{ valorAnterior() | metaValor:entrega().tipo_meta }}
+              </p>
+            </div>
+
             <div class="col-12 col-md-6 mb-3">
               <br-input
                 label="Valor Atingido"
                 formControlName="valor_atingido"
                 placeholder="Ex.: 10,5"
                 [attr.state]="getErroValor() ? 'danger' : undefined">
+                @if (entrega().tipo_meta === 'PORCENTAGEM') {
+                  <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+                }
                 <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
                   {{ getErroValor() }}
                 </br-message>
               </br-input>
-            </div>
-
-            <div class="col-12 col-md-6 mb-3">
-              <label class="br-field-label">Alcance da Meta</label>
-              <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
-                {{ alcancePreview() !== null ? (alcancePreview() | number:'1.0-1') + '%' : '—' }}
-              </p>
             </div>
           </div>
 
@@ -72,7 +67,13 @@
             [maxlength]="1000"
             [rows]="3"
             show-counter
-            class="w-100">
+            class="w-100"
+            [attr.state]="getErroDetalhamento() ? 'danger' : undefined">
+            @if (getErroDetalhamento()) {
+              <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+                {{ getErroDetalhamento() }}
+              </br-message>
+            }
           </br-textarea>
 
           <div class="d-flex justify-content-end mt-3">
@@ -102,13 +103,11 @@
         @for (r of registros(); track r.id) {
           <br-item class="execucao-item" density="large">
             <div class="d-flex flex-column w-100">
-              <!-- Linha 1: referência | valor | alcance (RN40 / RN40-A) -->
+              <!-- Linha 1: referência | valor (RN40) -->
               <div class="d-flex flex-wrap gap-2 mb-1">
                 <span><strong>Registro referente a:</strong> {{ r.data_referencia | date:'dd/MM/yyyy' }}</span>
                 <span class="text-divider">|</span>
-                <span><strong>Valor Atingido:</strong> {{ r.valor_atingido | number:'1.0-1' }}</span>
-                <span class="text-divider">|</span>
-                <span><strong>Alcance da Meta:</strong> {{ r.percentual_alcance | number:'1.0-1' }}%</span>
+                <span><strong>Valor Atingido:</strong> {{ r.valor_atingido | metaValor:entrega().tipo_meta }}</span>
               </div>
 
               <!-- Linha 2: detalhamento ou "Sem informação" (RN40-B) -->
@@ -121,6 +120,9 @@
                       (input)="onEditValor($event)"
                       placeholder="Ex.: 10,5"
                       class="mb-2">
+                      @if (entrega().tipo_meta === 'PORCENTAGEM') {
+                        <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+                      }
                     </br-input>
                   }
                   @if (r.pode_editar_detalhamento) {
@@ -135,7 +137,11 @@
                     </br-textarea>
                   }
                 } @else {
-                  <span class="text-muted">{{ r.detalhamento || 'Sem informação' }}</span>
+                  @if (r.detalhamento) {
+                    <span class="text-muted">{{ r.detalhamento }}</span>
+                  } @else {
+                    <span class="sem-informacao">Sem informação</span>
+                  }
                 }
               </div>
 

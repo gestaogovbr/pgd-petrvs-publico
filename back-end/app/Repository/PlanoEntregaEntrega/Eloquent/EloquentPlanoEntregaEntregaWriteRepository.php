@@ -9,6 +9,7 @@ use App\Models\PlanoEntregaEntregaAcompanhamento;
 use App\Repository\Eloquent\AbstractEloquentWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -27,6 +28,11 @@ class EloquentPlanoEntregaEntregaWriteRepository extends AbstractEloquentWriteRe
         $entrega->load('unidade');
 
         return $entrega;
+    }
+
+    public function proximoNumero(): int
+    {
+        return (int) DB::select('CALL sequence_plano_entrega_entrega_numero()')[0]->number;
     }
 
     public function update(string|int $id, array $attributes): ?Model

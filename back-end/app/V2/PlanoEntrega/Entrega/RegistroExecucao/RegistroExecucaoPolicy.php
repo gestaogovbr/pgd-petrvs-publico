@@ -47,14 +47,44 @@ class RegistroExecucaoPolicy
         string $tipoIndicador,
     ): bool {
         if ((bool) $entrega->repeticao_ativa) {
-            return true; // RN18: repetição permite qualquer valor
+            return true; // RN18: Repetição da Meta permite qualquer valor
         }
 
         if ($this->isRetroativo($dataReferencia, $registros)) {
-            return $this->valorRetroativoValido($valorAtingido, $dataReferencia, $registros, $tipoIndicador); // RN25
+            return $this->valorRetroativoValido($valorAtingido, $dataReferencia, $registros, $tipoIndicador, $entrega); // RN25
         }
 
-        return $valorAtingido >= $this->valorAtingidoAtual($registros, $tipoIndicador); // RN17
+        // Meta cumulativa: o Valor Atingido deve ser >= ao valor anterior (vizinho
+        // anterior por data de referência) ou ao progresso inicial quando não houver
+        // registro anterior. A igualdade é governada pela regra de Detalhamento (RN14/RN31).
+        return $valorAtingido >= $this->valorAnteriorOuInicial($entrega, $dataReferencia, $registros, $tipoIndicador);
+    }
+
+    /**
+     * Valor de referência "anterior": valor do vizinho anterior por data de referência
+     * ou, na ausência deste, o progresso inicial da Entrega (mesma unidade da meta).
+     *
+     * @param array<int, PlanoEntregaEntregaProgresso> $registros
+     */
+    public function valorAnteriorOuInicial(
+        PlanoEntregaEntrega $entrega,
+        string $dataReferencia,
+        array $registros,
+        string $tipoIndicador,
+    ): float {
+        $anterior = $this->vizinhoAnterior($dataReferencia, $registros);
+
+        if ($anterior !== null) {
+            return $this->valorDoRegistro($anterior, $tipoIndicador);
+        }
+
+        return $this->progressoInicial($entrega, $tipoIndicador);
+    }
+
+    /** Progresso acumulado ao início do plano, na unidade da meta (0 quando ausente). */
+    public function progressoInicial(PlanoEntregaEntrega $entrega, string $tipoIndicador): float
+    {
+        return MetaValorHelper::valorAbsoluto((array) ($entrega->progresso_inicio ?? []), $tipoIndicador);
     }
 
     /**
@@ -123,6 +153,25 @@ class RegistroExecucaoPolicy
     }
 
     /**
+     * Já existe um registro com a mesma data de referência (mesmo dia)?
+     * Usado para impedir dois Registros de Execução no mesmo dia (inclusão).
+     *
+     * @param array<int, PlanoEntregaEntregaProgresso> $registros
+     */
+    public function existeRegistroNaData(string $dataReferencia, array $registros): bool
+    {
+        $data = $this->paraDia($dataReferencia);
+
+        foreach ($registros as $registro) {
+            if ($this->dataReferencia($registro)->eq($data)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Último registro por data/hora efetiva de criação (RN46).
      *
      * @param array<int, PlanoEntregaEntregaProgresso> $registros
@@ -166,13 +215,17 @@ class RegistroExecucaoPolicy
      *
      * @param array<int, PlanoEntregaEntregaProgresso> $registros
      */
-    private function valorRetroativoValido(float $valorAtingido, string $dataReferencia, array $registros, string $tipoIndicador): bool
+    private function valorRetroativoValido(float $valorAtingido, string $dataReferencia, array $registros, string $tipoIndicador, ?PlanoEntregaEntrega $entrega = null): bool
     {
         $anterior = $this->vizinhoAnterior($dataReferencia, $registros);
         $proximo = $this->vizinhoPosterior($dataReferencia, $registros);
 
-        if ($anterior !== null && $valorAtingido < $this->valorDoRegistro($anterior, $tipoIndicador)) {
-            return false; // não pode ser menor que o registrado antes da data (cumulativa)
+        $limiteInferior = $anterior !== null
+            ? $this->valorDoRegistro($anterior, $tipoIndicador)
+            : ($entrega !== null ? $this->progressoInicial($entrega, $tipoIndicador) : null);
+
+        if ($limiteInferior !== null && $valorAtingido < $limiteInferior) {
+            return false; // não pode ser menor que o valor anterior / progresso inicial (cumulativa)
         }
 
         if ($proximo !== null && $valorAtingido >= $this->valorDoRegistro($proximo, $tipoIndicador)) {

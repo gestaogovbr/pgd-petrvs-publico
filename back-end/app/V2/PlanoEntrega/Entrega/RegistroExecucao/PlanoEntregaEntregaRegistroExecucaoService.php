@@ -33,7 +33,6 @@ class PlanoEntregaEntregaRegistroExecucaoService
         private readonly RegistroExecucaoStoreValidator $storeValidator,
         private readonly RegistroExecucaoUpdateValidator $updateValidator,
         private readonly RegistroExecucaoPolicy $policy,
-        private readonly AlcanceMetaPolicy $alcanceMetaPolicy,
         private readonly PlanoEntregaEntregaRepository $entregaRepository,
         private readonly PlanoEntregaEntregaProgressoRepository $progressoRepository,
     ) {}
@@ -120,8 +119,8 @@ class PlanoEntregaEntregaRegistroExecucaoService
     }
 
     /**
-     * RN08-09/RN35-36: o Valor Atingido e o Alcance da Meta da Entrega refletem o
-     * Registro de Execução com a data de referência mais recente.
+     * RN08-09/RN35-36: o Valor Atingido da Entrega reflete o Registro de Execução
+     * com a data de referência mais recente.
      */
     private function sincronizarEntrega(PlanoEntregaEntrega $entrega): void
     {
@@ -145,7 +144,6 @@ class PlanoEntregaEntregaRegistroExecucaoService
         string $tipoIndicador,
     ): RegistroExecucaoLinhaDTO {
         $valor = MetaValorHelper::valorAbsoluto((array) ($registro->realizado ?? []), $tipoIndicador);
-        $metaValor = MetaValorHelper::valorAbsoluto((array) ($entrega->meta ?? []), $tipoIndicador);
 
         $detalhamento = (string) ($registro->registro_execucao ?? '');
 
@@ -159,7 +157,6 @@ class PlanoEntregaEntregaRegistroExecucaoService
             id: $registro->id,
             dataReferencia: substr((string) $registro->data_progresso, 0, 10),
             valorAtingido: $valor,
-            percentualAlcance: $this->alcanceMetaPolicy->calcular($valor, $metaValor),
             detalhamento: $detalhamento,
             registradoEm: $registro->created_at !== null ? $registro->created_at->format('Y-m-d H:i:s') : null,
             responsavel: $registro->usuario?->nome,

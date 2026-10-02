@@ -371,7 +371,6 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->and($arr['plano_entrega_numero'])->toBe(42)
             ->and($arr['meta_valor'])->toBe(100.0)
             ->and($arr['valor_atingido'])->toBe(75.0)
-            ->and($arr['percentual_alcance'])->toBe(75.0)
             ->and($arr['esforco_planejado'])->toBe(200.0)
             ->and($arr['esforco_realizado'])->toBe(50.0)
             ->and($arr['esforco_realizado_percentual'])->toBe(25.0)

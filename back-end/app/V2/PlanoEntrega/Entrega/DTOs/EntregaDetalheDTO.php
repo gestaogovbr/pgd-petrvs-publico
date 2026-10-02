@@ -27,7 +27,6 @@ class EntregaDetalheDTO
         public readonly float $metaValor,
         public readonly float $progressoInicio,
         public readonly float $valorAtingido,
-        public readonly float $percentualAlcance,
         public readonly float $esforcoPlanejado,
         public readonly float $esforcoRealizado,
         public readonly bool $repeticaoAtiva,
@@ -80,7 +79,6 @@ class EntregaDetalheDTO
         $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
         $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
         $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
-        $percentualAlcance = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
 
         return new self(
             id: $entrega->id,
@@ -96,7 +94,6 @@ class EntregaDetalheDTO
             metaValor: $metaValor,
             progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
-            percentualAlcance: $percentualAlcance,
             esforcoPlanejado: round($resumo->esforcoPlanejado, 1),
             esforcoRealizado: round($resumo->esforcoRealizado, 1),
             repeticaoAtiva: (bool) $entrega->repeticao_ativa,
@@ -143,7 +140,6 @@ class EntregaDetalheDTO
             'meta_valor' => $this->metaValor,
             'progresso_inicio' => $this->progressoInicio,
             'valor_atingido' => $this->valorAtingido,
-            'percentual_alcance' => $this->percentualAlcance,
             'esforco_planejado' => $this->esforcoPlanejado,
             'esforco_realizado' => $this->esforcoRealizado,
             'esforco_realizado_percentual' => $percentualEsforco,

@@ -88,6 +88,12 @@ class PlanoEntregaEntregaRepository
         return $this->writeRepository->toggleAcompanhamentoEspecial($usuarioId, $entregaId);
     }
 
+    /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
+    public function proximoNumero(): int
+    {
+        return $this->writeRepository->proximoNumero();
+    }
+
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
     public function historicoEntrega(string $entregaId): array
     {

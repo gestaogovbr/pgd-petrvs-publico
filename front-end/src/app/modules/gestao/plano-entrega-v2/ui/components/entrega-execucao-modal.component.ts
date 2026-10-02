@@ -18,7 +18,7 @@ import {
   PlanoEntregaApiClient,
   RegistroExecucaoItem,
 } from '../../infra/plano-entrega-api.client';
-import { AlcanceMetaPolicy } from '../../application/alcance-meta.policy';
+import { MetaValorPipe } from '../meta-valor.pipe';
 
 interface InclusaoFormControls {
   valor_atingido: FormControl<string>;
@@ -37,7 +37,7 @@ interface InclusaoFormControls {
   selector: 'app-entrega-execucao-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule],
+  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, MetaValorPipe],
   templateUrl: './entrega-execucao-modal.component.html',
   styleUrl: './entrega-execucao-modal.component.scss',
 })
@@ -92,36 +92,25 @@ export class EntregaExecucaoModalComponent {
   readonly finalizada = computed(() => this.entrega().situacao === 'FINALIZADA');
   readonly controlesHabilitados = computed(() => this.podeGerir() && !this.finalizada());
 
-  /** RN13/RN26-29: Alcance da Meta calculado do Valor Atingido informado. */
-  readonly alcancePreview = computed(() => {
-    const valor = this.parseValor(this.valorAtingidoValue());
-    if (valor === null) return null;
-    return AlcanceMetaPolicy.calcular(valor, this.entrega().meta_valor);
+  /** Espelha a data de referência como signal, para recalcular o "Valor anterior". */
+  private readonly dataReferenciaValue = signal<Date | string | null>(null);
+
+  /**
+   * "Valor anterior": valor do último registro com data de referência anterior à
+   * data informada; na ausência de anterior, o progresso inicial da Entrega.
+   * Somente leitura — serve de referência ao lado do Valor Atingido.
+   */
+  readonly valorAnterior = computed(() => {
+    const data = this.dataReferenciaValue();
+    const anterior = this.registroAnteriorA(data);
+    if (anterior) return anterior.valor_atingido;
+    return this.entrega().progresso_inicio ?? 0;
   });
 
-  /** Espelha o valor do control `valor_atingido` como signal, para reatividade do preview. */
-  private readonly valorAtingidoValue = signal<string>('');
-
-  /** Percentual visual da barra do cabeçalho, limitado a 100% (RN07). */
-  readonly progressoVisual = computed(() => Math.min(this.entrega().percentual_alcance ?? 0, 100));
-
-  private readonly valorInicial = signal<string>('');
-
-  /** Evita limpar o Valor Atingido durante o preenchimento programático do formulário. */
-  private preparandoFormulario = false;
-
   constructor() {
-    // Mantém o signal do valor sincronizado com o control, para o preview reativo do Alcance.
-    this.form.controls.valor_atingido.valueChanges.subscribe((valor) => this.valorAtingidoValue.set(valor ?? ''));
-
-    // Ao alterar a data de referência, limpa o Valor Atingido default — mas só se o
-    // usuário ainda não o tiver alterado manualmente (mantém o que ele digitou).
-    this.form.controls.data_referencia.valueChanges.subscribe(() => {
-      if (this.preparandoFormulario) return;
-      if (this.form.controls.valor_atingido.value.trim() === this.valorInicial()) {
-        this.form.controls.valor_atingido.setValue('');
-      }
-    });
+    // Mantém o signal da data sincronizado com o control, recalculando o "Valor anterior".
+    // O Valor Atingido NÃO é mais apagado ao mudar a data de referência.
+    this.form.controls.data_referencia.valueChanges.subscribe((data) => this.dataReferenciaValue.set(data ?? null));
 
     // Ao abrir: carrega o histórico e, só então, prepara o formulário — o valor
     // default do "Valor Atingido" depende dos registros carregados (RN15-16).
@@ -150,18 +139,80 @@ export class EntregaExecucaoModalComponent {
     return Number.isFinite(normalizado) ? normalizado : null;
   }
 
+  /**
+   * Registro com a maior data de referência estritamente anterior à data informada.
+   * Retorna null quando não há registro anterior (usa-se então o progresso inicial).
+   */
+  private registroAnteriorA(data: Date | string | null): RegistroExecucaoItem | null {
+    const limite = this.paraDia(data);
+    if (limite === null) return null;
+
+    let anterior: RegistroExecucaoItem | null = null;
+    for (const registro of this.registros()) {
+      const ref = this.paraDia(registro.data_referencia);
+      if (ref === null || ref >= limite) continue;
+      if (anterior === null || this.paraDia(anterior.data_referencia)! < ref) {
+        anterior = registro;
+      }
+    }
+    return anterior;
+  }
+
+  /** Converte uma data (Date/string 'YYYY-MM-DD...') para o timestamp do início do dia. */
+  private paraDia(valor: Date | string | null): number | null {
+    if (!valor) return null;
+    if (valor instanceof Date) return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate()).getTime();
+    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    const [, ano, mes, dia] = match;
+    return new Date(Number(ano), Number(mes) - 1, Number(dia)).getTime();
+  }
+
   /** RN31: habilita Salvar quando há alteração do Valor ou preenchimento do Detalhamento. */
   get isSalvarDesabilitado(): boolean {
     if (!this.controlesHabilitados()) return true;
     if (this.form.invalid) return true;
     if (this.salvando()) return true;
+    if (this.erroDataDuplicada()) return true;
+    if (this.erroValorMenorQueAnterior()) return true;
+    if (this.erroValorIgualSemDetalhamento()) return true;
     return !this.temAlteracaoInclusao();
   }
 
+  /** Não é permitido incluir dois Registros de Execução para o mesmo dia. */
+  erroDataDuplicada(): boolean {
+    const dia = this.paraDia(this.form.controls.data_referencia.value);
+    if (dia === null) return false;
+    return this.registros().some((r) => this.paraDia(r.data_referencia) === dia);
+  }
+
+  /**
+   * Meta cumulativa (repeticao_ativa = false): o Valor Atingido deve ser maior ou
+   * igual ao Valor anterior (vizinho anterior por data ou progresso inicial). Na
+   * Repetição da Meta o valor é livre (sem validação).
+   */
+  erroValorMenorQueAnterior(): boolean {
+    if (this.entrega().repeticao_ativa) return false;
+    const valor = this.parseValor(this.form.controls.valor_atingido.value);
+    if (valor === null) return false;
+    return valor < this.valorAnterior();
+  }
+
+  /**
+   * RN14/RN31: um registro só é válido se agrega informação. Se o Valor Atingido for
+   * igual ao Valor anterior, é obrigatório informar o Detalhamento da Execução.
+   */
+  erroValorIgualSemDetalhamento(): boolean {
+    const valor = this.parseValor(this.form.controls.valor_atingido.value);
+    if (valor === null) return false;
+    const temDetalhamento = this.form.controls.detalhamento.value.trim() !== '';
+    return valor === this.valorAnterior() && !temDetalhamento;
+  }
+
   private temAlteracaoInclusao(): boolean {
-    const valorAlterado = this.form.controls.valor_atingido.value.trim() !== this.valorInicial();
+    const valorPreenchido = this.form.controls.valor_atingido.value.trim() !== '';
     const detalhamentoPreenchido = this.form.controls.detalhamento.value.trim() !== '';
-    return valorAlterado || detalhamentoPreenchido;
+    return valorPreenchido || detalhamentoPreenchido;
   }
 
   /** RN10: houve entrada não salva no formulário de inclusão? */
@@ -170,25 +221,12 @@ export class EntregaExecucaoModalComponent {
   }
 
   private prepararFormulario(): void {
-    this.preparandoFormulario = true;
-
-    const ultimoValor = this.valorAtingidoAtual();
-    const valorStr = this.formatarValor(ultimoValor);
-
     this.form.reset({
-      valor_atingido: valorStr,
+      valor_atingido: '',
       data_referencia: new Date(),
       detalhamento: '',
     });
-    this.valorInicial.set(valorStr);
-
-    this.preparandoFormulario = false;
-  }
-
-  /** RN15-16: último valor por data de referência (o histórico vem decrescente), ou 0. */
-  private valorAtingidoAtual(): number {
-    const registros = this.registros();
-    return registros.length > 0 ? registros[0].valor_atingido : 0;
+    this.dataReferenciaValue.set(new Date());
   }
 
   onSalvar(): void {
@@ -314,10 +352,27 @@ export class EntregaExecucaoModalComponent {
 
   getErroValor(): string {
     const control = this.form.controls.valor_atingido;
-    if (!control.touched || !control.errors) return '';
-    if (control.errors['required']) return 'O Valor Atingido é obrigatório.';
-    if (control.errors['pattern']) return 'Use vírgula como separador e no máximo uma casa decimal.';
-    return 'Valor inválido.';
+    if (control.touched && control.errors) {
+      if (control.errors['required']) return 'O Valor Atingido é obrigatório.';
+      if (control.errors['pattern']) return 'Use vírgula como separador e no máximo uma casa decimal.';
+      return 'Valor inválido.';
+    }
+    if (this.erroValorMenorQueAnterior()) {
+      return 'O Valor Atingido deve ser maior ou igual ao Valor anterior.';
+    }
+    return '';
+  }
+
+  /**
+   * RN14/RN31: quando o Valor Atingido não muda em relação ao Valor anterior, o
+   * Detalhamento da Execução torna-se obrigatório (o registro precisa agregar algo).
+   */
+  getErroDetalhamento(): string {
+    if (!this.form.controls.detalhamento.touched) return '';
+    if (this.erroValorIgualSemDetalhamento()) {
+      return 'O Detalhamento da Execução é obrigatório quando não há alteração no Valor Atingido.';
+    }
+    return '';
   }
 
   private carregarHistorico(onCarregado?: () => void): void {

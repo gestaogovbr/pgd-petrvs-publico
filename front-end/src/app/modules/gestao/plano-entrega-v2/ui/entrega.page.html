@@ -114,27 +114,27 @@
         <!-- Barra de progresso (RN12-RN16): valores, sem porcentagem -->
         <div class="mt-2">
           <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
+          <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento (cor da barra).
+               Fica em faixa própria para não colidir com os rótulos inicial/meta. -->
+          <div class="position-relative" style="height: 1rem;">
+            @if (e.valor_atingido > e.progresso_inicio) {
+              <small class="text-weight-semi-bold position-absolute"
+                [style.left.%]="progressoVisual()"
+                style="transform: translateX(-50%); color:#1351b4; bottom:0;">
+                {{ e.valor_atingido | metaValor:e.tipo_meta }}
+              </small>
+            }
+          </div>
           <div class="progress position-relative" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
             <div [style.width.%]="progressoVisual()"
               [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
               style="height:100%; background:#1351b4;"></div>
           </div>
-          <!-- Rótulos: progresso inicial (esq), valor do último RE sob o preenchimento, meta (dir) -->
+          <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
           <div class="d-flex justify-content-between mt-1">
             <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
             <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
           </div>
-          <!-- Valor atingido sob o preenchimento; quando excede a meta, exibe-se apenas a meta
-               (o valor real fica disponível no hover da barra preenchida). -->
-          @if (e.valor_atingido > 0 && !valorAtingidoExcedeMeta()) {
-            <div class="position-relative" style="height: 1rem;">
-              <small class="text-weight-semi-bold position-absolute"
-                [style.left.%]="progressoVisual()"
-                style="transform: translateX(-50%);">
-                {{ e.valor_atingido | metaValor:e.tipo_meta }}
-              </small>
-            </div>
-          }
         </div>
       </div>
     </div>
