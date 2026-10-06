@@ -10,13 +10,14 @@ import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-s
 import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
+import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
+import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, BuscaSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, BuscaSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -39,6 +40,26 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly organizacaoExpandido = signal(false);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
+
+  /** RN48-III/RN63: Registros de Execução da Entrega (base do gráfico e do último registro). */
+  readonly registros = signal<RegistroExecucaoItem[]>([]);
+
+  /** RN63-RN68: Último Registro de Execução (maior data de referência); null se não houver. */
+  readonly ultimoRegistro = computed<RegistroExecucaoItem | null>(() => {
+    const lista = this.registros();
+    if (lista.length === 0) return null;
+    return lista.reduce((maisRecente, atual) =>
+      atual.data_referencia.localeCompare(maisRecente.data_referencia) > 0 ? atual : maisRecente,
+    );
+  });
+
+  /** RN70/RN71: rótulo do botão conforme existência de Registros de Execução. */
+  readonly rotuloBotaoExecucao = computed(() =>
+    this.registros().length === 0 ? 'Incluir Registro de Execução' : 'Gerenciar Registros de Execução',
+  );
+
+  /** RN73/RN74: botão habilitado exclusivamente quando a Entrega está Em andamento. */
+  readonly botaoExecucaoHabilitado = computed(() => this.entrega()?.situacao === 'EM_ANDAMENTO');
 
   /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização (via busca-select). */
   readonly pontoFocalSelecionado = signal<string>('');
@@ -215,7 +236,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   onExecucaoModalClosed(evento: { houveAlteracao: boolean }): void {
     this.execucaoModalAberto.set(false);
     if (evento.houveAlteracao) {
-      this.carregar(); // RN35-36: reflete valor/alcance/barra atualizados
+      this.carregar(); // RN35-36: reflete valor/barra atualizados
+      this.carregarRegistros(); // RN49/RN63: atualiza gráfico e último registro
     }
   }
 
@@ -276,6 +298,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   private carregar(): void {
     this.loading.set(true);
     this.erro.set(null);
+    this.carregarRegistros(); // RN49/RN63: independe do detalhe — dispara em paralelo
     this.api.getEntregaDetalhe(this.planoEntregaId, this.entregaId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -291,6 +314,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         },
         error: () => this.erro.set('Não foi possível carregar a entrega.'),
       });
+  }
+
+  /** RN48-III/RN63: carrega os Registros de Execução que alimentam o gráfico e o último registro. */
+  private carregarRegistros(): void {
+    this.api.listRegistrosExecucao(this.planoEntregaId, this.entregaId).subscribe({
+      next: registros => this.registros.set(registros),
+      error: () => this.registros.set([]),
+    });
   }
 
   private atualizarBreadcrumb(entrega: EntregaDetalhe): void {
