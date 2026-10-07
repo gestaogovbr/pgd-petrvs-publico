@@ -1813,6 +1813,7 @@ CREATE TABLE `planos_entregas_entregas` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `homologado` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'Se a entrega foi ou não homologada',
+  `numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Número identificador da entrega (Gerado pelo sistema)',
   `situacao` enum('INCLUIDO','EM_ANDAMENTO','PAUSADA','FINALIZADA') NOT NULL DEFAULT 'INCLUIDO' COMMENT 'Situação principal da entrega no ciclo de vida',
   `situacao_anterior_finalizacao` enum('EM_ANDAMENTO','PAUSADA') DEFAULT NULL COMMENT 'Situação anterior à finalização',
   `iniciada_em` timestamp NULL DEFAULT NULL COMMENT 'Início efetivo da entrega',
@@ -2849,6 +2850,7 @@ CREATE TABLE `sequences` (
   `deleted_at` timestamp NULL DEFAULT NULL,
   `template_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numeria do número do template',
   `plano_entrega_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numérica do plano de entregas',
+  `plano_entrega_entrega_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequência numérica das entregas do plano de entregas',
   `plano_trabalho_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numérica do plano de trabalho',
   `projeto_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequência numerica do Projeto',
   `documento_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numeria do número do documento',
@@ -4222,6 +4224,29 @@ BEGIN
                 UPDATE sequences SET plano_entrega_numero = plano_entrega_numero + 1;
 
                 SELECT plano_entrega_numero AS number FROM sequences;
+
+            END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'IGNORE_SPACE,STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 DROP PROCEDURE IF EXISTS `sequence_plano_entrega_entrega_numero` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_uca1400_ai_ci */ ;
+DELIMITER ;;
+CREATE DEFINER=`root`@`%` PROCEDURE `sequence_plano_entrega_entrega_numero`()
+BEGIN
+
+                UPDATE sequences SET plano_entrega_entrega_numero = plano_entrega_entrega_numero + 1;
+
+                SELECT plano_entrega_entrega_numero AS number FROM sequences;
 
             END ;;
 DELIMITER ;

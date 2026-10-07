@@ -38,4 +38,7 @@ interface PlanoEntregaEntregaWriteRepositoryContract
      * @param array<int, string> $processosIds cadeia_processo_id
      */
     public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void;
+
+    /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
+    public function proximoNumero(): int;
 }

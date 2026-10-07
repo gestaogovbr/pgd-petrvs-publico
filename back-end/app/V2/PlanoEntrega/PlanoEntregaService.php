@@ -308,7 +308,6 @@ class PlanoEntregaService
         $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
         $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
         $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
-        $percentual = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
 
         $situacao = EntregaSituacao::from($linha['situacao']);
 
@@ -322,7 +321,6 @@ class PlanoEntregaService
             metaValor: $metaValor,
             progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
-            percentualAlcance: $percentual,
             esforcoPlanejado: round((float) $linha['esforco_planejado'], 1),
             esforcoRealizado: round((float) $linha['esforco_realizado'], 1),
             repeticaoAtiva: (bool) $linha['repeticao_ativa'],

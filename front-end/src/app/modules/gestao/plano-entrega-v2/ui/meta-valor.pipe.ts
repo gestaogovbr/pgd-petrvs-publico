@@ -22,6 +22,7 @@ export class MetaValorPipe implements PipeTransform {
 
     const formatado = formatNumber(valor, this.locale, '1.0-1');
 
-    return tipoMeta === 'PORCENTAGEM' ? `${formatado} %` : formatado;
+    // Espaço não-quebrável (NBSP) entre o número e o símbolo para evitar quebra de linha.
+    return tipoMeta === 'PORCENTAGEM' ? `${formatado}\u00A0%` : formatado;
   }
 }

@@ -143,6 +143,17 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   podeArquivar(): boolean { return PlanoEntregaAcoesPolicy.podeArquivar(this.status(), this.arquivado(), this.podeGerir()); }
   podeDesarquivar(): boolean { return PlanoEntregaAcoesPolicy.podeDesarquivar(this.arquivado(), this.podeGerir()); }
 
+  /**
+   * Preenchimento (%) da barra de progresso da meta: avanço de `progresso_inicio`
+   * até `valor_atingido` relativo ao intervalo [progresso_inicio, meta]. Limitado a 0–100%.
+   */
+  preenchimentoBarra(e: PlanoEntregaEntregaItem): number {
+    const intervalo = e.meta_valor - e.progresso_inicio;
+    if (intervalo <= 0) return 0;
+    const avanco = e.valor_atingido - e.progresso_inicio;
+    return Math.min(Math.max((avanco / intervalo) * 100, 0), 100);
+  }
+
   /** Paleta/ícones de fallback quando a nota não traz cor/ícone (espelha a avaliação do PT). */
   private readonly notaPalette = ['#c0392b', '#e67e22', '#27ae60', '#1589c0', '#1351b4'];
   private readonly notaIcones = ['fa-frown', 'fa-frown', 'fa-smile', 'fa-smile', 'fa-smile'];

@@ -29,11 +29,11 @@ describe('MetaValorPipe', () => {
   });
 
   it('PORCENTAGEM: anexa " %"', () => {
-    expect(pipe.transform(80, 'PORCENTAGEM')).toBe('80 %');
+    expect(pipe.transform(80, 'PORCENTAGEM')).toBe('80\u00A0%');
   });
 
   it('PORCENTAGEM: com decimal e símbolo', () => {
-    expect(pipe.transform(12.5, 'PORCENTAGEM')).toBe('12,5 %');
+    expect(pipe.transform(12.5, 'PORCENTAGEM')).toBe('12,5\u00A0%');
   });
 
   it('retorna string vazia para null/undefined', () => {

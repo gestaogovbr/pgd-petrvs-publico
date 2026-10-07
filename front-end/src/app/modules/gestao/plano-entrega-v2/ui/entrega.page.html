@@ -114,27 +114,27 @@
         <!-- Barra de progresso (RN12-RN16): valores, sem porcentagem -->
         <div class="mt-2">
           <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
+          <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento (cor da barra).
+               Fica em faixa própria para não colidir com os rótulos inicial/meta. -->
+          <div class="position-relative" style="height: 1rem;">
+            @if (e.valor_atingido > e.progresso_inicio) {
+              <small class="text-weight-semi-bold position-absolute"
+                [style.left.%]="progressoVisual()"
+                style="transform: translateX(-50%); color:#1351b4; bottom:0;">
+                {{ e.valor_atingido | metaValor:e.tipo_meta }}
+              </small>
+            }
+          </div>
           <div class="progress position-relative" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
             <div [style.width.%]="progressoVisual()"
               [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
               style="height:100%; background:#1351b4;"></div>
           </div>
-          <!-- Rótulos: progresso inicial (esq), valor do último RE sob o preenchimento, meta (dir) -->
+          <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
           <div class="d-flex justify-content-between mt-1">
             <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
             <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
           </div>
-          <!-- Valor atingido sob o preenchimento; quando excede a meta, exibe-se apenas a meta
-               (o valor real fica disponível no hover da barra preenchida). -->
-          @if (e.valor_atingido > 0 && !valorAtingidoExcedeMeta()) {
-            <div class="position-relative" style="height: 1rem;">
-              <small class="text-weight-semi-bold position-absolute"
-                [style.left.%]="progressoVisual()"
-                style="transform: translateX(-50%);">
-                {{ e.valor_atingido | metaValor:e.tipo_meta }}
-              </small>
-            </div>
-          }
         </div>
       </div>
     </div>
@@ -216,13 +216,60 @@
       }
     </div>
 
-    <!-- BLOCO: EXECUÇÃO (RN48-RN74) — scaffolding (#2514) -->
+    <!-- BLOCO: EXECUÇÃO (RN48-RN74) — Registros de Execução (#2514) -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10">
+      <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center">
         <span class="text-weight-semi-bold text-up-02">Execução</span>
+        <!-- RN69-RN74: rótulo por existência de registros; habilitado só Em andamento -->
+        <br-button
+          emphasis="primary"
+          density="small"
+          [disabled]="!botaoExecucaoHabilitado()"
+          (click)="abrirExecucao()">
+          <i class="fas fa-list-check mr-1"></i>
+          {{ rotuloBotaoExecucao() }}
+        </br-button>
       </div>
       <div class="card-content">
-        <p class="text-muted mb-0">Gráfico de evolução e registros de execução — em construção (dependente do card #2514).</p>
+        @if (registros().length === 0) {
+          <!-- RN68: sem Registros de Execução, o bloco apresenta apenas a mensagem padrão -->
+          <p class="text-muted mb-0 text-center py-3">Sem registro de execução</p>
+        } @else {
+          <!-- RN48-I/RN49-RN58: Gráfico de Evolução da Execução da Meta -->
+          <app-entrega-execucao-grafico [entrega]="e" [registros]="registros()" />
+
+          <!-- RN48-III/RN63-RN68: Último Registro de Execução -->
+          <h3 class="text-up-01 mb-2 mt-4">Último Registro de Execução</h3>
+          <div class="br-table">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Data, Hora e Responsável</th>
+                    <th scope="col">Detalhamento da Execução</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @if (ultimoRegistro(); as r) {
+                    <tr>
+                      <td data-th="Data, Hora e Responsável">
+                        {{ (r.registrado_em | date:'dd/MM/yyyy HH:mm') || (r.data_referencia | date:'dd/MM/yyyy') }}
+                        @if (r.responsavel) { <small class="d-block text-muted">{{ r.responsavel }}</small> }
+                      </td>
+                      <td data-th="Detalhamento da Execução">
+                        @if (r.detalhamento) {
+                          {{ r.detalhamento }}
+                        } @else {
+                          <span class="text-muted">Sem informação</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
       </div>
     </div>
 
@@ -315,6 +362,13 @@
       [entrega]="entregaParaModal()"
       (saved)="onEntregaSalva()"
       (modalClosed)="fecharModal()"
+    />
+
+    <app-entrega-execucao-modal
+      [visivel]="execucaoModalAberto()"
+      [planoEntregaId]="planoEntregaId"
+      [entrega]="e"
+      (modalClosed)="onExecucaoModalClosed($event)"
     />
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->

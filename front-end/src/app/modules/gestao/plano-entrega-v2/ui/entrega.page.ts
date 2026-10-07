@@ -9,13 +9,15 @@ import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.ser
 import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
+import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
+import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
+import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, BuscaSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, BuscaSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -37,6 +39,27 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly dadosExpandido = signal(true);
   readonly organizacaoExpandido = signal(false);
   readonly modalAberto = signal(false);
+  readonly execucaoModalAberto = signal(false);
+
+  /** RN48-III/RN63: Registros de Execução da Entrega (base do gráfico e do último registro). */
+  readonly registros = signal<RegistroExecucaoItem[]>([]);
+
+  /** RN63-RN68: Último Registro de Execução (maior data de referência); null se não houver. */
+  readonly ultimoRegistro = computed<RegistroExecucaoItem | null>(() => {
+    const lista = this.registros();
+    if (lista.length === 0) return null;
+    return lista.reduce((maisRecente, atual) =>
+      atual.data_referencia.localeCompare(maisRecente.data_referencia) > 0 ? atual : maisRecente,
+    );
+  });
+
+  /** RN70/RN71: rótulo do botão conforme existência de Registros de Execução. */
+  readonly rotuloBotaoExecucao = computed(() =>
+    this.registros().length === 0 ? 'Incluir Registro de Execução' : 'Gerenciar Registros de Execução',
+  );
+
+  /** RN73/RN74: botão habilitado exclusivamente quando a Entrega está Em andamento. */
+  readonly botaoExecucaoHabilitado = computed(() => this.entrega()?.situacao === 'EM_ANDAMENTO');
 
   /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização (via busca-select). */
   readonly pontoFocalSelecionado = signal<string>('');
@@ -46,16 +69,17 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly erroPontoFocal = signal<string | null>(null);
 
   /** Percentual visual do preenchimento (valor atingido / meta), limitado a 100% (RN14). */
+  /**
+   * Preenchimento (%) do progresso DESTE plano: avanço de `progresso_inicio` até
+   * `valor_atingido` relativo ao intervalo [progresso_inicio, meta]. Limitado a 0–100%.
+   */
   readonly progressoVisual = computed(() => {
     const e = this.entrega();
-    if (!e || e.meta_valor <= 0) return 0;
-    return Math.min((e.valor_atingido / e.meta_valor) * 100, 100);
-  });
-
-  /** RN: quando o valor atingido supera a meta, exibe-se apenas a meta (o real fica no hover). */
-  readonly valorAtingidoExcedeMeta = computed(() => {
-    const e = this.entrega();
-    return !!e && e.valor_atingido > e.meta_valor;
+    if (!e) return 0;
+    const intervalo = e.meta_valor - e.progresso_inicio;
+    if (intervalo <= 0) return 0;
+    const avanco = e.valor_atingido - e.progresso_inicio;
+    return Math.min(Math.max((avanco / intervalo) * 100, 0), 100);
   });
 
   /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */
@@ -203,6 +227,20 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.modalAberto.set(false);
   }
 
+  // --- Modal Execução da Entrega (Registros de Execução) ---
+
+  abrirExecucao(): void {
+    this.execucaoModalAberto.set(true);
+  }
+
+  onExecucaoModalClosed(evento: { houveAlteracao: boolean }): void {
+    this.execucaoModalAberto.set(false);
+    if (evento.houveAlteracao) {
+      this.carregar(); // RN35-36: reflete valor/barra atualizados
+      this.carregarRegistros(); // RN49/RN63: atualiza gráfico e último registro
+    }
+  }
+
   // --- #2499 Ações do ciclo de vida da entrega ---
 
   iniciar(): void {
@@ -260,6 +298,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   private carregar(): void {
     this.loading.set(true);
     this.erro.set(null);
+    this.carregarRegistros(); // RN49/RN63: independe do detalhe — dispara em paralelo
     this.api.getEntregaDetalhe(this.planoEntregaId, this.entregaId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -277,6 +316,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       });
   }
 
+  /** RN48-III/RN63: carrega os Registros de Execução que alimentam o gráfico e o último registro. */
+  private carregarRegistros(): void {
+    this.api.listRegistrosExecucao(this.planoEntregaId, this.entregaId).subscribe({
+      next: registros => this.registros.set(registros),
+      error: () => this.registros.set([]),
+    });
+  }
+
   private atualizarBreadcrumb(entrega: EntregaDetalhe): void {
     const numero = entrega.plano_entrega_numero;
     this.breadcrumb.setDynamicParents([
@@ -285,6 +332,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
         url: `/gestao/plano-entrega-v2/consultar/${this.planoEntregaId}`,
       },
     ]);
-    this.breadcrumb.setLastLabel(`Entrega ${entrega.id}`);
+    this.breadcrumb.setLastLabel(`Entrega #${entrega.numero}`);
   }
 }

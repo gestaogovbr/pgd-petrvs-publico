@@ -36,6 +36,12 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->findByIdComRelacoes($id, $planoEntregaId);
     }
 
+    public function findByIdAndPlanoComTipoIndicador(string $id, string $planoEntregaId): ?PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega|null */
+        return $this->readRepository->findByIdAndPlanoComTipoIndicador($id, $planoEntregaId);
+    }
+
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
         return $this->readRepository->resumoEscalarEntrega($entregaId);
@@ -62,6 +68,12 @@ class PlanoEntregaEntregaRepository
     public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool
     {
         return $this->readRepository->isUsuarioElegivelPontoFocal($unidadeId, $usuarioId);
+    }
+
+    /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
+    public function proximoNumero(): int
+    {
+        return $this->writeRepository->proximoNumero();
     }
 
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */

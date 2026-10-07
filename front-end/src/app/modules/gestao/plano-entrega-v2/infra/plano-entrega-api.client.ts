@@ -135,7 +135,6 @@ export interface PlanoEntregaEntregaItem {
   meta_valor: number;
   progresso_inicio: number;
   valor_atingido: number;
-  percentual_alcance: number;
   esforco_planejado: number;
   esforco_realizado: number;
   repeticao_ativa: boolean;
@@ -179,6 +178,7 @@ export interface EntregaContribuicao {
 
 export interface EntregaDetalhe {
   id: string;
+  numero: number;
   plano_entrega_id: string;
   plano_entrega_numero: number | null;
   nome: string;
@@ -190,7 +190,6 @@ export interface EntregaDetalhe {
   meta_valor: number;
   progresso_inicio: number;
   valor_atingido: number;
-  percentual_alcance: number;
   esforco_planejado: number;
   esforco_realizado: number;
   esforco_realizado_percentual: number;
@@ -213,6 +212,7 @@ export interface EntregaDetalhe {
   participantes: EntregaParticipante[];
   contribuicoes: EntregaContribuicao[];
   historico: { acao: string; data_hora: string | null; responsavel: string | null; justificativa: string }[];
+  permissoes: { pode_gerir: boolean };
 }
 
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
@@ -223,6 +223,31 @@ export type TipoMeta = 'QUANTIDADE' | 'PORCENTAGEM';
 export interface ElegivelPontoFocal {
   id: string;
   nome: string;
+}
+
+/** Linha do Histórico dos Registros de Execução (timeline — RN37-40). */
+export interface RegistroExecucaoItem {
+  id: string;
+  data_referencia: string;
+  valor_atingido: number;
+  detalhamento: string;
+  registrado_em: string | null;
+  responsavel: string | null;
+  pode_editar_valor: boolean;
+  pode_editar_detalhamento: boolean;
+}
+
+/** Payload de inclusão de um Registro de Execução (RN12-31). */
+export interface RegistroExecucaoStorePayload {
+  valor_atingido: number;
+  data_referencia: string;
+  detalhamento?: string | null;
+}
+
+/** Payload de edição de um Registro de Execução (estado final — RN43-47). */
+export interface RegistroExecucaoUpdatePayload {
+  valor_atingido: number | null;
+  detalhamento: string | null;
 }
 
 export interface PlanoEntregaEntregaPayload {
@@ -387,6 +412,26 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .put<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`), payload)
       .pipe(map(r => r.data));
+  }
+
+  // --- Registros de Execução (Modal Execução da Entrega) ---
+
+  listRegistrosExecucao(planoEntregaId: string, entregaId: string): Observable<RegistroExecucaoItem[]> {
+    return this.http
+      .get<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  storeRegistroExecucao(planoEntregaId: string, entregaId: string, payload: RegistroExecucaoStorePayload): Observable<RegistroExecucaoItem[]> {
+    return this.http
+      .post<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`), payload)
+      .pipe(map(r => r.data ?? []));
+  }
+
+  updateRegistroExecucao(planoEntregaId: string, entregaId: string, registroId: string, payload: RegistroExecucaoUpdatePayload): Observable<RegistroExecucaoItem[]> {
+    return this.http
+      .put<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao/${registroId}`), payload)
+      .pipe(map(r => r.data ?? []));
   }
 
   elegiveisPontoFocal(planoEntregaId: string, entregaId: string, search?: string, page = 1, perPage = 20): Observable<{ items: ElegivelPontoFocal[]; total: number }> {

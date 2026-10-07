@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * @property int $numero
  * @property PlanoEntrega $planoEntrega
  * @property Entrega|null $entrega
  * @property Unidade $unidade

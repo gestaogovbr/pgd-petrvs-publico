@@ -58,7 +58,7 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
   beforeEach(async () => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', ['storeEntrega', 'updateEntrega']);
-    unidadeServiceStub = { index: () => of({ data: [], total: 0, current_page: 1, last_page: 1, per_page: 20 }) };
+    unidadeServiceStub = { index: () => of({ items: [], total: 0, page: 1, perPage: 20, lastPage: 1 }) };
 
     await TestBed.configureTestingModule({
       imports: [EntregaDadosModalComponent],
@@ -365,15 +365,15 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
   // ── RN56: edição ────────────────────────────────────────────────────
   describe('RN50/RN56 - edição', () => {
-    function abrirParaEdicao(): void {
+    function abrirEmEdicao(): void {
       fixture.componentRef.setInput('entrega', respostaEntrega);
       fixture.componentRef.setInput('visivel', true);
       fixture.detectChanges();
-      tick(); // flush do setTimeout do effect que preenche os campos
     }
 
     it('RN50 - abre com os campos preenchidos', fakeAsync(() => {
-      abrirParaEdicao();
+      abrirEmEdicao();
+      tick(); // executa o setTimeout do effect que preenche o formulário em modo edição
       expect(component.isEdicao).toBeTrue();
       expect(component.form.controls.descricao_entrega.value).toBe('Relatório elaborado');
       expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
@@ -383,7 +383,8 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     }));
 
     it('RN56 - Salvar chama updateEntrega', fakeAsync(() => {
-      abrirParaEdicao();
+      abrirEmEdicao();
+      tick(); // aguarda o preenchimento do formulário antes de salvar
       apiSpy.updateEntrega.and.returnValue(of(respostaEntrega));
       component.onSalvar();
       expect(apiSpy.updateEntrega).toHaveBeenCalledWith('plano-1', 'entrega-1', jasmine.any(Object));

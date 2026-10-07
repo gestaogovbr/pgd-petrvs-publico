@@ -15,6 +15,7 @@ class EntregaDetalheDTO
      */
     public function __construct(
         public readonly string $id,
+        public readonly int $numero,
         public readonly string $planoEntregaId,
         public readonly ?int $planoEntregaNumero,
         public readonly string $nome,
@@ -26,7 +27,6 @@ class EntregaDetalheDTO
         public readonly float $metaValor,
         public readonly float $progressoInicio,
         public readonly float $valorAtingido,
-        public readonly float $percentualAlcance,
         public readonly float $esforcoPlanejado,
         public readonly float $esforcoRealizado,
         public readonly bool $repeticaoAtiva,
@@ -48,6 +48,7 @@ class EntregaDetalheDTO
         public readonly array $participantes,
         public readonly array $contribuicoes,
         public readonly array $historico,
+        public readonly bool $podeGerir = false,
     ) {}
 
     /**
@@ -64,6 +65,7 @@ class EntregaDetalheDTO
         array $contribuicoes,
         ?string $situacaoComplementar = null,
         array $historico = [],
+        bool $podeGerir = false,
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
@@ -77,10 +79,10 @@ class EntregaDetalheDTO
         $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
         $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
         $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
-        $percentualAlcance = $metaValor > 0 ? round($valorAtingido / $metaValor * 100, 1) : 0.0;
 
         return new self(
             id: $entrega->id,
+            numero: (int) $entrega->numero,
             planoEntregaId: $entrega->plano_entrega_id,
             planoEntregaNumero: $entrega->planoEntrega?->numero !== null ? (int) $entrega->planoEntrega->numero : null,
             nome: $entrega->descricao_entrega ?? '',
@@ -92,7 +94,6 @@ class EntregaDetalheDTO
             metaValor: $metaValor,
             progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
-            percentualAlcance: $percentualAlcance,
             esforcoPlanejado: round($resumo->esforcoPlanejado, 1),
             esforcoRealizado: round($resumo->esforcoRealizado, 1),
             repeticaoAtiva: (bool) $entrega->repeticao_ativa,
@@ -114,6 +115,7 @@ class EntregaDetalheDTO
             participantes: $participantes,
             contribuicoes: $contribuicoes,
             historico: $historico,
+            podeGerir: $podeGerir,
         );
     }
 
@@ -126,6 +128,7 @@ class EntregaDetalheDTO
 
         return [
             'id' => $this->id,
+            'numero' => $this->numero,
             'plano_entrega_id' => $this->planoEntregaId,
             'plano_entrega_numero' => $this->planoEntregaNumero,
             'nome' => $this->nome,
@@ -137,7 +140,6 @@ class EntregaDetalheDTO
             'meta_valor' => $this->metaValor,
             'progresso_inicio' => $this->progressoInicio,
             'valor_atingido' => $this->valorAtingido,
-            'percentual_alcance' => $this->percentualAlcance,
             'esforco_planejado' => $this->esforcoPlanejado,
             'esforco_realizado' => $this->esforcoRealizado,
             'esforco_realizado_percentual' => $percentualEsforco,
@@ -160,6 +162,9 @@ class EntregaDetalheDTO
             'participantes' => $this->participantes,
             'contribuicoes' => $this->contribuicoes,
             'historico' => $this->historico,
+            'permissoes' => [
+                'pode_gerir' => $this->podeGerir,
+            ],
         ];
     }
 }

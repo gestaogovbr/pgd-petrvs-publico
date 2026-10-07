@@ -312,6 +312,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
+        $entrega->numero = 7;
         $entrega->plano_entrega_id = 'plano-1';
         $entrega->descricao_entrega = 'Validação Cadastral';
         $entrega->descricao = 'Detalhe';
@@ -359,19 +360,23 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
                 ['codigo' => 'PAUSADA', 'justificativa' => 'Aguardando insumo', 'data_hora' => '2026-09-03 09:00:00', 'responsavel' => 'Ana'],
             ]);
 
+        $this->authorizationValidator->shouldReceive('podeGerirEntrega')
+            ->once()->with($entrega, 'usuario-1')->andReturn(true);
+
         $dto = $this->service->detalhe('plano-1', 'entrega-1');
         $arr = $dto->toArray();
 
         expect($arr['nome'])->toBe('Validação Cadastral')
+            ->and($arr['numero'])->toBe(7)
             ->and($arr['plano_entrega_numero'])->toBe(42)
             ->and($arr['meta_valor'])->toBe(100.0)
             ->and($arr['valor_atingido'])->toBe(75.0)
-            ->and($arr['percentual_alcance'])->toBe(75.0)
             ->and($arr['esforco_planejado'])->toBe(200.0)
             ->and($arr['esforco_realizado'])->toBe(50.0)
             ->and($arr['esforco_realizado_percentual'])->toBe(25.0)
             ->and($arr['vinculo_planejamento'])->toBeTrue()
-            ->and($arr['vinculo_cadeia_valor'])->toBeFalse();
+            ->and($arr['vinculo_cadeia_valor'])->toBeFalse()
+            ->and($arr['permissoes']['pode_gerir'])->toBeTrue();
 
         // #2431 RN90-95: Incluir (registrado no store) + transições, em ordem
         expect($arr['historico'])->toHaveCount(3)
