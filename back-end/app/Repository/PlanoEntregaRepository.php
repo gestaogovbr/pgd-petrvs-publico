@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaWriteRepositoryContract;
@@ -32,6 +33,60 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function findById(string|int $id, $deleteTrashed = false): ?PlanoEntrega
     {
         return $this->readRepository->findById($id);
+    }
+
+    public function findByIdComRelacoes(string $id): ?PlanoEntrega
+    {
+        return $this->readRepository->findByIdComRelacoes($id);
+    }
+
+    public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO
+    {
+        return $this->readRepository->buscarIndicadores($planoEntregaId);
+    }
+
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
+    {
+        return $this->readRepository->buscarAvaliacao($planoEntregaId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array
+    {
+        return $this->readRepository->buscarNotasAvaliacao($planoEntregaId);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function create(array $attributes): PlanoEntrega
+    {
+        /** @var PlanoEntrega */
+        return $this->writeRepository->create($attributes);
+    }
+
+    public function delete(string $id): bool
+    {
+        return $this->writeRepository->delete($id);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function update(string $id, array $attributes): ?PlanoEntrega
+    {
+        /** @var PlanoEntrega|null */
+        return $this->writeRepository->update($id, $attributes);
+    }
+
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim, ?string $excluirPlanoEntregaId = null): bool
+    {
+        return $this->readRepository->existeSobreposicaoPeriodoNaUnidade($unidadeId, $dataInicio, $dataFim, $excluirPlanoEntregaId);
+    }
+
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool
+    {
+        return $this->readRepository->existeEntregaForaDoPeriodo($planoEntregaId, $dataInicio, $dataFim);
     }
 
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega
@@ -118,6 +173,18 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function findAllEntregasByPlanoId(string $planoEntregaId): Collection
     {
         return $this->readRepository->findAllEntregasByPlanoId($planoEntregaId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->resumoEntregasPorPlano($planoEntregaId);
+    }
+
+    /** @return array<string, array<int, array{nome: string}>> */
+    public function participantesPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->participantesPorPlano($planoEntregaId);
     }
 
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega

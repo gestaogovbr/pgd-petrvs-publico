@@ -57,6 +57,24 @@ class UnidadeRepository
         return $this->readRepository->isUsuarioChefiaDaUnidade($unidadeId, $usuarioId);
     }
 
+    /**
+     * Chefia titular/substituta em qualquer unidade estritamente superior à informada.
+     */
+    public function isUsuarioChefiaEmUnidadeSuperior(string $unidadeId, string $usuarioId): bool
+    {
+        foreach ($this->readRepository->linhaAscendente($unidadeId) as $ascendenteId) {
+            if ($ascendenteId === $unidadeId) {
+                continue;
+            }
+
+            if ($this->readRepository->isUsuarioChefiaDaUnidade($ascendenteId, $usuarioId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getHierarquiaAssinatura(string $unidadeId, string $participanteId, string $assinanteId): AssinaturaHierarquiaDTO
     {
         return $this->readRepository->getHierarquiaAssinatura($unidadeId, $participanteId, $assinanteId);
@@ -159,6 +177,11 @@ class UnidadeRepository
     public function buscarResumoPorIds(array $ids): EloquentCollection
     {
         return $this->readRepository->buscarResumoPorIds($ids);
+    }
+
+    public function buscarResumoExecutorasPorIds(array $ids): EloquentCollection
+    {
+        return $this->readRepository->buscarResumoExecutorasPorIds($ids);
     }
 
     public function getSubordinadas(array $ids): EloquentCollection

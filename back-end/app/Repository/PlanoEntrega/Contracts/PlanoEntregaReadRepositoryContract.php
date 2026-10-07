@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\PlanoEntrega\Contracts;
 
 use App\Models\PlanoEntrega;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
@@ -16,6 +17,15 @@ use Illuminate\Database\Eloquent\Collection;
 interface PlanoEntregaReadRepositoryContract
 {
     public function findById(string|int $id): ?PlanoEntrega;
+
+    public function findByIdComRelacoes(string $id): ?PlanoEntrega;
+
+    public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
+
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO;
+
+    /** @return array<int, array<string, mixed>> */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array;
 
     public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator;
 
@@ -37,6 +47,10 @@ interface PlanoEntregaReadRepositoryContract
 
     public function findAllByUnidadeId(string $unidadeId, ?string $dataInicio = null, ?string $dataFim = null): Collection;
 
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim, ?string $excluirPlanoEntregaId = null): bool;
+
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool;
+
     public function countPlanosEntregaHomologacao(array $unidadesIds): int;
 
     public function countPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): int;
@@ -48,6 +62,12 @@ interface PlanoEntregaReadRepositoryContract
     public function paginatePlanosEntregaVigentes(VigentesPEBuscaDTO $busca): LengthAwarePaginator;
 
     public function findAllEntregasByPlanoId(string $planoEntregaId): Collection;
+
+    /** @return array<int, array<string, mixed>> */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array;
+
+    /** @return array<string, array<int, array{nome: string}>> */
+    public function participantesPorPlano(string $planoEntregaId): array;
 
     /** @return \App\Models\PlanoEntregaEntrega|null */
     public function findEntregaById(string $entregaId): ?\App\Models\PlanoEntregaEntrega;

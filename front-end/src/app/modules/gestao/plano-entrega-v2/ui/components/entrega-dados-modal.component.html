@@ -38,6 +38,23 @@
       }
     </br-textarea>
 
+    <!-- Demandante (RN44-46) -->
+    <div class="mb-3">
+      <unidade-select
+        label="Demandante *"
+        formControlName="demandante_id"
+        [unidadeSigla]="demandanteSigla()"
+        [unidadeNome]="demandanteNome()"
+        [state]="getState('demandante_id')"
+        (unidadeSelected)="onDemandanteSelected($event)">
+        @if (getErro('demandante_id')) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('demandante_id') }}
+          </br-message>
+        }
+      </unidade-select>
+    </div>
+
     <!-- Início previsto + Fim previsto (lado a lado) (RN09-15) -->
     <div class="row mb-3">
       <div class="col-12 col-md-6">
@@ -87,21 +104,75 @@
       </br-switch>
     </div>
 
-    <!-- Meta + Descrição da Meta (RN22-27) -->
-    <!-- Grid no desktop: Meta (topo-esq), Toggle (baixo-esq), Descrição (direita, 2 linhas).
-         Mobile: empilha na ordem do DOM (Meta -> Descrição -> Toggle). -->
+    <!-- Meta (RN22-27) -->
+    <!-- Grid no desktop (2 colunas):
+         Col 1: Tipo de meta, Progresso ao início, Toggle repetir.
+         Col 2: Meta (topo) e Descrição da Meta (abaixo).
+         Mobile: empilha na ordem do DOM. -->
     <div class="meta-grid mb-3">
-      <div class="meta-campo">
+      <div class="campo-tipo-meta">
+        <label class="br-field-label d-flex align-items-center">
+          Tipo de meta *
+          <br-tooltip density="small">
+            <div class="tooltip-conteudo" slot="content">{{ tooltips.tipo_meta }}</div>
+            <br-icon slot="trigger" class="switch-info-icon"><i class="fas fa-info-circle"></i></br-icon>
+          </br-tooltip>
+        </label>
+        <br-select
+          formControlName="tipo_meta"
+          [options]="tipoMetaSelectOptions"
+          class="w-100">
+        </br-select>
+      </div>
+
+      <div class="campo-meta">
+        <label for="meta_valor" class="br-field-label d-flex align-items-center">
+          Meta *
+          <br-tooltip density="small">
+            <div class="tooltip-conteudo" slot="content">{{ tooltips.meta_valor }}</div>
+            <br-icon slot="trigger" class="switch-info-icon"><i class="fas fa-info-circle"></i></br-icon>
+          </br-tooltip>
+        </label>
         <br-input
-          label="Meta *"
+          customId="meta_valor"
           type="number"
           formControlName="meta_valor"
           placeholder="Ex.: 20"
           [step]="0.1"
+          [min]="0.1"
           class="w-100"
           [attr.state]="getState('meta_valor')">
+          @if (isMetaPercentual) {
+            <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+          }
           <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
             {{ getErro('meta_valor') }}
+          </br-message>
+        </br-input>
+      </div>
+
+      <div class="campo-progresso-inicio">
+        <label for="progresso_inicio" class="br-field-label d-flex align-items-center">
+          Progresso ao início deste plano *
+          <br-tooltip density="small">
+            <div class="tooltip-conteudo" slot="content">{{ tooltips.progresso_inicio }}</div>
+            <br-icon slot="trigger" class="switch-info-icon"><i class="fas fa-info-circle"></i></br-icon>
+          </br-tooltip>
+        </label>
+        <br-input
+          customId="progresso_inicio"
+          type="number"
+          formControlName="progresso_inicio"
+          placeholder="Ex.: 0"
+          [step]="0.1"
+          [min]="0"
+          class="w-100"
+          [attr.state]="getState('progresso_inicio')">
+          @if (isMetaPercentual) {
+            <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+          }
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('progresso_inicio') }}
           </br-message>
         </br-input>
       </div>
@@ -160,7 +231,7 @@
         </div>
         <div class="col-12 col-md-6">
           <br-select
-            placeholder="Unidade"
+            placeholder="Unidade de tempo"
             formControlName="repeticao_unidade"
             [options]="repeticaoUnidadeSelectOptions"
             [class.select-danger]="!!getErro('repeticao_unidade')">
@@ -182,23 +253,6 @@
         </br-message>
       }
     }
-
-    <!-- Demandante (RN44-46) -->
-    <div class="mb-3">
-      <unidade-select
-        label="Demandante *"
-        formControlName="demandante_id"
-        [unidadeSigla]="demandanteSigla()"
-        [unidadeNome]="demandanteNome()"
-        [state]="getState('demandante_id')"
-        (unidadeSelected)="onDemandanteSelected($event)">
-        @if (getErro('demandante_id')) {
-          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-            {{ getErro('demandante_id') }}
-          </br-message>
-        }
-      </unidade-select>
-    </div>
 
     <!-- Destinatário (RN47-48) -->
     <br-input

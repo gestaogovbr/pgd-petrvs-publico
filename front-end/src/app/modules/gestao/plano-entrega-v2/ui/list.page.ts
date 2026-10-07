@@ -1,13 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, Injector, inject, signal, computed } from '@angular/core';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
 import { UnidadeService } from 'src/app/services/unidade.service';
-import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
+import { MessageService } from 'src/app/v2/services/message.service';
+import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from 'rxjs';
 
 @Component({
@@ -22,8 +26,20 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly unidadeService = inject(UnidadeService);
+  private readonly message = inject(MessageService);
+  private readonly overlay = inject(Overlay);
+  private readonly injector = inject(Injector);
   private readonly destroy$ = new Subject<void>();
+  private logsOverlayRef: OverlayRef | null = null;
+
+  /** Confirmação pendente de uma ação de ciclo de vida (null = sem modal). */
+  readonly confirmacaoPendente = signal<{ titulo: string; mensagem: string; onConfirm: () => void } | null>(null);
+  readonly processandoAcao = signal(false);
+
+  /** Quando presente (via ?origem=...), a listagem exibe os PEs do data provider correspondente. */
+  private readonly origem = signal<PlanoEntregaOrigem | null>(null);
 
   get podeIncluir(): boolean {
     return this.auth.isGestorAlgumaAreaTrabalho();
@@ -95,6 +111,11 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     return this.auth.isUsuarioConsulta();
   }
 
+  /** #Log do PE: só quem tem MOD_AUDIT_LOG vê a ação Logs (espelha o PT). */
+  podeVerLogs(): boolean {
+    return this.auth.hasPermissionTo('MOD_AUDIT_LOG');
+  }
+
   ngOnInit(): void {
     if (this.isConsulta) {
       this.erro.set('Usuários com perfil Consulta não possuem acesso à listagem de Planos de Entregas.');
@@ -118,10 +139,14 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
       takeUntil(this.destroy$),
     ).subscribe(() => this.onConsultar());
 
+    const origem = this.route.snapshot.queryParamMap.get('origem') as PlanoEntregaOrigem | null;
+    this.origem.set(origem);
+
     this.load();
   }
 
   ngOnDestroy(): void {
+    this.fecharLogs();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -190,33 +215,90 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }
 
   arquivar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de arquivar PE
-    console.log('arquivar', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Arquivar Plano de Entregas',
+      mensagem: 'Ao arquivar este Plano de Entregas, ele deixará de ser exibido na listagem, ficando disponível apenas quando consultado. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.arquivar(p.id), 'Plano de Entregas arquivado com sucesso.'),
+    });
   }
 
   desarquivar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de desarquivar PE
-    console.log('desarquivar', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Desarquivar Plano de Entregas',
+      mensagem: 'Ao desarquivar este Plano de Entregas, ele voltará a ser exibido na listagem. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.desarquivar(p.id), 'Plano de Entregas desarquivado com sucesso.'),
+    });
   }
 
   excluir(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de excluir PE
-    console.log('excluir', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Excluir Plano de Entregas',
+      mensagem: 'Ao excluir este Plano de Entregas, ele será removido definitivamente do sistema. Essa ação é irreversível. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.excluir(p.id), 'Plano de Entregas excluído com sucesso.'),
+    });
   }
 
   homologar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de homologar PE
-    console.log('homologar', p.id);
+    this.confirmacaoPendente.set({
+      titulo: 'Homologar Plano de Entregas',
+      mensagem: 'Ao homologar este Plano de Entregas, ele passará para Em Execução. Deseja confirmar?',
+      onConfirm: () => this.executarAcao(this.api.homologar(p.id), 'Plano de Entregas homologado com sucesso.'),
+    });
   }
 
-  clonar(p: PlanoEntregaListItem): void {
-    // TODO: implementar endpoint de clonar PE
-    console.log('clonar', p.id);
+  cancelarConfirmacao(): void {
+    this.confirmacaoPendente.set(null);
+  }
+
+  confirmarAcao(): void {
+    const acao = this.confirmacaoPendente();
+    if (!acao) return;
+    this.confirmacaoPendente.set(null);
+    acao.onConfirm();
+  }
+
+  /** Executa a ação, exibe feedback e recarrega a listagem. */
+  private executarAcao(obs: import('rxjs').Observable<void>, sucesso: string): void {
+    if (this.processandoAcao()) return;
+    this.processandoAcao.set(true);
+    obs.pipe(finalize(() => this.processandoAcao.set(false))).subscribe({
+      next: () => {
+        this.message.success(sucesso);
+        this.load();
+      },
+      // Em erro, o errorInterceptor já exibe a mensagem específica do backend (toast).
+      error: () => {},
+    });
   }
 
   logs(p: PlanoEntregaListItem): void {
-    // TODO: implementar visualização de logs do PE
-    console.log('logs', p.id);
+    document.querySelectorAll('.dropdown-menu.show').forEach(el => el.classList.remove('show'));
+    document.querySelectorAll('[data-bs-toggle="dropdown"][aria-expanded="true"]').forEach(el => {
+      el.setAttribute('aria-expanded', 'false');
+    });
+
+    this.fecharLogs();
+
+    this.logsOverlayRef = this.overlay.create({
+      hasBackdrop: true,
+      backdropClass: 'cdk-overlay-dark-backdrop',
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+      positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),
+      width: '80vw',
+      height: '80vh',
+      maxWidth: '80vw',
+      maxHeight: '80vh',
+    });
+
+    const portal = new ComponentPortal(PlanoEntregaLogsModalComponent, null, this.injector);
+    const componentRef = this.logsOverlayRef.attach(portal);
+    componentRef.setInput('plano', p);
+    componentRef.instance.modalClosed.subscribe(() => this.fecharLogs());
+  }
+
+  fecharLogs(): void {
+    this.logsOverlayRef?.dispose();
+    this.logsOverlayRef = null;
   }
 
   isArquivavel(p: PlanoEntregaListItem): boolean {
@@ -225,6 +307,11 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
 
   novoPlano(): void {
     this.router.navigate(['gestao', 'plano-entrega-v2', 'novo']);
+  }
+
+  /** #2498 RN81/RN82: clona o PE a partir da listagem (Tela Geral), reusando a tela de criação. */
+  clonar(p: PlanoEntregaListItem): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'novo'], { queryParams: { clone_de: p.id } });
   }
 
   isPlanoDoDia(p: PlanoEntregaListItem): boolean {
@@ -267,13 +354,18 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     this.loading.set(true);
     this.erro.set(null);
 
-    this.api.listagem({
-      page: this.page(),
-      size: 15,
-      orderBy: this.orderBy(),
-      orderDir: this.orderDir(),
-      filters: this.buildFilters(),
-    }).pipe(
+    const origem = this.origem();
+    const request$ = origem
+      ? this.api.listagemPorOrigem(origem, this.page(), 15)
+      : this.api.listagem({
+          page: this.page(),
+          size: 15,
+          orderBy: this.orderBy(),
+          orderDir: this.orderDir(),
+          filters: this.buildFilters(),
+        });
+
+    request$.pipe(
       finalize(() => this.loading.set(false)),
     ).subscribe({
       next: (result) => {

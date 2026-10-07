@@ -2,6 +2,7 @@ import { CommonModule } from "@angular/common";
 import { Component, ChangeDetectionStrategy, OnInit, DestroyRef, inject, signal, computed } from "@angular/core";
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from "src/app/v2/components/breadcrumb/breadcrumb.component";
+import { VoltarNavegacaoService } from "src/app/v2/services/voltar-navegacao.service";
 import { ActivatedRoute, Router } from "@angular/router";
 import { filter, map, take } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -36,6 +37,7 @@ export class PlanoTrabalhoV2ShowPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PlanoApiClient);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly unidadeService = inject(UnidadeService);
@@ -305,7 +307,7 @@ export class PlanoTrabalhoV2ShowPage implements OnInit {
   // --- Navegação ---
 
   voltar() {
-    this.router.navigate(['gestao', 'plano-trabalho-v2']);
+    this.voltarNav.voltar('/gestao/plano-trabalho-v2');
   }
 
   editarPlano() {

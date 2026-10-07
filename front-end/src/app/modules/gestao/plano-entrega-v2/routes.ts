@@ -4,6 +4,7 @@ import { authTenantVersionInterceptor, errorInterceptor } from 'src/app/v2/infra
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { PlanoEntregaApiClient } from './infra/plano-entrega-api.client';
 import { UnidadeService } from 'src/app/v2/services/unidade.service';
+import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
 import { notConsultaGuard } from './guards/not-consulta.guard';
 
 export const routes: Routes = [
@@ -16,6 +17,7 @@ export const routes: Routes = [
       BreadcrumbService,
       PlanoEntregaApiClient,
       UnidadeService,
+      ProgramaApiService,
     ],
     children: [
       {
@@ -28,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./ui/new.page').then(m => m.PlanoEntregaV2NewPage),
       },
       {
+        path: 'ciencias',
+        data: { breadcrumb: 'Ciências de Alteração' },
+        loadComponent: () => import('./ui/ciencias.page').then(m => m.PlanoEntregaV2CienciasPage),
+      },
+      {
         path: 'editar/:id',
         data: { breadcrumb: 'Editar' },
         loadComponent: () => import('./ui/edit.page').then(m => m.PlanoEntregaV2EditPage),
@@ -36,6 +43,11 @@ export const routes: Routes = [
         path: 'consultar/:id',
         data: { breadcrumb: 'Consultar' },
         loadComponent: () => import('./ui/show.page').then(m => m.PlanoEntregaV2ShowPage),
+      },
+      {
+        path: 'consultar/:peId/entrega/:entregaId',
+        data: { breadcrumb: 'Entrega' },
+        loadComponent: () => import('./ui/entrega.page').then(m => m.PlanoEntregaV2EntregaPage),
       },
     ],
   },

@@ -33,6 +33,10 @@ export class AcoesGerenciaisComponent {
     this.router.navigate(['gestao', 'paineis-gerenciais']);
   }
 
+  irParaAcompanhamentoEspecial(): void {
+    this.router.navigate(['gestao', 'acompanhamento-especial']);
+  }
+
   irParaPlanoEntregas(): void {
     const id = this.data()?.plano_entregas_id;
     if (!id) {

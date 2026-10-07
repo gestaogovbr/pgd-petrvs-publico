@@ -3,6 +3,8 @@
 namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
 use App\Enums\RepeticaoUnidade;
+use App\Enums\TipoMeta;
+use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use Tests\TestCase;
@@ -12,7 +14,7 @@ uses(TestCase::class);
 /**
  * Testes de mapeamento dos DTOs da Modal Dados da Entrega.
  * Baseados nas regras RN03 (campos), RN17/RN29 (defaults dos toggles),
- * RN22/RN27 (Meta) e RN31-35 (Repetição).
+ * RN22/RN24 (Meta e Tipo de meta) e RN31-35 (Repetição).
  */
 
 function dadosEntregaRequest(array $overrides = []): array
@@ -23,7 +25,9 @@ function dadosEntregaRequest(array $overrides = []): array
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
         'iniciar_automaticamente' => false,
+        'tipo_meta' => 'QUANTIDADE',
         'meta_valor' => 20.0,
+        'progresso_inicio' => 5.0,
         'descricao_meta' => 'Descrição da meta',
         'repeticao_ativa' => false,
         'repeticao_valor' => null,
@@ -79,15 +83,44 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
             ->and($dto->repeticaoUnidade)->toBe(RepeticaoUnidade::SEMANA);
     });
 
-    test('RN22/RN27 - meta é persistida como quantitativo sem unidade automática', function () {
-        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(['meta_valor' => 20.5]), 'plano-1');
+    test('RN22/RN24-A - meta é persistida na sub-chave conforme o tipo (QUANTIDADE)', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(['tipo_meta' => 'QUANTIDADE', 'meta_valor' => 20]), 'plano-1');
 
         $model = $dto->toModelArray();
 
-        expect($model['meta'])->toBe(['quantitativo' => 20.5]);
+        expect($dto->tipoMeta)->toBe(TipoMeta::QUANTIDADE)
+            ->and($model['meta'])->toBe(['quantitativo' => 20.0]);
     });
 
-    test('realizado inicia zerado como estado inicial da meta quantitativa', function () {
+    test('RN24-A/B - meta PORCENTAGEM é persistida na sub-chave porcentagem', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(['tipo_meta' => 'PORCENTAGEM', 'meta_valor' => 80]), 'plano-1');
+
+        $model = $dto->toModelArray();
+
+        expect($dto->tipoMeta)->toBe(TipoMeta::PORCENTAGEM)
+            ->and($model['meta'])->toBe(['porcentagem' => 80.0]);
+    });
+
+    test('RN22 - meta aceita uma casa decimal', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(['meta_valor' => 20.5]), 'plano-1');
+
+        expect($dto->metaValor)->toBe(20.5)
+            ->and($dto->toModelArray()['meta'])->toBe(['quantitativo' => 20.5]);
+    });
+
+    test('RN24-C - progresso ao início é persistido em coluna própria na unidade da meta', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest([
+            'tipo_meta' => 'PORCENTAGEM',
+            'progresso_inicio' => 12.5,
+        ]), 'plano-1');
+
+        $model = $dto->toModelArray();
+
+        expect($dto->progressoInicio)->toBe(12.5)
+            ->and($model['progresso_inicio'])->toBe(['porcentagem' => 12.5]);
+    });
+
+    test('realizado (valor atingido) inicia zerado; será sincronizado pelos registros de execução', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 
         $model = $dto->toModelArray();
@@ -102,6 +135,12 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
 
         expect($model['unidade_id'])->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
             ->and($model['destinatario'])->toBe('Diretoria');
+    });
+
+    test('#2499 RN15 - store define a situação inicial como INCLUIDA', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
+
+        expect($dto->toModelArray()['situacao'])->toBe('INCLUIDO');
     });
 
     test('RN31 - repetição inativa não persiste valor/unidade', function () {
@@ -135,9 +174,11 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
 describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
 
     test('RN50/RN56 - mapeia campos estruturantes para edição', function () {
-        $dto = PlanoEntregaEntregaUpdateDTO::fromArray(dadosEntregaRequest());
+        $dto = PlanoEntregaEntregaUpdateDTO::fromArray(dadosEntregaRequest(), 'plano-1', 'entrega-1');
 
-        expect($dto->descricaoEntrega)->toBe('Relatório elaborado')
+        expect($dto->planoEntregaId)->toBe('plano-1')
+            ->and($dto->entregaId)->toBe('entrega-1')
+            ->and($dto->descricaoEntrega)->toBe('Relatório elaborado')
             ->and($dto->descricao)->toBe('Descrição da entrega')
             ->and($dto->metaValor)->toBe(20.0)
             ->and($dto->demandanteId)->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
@@ -148,12 +189,33 @@ describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
             'repeticao_ativa' => true,
             'repeticao_valor' => 1,
             'repeticao_unidade' => 'MES',
-        ]));
+        ]), 'plano-1', 'entrega-1');
 
         $model = $dto->toModelArray();
 
         expect($model['repeticao_ativa'])->toBeTrue()
             ->and($model['repeticao_valor'])->toBe(1)
             ->and($model['repeticao_unidade'])->toBe('MES');
+    });
+});
+
+describe('DefinirPontoFocalDTO - mapeamento (RN39/RN40)', function () {
+
+    test('mapeia ponto_focal_id informado', function () {
+        $dto = DefinirPontoFocalDTO::fromArray(['ponto_focal_id' => 'user-1'], 'plano-1', 'entrega-1');
+
+        expect($dto->planoEntregaId)->toBe('plano-1')
+            ->and($dto->entregaId)->toBe('entrega-1')
+            ->and($dto->pontoFocalId)->toBe('user-1');
+    });
+
+    test('ponto_focal_id ausente ou vazio vira null (remoção)', function () {
+        $ausente = DefinirPontoFocalDTO::fromArray([], 'plano-1', 'entrega-1');
+        $vazio = DefinirPontoFocalDTO::fromArray(['ponto_focal_id' => ''], 'plano-1', 'entrega-1');
+        $nulo = DefinirPontoFocalDTO::fromArray(['ponto_focal_id' => null], 'plano-1', 'entrega-1');
+
+        expect($ausente->pontoFocalId)->toBeNull()
+            ->and($vazio->pontoFocalId)->toBeNull()
+            ->and($nulo->pontoFocalId)->toBeNull();
     });
 });

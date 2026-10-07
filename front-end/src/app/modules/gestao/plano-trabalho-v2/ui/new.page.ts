@@ -17,6 +17,7 @@ import { AuthService } from 'src/app/services/auth.service';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { SelectOption } from 'src/app/v2/domain/select-option';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { modalidadeDivergenteDoSiape, modalidadeSiapeNormalizada } from '../domain/modalidade-divergente';
 import { ModalidadePgdService } from 'src/app/services/modalidade-pgd.service';
 
@@ -30,6 +31,7 @@ import { ModalidadePgdService } from 'src/app/services/modalidade-pgd.service';
 export class PlanoTrabalhoV2NewPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PlanoTrabalhoApiClient);
   private readonly usuarioService = inject(UsuarioService);
@@ -197,10 +199,10 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
       this.confirmacao.set({
         titulo: 'Voltar',
         mensagem: 'Ao voltar, todos os dados serão descartados. Deseja confirmar?',
-        onConfirmar: () => this.router.navigate(['gestao', 'plano-trabalho-v2'])
+        onConfirmar: () => this.voltarNav.voltar('/gestao/plano-trabalho-v2')
       });
     } else {
-      this.router.navigate(['gestao', 'plano-trabalho-v2']);
+      this.voltarNav.voltar('/gestao/plano-trabalho-v2');
     }
   }
 

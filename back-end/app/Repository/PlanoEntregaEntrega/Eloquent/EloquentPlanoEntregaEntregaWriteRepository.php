@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
 use App\Models\PlanoEntregaEntrega;
+use App\Models\PlanoEntregaEntregaObjetivo;
+use App\Models\PlanoEntregaEntregaProcesso;
 use App\Repository\Eloquent\AbstractEloquentWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @extends AbstractEloquentWriteRepository<PlanoEntregaEntrega>
@@ -27,11 +30,43 @@ class EloquentPlanoEntregaEntregaWriteRepository extends AbstractEloquentWriteRe
         return $entrega;
     }
 
+    public function proximoNumero(): int
+    {
+        return (int) DB::select('CALL sequence_plano_entrega_entrega_numero()')[0]->number;
+    }
+
     public function update(string|int $id, array $attributes): ?Model
     {
         $entrega = parent::update($id, $attributes);
         $entrega?->load('unidade');
 
         return $entrega;
+    }
+
+    public function createForPlano(string $planoEntregaId, array $attributes): Model
+    {
+        /** @var PlanoEntregaEntrega $entrega */
+        $entrega = $this->model->newQuery()->create(array_merge($attributes, [
+            'plano_entrega_id' => $planoEntregaId,
+        ]));
+
+        return $entrega;
+    }
+
+    public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void
+    {
+        foreach ($objetivosIds as $objetivoId) {
+            PlanoEntregaEntregaObjetivo::create([
+                'planejamento_objetivo_id' => $objetivoId,
+                'entrega_id' => $entregaId,
+            ]);
+        }
+
+        foreach ($processosIds as $processoId) {
+            PlanoEntregaEntregaProcesso::create([
+                'cadeia_processo_id' => $processoId,
+                'entrega_id' => $entregaId,
+            ]);
+        }
     }
 }

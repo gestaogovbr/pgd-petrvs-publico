@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { TenantV2ResourceApiBase } from 'src/app/v2/infra/tenant-v2-resource-api.base';
 import { normalizeQueryParams } from 'src/app/v2/infra/normalize-query-params';
+import { Page } from 'src/app/v2/domain/pagination';
 
 export interface PlanoEntregaListItem {
   id: string;
@@ -37,7 +38,217 @@ export interface PlanoEntregaQueryParams {
   filters?: Record<string, unknown>;
 }
 
+/** Origens de listagem servidas pelos data providers de pendência (mesmo contrato da listagem). */
+export type PlanoEntregaOrigem =
+  | 'avaliacao-pendente'
+  | 'homologacao-pendente'
+  | 'registro-execucao-atraso'
+  | 'vigentes';
+
+export interface PlanoEntregaCreatePayload {
+  nome: string;
+  unidade_id: string;
+  programa_id: string;
+  data_inicio: string;
+  data_fim: string;
+  planejamento_id?: string | null;
+  cadeia_valor_id?: string | null;
+  /** #2498 RN81-90: id do PE de origem quando a criação é uma clonagem. */
+  clone_de?: string | null;
+}
+
+export interface PlanoEntregaUpdatePayload {
+  nome: string;
+  data_inicio: string;
+  data_fim: string;
+  planejamento_id?: string | null;
+  cadeia_valor_id?: string | null;
+}
+
+export interface PlanoEntrega {
+  id: string;
+  numero: number;
+  nome: string;
+  unidade_id: string;
+  programa_id: string;
+  data_inicio: string;
+  data_fim: string | null;
+  status: string;
+}
+
+export interface PlanoEntregaIndicadores {
+  quantidade_entregas: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
+  media_alcance_metas: number;
+  quantidade_planos_trabalho_vinculados: number;
+  quantidade_participantes: number;
+  entregas_vinculadas_planejamento: number;
+  entregas_vinculadas_cadeia_valor: number;
+}
+
+export interface PlanoEntregaDetalhe {
+  plano: PlanoEntrega & {
+    data_arquivamento: string | null;
+    unidade: { id: string; nome: string; sigla: string } | null;
+    programa: { id: string; nome: string } | null;
+  };
+  indicadores: PlanoEntregaIndicadores;
+  avaliacao: PlanoEntregaAvaliacao | null;
+  permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
+}
+
+export interface PlanoEntregaAvaliacao {
+  nota: string | null;
+  nota_descricao: string | null;
+  justificativa: string | null;
+  data_avaliacao: string | null;
+  avaliador: string | null;
+}
+
+export interface PlanoEntregaNotaAvaliacao {
+  id: string;
+  nota: string | null;
+  descricao: string | null;
+  cor: string | null;
+  icone: string | null;
+  justifica: boolean;
+  aprova: boolean;
+}
+
+export interface PlanoEntregaHistoricoItem {
+  acao: string;
+  data_hora: string | null;
+  responsavel: string | null;
+  especificacao: string;
+  /** #2461 RN31: texto da ciência da edição (subtexto na coluna Ação); null se não houver. */
+  ciencia?: string | null;
+}
+
+export interface PlanoEntregaEntregaItem {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  data_inicio: string | null;
+  data_fim: string | null;
+  tipo_meta: TipoMeta;
+  meta_valor: number;
+  progresso_inicio: number;
+  valor_atingido: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
+  repeticao_ativa: boolean;
+  vinculo_planejamento: boolean;
+  vinculo_cadeia_valor: boolean;
+  vinculo_entrega_superior: boolean;
+  vinculo_entrega_subordinada: boolean;
+  ponto_focal_nome: string | null;
+  situacao: string;
+  situacao_label: string;
+  situacao_complementar: string | null;
+  acompanhamento_especial?: boolean;
+  participantes: { nome: string }[];
+}
+
+export interface EntregaEtiqueta {
+  key?: string;
+  icon?: string;
+  color?: string;
+  value?: string;
+}
+
+export interface EntregaParticipante {
+  usuario_id: string;
+  nome: string;
+  plano_trabalho_id: string;
+  plano_trabalho_numero: number;
+}
+
+export interface EntregaContribuicao {
+  participante: string;
+  plano_trabalho_id: string;
+  plano_trabalho_numero: number;
+  status: string;
+  data_inicio: string;
+  data_fim: string;
+  unidade_sigla: string;
+  esforco_planejado: number;
+  esforco_realizado: number;
+}
+
+export interface EntregaDetalhe {
+  id: string;
+  numero: number;
+  plano_entrega_id: string;
+  plano_entrega_numero: number | null;
+  nome: string;
+  descricao: string | null;
+  descricao_meta: string | null;
+  data_inicio: string | null;
+  data_fim: string | null;
+  tipo_meta: TipoMeta;
+  meta_valor: number;
+  progresso_inicio: number;
+  valor_atingido: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
+  esforco_realizado_percentual: number;
+  repeticao_ativa: boolean;
+  repeticao_valor: number | null;
+  repeticao_unidade: string | null;
+  iniciar_automaticamente: boolean;
+  destinatario: string | null;
+  unidade_id: string | null;
+  unidade_sigla: string | null;
+  unidade_nome: string | null;
+  ponto_focal_id: string | null;
+  ponto_focal_nome: string | null;
+  situacao: string;
+  situacao_label: string;
+  situacao_complementar: string | null;
+  etiquetas: EntregaEtiqueta[];
+  vinculo_planejamento: boolean;
+  vinculo_cadeia_valor: boolean;
+  participantes: EntregaParticipante[];
+  contribuicoes: EntregaContribuicao[];
+  historico: { acao: string; data_hora: string | null; responsavel: string | null; justificativa: string }[];
+  permissoes: { pode_gerir: boolean };
+}
+
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
+
+/** Tipo de meta cadastrável no fluxo v2 (RN24-A). */
+export type TipoMeta = 'QUANTIDADE' | 'PORCENTAGEM';
+
+export interface ElegivelPontoFocal {
+  id: string;
+  nome: string;
+}
+
+/** Linha do Histórico dos Registros de Execução (timeline — RN37-40). */
+export interface RegistroExecucaoItem {
+  id: string;
+  data_referencia: string;
+  valor_atingido: number;
+  detalhamento: string;
+  registrado_em: string | null;
+  responsavel: string | null;
+  pode_editar_valor: boolean;
+  pode_editar_detalhamento: boolean;
+}
+
+/** Payload de inclusão de um Registro de Execução (RN12-31). */
+export interface RegistroExecucaoStorePayload {
+  valor_atingido: number;
+  data_referencia: string;
+  detalhamento?: string | null;
+}
+
+/** Payload de edição de um Registro de Execução (estado final — RN43-47). */
+export interface RegistroExecucaoUpdatePayload {
+  valor_atingido: number | null;
+  detalhamento: string | null;
+}
 
 export interface PlanoEntregaEntregaPayload {
   descricao_entrega: string;
@@ -45,7 +256,9 @@ export interface PlanoEntregaEntregaPayload {
   data_inicio: string;
   data_fim: string;
   iniciar_automaticamente: boolean;
+  tipo_meta: TipoMeta;
   meta_valor: number;
+  progresso_inicio: number;
   descricao_meta: string;
   repeticao_ativa: boolean;
   repeticao_valor: number | null;
@@ -62,7 +275,9 @@ export interface PlanoEntregaEntregaResponse {
   data_inicio: string;
   data_fim: string;
   iniciar_automaticamente: boolean;
-  meta: { quantitativo?: number };
+  tipo_meta: TipoMeta;
+  meta: { quantitativo?: number; porcentagem?: number };
+  progresso_inicio: { quantitativo?: number; porcentagem?: number };
   descricao_meta: string;
   repeticao_ativa: boolean;
   repeticao_valor: number | null;
@@ -70,6 +285,53 @@ export interface PlanoEntregaEntregaResponse {
   unidade_id: string;
   unidade?: { id: string; sigla: string; nome: string } | null;
   destinatario: string;
+  ponto_focal_id?: string | null;
+}
+
+export interface PlanoEntregaAuditLog {
+  id: string;
+  event: string;
+  auditable_type: string;
+  auditable_type_class: string;
+  usuario: string;
+  created_at: string;
+  old_values: Record<string, unknown>;
+  new_values: Record<string, unknown>;
+}
+
+export interface PlanoEntregaLogModelOption {
+  key: string;
+  value: string;
+}
+
+/**
+ * #2461 RN28-RN31: pendência de ciência de alteração de PE Em Execução.
+ * `audit` traz os valores anterior/novo da edição para a chefia decidir Confirmar ou Reverter.
+ */
+export interface PlanoEntregaCienciaPendente {
+  id: string;
+  created_at: string | null;
+  unidade: { id: string; sigla: string; nome: string } | null;
+  plano_entrega: { id: string; numero: number; nome: string } | null;
+  audit: {
+    performed_by?: string;
+    old_values?: Record<string, unknown>;
+    new_values?: Record<string, unknown>;
+  } | null;
+}
+
+export interface PlanoEntregaLogsQueryParams {
+  page?: number;
+  size?: number;
+  filters?: {
+    usuario_id?: string;
+    usuario_nome?: string;
+    data_inicio?: string;
+    data_fim?: string;
+    event?: string;
+    search?: string;
+    modelo?: string;
+  };
 }
 
 @Injectable()
@@ -90,6 +352,56 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
       .pipe(map(r => r.data));
   }
 
+  /**
+   * Listagem por origem: reutiliza os endpoints dos data providers de pendência
+   * (avaliacao-pendente, homologacao-pendente, registro-execucao-atraso, vigentes),
+   * que retornam o MESMO contrato da listagem (PlanoEntregaListItem). Usado quando o
+   * Home navega para exibir exatamente os PEs de uma pendência/atalho.
+   */
+  listagemPorOrigem(origem: PlanoEntregaOrigem, page = 1, size = 15): Observable<PlanoEntregaPage> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaPage }>(this.resourceUrl(`/${origem}`), {
+        params: { page: String(page), size: String(size) },
+      })
+      .pipe(map(r => r.data));
+  }
+
+  create(payload: PlanoEntregaCreatePayload): Observable<PlanoEntrega> {
+    return this.http
+      .post<{ success: boolean; data: PlanoEntrega }>(this.resourceUrl(), payload)
+      .pipe(map(r => r.data));
+  }
+
+  update(id: string, payload: PlanoEntregaUpdatePayload): Observable<PlanoEntrega> {
+    return this.http
+      .put<{ success: boolean; data: PlanoEntrega }>(this.resourceUrl(`/${id}`), payload)
+      .pipe(map(r => r.data));
+  }
+
+  getById(id: string): Observable<PlanoEntregaDetalhe> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaDetalhe }>(this.resourceUrl(`/${id}`))
+      .pipe(map(r => r.data));
+  }
+
+  getHistorico(id: string): Observable<PlanoEntregaHistoricoItem[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaHistoricoItem[] }>(this.resourceUrl(`/${id}/historico`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  listEntregas(planoEntregaId: string): Observable<PlanoEntregaEntregaItem[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaEntregaItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  getEntregaDetalhe(planoEntregaId: string, entregaId: string): Observable<EntregaDetalhe> {
+    return this.http
+      .get<{ success: boolean; data: EntregaDetalhe }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`))
+      .pipe(map(r => r.data));
+  }
+
   storeEntrega(planoEntregaId: string, payload: PlanoEntregaEntregaPayload): Observable<PlanoEntregaEntregaResponse> {
     return this.http
       .post<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega`), payload)
@@ -100,5 +412,178 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .put<{ success: boolean; data: PlanoEntregaEntregaResponse }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`), payload)
       .pipe(map(r => r.data));
+  }
+
+  // --- Registros de Execução (Modal Execução da Entrega) ---
+
+  listRegistrosExecucao(planoEntregaId: string, entregaId: string): Observable<RegistroExecucaoItem[]> {
+    return this.http
+      .get<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  storeRegistroExecucao(planoEntregaId: string, entregaId: string, payload: RegistroExecucaoStorePayload): Observable<RegistroExecucaoItem[]> {
+    return this.http
+      .post<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`), payload)
+      .pipe(map(r => r.data ?? []));
+  }
+
+  updateRegistroExecucao(planoEntregaId: string, entregaId: string, registroId: string, payload: RegistroExecucaoUpdatePayload): Observable<RegistroExecucaoItem[]> {
+    return this.http
+      .put<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao/${registroId}`), payload)
+      .pipe(map(r => r.data ?? []));
+  }
+
+  elegiveisPontoFocal(planoEntregaId: string, entregaId: string, search?: string, page = 1, perPage = 20): Observable<{ items: ElegivelPontoFocal[]; total: number }> {
+    const params: Record<string, string> = { page: String(page), per_page: String(perPage) };
+    if (search) {
+      params['search'] = search;
+    }
+    return this.http
+      .get<{ success: boolean; data: { items: ElegivelPontoFocal[]; total: number } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/elegiveis-ponto-focal`),
+        { params },
+      )
+      .pipe(map(r => r.data ?? { items: [], total: 0 }));
+  }
+
+  definirPontoFocal(planoEntregaId: string, entregaId: string, pontoFocalId: string | null): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
+      .pipe(map(() => void 0));
+  }
+
+  // --- #2499 Ciclo de vida da Entrega (seccionado) ---
+
+  private acaoEntrega(planoEntregaId: string, entregaId: string, acao: string, body: object = {}): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/${acao}`), body)
+      .pipe(map(() => void 0));
+  }
+
+  iniciarEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'iniciar');
+  }
+
+  pausarEntrega(planoEntregaId: string, entregaId: string, justificativa: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'pausar', { justificativa });
+  }
+
+  continuarEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'continuar');
+  }
+
+  finalizarEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'finalizar');
+  }
+
+  cancelarFinalizacaoEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
+    return this.acaoEntrega(planoEntregaId, entregaId, 'cancelar-finalizacao');
+  }
+
+  // --- Ações de ciclo de vida ---
+
+  private acao(id: string, acao: string): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/${acao}`), {})
+      .pipe(map(() => void 0));
+  }
+
+  enviarHomologacao(id: string): Observable<void> {
+    return this.acao(id, 'enviar-homologacao');
+  }
+
+  cancelarHomologacao(id: string): Observable<void> {
+    return this.acao(id, 'cancelar-homologacao');
+  }
+
+  homologar(id: string): Observable<void> {
+    return this.acao(id, 'homologar');
+  }
+
+  enviarAvaliacao(id: string): Observable<void> {
+    return this.acao(id, 'enviar-avaliacao');
+  }
+
+  cancelarAvaliacao(id: string): Observable<void> {
+    return this.acao(id, 'cancelar-avaliacao');
+  }
+
+  getNotasAvaliacao(id: string): Observable<PlanoEntregaNotaAvaliacao[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaNotaAvaliacao[] }>(this.resourceUrl(`/${id}/notas-avaliacao`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  avaliar(id: string, tipoAvaliacaoNotaId: string, justificativa: string | null): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/avaliar`), {
+        tipo_avaliacao_nota_id: tipoAvaliacaoNotaId,
+        justificativa: justificativa,
+      })
+      .pipe(map(() => void 0));
+  }
+
+  arquivar(id: string): Observable<void> {
+    return this.acao(id, 'arquivar');
+  }
+
+  desarquivar(id: string): Observable<void> {
+    return this.acao(id, 'desarquivar');
+  }
+
+  // --- #2461 RN28-RN31 Pendência de Ciência ---
+
+  /** Lista as pendências de ciência das unidades geridas pelo usuário logado. */
+  listarCienciasPendentes(): Observable<PlanoEntregaCienciaPendente[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaCienciaPendente[] }>(this.resourceUrl('/ciencias'))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  /** RN30: registra a ciência da alteração. */
+  confirmarCiencia(cienciaId: string): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/ciencias/${cienciaId}/confirmar`), {})
+      .pipe(map(() => void 0));
+  }
+
+  excluir(id: string): Observable<void> {
+    return this.http
+      .delete<{ success: boolean }>(this.resourceUrl(`/${id}`))
+      .pipe(map(() => void 0));
+  }
+
+  listLogs(planoEntregaId: string, params: PlanoEntregaLogsQueryParams): Observable<Page<PlanoEntregaAuditLog>> {
+    const query = normalizeQueryParams({
+      page: params.page ?? 1,
+      pageSize: params.size ?? 20,
+      filters: params.filters ?? {},
+    });
+
+    return this.http
+      .get<unknown>(this.resourceUrl(`/${planoEntregaId}/logs`), { params: query })
+      .pipe(map((response) => PlanoEntregaApiClient.mapLogsPage(response, params.size ?? 20)));
+  }
+
+  listLogModelos(planoEntregaId: string): Observable<PlanoEntregaLogModelOption[]> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaLogModelOption[] }>(this.resourceUrl(`/${planoEntregaId}/logs/modelos`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  private static mapLogsPage(response: unknown, defaultPerPage: number): Page<PlanoEntregaAuditLog> {
+    const r = response as { data?: Record<string, unknown> };
+    const data = r?.data ?? {};
+    const items = Array.isArray(data['data']) ? (data['data'] as PlanoEntregaAuditLog[]) : [];
+    const total = typeof data['total'] === 'number' ? data['total'] : 0;
+    const page = typeof data['current_page'] === 'number' ? data['current_page'] : 1;
+    const perPage = typeof data['per_page'] === 'number' ? data['per_page'] : defaultPerPage;
+    const lastPage =
+      typeof data['last_page'] === 'number'
+        ? data['last_page']
+        : Math.max(1, Math.ceil(total / Math.max(1, perPage)));
+
+    return { items, total, page, perPage, lastPage };
   }
 }

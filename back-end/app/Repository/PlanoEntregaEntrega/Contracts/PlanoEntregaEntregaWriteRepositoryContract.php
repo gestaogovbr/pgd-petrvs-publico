@@ -22,4 +22,23 @@ interface PlanoEntregaEntregaWriteRepositoryContract
      * @return \App\Models\PlanoEntregaEntrega|null
      */
     public function update(string|int $id, array $attributes): ?Model;
+
+    /**
+     * #2498 RN85/RN87: cria uma Entrega vinculada a um Plano de Entregas (clonagem).
+     *
+     * @param array<string, mixed> $attributes
+     * @return \App\Models\PlanoEntregaEntrega
+     */
+    public function createForPlano(string $planoEntregaId, array $attributes): Model;
+
+    /**
+     * #2498 RN87-IV: replica os vínculos (objetivos/processos) para a nova Entrega clonada.
+     *
+     * @param array<int, string> $objetivosIds planejamento_objetivo_id
+     * @param array<int, string> $processosIds cadeia_processo_id
+     */
+    public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void;
+
+    /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
+    public function proximoNumero(): int;
 }

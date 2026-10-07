@@ -1,0 +1,163 @@
+.acompanhamento-especial {
+  padding-bottom: 2rem;
+}
+
+.acomp-tree-toolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.acomp-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  position: relative;
+  z-index: 1;
+}
+
+.acomp-tree-caret,
+.acomp-tree-caret-spacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.acomp-tree-caret {
+  cursor: pointer;
+}
+
+.hierarquia-tree {
+  --tree-line: #8d9298;
+  --tree-mid: 1.125rem;
+}
+
+.hierarquia-tree,
+.hierarquia-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hierarquia-tree ul {
+  padding-left: 1.25rem;
+}
+
+.hierarquia-tree li {
+  position: relative;
+}
+
+.hierarquia-tree ul > li::before,
+.hierarquia-tree ul > li::after {
+  pointer-events: none;
+}
+
+.hierarquia-tree ul > li::before {
+  content: '';
+  position: absolute;
+  left: -0.9rem;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tree-line);
+}
+
+.hierarquia-tree ul > li::after {
+  content: '';
+  position: absolute;
+  left: -0.9rem;
+  top: var(--tree-mid);
+  width: 0.8rem;
+  border-top: 1px solid var(--tree-line);
+}
+
+.hierarquia-tree ul > li:last-child::before {
+  bottom: auto;
+  height: var(--tree-mid);
+}
+
+.hierarquia-tree .acompanhamento-table {
+  margin: 0.15rem 0 0.65rem 1.6rem;
+}
+
+.acomp-filtros-grid {
+  margin-bottom: 0.75rem;
+}
+
+.grupo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.cor-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.acompanhamento-table {
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 1200px;
+    border-collapse: collapse;
+    background: #fff;
+  }
+
+  th,
+  td {
+    border: 1px solid #000;
+    padding: 6px 8px;
+    font-size: 0.85rem;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: #d9d9d9;
+    text-align: center;
+  }
+
+  .sortable {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .filtros-colunas input,
+  .filtros-colunas select {
+    width: 100%;
+    min-width: 4rem;
+  }
+
+  .filtros-colunas input[type='date'] {
+    min-width: 8.5rem;
+  }
+
+  .link {
+    cursor: pointer;
+    color: #0066cc;
+    text-decoration: underline;
+  }
+
+  .btn-star {
+    border: 0;
+    background: transparent;
+    color: #eab308;
+    font-size: 1.1rem;
+  }
+
+  .col-star {
+    width: 2.5rem;
+  }
+}

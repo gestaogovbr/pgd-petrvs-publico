@@ -35,18 +35,23 @@
   gap: 1rem;
 }
 
-// Desktop: grid 2 colunas. Meta e Toggle empilhados à esquerda; Descrição ocupa a direita.
+// Desktop: grid 2 colunas.
+// Col 1: Tipo de meta, Progresso ao início, Toggle repetir.
+// Col 2: Meta (topo) e Descrição (ocupa as linhas restantes).
 @media (min-width: 768px) {
   .meta-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
-      "meta      descricao"
-      "toggle    descricao";
+      "tipo       meta"
+      "progresso  descricao"
+      "toggle     descricao";
     align-items: start;
   }
 
-  .meta-campo { grid-area: meta; }
+  .campo-tipo-meta { grid-area: tipo; }
+  .campo-meta { grid-area: meta; }
+  .campo-progresso-inicio { grid-area: progresso; }
   .descricao-meta-campo { grid-area: descricao; }
   .repetir-toggle-campo { grid-area: toggle; }
 }

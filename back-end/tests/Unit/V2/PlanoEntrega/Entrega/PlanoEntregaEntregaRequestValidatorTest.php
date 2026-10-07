@@ -30,7 +30,9 @@ function payloadEntregaValido(array $overrides = []): array
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
         'iniciar_automaticamente' => false,
-        'meta_valor' => 20.0,
+        'tipo_meta' => 'QUANTIDADE',
+        'meta_valor' => 20,
+        'progresso_inicio' => 5,
         'descricao_meta' => 'Percentual de servidores capacitados em relação ao total previsto.',
         'repeticao_ativa' => false,
         'repeticao_valor' => null,
@@ -209,6 +211,35 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
         })->throws(ValidationException::class);
     });
 
+    // ── Tipo de meta (RN24-A) ───────────────────────────────────────────
+
+    describe('RN24-A - Tipo de meta restrito a Quantidade e Percentual', function () {
+
+        test('RN24-A - aceita QUANTIDADE', function () {
+            $validado = validarRequest(payloadEntregaValido(['tipo_meta' => 'QUANTIDADE']));
+            expect($validado['tipo_meta'])->toBe('QUANTIDADE');
+        });
+
+        test('RN24-A - aceita PORCENTAGEM', function () {
+            $validado = validarRequest(payloadEntregaValido(['tipo_meta' => 'PORCENTAGEM']));
+            expect($validado['tipo_meta'])->toBe('PORCENTAGEM');
+        });
+
+        test('RN24-A - tipo de meta é obrigatório', function () {
+            $payload = payloadEntregaValido();
+            unset($payload['tipo_meta']);
+            validarRequest($payload);
+        })->throws(ValidationException::class);
+
+        test('RN24-A - rejeita tipo VALOR (não cadastrável no fluxo v2)', function () {
+            validarRequest(payloadEntregaValido(['tipo_meta' => 'VALOR']));
+        })->throws(ValidationException::class);
+
+        test('RN24-A - rejeita tipo QUALITATIVO (não cadastrável no fluxo v2)', function () {
+            validarRequest(payloadEntregaValido(['tipo_meta' => 'QUALITATIVO']));
+        })->throws(ValidationException::class);
+    });
+
     // ── Meta (RN22, RN23) ───────────────────────────────────────────────
 
     describe('RN22/RN23 - Meta (numérico positivo, até 1 casa decimal, sem %)', function () {
@@ -237,6 +268,35 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
 
         test('RN23 - rejeita símbolo percentual (%)', function () {
             validarRequest(payloadEntregaValido(['meta_valor' => '20%']));
+        })->throws(ValidationException::class);
+    });
+
+    // ── Progresso ao início deste plano (RN24-C/D) ──────────────────────
+
+    describe('RN24-C/D - Progresso ao início (numérico positivo, até 1 casa decimal)', function () {
+
+        test('RN24-D - aceita zero', function () {
+            $validado = validarRequest(payloadEntregaValido(['progresso_inicio' => 0]));
+            expect((float) $validado['progresso_inicio'])->toBe(0.0);
+        });
+
+        test('RN24-D - aceita uma casa decimal', function () {
+            $validado = validarRequest(payloadEntregaValido(['progresso_inicio' => 12.5]));
+            expect((float) $validado['progresso_inicio'])->toBe(12.5);
+        });
+
+        test('RN24-C - progresso ao início é obrigatório', function () {
+            $payload = payloadEntregaValido();
+            unset($payload['progresso_inicio']);
+            validarRequest($payload);
+        })->throws(ValidationException::class);
+
+        test('RN24-D - rejeita valor negativo', function () {
+            validarRequest(payloadEntregaValido(['progresso_inicio' => -1]));
+        })->throws(ValidationException::class);
+
+        test('RN24-D - rejeita duas casas decimais', function () {
+            validarRequest(payloadEntregaValido(['progresso_inicio' => 12.55]));
         })->throws(ValidationException::class);
     });
 

@@ -1,0 +1,40 @@
+// Corpo do modal com scroll interno; header/footer (slots) permanecem fixos.
+// Largura fixa (dentro do viewport) para o modal não "pular" quando mensagens de
+// erro aparecem/desaparecem e o conteúdo reflui.
+br-modal::part(container) {
+  max-height: 90vh;
+  width: min(900px, 92vw);
+  max-width: 92vw;
+}
+
+// Realce visual da timeline: borda lateral no item (não coberto pelo br-item).
+.execucao-timeline .execucao-item::part(item),
+.execucao-timeline .execucao-item {
+  border-left: 3px solid var(--interactive, #1351b4);
+}
+
+// O br-item aplica `white-space: nowrap`, o que corta textos longos do
+// Detalhamento à direita. Restaura a quebra normal e força quebra de palavras
+// muito longas (ex.: URLs) dentro do item da timeline.
+.execucao-timeline .execucao-item {
+  white-space: normal;
+}
+
+.execucao-timeline .execucao-item,
+.execucao-timeline .execucao-item * {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+// Separadores "|" entre as informações da 1ª linha do registro.
+.text-divider {
+  color: var(--border-color, #ccc);
+}
+
+// Placeholder quando o registro não tem Detalhamento: discreto, para não se
+// confundir com um detalhamento real.
+.sem-informacao {
+  font-style: italic;
+  color: var(--text-color-secondary, #888);
+  opacity: 0.7;
+}

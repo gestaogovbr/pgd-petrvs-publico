@@ -48,6 +48,7 @@
     "bootstrap": "^5.3.3",
     "bootstrap-icons": "^1.10.2",
     "chart.js": "^4.5.1",
+    "chartjs-plugin-annotation": "3.1.0",
     "chartjs-plugin-datalabels": "^2.2.0",
     "chartjs-plugin-stacked100": "^1.7.1",
     "classlist.js": "^1.1.20150312",

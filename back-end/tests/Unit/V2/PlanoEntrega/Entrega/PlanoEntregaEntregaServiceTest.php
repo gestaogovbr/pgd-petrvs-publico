@@ -14,6 +14,8 @@ use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaService;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
+use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use Tests\TestCase;
@@ -26,6 +28,10 @@ beforeEach(function () {
     $this->updateValidator = Mockery::mock(PlanoEntregaEntregaUpdateValidator::class);
     $this->entregaRepository = Mockery::mock(PlanoEntregaEntregaRepository::class);
     $this->catalogoRepository = Mockery::mock(EntregaRepository::class);
+    $this->planoAuthorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
+    $this->situacaoPolicy = new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy();
+    $this->statusService = Mockery::mock(\App\V2\StatusService::class);
+    app()->instance(\App\V2\StatusService::class, $this->statusService);
 
     $this->service = new PlanoEntregaEntregaService(
         $this->authorizationValidator,
@@ -33,9 +39,17 @@ beforeEach(function () {
         $this->updateValidator,
         $this->entregaRepository,
         $this->catalogoRepository,
+        $this->planoAuthorizationValidator,
+        $this->situacaoPolicy,
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+
+    // Catálogo padrão resolvido por tipo (QUANTIDADE por default); os testes de store
+    // específicos sobrescrevem com expectativas próprias (->once()->with(...)).
+    $catalogoPadrao = Mockery::mock(Entrega::class)->makePartial();
+    $catalogoPadrao->id = 'catalogo-1';
+    $this->catalogoRepository->shouldReceive('findFirstByTipoIndicador')->andReturn($catalogoPadrao)->byDefault();
 });
 
 afterEach(function () {
@@ -59,7 +73,9 @@ function storeDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
         dataInicio: '2026-01-01',
         dataFim: '2026-06-30',
         iniciarAutomaticamente: false,
+        tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
         metaValor: $data['meta_valor'],
+        progressoInicio: 0.0,
         descricaoMeta: 'Descrição da meta',
         repeticaoAtiva: $data['repeticao_ativa'],
         repeticaoValor: $data['repeticao_valor'],
@@ -72,12 +88,16 @@ function storeDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
 function updateDTO(): PlanoEntregaEntregaUpdateDTO
 {
     return new PlanoEntregaEntregaUpdateDTO(
+        planoEntregaId: 'plano-1',
+        entregaId: 'entrega-1',
         descricaoEntrega: 'Relatório revisado',
         descricao: 'Nova descrição',
         dataInicio: '2026-01-01',
         dataFim: '2026-06-30',
         iniciarAutomaticamente: false,
+        tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
         metaValor: 30.0,
+        progressoInicio: 0.0,
         descricaoMeta: 'Meta revisada',
         repeticaoAtiva: false,
         repeticaoValor: null,
@@ -90,6 +110,7 @@ function updateDTO(): PlanoEntregaEntregaUpdateDTO
 describe('PlanoEntregaEntregaService::store', function () {
 
     test('autoriza, valida, monta dados e cria a entrega com a unidade', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
         $this->storeValidator->shouldReceive('validar')->once();
 
@@ -111,10 +132,13 @@ describe('PlanoEntregaEntregaService::store', function () {
             }))
             ->andReturn($entrega);
 
-        expect($this->service->store(storeDTO(), 'usuario-1'))->toBe($entrega);
+        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
+
+        expect($this->service->store(storeDTO()))->toBe($entrega);
     });
 
     test('cria entrega de catálogo padrão quando não existe uma do tipo QUANTIDADE', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once();
         $this->storeValidator->shouldReceive('validar')->once();
 
@@ -132,33 +156,145 @@ describe('PlanoEntregaEntregaService::store', function () {
             ->with(Mockery::on(fn (array $data) => $data['entrega_id'] === 'catalogo-novo'))
             ->andReturn($entrega);
 
-        expect($this->service->store(storeDTO(), 'usuario-1'))->toBe($entrega);
+        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
+
+        expect($this->service->store(storeDTO()))->toBe($entrega);
+    });
+
+    test('RN24-A/B - tipo PORCENTAGEM resolve catálogo PORCENTAGEM e grava meta em porcentagem', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->authorizationValidator->shouldReceive('validar')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $catalogo = Mockery::mock(Entrega::class)->makePartial();
+        $catalogo->id = 'catalogo-pct';
+        $this->catalogoRepository->shouldReceive('findFirstByTipoIndicador')
+            ->once()->with('PORCENTAGEM')->andReturn($catalogo);
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class);
+
+        $this->entregaRepository->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(function (array $data) {
+                return $data['entrega_id'] === 'catalogo-pct'
+                    && $data['meta'] === ['porcentagem' => 80.0]
+                    && $data['progresso_inicio'] === ['porcentagem' => 0.0]
+                    && $data['realizado'] === ['porcentagem' => 0];
+            }))
+            ->andReturn($entrega);
+
+        $this->statusService->shouldReceive('atualizaStatus')->once();
+
+        $dto = new PlanoEntregaEntregaStoreDTO(
+            planoEntregaId: 'plano-1',
+            descricaoEntrega: 'Meta percentual',
+            descricao: 'Descrição',
+            dataInicio: '2026-01-01',
+            dataFim: '2026-06-30',
+            iniciarAutomaticamente: false,
+            tipoMeta: \App\Enums\TipoMeta::PORCENTAGEM,
+            metaValor: 80.0,
+            progressoInicio: 0.0,
+            descricaoMeta: 'Descrição da meta',
+            repeticaoAtiva: false,
+            repeticaoValor: null,
+            repeticaoUnidade: null,
+            demandanteId: 'unidade-1',
+            destinatario: 'Diretoria',
+        );
+
+        expect($this->service->store($dto))->toBe($entrega);
     });
 });
 
 describe('PlanoEntregaEntregaService::update', function () {
 
     test('autoriza, busca por id+plano, valida e atualiza a entrega', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+        $entrega->ponto_focal_id = null;
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')
             ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
 
         $this->updateValidator->shouldReceive('validar')->once()->with(Mockery::type(PlanoEntregaEntregaUpdateDTO::class), $entrega);
+        $this->entregaRepository->shouldNotReceive('isUsuarioElegivelPontoFocal');
 
         $atualizada = Mockery::mock(PlanoEntregaEntrega::class);
 
         $this->entregaRepository->shouldReceive('update')
             ->once()->with('entrega-1', Mockery::type('array'))->andReturn($atualizada);
 
-        expect($this->service->update('plano-1', 'entrega-1', updateDTO(), 'usuario-1'))->toBe($atualizada);
+        expect($this->service->update(updateDTO()))->toBe($atualizada);
+    });
+
+    test('#2431 RN40 - limpa o ponto focal quando a unidade muda e ele deixa de ser elegível', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->authorizationValidator->shouldReceive('validar')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-antiga';
+        $entrega->ponto_focal_id = 'user-1';
+
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->updateValidator->shouldReceive('validar')->once();
+        // updateDTO() usa demandanteId 'unidade-1' (diferente de 'unidade-antiga')
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-1')
+            ->andReturn(false);
+        $this->entregaRepository->shouldReceive('update')->once()
+            ->with('entrega-1', Mockery::on(fn (array $d) => array_key_exists('ponto_focal_id', $d) && $d['ponto_focal_id'] === null))
+            ->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
+
+        $this->service->update(updateDTO());
+    });
+
+    test('#2431 RN40 - mantém o ponto focal quando a unidade muda mas ele continua elegível', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->authorizationValidator->shouldReceive('validar')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-antiga';
+        $entrega->ponto_focal_id = 'user-1';
+
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->updateValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-1')
+            ->andReturn(true);
+        $this->entregaRepository->shouldReceive('update')->once()
+            ->with('entrega-1', Mockery::on(fn (array $d) => !array_key_exists('ponto_focal_id', $d)))
+            ->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
+
+        $this->service->update(updateDTO());
     });
 
     test('lança NotFoundException quando a entrega não pertence ao plano', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->authorizationValidator->shouldReceive('validar')->once();
+
+        $dto = new PlanoEntregaEntregaUpdateDTO(
+            planoEntregaId: 'plano-1',
+            entregaId: 'entrega-x',
+            descricaoEntrega: 'x',
+            descricao: 'x',
+            dataInicio: '2026-01-01',
+            dataFim: '2026-06-30',
+            iniciarAutomaticamente: false,
+            tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
+            metaValor: 1.0,
+            progressoInicio: 0.0,
+            descricaoMeta: 'x',
+            repeticaoAtiva: false,
+            repeticaoValor: null,
+            repeticaoUnidade: null,
+            demandanteId: 'unidade-1',
+            destinatario: 'Diretoria',
+        );
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')
             ->once()->with('entrega-x', 'plano-1')->andReturn(null);
@@ -166,6 +302,172 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->updateValidator->shouldNotReceive('validar');
         $this->entregaRepository->shouldNotReceive('update');
 
-        $this->service->update('plano-1', 'entrega-x', updateDTO(), 'usuario-1');
+        $this->service->update($dto);
+    })->throws(NotFoundException::class, 'Entrega não encontrada.');
+});
+
+describe('PlanoEntregaEntregaService::detalhe', function () {
+
+    test('monta EntregaDetalheDTO com resumo, esforços e contribuições', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->numero = 7;
+        $entrega->plano_entrega_id = 'plano-1';
+        $entrega->descricao_entrega = 'Validação Cadastral';
+        $entrega->descricao = 'Detalhe';
+        $entrega->descricao_meta = 'Meta desc';
+        $entrega->data_inicio = '2026-10-01';
+        $entrega->data_fim = '2026-10-31';
+        $entrega->meta = ['quantitativo' => 100];
+        $entrega->realizado = ['quantitativo' => 75];
+        $entrega->repeticao_ativa = false;
+        $entrega->repeticao_valor = null;
+        $entrega->repeticao_unidade = null;
+        $entrega->destinatario = 'Unidades';
+        $entrega->ponto_focal_id = null;
+        $entrega->situacao = \App\Enums\EntregaSituacao::EM_ANDAMENTO;
+        $entrega->created_at = \Carbon\Carbon::parse('2026-09-01 10:00:00');
+        $entrega->setRelation('pontoFocal', null);
+        $entrega->etiquetas = [
+            ['key' => 'k1', 'icon' => 'bi bi-bar-chart', 'color' => '#1bac4b', 'value' => 'Atividade'],
+        ];
+        $entrega->setRelation('unidade', null);
+        $planoEntrega = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $planoEntrega->numero = 42;
+        $entrega->setRelation('planoEntrega', $planoEntrega);
+
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')
+            ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+        $this->entregaRepository->shouldReceive('resumoEscalarEntrega')
+            ->once()->with('entrega-1')->andReturn(new \App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO(
+                esforcoPlanejado: 200.0,
+                esforcoRealizado: 50.0,
+                vinculoPlanejamento: true,
+                vinculoCadeiaValor: false,
+            ));
+        $this->entregaRepository->shouldReceive('participantesDaEntrega')
+            ->once()->with('entrega-1')->andReturn([]);
+        $this->entregaRepository->shouldReceive('contribuicoesIndividuais')
+            ->once()->with('entrega-1')->andReturn([]);
+        $this->entregaRepository->shouldReceive('historicoEntrega')
+            ->once()->with('entrega-1')->andReturn([
+                ['codigo' => 'INCLUIDO', 'justificativa' => 'Entrega incluída.', 'data_hora' => '2026-09-01 10:00:00', 'responsavel' => 'Ana'],
+                ['codigo' => 'EM_ANDAMENTO', 'justificativa' => 'Entrega iniciada.', 'data_hora' => '2026-09-02 09:00:00', 'responsavel' => 'Ana'],
+                ['codigo' => 'PAUSADA', 'justificativa' => 'Aguardando insumo', 'data_hora' => '2026-09-03 09:00:00', 'responsavel' => 'Ana'],
+            ]);
+
+        $this->authorizationValidator->shouldReceive('podeGerirEntrega')
+            ->once()->with($entrega, 'usuario-1')->andReturn(true);
+
+        $dto = $this->service->detalhe('plano-1', 'entrega-1');
+        $arr = $dto->toArray();
+
+        expect($arr['nome'])->toBe('Validação Cadastral')
+            ->and($arr['numero'])->toBe(7)
+            ->and($arr['plano_entrega_numero'])->toBe(42)
+            ->and($arr['meta_valor'])->toBe(100.0)
+            ->and($arr['valor_atingido'])->toBe(75.0)
+            ->and($arr['esforco_planejado'])->toBe(200.0)
+            ->and($arr['esforco_realizado'])->toBe(50.0)
+            ->and($arr['esforco_realizado_percentual'])->toBe(25.0)
+            ->and($arr['vinculo_planejamento'])->toBeTrue()
+            ->and($arr['vinculo_cadeia_valor'])->toBeFalse()
+            ->and($arr['permissoes']['pode_gerir'])->toBeTrue();
+
+        // #2431 RN90-95: Incluir (registrado no store) + transições, em ordem
+        expect($arr['historico'])->toHaveCount(3)
+            ->and($arr['historico'][0]['acao'])->toBe('Incluir')
+            ->and($arr['historico'][0]['responsavel'])->toBe('Ana')
+            ->and($arr['historico'][1]['acao'])->toBe('Iniciar')
+            ->and($arr['historico'][2]['acao'])->toBe('Pausar')
+            ->and($arr['historico'][2]['justificativa'])->toBe('Aguardando insumo');
+
+        expect(json_encode($arr['etiquetas']))
+            ->toBe('[{"key":"k1","icon":"bi bi-bar-chart","color":"#1bac4b","value":"Atividade"}]');
+    });
+
+    test('lança NotFoundException quando a entrega não existe', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')
+            ->once()->with('entrega-x', 'plano-1')->andReturn(null);
+
+        $this->entregaRepository->shouldNotReceive('resumoEscalarEntrega');
+
+        $this->service->detalhe('plano-1', 'entrega-x');
+    })->throws(NotFoundException::class, 'Entrega não encontrada.');
+});
+
+describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
+
+    test('RN40 - define o ponto focal quando elegível na unidade da entrega', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-2')
+            ->andReturn(true);
+        $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => 'user-2'])->andReturn($entrega);
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', 'user-2');
+
+        expect($this->service->definirPontoFocal($dto))->toBe($entrega);
+    });
+
+    test('remove o ponto focal quando id é nulo, sem checar elegibilidade', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1');
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->entregaRepository->shouldNotReceive('isUsuarioElegivelPontoFocal');
+        $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => null])->andReturn($entrega);
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', null);
+
+        expect($this->service->definirPontoFocal($dto))->toBe($entrega);
+    });
+
+    test('RN40 - rejeita ponto focal não elegível na unidade da entrega', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+
+        $this->authorizationValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'estranho')
+            ->andReturn(false);
+        $this->entregaRepository->shouldNotReceive('update');
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-1', 'estranho');
+
+        $this->service->definirPontoFocal($dto);
+    })->throws(\App\Exceptions\ValidateException::class, 'O Ponto Focal deve estar lotado, vinculado ou ser delegado da unidade responsável pela Entrega.');
+
+    test('lança NotFoundException quando a entrega não existe', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $this->authorizationValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn(null);
+        $this->entregaRepository->shouldNotReceive('update');
+
+        $dto = new \App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO('plano-1', 'entrega-x', 'user-1');
+
+        $this->service->definirPontoFocal($dto);
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });

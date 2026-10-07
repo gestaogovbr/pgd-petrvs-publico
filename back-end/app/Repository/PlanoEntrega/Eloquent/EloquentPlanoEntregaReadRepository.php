@@ -11,6 +11,8 @@ use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
@@ -44,6 +46,14 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     {
         /** @var PlanoEntrega|null */
         return parent::findById($id);
+    }
+
+    public function findByIdComRelacoes(string $id): ?PlanoEntrega
+    {
+        /** @var PlanoEntrega|null */
+        return $this->model->newQuery()
+            ->with(['unidade:id,nome,sigla', 'programa:id,nome'])
+            ->find($id);
     }
 
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega
@@ -89,6 +99,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->baseAvaliacaoQuery($busca->unidadesIds, $busca->criadosApos)
             ->with(['unidade:id,sigla,nome', 'programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }
@@ -127,6 +138,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->baseHomologacaoQuery($busca->unidadesIds)
             ->with(['programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }
@@ -203,9 +215,236 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->get();
     }
 
+    /**
+     * #2461 RN43: resumo consolidado das entregas de um plano para a tabela da Tela
+     * Específica. Traz por entrega: datas, meta/realizado, esforço ponderado dos PTs
+     * vinculados, flags de vínculo (planejamento/cadeia de valor/superior/subordinada),
+     * ponto focal e situação. Uma linha por entrega (esforços via subquery correlacionada).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array
+    {
+        $rows = DB::table('planos_entregas_entregas as pee')
+            ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
+            ->leftJoin('entregas as cat', 'cat.id', '=', 'pee.entrega_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->orderBy('pee.data_inicio')
+            ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
+                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, pf.nome as ponto_focal_nome')
+            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0)
+                FROM planos_trabalhos_entregas pte
+                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
+                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_planejado')
+            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0)
+                FROM planos_trabalhos_entregas pte
+                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
+                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_realizado')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
+                WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_processos pep
+                WHERE pep.entrega_id = pee.id AND pep.deleted_at IS NULL) as vinculo_cadeia_valor')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas filhas
+                WHERE filhas.entrega_pai_id = pee.id AND filhas.deleted_at IS NULL) as vinculo_entrega_subordinada')
+            ->get();
+
+        return $rows->map(fn ($r) => (array) $r)->all();
+    }
+
+    /**
+     * #2461 RN43: participantes (com contribuição) por entrega de um plano, agregados
+     * numa única consulta. Retorna mapa entregaId => lista de {nome}.
+     *
+     * @return array<string, array<int, array{nome: string}>>
+     */
+    public function participantesPorPlano(string $planoEntregaId): array
+    {
+        $rows = DB::table('planos_trabalhos_entregas as pte')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->join('planos_entregas_entregas as pee', 'pee.id', '=', 'pte.plano_entrega_entrega_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->whereNull('pee.deleted_at')
+            ->orderBy('u.nome')
+            ->select('pte.plano_entrega_entrega_id as entrega_id', 'u.nome')
+            ->distinct()
+            ->get();
+
+        $mapa = [];
+        foreach ($rows as $r) {
+            $mapa[$r->entrega_id][] = ['nome' => $r->nome];
+        }
+
+        return $mapa;
+    }
+
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega
     {
         return PlanoEntregaEntrega::find($entregaId);
+    }
+
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim, ?string $excluirPlanoEntregaId = null): bool
+    {
+        return $this->query()
+            ->where('unidade_id', $unidadeId)
+            ->where('status', '!=', StatusEnum::CANCELADO->value)
+            ->whereNull('data_arquivamento')
+            ->where('data_inicio', '<=', $dataFim)
+            ->where('data_fim', '>=', $dataInicio)
+            ->when($excluirPlanoEntregaId !== null, fn ($q) => $q->where('id', '!=', $excluirPlanoEntregaId))
+            ->exists();
+    }
+
+    /**
+     * RN22: verifica se existe alguma entrega do plano cujo período (data_inicio/data_fim)
+     * caia fora da nova vigência informada. Entregas sem datas definidas são ignoradas.
+     */
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool
+    {
+        return DB::table('planos_entregas_entregas')
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->whereNull('deleted_at')
+            ->where(function ($query) use ($dataInicio, $dataFim) {
+                $query->where(function ($q) use ($dataInicio) {
+                    $q->whereNotNull('data_inicio')->where('data_inicio', '<', $dataInicio);
+                })->orWhere(function ($q) use ($dataFim) {
+                    $q->whereNotNull('data_fim')->where('data_fim', '>', $dataFim);
+                });
+            })
+            ->exists();
+    }
+
+    public function buscarIndicadores(string $planoEntregaId): PlanoEntregaIndicadoresDTO
+    {
+        $entregas = DB::table('planos_entregas_entregas')
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->whereNull('deleted_at')
+            ->selectRaw('COUNT(*) as total, COALESCE(AVG(progresso_realizado), 0) as media')
+            ->first();
+
+        $participantes = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->distinct()
+            ->count('pt.usuario_id');
+
+        // #2461 RN38/RN39: somatório do esforço planejado/realizado das Entregas do
+        // plano (mesma fórmula por-entrega usada no resumo: carga_horaria * % / 100).
+        // #2461 RN35-V: quantidade de Planos de Trabalho distintos vinculados.
+        $esforcos = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0) as esforco_planejado')
+            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0) as esforco_realizado')
+            ->selectRaw('COUNT(DISTINCT pt.id) as planos_trabalho')
+            ->first();
+
+        $vinculadasPlanejamento = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_entregas_entregas_objetivos as peeo', 'peeo.entrega_id', '=', 'pee.id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('peeo.deleted_at')
+            ->distinct()
+            ->count('pee.id');
+
+        $vinculadasCadeiaValor = DB::table('planos_entregas_entregas as pee')
+            ->join('planos_entregas_entregas_processos as peep', 'peep.entrega_id', '=', 'pee.id')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('peep.deleted_at')
+            ->distinct()
+            ->count('pee.id');
+
+        return new PlanoEntregaIndicadoresDTO(
+            quantidadeEntregas: (int) ($entregas->total ?? 0),
+            esforcoPlanejado: round((float) ($esforcos->esforco_planejado ?? 0), 1),
+            esforcoRealizado: round((float) ($esforcos->esforco_realizado ?? 0), 1),
+            mediaAlcanceMetas: round((float) ($entregas->media ?? 0), 1),
+            quantidadePlanosTrabalhoVinculados: (int) ($esforcos->planos_trabalho ?? 0),
+            quantidadeParticipantes: $participantes,
+            entregasVinculadasPlanejamento: $vinculadasPlanejamento,
+            entregasVinculadasCadeiaValor: $vinculadasCadeiaValor,
+        );
+    }
+
+    /**
+     * #2461 RN64/RN65: última avaliação do Plano de Entregas (nota, descrição,
+     * justificativa, data e avaliador). Retorna null quando ainda não avaliado.
+     */
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
+    {
+        $row = DB::table('avaliacoes as a')
+            ->leftJoin('tipos_avaliacoes_notas as tan', 'tan.id', '=', 'a.tipo_avaliacao_nota_id')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'a.avaliador_id')
+            ->where('a.plano_entrega_id', $planoEntregaId)
+            ->whereNull('a.deleted_at')
+            ->orderByDesc('a.data_avaliacao')
+            ->select('a.nota', 'a.justificativa', 'a.data_avaliacao', 'tan.descricao as nota_descricao', 'u.nome as avaliador')
+            ->first();
+
+        if ($row === null) {
+            return null;
+        }
+
+        return new PlanoEntregaAvaliacaoDTO(
+            nota: $this->extrairNota($row->nota),
+            notaDescricao: $row->nota_descricao,
+            justificativa: $row->justificativa,
+            dataAvaliacao: $row->data_avaliacao,
+            avaliador: $row->avaliador,
+        );
+    }
+
+    /** A coluna nota é JSON (ex.: "\"Alto desempenho\""); normaliza para string simples. */
+    private function extrairNota(?string $notaJson): ?string
+    {
+        if ($notaJson === null) {
+            return null;
+        }
+        $decoded = json_decode($notaJson, true);
+
+        return is_string($decoded) ? $decoded : (string) $notaJson;
+    }
+
+    /**
+     * #2461 RN64: notas possíveis para avaliar o PE — escala do tipo de avaliação
+     * do regramento (programa.tipo_avaliacao_plano_entrega_id), ordenadas por sequência.
+     *
+     * @return array<int, array{id: string, nota: ?string, descricao: ?string, cor: ?string, icone: ?string, justifica: bool, aprova: bool}>
+     */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array
+    {
+        $rows = DB::table('tipos_avaliacoes_notas as tan')
+            ->join('programas as prog', 'prog.tipo_avaliacao_plano_entrega_id', '=', 'tan.tipo_avaliacao_id')
+            ->join('planos_entregas as pe', 'pe.programa_id', '=', 'prog.id')
+            ->where('pe.id', $planoEntregaId)
+            ->whereNull('tan.deleted_at')
+            ->whereNull('prog.deleted_at')
+            ->whereNull('pe.deleted_at')
+            ->orderBy('tan.sequencia')
+            ->select('tan.id', 'tan.nota', 'tan.descricao', 'tan.cor', 'tan.icone', 'tan.justifica', 'tan.aprova')
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'id' => $r->id,
+            'nota' => $this->extrairNota($r->nota),
+            'descricao' => $r->descricao,
+            'cor' => $r->cor,
+            'icone' => $r->icone,
+            'justifica' => (bool) $r->justifica,
+            'aprova' => (bool) $r->aprova,
+        ])->all();
     }
 
     public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator
@@ -496,6 +735,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->basePlanosEntregaComRegistroAtrasoQuery($busca)
             ->with(['unidade:id,sigla,nome', 'programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }
@@ -512,6 +752,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
 
         return $this->baseVigentesQuery($busca->unidadesIds)
             ->with(['unidade:id,sigla,nome', 'programa:id,nome'])
+            ->withCount('entregas')
             ->orderBy('numero')
             ->paginate(perPage: $busca->perPage, page: $busca->page);
     }

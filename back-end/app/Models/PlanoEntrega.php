@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\StatusEnum;
 use App\Contracts\HasStatusHistory;
+use App\Contracts\HasOwnership;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\ModelBase;
 use App\Models\Unidade;
 use App\Models\Usuario;
@@ -41,12 +43,30 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Planejamento|null $planejamento
  * @property-read CadeiaValor|null $cadeiaValor
  * @property-read PlanoEntrega|null $planoEntregaPai
+ *
+ * Campos computados do contrato de listagem (preenchidos em runtime pelo enriquecimento
+ * gerencial e por withCount; não são colunas da tabela).
+ * @property int $entregas_count
+ * @property int $planos_trabalho_count
+ * @property float $esforco_total
+ * @property float $esforco_realizado
+ * @property float $media_alcance_metas
  */
-class PlanoEntrega extends ModelBase implements HasStatusHistory
+class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {
+    use DefaultStatusColumn;
+
     public function getStatusFkColumn(): string
     {
         return 'plano_entrega_id';
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getOwnerIds(): array
+    {
+        return array_filter([$this->criacao_usuario_id]);
     }
     protected $table = 'planos_entregas';
 

@@ -262,15 +262,18 @@
                           }
                         </li>
                         <li>
-                          <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="clonar(p)">
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            (click)="clonar(p)">
                             <i class="fas fa-clone"></i> Clonar
                           </a>
                         </li>
-                        <li>
-                          <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="logs(p)">
-                            <i class="fas fa-history"></i> Logs
-                          </a>
-                        </li>
+                        @if (podeVerLogs()) {
+                          <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="logs(p)">
+                              <i class="fas fa-history"></i> Logs
+                            </a>
+                          </li>
+                        }
                       </ul>
                     </div>
                   </div>
@@ -291,3 +294,13 @@
     />
   }
 </div>
+
+<br-scrim [isOpen]="!!confirmacaoPendente()" [disableCloseOnClick]="true">
+  <br-modal [show]="!!confirmacaoPendente()" [titleText]="confirmacaoPendente()?.titulo || ''" size="small" alignFooter="end" (brModalBeforeClose)="cancelarConfirmacao()">
+    <p>{{ confirmacaoPendente()?.mensagem }}</p>
+    <div slot="footer">
+      <br-button class="mx-1" emphasis="secondary" (click)="cancelarConfirmacao()">Cancelar</br-button>
+      <br-button class="mx-1" emphasis="primary" [disabled]="processandoAcao()" (click)="confirmarAcao()">Confirmar</br-button>
+    </div>
+  </br-modal>
+</br-scrim>

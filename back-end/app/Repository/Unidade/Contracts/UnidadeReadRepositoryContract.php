@@ -48,8 +48,6 @@ interface UnidadeReadRepositoryContract
 
     public function getUnidadesGerenciadas(string $usuarioId, array $exclude = []): Collection;
 
-    public function findByCodigoWithPai(string $codigo): ?Unidade;
-
     public function findByCodigoOrgaoWithPai(string $codigoOrgao, string $codigo): ?Unidade;
 
     public function findByIdForUpdate(string|int $id): ?Unidade;
@@ -65,6 +63,11 @@ interface UnidadeReadRepositoryContract
 
     /** @return Collection<int, Unidade> Unidades (id, sigla, nome) para os IDs informados */
     public function buscarResumoPorIds(array $ids): Collection;
+
+    /** @return Collection<int, Unidade> Unidades executoras ativas (id, sigla, nome) para os IDs informados */
+    public function buscarResumoExecutorasPorIds(array $ids): Collection;
+
+    public function findByCodigoWithPai(string $codigo): ?Unidade;
 
     public function getSubordinadas(array $ids): Collection;
 

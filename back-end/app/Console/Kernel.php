@@ -2,6 +2,17 @@
 
 namespace App\Console;
 
+use App\Console\Commands\ExecutaSiape;
+use App\Console\Commands\InativaUnidadesSiape;
+use App\Console\Commands\InativaUnidadesTemporarios;
+use App\Console\Commands\InativaUsuarioSiape;
+use App\Console\Commands\InsertLog;
+use App\Console\Commands\NotifySlowQuery;
+use App\Console\Commands\PruneCargaIndividualSiapeRelatorios;
+use App\Console\Commands\RunBuscaDadosAssincronosJob;
+use App\Console\Commands\SlowLogCheck;
+use App\Console\Commands\SlowLogPrune;
+use App\Console\Commands\SlowLogWatch;
 use App\Jobs\ConsolidarSerieAdesao;
 use App\Jobs\ExcluirRelatorioGeracaoJob;
 use App\Jobs\ExpirarRelatorioGeracaoJob;
@@ -19,17 +30,17 @@ use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 class Kernel extends ConsoleKernel
 {
     protected $commands = [
-        \App\Console\Commands\ExecutaSiape::class,
-        \App\Console\Commands\InsertLog::class,
-        \App\Console\Commands\RunBuscaDadosAssincronosJob::class,
-        \App\Console\Commands\InativaUsuarioSiape::class,
-        \App\Console\Commands\InativaUnidadesSiape::class,
-        \App\Console\Commands\InativaUnidadesTemporarios::class,
-        \App\Console\Commands\SlowLogCheck::class,
-        \App\Console\Commands\NotifySlowQuery::class,
-        \App\Console\Commands\SlowLogWatch::class,
-        \App\Console\Commands\SlowLogPrune::class,
-        \App\Console\Commands\PruneCargaIndividualSiapeRelatorios::class,
+        ExecutaSiape::class,
+        InsertLog::class,
+        RunBuscaDadosAssincronosJob::class,
+        InativaUsuarioSiape::class,
+        InativaUnidadesSiape::class,
+        InativaUnidadesTemporarios::class,
+        SlowLogCheck::class,
+        NotifySlowQuery::class,
+        SlowLogWatch::class,
+        SlowLogPrune::class,
+        PruneCargaIndividualSiapeRelatorios::class,
     ];
 
     protected function commands()

@@ -1,0 +1,70 @@
+/**
+ * Regras de habilitação das ações de ciclo de vida do Plano de Entregas na
+ * Tela Específica (#2498). Decide quais ações são aplicáveis a partir
+ * do status e da marcação de arquivamento. Stateless (guia de arquitetura §3).
+ *
+ * Status persistidos: INCLUIDO (Rascunho), HOMOLOGANDO (Aguardando Homologação),
+ * ATIVO (Em Execução), CONCLUIDO (Aguardando Avaliação), AVALIADO.
+ */
+export type PlanoEntregaAcao =
+  | 'editar'
+  | 'excluir'
+  | 'enviar-homologacao'
+  | 'cancelar-homologacao'
+  | 'homologar'
+  | 'enviar-avaliacao'
+  | 'cancelar-avaliacao'
+  | 'arquivar'
+  | 'desarquivar';
+
+export class PlanoEntregaAcoesPolicy {
+  /** RN14/RN16: edição por quem gere a unidade, em Rascunho ou Em Execução. */
+  static podeEditar(status: string, podeGerir: boolean): boolean {
+    return podeGerir && (status === 'INCLUIDO' || status === 'ATIVO');
+  }
+
+  /** RN24/RN26: exclusão por quem gere a unidade, apenas em Rascunho. */
+  static podeExcluir(status: string, podeGerir: boolean): boolean {
+    return podeGerir && status === 'INCLUIDO';
+  }
+
+  /** RN29/RN31: enviar para homologação por chefia da unidade, apenas em Rascunho. */
+  static podeEnviarHomologacao(status: string, podeGerir: boolean): boolean {
+    return podeGerir && status === 'INCLUIDO';
+  }
+
+  /** RN37/RN39: cancelar envio por chefia da unidade, em Aguardando Homologação. */
+  static podeCancelarHomologacao(status: string, podeGerir: boolean): boolean {
+    return podeGerir && status === 'HOMOLOGANDO';
+  }
+
+  /** RN42/RN44: homologar por chefia de unidade superior, em Aguardando Homologação. */
+  static podeHomologar(status: string, podeHomologarAvaliar: boolean): boolean {
+    return podeHomologarAvaliar && status === 'HOMOLOGANDO';
+  }
+
+  /** #2461 RN64: avaliar por chefia de unidade superior, em Aguardando Avaliação. */
+  static podeAvaliar(status: string, podeHomologarAvaliar: boolean): boolean {
+    return podeHomologarAvaliar && status === 'CONCLUIDO';
+  }
+
+  /** RN47/RN49: enviar para avaliação por chefia da unidade, em Em Execução. */
+  static podeEnviarAvaliacao(status: string, podeGerir: boolean): boolean {
+    return podeGerir && status === 'ATIVO';
+  }
+
+  /** RN52/RN54: cancelar envio por chefia da unidade, em Aguardando Avaliação. */
+  static podeCancelarAvaliacao(status: string, podeGerir: boolean): boolean {
+    return podeGerir && status === 'CONCLUIDO';
+  }
+
+  /** RN69/RN71: arquivar por quem gere a unidade, apenas Avaliado e não arquivado. */
+  static podeArquivar(status: string, arquivado: boolean, podeGerir: boolean): boolean {
+    return podeGerir && status === 'AVALIADO' && !arquivado;
+  }
+
+  /** RN75/RN77: desarquivar por quem gere a unidade, apenas quando arquivado. */
+  static podeDesarquivar(arquivado: boolean, podeGerir: boolean): boolean {
+    return podeGerir && arquivado;
+  }
+}
