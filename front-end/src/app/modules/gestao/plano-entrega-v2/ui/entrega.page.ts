@@ -11,13 +11,14 @@ import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
+import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, BuscaSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, BuscaSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -40,6 +41,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly organizacaoExpandido = signal(false);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
+
+  /** #2495: modal de Gerenciamento de Vínculos. */
+  readonly vinculosModalAberto = signal(false);
+  /** #2495 RN02/RN03: total de vínculos cadastrados (controla o rótulo do botão). */
+  readonly totalVinculos = signal(0);
+  readonly rotuloBotaoVinculos = computed(() =>
+    this.totalVinculos() === 0 ? 'Incluir Vínculos' : 'Gerenciar Vínculos',
+  );
 
   /** RN48-III/RN63: Registros de Execução da Entrega (base do gráfico e do último registro). */
   readonly registros = signal<RegistroExecucaoItem[]>([]);
@@ -241,6 +250,19 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     }
   }
 
+  // --- #2495 Modal de Gerenciamento de Vínculos ---
+
+  abrirVinculos(): void {
+    this.vinculosModalAberto.set(true);
+  }
+
+  onVinculosModalClosed(evento: { houveAlteracao: boolean }): void {
+    this.vinculosModalAberto.set(false);
+    if (evento.houveAlteracao) {
+      this.carregarVinculos(); // RN02/RN03: atualiza contagem e rótulo do botão
+    }
+  }
+
   // --- #2499 Ações do ciclo de vida da entrega ---
 
   iniciar(): void {
@@ -299,6 +321,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.loading.set(true);
     this.erro.set(null);
     this.carregarRegistros(); // RN49/RN63: independe do detalhe — dispara em paralelo
+    this.carregarVinculos(); // #2495 RN02/RN03: contagem para o rótulo do botão
     this.api.getEntregaDetalhe(this.planoEntregaId, this.entregaId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -321,6 +344,16 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.api.listRegistrosExecucao(this.planoEntregaId, this.entregaId).subscribe({
       next: registros => this.registros.set(registros),
       error: () => this.registros.set([]),
+    });
+  }
+
+  /** #2495 RN02/RN03: carrega a contagem de vínculos para definir o rótulo do botão. */
+  private carregarVinculos(): void {
+    this.api.getVinculos(this.planoEntregaId, this.entregaId).subscribe({
+      next: v => this.totalVinculos.set(
+        v.PLANEJAMENTO.length + v.CADEIA_VALOR.length + v.ENTREGA_SUPERIOR.length + v.ENTREGA_SUBORDINADA.length,
+      ),
+      error: () => this.totalVinculos.set(0),
     });
   }
 

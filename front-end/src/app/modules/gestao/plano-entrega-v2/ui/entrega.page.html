@@ -211,7 +211,30 @@
           @if (erroPontoFocal()) {
             <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroPontoFocal() }}</br-message>
           }
-          <p class="text-muted mb-0 mt-3">Etiquetas, Etapas e Vínculos — em construção (dependente do card #2495).</p>
+
+          <!-- #2495 RN01-04: Vínculos da Entrega -->
+          <hr class="my-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <span class="text-weight-semi-bold">Vínculos</span>
+              @if (totalVinculos() === 0) {
+                <small class="d-block text-muted">Sem vínculo cadastrado.</small>
+              } @else {
+                <small class="d-block text-muted">{{ totalVinculos() }} vínculo(s) cadastrado(s).</small>
+              }
+            </div>
+            <!-- RN02/RN03: rótulo dinâmico; RN04: habilitado apenas para quem pode gerir -->
+            <br-button
+              emphasis="secondary"
+              density="small"
+              [disabled]="!e.permissoes.pode_gerir"
+              (click)="abrirVinculos()">
+              <i class="fas fa-link mr-1"></i>
+              {{ rotuloBotaoVinculos() }}
+            </br-button>
+          </div>
+
+          <p class="text-muted mb-0 mt-3">Etapas — em construção.</p>
         </div>
       }
     </div>
@@ -369,6 +392,14 @@
       [planoEntregaId]="planoEntregaId"
       [entrega]="e"
       (modalClosed)="onExecucaoModalClosed($event)"
+    />
+
+    <!-- #2495: modal de Gerenciamento de Vínculos -->
+    <app-entrega-vinculos-modal
+      [visivel]="vinculosModalAberto()"
+      [planoEntregaId]="planoEntregaId"
+      [entregaId]="entregaId"
+      (modalClosed)="onVinculosModalClosed($event)"
     />
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->

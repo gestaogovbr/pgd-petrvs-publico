@@ -7,6 +7,7 @@ use App\Contracts\HasStatusHistory;
 use App\Models\ModelBase;
 use App\Models\PlanoEntregaEntregaObjetivo;
 use App\Models\PlanoEntregaEntregaProcesso;
+use App\Models\PlanoEntregaEntregaVinculo;
 use App\Models\PlanoTrabalhoEntrega;
 use App\Models\PlanoEntrega;
 use App\Models\Entrega;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PlanoEntregaEntrega|null $entregaPai
  * @property Collection|PlanoEntregaEntregaObjetivo[] $objetivos
  * @property Collection|PlanoEntregaEntregaProcesso[] $processos
+ * @property Collection|PlanoEntregaEntregaVinculo[] $vinculosEntregas
  * @property Collection|PlanoEntregaEntregaProgresso[] $progressos
  */
 class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
@@ -155,6 +157,12 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
   {
     return $this->belongsTo(PlanoEntregaEntrega::class, 'entrega_pai_id');
   }        //nullable
+
+  /** #2495: vínculos desta entrega com entregas de unidades superiores/subordinadas. */
+  public function vinculosEntregas(): HasMany
+  {
+    return $this->hasMany(PlanoEntregaEntregaVinculo::class, 'entrega_id');
+  }
 
   public function produtos()
   {

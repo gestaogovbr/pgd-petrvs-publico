@@ -1,0 +1,162 @@
+<br-scrim [isOpen]="visivel()" [disableCloseOnClick]="true">
+<br-modal size="large" [scrollable]="true" [show]="visivel()" (brModalBeforeClose)="voltar()" (cancel)="$event.preventDefault()">
+  <header slot="header">
+    <h2>Gerenciamento de Vínculos</h2>
+  </header>
+
+  <div class="vinculos-modal-body">
+
+    @if (erro()) {
+      <br-message state="danger" [showIcon]="true" class="mb-3">{{ erro() }}</br-message>
+    }
+
+    @if (carregando()) {
+      <div class="carregando"><br-loading size="medium"></br-loading></div>
+    } @else {
+      <div class="vinculos-colunas">
+
+        <!-- Coluna esquerda: Incluir Vínculo (RN06-I / RN07) -->
+        <section class="coluna coluna-incluir">
+          <h3 class="coluna-titulo">Incluir Vínculo</h3>
+
+          <!-- RN16: Tipo de Vínculo -->
+          <div class="tipo-vinculo">
+            <label class="tipo-label">Tipo de Vínculo</label>
+            <div class="tipo-opcoes">
+              @for (t of tipos; track t.tipo) {
+                <button
+                  type="button"
+                  class="tipo-botao"
+                  [class.ativo]="tipoSelecionado() === t.tipo"
+                  (click)="selecionarTipo(t.tipo)">
+                  <span class="tipo-icone">{{ t.icone }}</span> {{ t.rotulo }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- RN17: controles de navegação após selecionar o tipo -->
+          @if (tipoSelecionado()) {
+            <!-- Breadcrumb da navegação progressiva -->
+            @if (trilha().length > 0) {
+              <nav class="nav-trilha" aria-label="Navegação do vínculo">
+                <button type="button" class="trilha-voltar" (click)="voltarNivel()">
+                  <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar
+                </button>
+                <span class="trilha-texto">
+                  @for (n of trilha(); track $index) {
+                    <span class="trilha-item">{{ n.nome }}</span>
+                    @if (!$last) { <span class="trilha-sep">›</span> }
+                  }
+                </span>
+              </nav>
+            }
+
+            @if (navegando()) {
+              <div class="carregando"><br-loading size="medium"></br-loading></div>
+            } @else if (nosNavegacao().length === 0) {
+              <p class="vazio">Nenhum item disponível neste nível.</p>
+            } @else {
+              <ul class="nos-lista">
+                @for (no of nosNavegacao(); track no.id) {
+                  <li class="no-item">
+                    <button
+                      type="button"
+                      class="no-nome"
+                      [class.navegavel]="no.tem_filhos"
+                      [disabled]="!no.tem_filhos"
+                      (click)="entrar(no)">
+                      {{ no.nome }}
+                      @if (no.tem_filhos) { <i class="fas fa-chevron-right" aria-hidden="true"></i> }
+                    </button>
+                    @if (no.selecionavel) {
+                      <br-button
+                        emphasis="secondary"
+                        density="small"
+                        [disabled]="jaVinculado(no)"
+                        (click)="incluir(no)">
+                        Incluir
+                      </br-button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          } @else {
+            <p class="vazio">Selecione um Tipo de Vínculo para localizar e incluir vínculos.</p>
+          }
+        </section>
+
+        <!-- Coluna direita: Vínculos Cadastrados (RN06-II / RN08 / RN45-51) -->
+        <section class="coluna coluna-cadastrados">
+          <h3 class="coluna-titulo">Vínculos Cadastrados</h3>
+
+          @for (t of tipos; track t.tipo) {
+            <div class="secao">
+              <h4 class="secao-titulo"><span class="tipo-icone">{{ t.icone }}</span> {{ t.rotulo }}</h4>
+
+              @if (secaoPorTipo(t.tipo).length === 0) {
+                <p class="vazio">Sem vínculo cadastrado.</p>
+              } @else {
+                <ul class="cadastrados-lista">
+                  @for (v of secaoPorTipo(t.tipo); track v.elementoId) {
+                    <li class="cadastrado-item">
+                      <div class="cadastrado-info">
+                        <!-- RN48/RN49: encadeamento hierárquico horizontal -->
+                        <span class="cadeia">
+                          @for (c of v.cadeia; track $index) {
+                            <span class="cadeia-item">{{ c }}</span>
+                            @if (!$last) { <span class="cadeia-sep">›</span> }
+                          }
+                        </span>
+                        <!-- RN50: etiqueta da entrega vinculada -->
+                        @if (v.etiqueta) {
+                          <span class="etiqueta">{{ v.etiqueta }}</span>
+                        }
+                      </div>
+                      <!-- RN54: ação de remoção individual -->
+                      <button
+                        type="button"
+                        class="remover"
+                        aria-label="Remover vínculo"
+                        (click)="remover(t.tipo, v.elementoId)">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    }
+  </div>
+
+  <!-- RN09: rodapé Voltar / Salvar Alterações -->
+  <div slot="footer" class="vinculos-footer">
+    <br-button emphasis="secondary" (click)="voltar()">Voltar</br-button>
+    <br-button
+      emphasis="primary"
+      [isLoading]="salvando()"
+      [disabled]="salvando() || !temAlteracoes()"
+      (click)="salvar()">
+      Salvar Alterações
+    </br-button>
+  </div>
+</br-modal>
+</br-scrim>
+
+<!-- RN13: confirmação ao Voltar com alterações não salvas -->
+<br-scrim [isOpen]="confirmandoVoltar()" [disableCloseOnClick]="true">
+<br-modal size="small" [show]="confirmandoVoltar()" (cancel)="$event.preventDefault()">
+  <header slot="header"><h3>Confirmar</h3></header>
+  <div>
+    <p>Ao voltar, as alterações realizadas não serão salvas. Deseja confirmar?</p>
+  </div>
+  <div slot="footer" class="vinculos-footer">
+    <br-button emphasis="secondary" (click)="cancelarVoltar()">Cancelar</br-button>
+    <br-button emphasis="primary" (click)="confirmarVoltar()">Confirmar</br-button>
+  </div>
+</br-modal>
+</br-scrim>

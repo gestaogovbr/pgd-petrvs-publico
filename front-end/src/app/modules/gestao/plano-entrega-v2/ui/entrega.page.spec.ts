@@ -38,9 +38,11 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
       'getEntregaDetalhe',
       'listRegistrosExecucao',
+      'getVinculos',
     ]);
     apiSpy.getEntregaDetalhe.and.returnValue(of({} as any));
     apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    apiSpy.getVinculos.and.returnValue(of({ PLANEJAMENTO: [], CADEIA_VALOR: [], ENTREGA_SUPERIOR: [], ENTREGA_SUBORDINADA: [] }));
     breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
 
     TestBed.configureTestingModule({

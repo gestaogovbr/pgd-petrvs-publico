@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Repository\PlanoEntregaEntregaVinculo\Eloquent\EloquentPlanoEntregaEntregaVinculoWriteRepository;
+
+use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoWriteRepositoryContract;
+
+use App\Repository\PlanoEntregaEntregaVinculo\Eloquent\EloquentPlanoEntregaEntregaVinculoReadRepository;
+
+use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoReadRepositoryContract;
+
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Eloquent\EloquentPlanoEntregaEntregaReadRepository;
@@ -714,6 +722,15 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             AcompanhamentoEspecialWriteRepositoryContract::class,
             EloquentAcompanhamentoEspecialWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaVinculoReadRepositoryContract::class,
+            EloquentPlanoEntregaEntregaVinculoReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoEntregaEntregaVinculoWriteRepositoryContract::class,
+            EloquentPlanoEntregaEntregaVinculoWriteRepository::class,
         );
     }
 
