@@ -14,6 +14,7 @@ use App\Models\Programa;
 use App\Models\Planejamento;
 use App\Models\CadeiaValor;
 use App\Models\PlanoEntregaEntrega;
+use App\Traits\PreencheCodUnidadeAutorizadora;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property Carbon|null $data_tentativa_envio
  * @property Carbon|null $data_conclusao_envio
  * @property string|null $log_envio
+ * @property string|null $cod_unidade_autorizadora
  * @property-read Unidade $unidade
  * @property-read Programa $programa
  * @property-read Usuario $criacaoUsuario
@@ -54,7 +56,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {
-    use DefaultStatusColumn;
+    use DefaultStatusColumn, PreencheCodUnidadeAutorizadora;
 
     public function getStatusFkColumn(): string
     {
@@ -88,6 +90,7 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
         //'avaliacao_id',
         //'deleted_at', /* timestamp; */
         //'numero', /* int; NOT NULL; */// Número do plano de entrega (Gerado pelo sistema)
+        'cod_unidade_autorizadora',
     ];
 
     public const STATUSES = [
@@ -119,7 +122,7 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
     protected static function booted()
     {
         static::creating(function ($planoEntrega) {
-            $planoEntrega->numero = DB::select("CALL sequence_plano_entrega_numero()")[0]->number;
+            $planoEntrega->numero = app(\App\Services\TenantSequenceService::class)->nextNumber(\App\Enums\SequenceType::PLANO_ENTREGA);
         });
 
         static::updating(function (PlanoEntrega $planoEntrega) {

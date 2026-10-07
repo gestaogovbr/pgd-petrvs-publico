@@ -20,6 +20,8 @@ use App\Repository\PlanoEntregaEntregaProgresso\Eloquent\EloquentPlanoEntregaEnt
 use App\Repository\Afastamento\Contracts\AfastamentoReadRepositoryContract;
 
 use App\Repository\Afastamento\Contracts\AfastamentoWriteRepositoryContract;
+use App\Repository\HistoricoExecutoraUnidade\Contracts\HistoricoExecutoraUnidadeWriteRepositoryContract;
+use App\Repository\HistoricoExecutoraUnidade\Eloquent\EloquentHistoricoExecutoraUnidadeWriteRepository;
 use App\Repository\Feriado\Contracts\FeriadoReadRepositoryContract;
 use App\Repository\Feriado\Eloquent\EloquentFeriadoReadRepository;
 
@@ -131,6 +133,10 @@ use App\Repository\PlanoTrabalhoEntrega\Contracts\PlanoTrabalhoEntregaWriteRepos
 use App\Repository\PlanoTrabalhoEntrega\Eloquent\EloquentPlanoTrabalhoEntregaReadRepository;
 
 use App\Repository\PlanoTrabalhoEntrega\Eloquent\EloquentPlanoTrabalhoEntregaWriteRepository;
+use App\Repository\Sequence\Contracts\SequenceReadRepositoryContract;
+use App\Repository\Sequence\Contracts\SequenceWriteRepositoryContract;
+use App\Repository\Sequence\Eloquent\EloquentSequenceReadRepository;
+use App\Repository\Sequence\Eloquent\EloquentSequenceWriteRepository;
 use App\Repository\Tenant\Contracts\TenantReadRepositoryContract;
 use App\Repository\Tenant\Contracts\TenantWriteRepositoryContract;
 use App\Repository\Tenant\Eloquent\EloquentTenantReadRepository;
@@ -145,6 +151,7 @@ use App\Repository\Programa\Eloquent\EloquentProgramaReadRepository;
 use App\Repository\Programa\Eloquent\EloquentProgramaWriteRepository;
 
 use App\Repository\RelatorioAgente\Contracts\RelatorioAgenteReadRepositoryContract;
+use App\Repository\RelatorioPlanoEntregaLacuna\Contracts\RelatorioPlanoEntregaLacunaReadRepositoryContract;
 use App\Repository\RelatorioLacunaPlanoTrabalho\Contracts\RelatorioLacunaPlanoTrabalhoReadRepositoryContract;
 use App\Repository\EnvioUsuario\Contracts\EnvioUsuarioReadRepositoryContract;
 use App\Repository\EnvioUsuario\Eloquent\EloquentEnvioUsuarioReadRepository;
@@ -187,6 +194,7 @@ use App\Repository\Sipec\SipecSyncCheckpoint\Contracts\SipecSyncCheckpointWriteR
 use App\Repository\Sipec\SipecSyncCheckpoint\Eloquent\EloquentSipecSyncCheckpointReadRepository;
 use App\Repository\Sipec\SipecSyncCheckpoint\Eloquent\EloquentSipecSyncCheckpointWriteRepository;
 use App\Repository\RelatorioAgente\Eloquent\EloquentRelatorioAgenteReadRepository;
+use App\Repository\RelatorioPlanoEntregaLacuna\Eloquent\EloquentRelatorioPlanoEntregaLacunaReadRepository;
 use App\Repository\RelatorioLacunaPlanoTrabalho\Eloquent\EloquentRelatorioLacunaPlanoTrabalhoReadRepository;
 use App\Repository\CargaIndividualSiapeRelatorio\Contracts\CargaIndividualSiapeRelatorioReadRepositoryContract;
 use App\Repository\CargaIndividualSiapeRelatorio\Contracts\CargaIndividualSiapeRelatorioWriteRepositoryContract;
@@ -271,6 +279,9 @@ final class RepositoryServiceProvider extends ServiceProvider
             IntegracaoServidorWriteRepositoryContract::class,
             EloquentIntegracaoServidorWriteRepository::class,
         );
+
+        $this->app->bind(SequenceReadRepositoryContract::class, EloquentSequenceReadRepository::class);
+        $this->app->bind(SequenceWriteRepositoryContract::class, EloquentSequenceWriteRepository::class);
 
         $this->app->bind(
             PlanoTrabalhoConsolidacaoReadRepositoryContract::class,
@@ -526,6 +537,11 @@ final class RepositoryServiceProvider extends ServiceProvider
         );
 
         $this->app->bind(
+            RelatorioPlanoEntregaLacunaReadRepositoryContract::class,
+            EloquentRelatorioPlanoEntregaLacunaReadRepository::class,
+        );
+
+        $this->app->bind(
             RelatorioLacunaPlanoTrabalhoReadRepositoryContract::class,
             EloquentRelatorioLacunaPlanoTrabalhoReadRepository::class,
         );
@@ -639,6 +655,11 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             FeriadoReadRepositoryContract::class,
             EloquentFeriadoReadRepository::class,
+        );
+
+        $this->app->bind(
+            HistoricoExecutoraUnidadeWriteRepositoryContract::class,
+            EloquentHistoricoExecutoraUnidadeWriteRepository::class,
         );
 
 

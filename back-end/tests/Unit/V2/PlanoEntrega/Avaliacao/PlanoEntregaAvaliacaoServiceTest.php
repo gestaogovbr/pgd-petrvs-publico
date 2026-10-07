@@ -9,6 +9,9 @@ use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoStoreDTO;
 use App\V2\PlanoEntrega\Avaliacao\PlanoEntregaAvaliacaoService;
 use App\V2\PlanoEntrega\Avaliacao\Validators\PlanoEntregaAvaliacaoStoreValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaLifecycleAuthorizationValidator;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 beforeEach(function () {
     $this->authValidator = Mockery::mock(PlanoEntregaLifecycleAuthorizationValidator::class);
