@@ -10,36 +10,40 @@
   } @else if (entrega(); as e) {
 
     <!-- Cabeçalho -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2 class="mb-0">{{ e.nome }}</h2>
-      <div class="flex-shrink-0 d-flex align-items-center gap-2 flex-wrap justify-content-end me-0">
-        <!-- #2499 Situação (principal + complementar) -->
-        <br-tag shape="rounded" density="small"
-          [bgColor]="e.situacao === 'FINALIZADA' ? '#168821' : (e.situacao === 'PAUSADA' ? '#e52207' : (e.situacao === 'EM_ANDAMENTO' ? '#155bcb' : '#686868'))"
-          [title]="e.situacao_complementar || e.situacao_label">
-          {{ e.situacao_label }}
-        </br-tag>
-        @if (e.situacao_complementar) {
-          <span class="text-danger text-down-01" title="Situação complementar">
-            <i class="fas fa-clock mr-1" aria-hidden="true"></i>{{ e.situacao_complementar }}
-          </span>
-        }
-        @if (podeIniciar()) {
-          <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="iniciar()">Iniciar</br-button>
-        }
-        @if (podePausar()) {
-          <br-button emphasis="secondary" density="small" [disabled]="salvandoAcao()" (click)="abrirPausar()">Pausar</br-button>
-        }
-        @if (podeContinuar()) {
-          <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="continuar()">Continuar</br-button>
-        }
-        @if (podeFinalizar()) {
-          <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="finalizar()">Finalizar</br-button>
-        }
-        @if (podeCancelarFinalizacao()) {
-          <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="cancelarFinalizacao()">Cancelar finalização</br-button>
-        }
-        <br-button (click)="voltar()">Voltar</br-button>
+    <div class="row align-items-center mb-4">
+      <div class="col-12 col-md-7">
+        <h2 class="mb-0">{{ e.nome }}</h2>
+      </div>
+      <div class="col-12 col-md-5 mt-2 mt-md-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-start justify-content-md-end">
+          <!-- #2499 Situação (principal + complementar) -->
+          <br-tag shape="rounded" density="small"
+            [bgColor]="e.situacao === 'FINALIZADA' ? '#168821' : (e.situacao === 'PAUSADA' ? '#e52207' : (e.situacao === 'EM_ANDAMENTO' ? '#155bcb' : '#686868'))"
+            [title]="e.situacao_complementar || e.situacao_label">
+            {{ e.situacao_label }}
+          </br-tag>
+          @if (e.situacao_complementar) {
+            <span class="text-danger text-down-01" title="Situação complementar">
+              <i class="fas fa-clock mr-1" aria-hidden="true"></i>{{ e.situacao_complementar }}
+            </span>
+          }
+          @if (podeIniciar()) {
+            <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="iniciar()">Iniciar</br-button>
+          }
+          @if (podePausar()) {
+            <br-button emphasis="secondary" density="small" [disabled]="salvandoAcao()" (click)="abrirPausar()">Pausar</br-button>
+          }
+          @if (podeContinuar()) {
+            <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="continuar()">Continuar</br-button>
+          }
+          @if (podeFinalizar()) {
+            <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="finalizar()">Finalizar</br-button>
+          }
+          @if (podeCancelarFinalizacao()) {
+            <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="cancelarFinalizacao()">Cancelar finalização</br-button>
+          }
+          <br-button (click)="voltar()">Voltar</br-button>
+        </div>
       </div>
     </div>
 
@@ -212,6 +216,90 @@
             <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroPontoFocal() }}</br-message>
           }
 
+          <!-- #2431 RN41: Etiquetas da Entrega -->
+          <hr class="my-3">
+          <div class="etiquetas-gestao">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="text-weight-semi-bold">Etiquetas</span>
+              @if (e.permissoes.pode_gerir && !editandoEtiquetas()) {
+                <br-button emphasis="secondary" density="small" (click)="editarEtiquetas()">
+                  <i class="fas fa-pen mr-1"></i>Editar
+                </br-button>
+              }
+            </div>
+
+            <!-- Chips das etiquetas selecionadas (remoção só em modo edição) -->
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+              @for (et of etiquetasSelecionadas(); track et.key) {
+                <br-tag shape="rounded" density="small" [bgColor]="et.color || '#686868'">
+                  @if (iconeEtiqueta(et.icon); as icone) {
+                    <i [class]="icone" class="mr-1" aria-hidden="true"></i>
+                  }
+                  <span>{{ et.value || '' }}</span>
+                  @if (editandoEtiquetas()) {
+                    <button type="button" class="etiqueta-remover" aria-label="Remover etiqueta" (click)="removerEtiqueta(et.key!)">
+                      <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
+                  }
+                </br-tag>
+              }
+              @if (etiquetasSelecionadas().length === 0) {
+                <small class="text-muted">Nenhuma etiqueta.</small>
+              }
+            </div>
+
+            @if (e.permissoes.pode_gerir && editandoEtiquetas()) {
+              <div class="etiqueta-colunas d-flex flex-column flex-md-row gap-3">
+                <!-- RN41: selecionar do catálogo da unidade do PE -->
+                <div class="flex-grow-1">
+                  <busca-select
+                    label="Incluir etiqueta existente"
+                    placeholder="Pesquise pelo nome"
+                    [searchFn]="buscarEtiquetasCatalogo"
+                    [idOf]="etiquetaKeyOf"
+                    [labelOf]="etiquetaLabelOf"
+                    (itemSelected)="onEtiquetaCatalogoSelecionada($event)">
+                  </busca-select>
+                  @if (etiquetasDisponiveis().length === 0) {
+                    <p class="text-muted mb-0 mt-1">
+                      <small>Nenhuma etiqueta cadastrada para a unidade. Use "Criar nova etiqueta".</small>
+                    </p>
+                  }
+                </div>
+
+                <!-- RN41: criar nova etiqueta -->
+                <div class="flex-grow-1">
+                  <label class="text-weight-semi-bold d-block mb-1">Criar nova etiqueta</label>
+                  <div class="etiqueta-add d-flex align-items-stretch gap-2">
+                    <input
+                      type="text"
+                      class="etiqueta-novo-texto flex-grow-1"
+                      placeholder="Digite o nome e pressione Enter"
+                      [value]="novaEtiquetaTexto()"
+                      (input)="onNovaEtiquetaInput($event)"
+                      (keyup.enter)="criarEtiqueta()">
+                    <br-button emphasis="secondary" density="small" [disabled]="!novaEtiquetaTexto().trim()" (click)="criarEtiqueta()">
+                      Adicionar
+                    </br-button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 d-flex gap-2">
+                <br-button emphasis="primary" density="small" [isLoading]="salvandoEtiquetas()" (click)="salvarEtiquetas()">
+                  Salvar Etiquetas
+                </br-button>
+                <br-button emphasis="secondary" density="small" [disabled]="salvandoEtiquetas()" (click)="cancelarEdicaoEtiquetas()">
+                  Cancelar
+                </br-button>
+              </div>
+
+              @if (erroEtiquetas()) {
+                <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroEtiquetas() }}</br-message>
+              }
+            }
+          </div>
+
           <!-- #2495 RN01-04: Vínculos da Entrega -->
           <hr class="my-3">
           <div class="d-flex justify-content-between align-items-center">
@@ -234,7 +322,106 @@
             </br-button>
           </div>
 
-          <p class="text-muted mb-0 mt-3">Etapas — em construção.</p>
+          <!-- #2431 RN42-44: Etapas da Entrega (to-do list) -->
+          <hr class="my-3">
+          <div class="etapas-gestao">
+            <div class="d-flex align-items-center gap-2 mx-0 mb-2">
+              <span class="text-weight-semi-bold">Etapas</span>
+              @if (salvandoEtapas()) {
+                <small class="text-muted"><i class="fas fa-circle-notch fa-spin mr-1"></i>Salvando…</small>
+              }
+            </div>
+
+            @if (etapas().length === 0) {
+              <small class="text-muted d-block mb-2">Nenhuma etapa cadastrada.</small>
+            } @else {
+              <ul class="etapas-lista">
+                @for (etapa of etapas(); track $index) {
+                  <li class="etapa-item d-flex align-items-center gap-2 mb-2">
+                    <!-- RN43-IV: marcar como concluída (RN44: não altera meta/situação) -->
+                    <input
+                      type="checkbox"
+                      class="etapa-check"
+                      [checked]="etapa.checked"
+                      [disabled]="!e.permissoes.pode_gerir || salvandoEtapas()"
+                      (change)="toggleEtapa($index)"
+                      [attr.aria-label]="'Concluir etapa ' + etapa.texto">
+
+                    @if (etapaEditandoIndex() === $index) {
+                      <!-- RN43-I: edição inline do texto (RN42: máx. 150) -->
+                      <input
+                        type="text"
+                        class="etapa-texto flex-grow-1"
+                        [class.etapa-concluida]="etapa.checked"
+                        [value]="etapa.texto"
+                        [attr.maxlength]="etapaMaxLength"
+                        (input)="editarEtapaTexto($index, $event)"
+                        (keyup.enter)="concluirEdicaoEtapa()"
+                        (blur)="concluirEdicaoEtapa()">
+                    } @else {
+                      <span
+                        class="etapa-texto-view flex-grow-1"
+                        [class.etapa-concluida]="etapa.checked"
+                        [class.etapa-texto-clicavel]="e.permissoes.pode_gerir && !salvandoEtapas()"
+                        (click)="e.permissoes.pode_gerir && !salvandoEtapas() ? toggleEtapa($index) : null">{{ etapa.texto }}</span>
+
+                      @if (e.permissoes.pode_gerir) {
+                        <!-- RN43-I: editar -->
+                        <button type="button" class="etapa-acao" aria-label="Editar etapa" [disabled]="salvandoEtapas()" (click)="editarEtapa($index)">
+                          <i class="fas fa-pen" aria-hidden="true"></i>
+                        </button>
+                        <!-- RN43-III: reordenar (setas contextuais) -->
+                        @if (!$first) {
+                          <button type="button" class="etapa-acao" aria-label="Mover etapa para cima" [disabled]="salvandoEtapas()" (click)="moverEtapa($index, -1)">
+                            <i class="fas fa-arrow-up" aria-hidden="true"></i>
+                          </button>
+                        }
+                        @if (!$last) {
+                          <button type="button" class="etapa-acao" aria-label="Mover etapa para baixo" [disabled]="salvandoEtapas()" (click)="moverEtapa($index, 1)">
+                            <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                          </button>
+                        }
+                        <!-- RN43-II: excluir (com confirmação) -->
+                        <button type="button" class="etapa-acao etapa-remover" aria-label="Remover etapa" [disabled]="salvandoEtapas()" (click)="confirmarRemoverEtapa($index)">
+                          <i class="fas fa-trash" aria-hidden="true"></i>
+                        </button>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+            <!-- RN42: adicionar etapa -->
+            @if (e.permissoes.pode_gerir) {
+              @if (adicionandoEtapa()) {
+                <div class="etapa-add d-flex align-items-center gap-2 mt-2">
+                  <input
+                    type="text"
+                    class="etapa-texto flex-grow-1"
+                    placeholder="Descreva a etapa (máx. 150 caracteres) e pressione Enter"
+                    [attr.maxlength]="etapaMaxLength"
+                    [value]="novaEtapaTexto()"
+                    (input)="onNovaEtapaInput($event)"
+                    (keyup.enter)="adicionarEtapa()">
+                  <br-button emphasis="secondary" density="small" [disabled]="!novaEtapaTexto().trim() || salvandoEtapas()" (click)="adicionarEtapa()">
+                    Adicionar
+                  </br-button>
+                  <br-button emphasis="secondary" density="small" [disabled]="salvandoEtapas()" (click)="cancelarAdicionarEtapa()">
+                    Cancelar
+                  </br-button>
+                </div>
+              } @else {
+                <button type="button" class="etapa-add-trigger" (click)="abrirAdicionarEtapa()">
+                  <i class="fas fa-plus mr-1" aria-hidden="true"></i>Adicionar etapa
+                </button>
+              }
+            }
+
+            @if (erroEtapas()) {
+              <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroEtapas() }}</br-message>
+            }
+          </div>
         </div>
       }
     </div>
@@ -412,6 +599,15 @@
         </div>
         <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausar()">Cancelar</br-button>
         <br-button slot="footer" emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
+      </br-modal>
+    </br-scrim>
+
+    <!-- #2431 RN43-II: confirmação de remoção de etapa -->
+    <br-scrim [isOpen]="etapaRemoverIndex() >= 0" [disableCloseOnClick]="true">
+      <br-modal titleText="Remover etapa" size="small" alignFooter="end" [show]="etapaRemoverIndex() >= 0" (brModalBeforeClose)="cancelarRemoverEtapa()">
+        <p>Deseja remover a etapa "{{ etapaRemoverTexto() }}"? Essa ação não poderá ser desfeita.</p>
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="cancelarRemoverEtapa()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" (click)="removerEtapa()">Remover</br-button>
       </br-modal>
     </br-scrim>
   }

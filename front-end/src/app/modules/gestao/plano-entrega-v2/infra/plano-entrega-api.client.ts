@@ -157,6 +157,13 @@ export interface EntregaEtiqueta {
   value?: string;
 }
 
+/** #2431 RN42-44: uma Etapa (item de to-do list) da Entrega. */
+export interface EntregaEtapa {
+  id?: string;
+  texto: string;
+  checked: boolean;
+}
+
 export interface EntregaParticipante {
   usuario_id: string;
   nome: string;
@@ -496,6 +503,46 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
       .pipe(map(() => void 0));
+  }
+
+  // --- #2431 RN41 Etiquetas da Entrega (bloco Organização) ---
+
+  /** RN41: catálogo de etiquetas da unidade (+ ascendentes) e as já aplicadas. */
+  getEtiquetasDisponiveis(planoEntregaId: string, entregaId: string): Observable<{ disponiveis: EntregaEtiqueta[]; aplicadas: EntregaEtiqueta[] }> {
+    return this.http
+      .get<{ success: boolean; data: { disponiveis: EntregaEtiqueta[]; aplicadas: EntregaEtiqueta[] } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etiquetas/disponiveis`),
+      )
+      .pipe(map(r => r.data ?? { disponiveis: [], aplicadas: [] }));
+  }
+
+  /** RN41: sincroniza o conjunto final de etiquetas da entrega (permite criar novas). */
+  sincronizarEtiquetas(planoEntregaId: string, entregaId: string, etiquetas: EntregaEtiqueta[]): Observable<EntregaEtiqueta[]> {
+    return this.http
+      .patch<{ success: boolean; data: EntregaEtiqueta[] }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etiquetas`),
+        { etiquetas },
+      )
+      .pipe(map(r => r.data ?? []));
+  }
+
+  // --- #2431 RN42-44 Etapas da Entrega (to-do list, bloco Organização) ---
+
+  /** RN42-44: lista as etapas (to-do) da entrega. */
+  getEtapas(planoEntregaId: string, entregaId: string): Observable<EntregaEtapa[]> {
+    return this.http
+      .get<{ success: boolean; data: EntregaEtapa[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etapas`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  /** RN43: sincroniza o conjunto final de etapas (inclusão/edição/remoção/reordenação). */
+  sincronizarEtapas(planoEntregaId: string, entregaId: string, etapas: EntregaEtapa[]): Observable<EntregaEtapa[]> {
+    return this.http
+      .patch<{ success: boolean; data: EntregaEtapa[] }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etapas`),
+        { etapas },
+      )
+      .pipe(map(r => r.data ?? []));
   }
 
   // --- #2499 Ciclo de vida da Entrega (seccionado) ---

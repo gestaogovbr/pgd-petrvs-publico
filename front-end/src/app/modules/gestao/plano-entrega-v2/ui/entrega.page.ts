@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, of } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
@@ -12,7 +12,8 @@ import { EntregaDadosModalComponent } from './components/entrega-dados-modal.com
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
+import { Md5 } from 'ts-md5/dist/md5';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
@@ -76,6 +77,36 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly pontoFocalSelecionadoNome = signal<string>('');
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
+
+  /** #2431 RN41 — gestão das etiquetas da entrega (bloco Organização). */
+  readonly etiquetasDisponiveis = signal<EntregaEtiqueta[]>([]);
+  /** Etiquetas selecionadas (staging local até Salvar Etiquetas). */
+  readonly etiquetasSelecionadas = signal<EntregaEtiqueta[]>([]);
+  readonly novaEtiquetaTexto = signal<string>('');
+  readonly salvandoEtiquetas = signal(false);
+  readonly erroEtiquetas = signal<string | null>(null);
+  /** RN41: alterna o modo de edição das etiquetas (controles só aparecem ao Editar). */
+  readonly editandoEtiquetas = signal(false);
+
+  /** Etiquetas do catálogo ainda não selecionadas (para o select de inclusão). */
+  readonly etiquetasSelecionaveis = computed<EntregaEtiqueta[]>(() => {
+    const selecionadasKeys = new Set(this.etiquetasSelecionadas().map(e => e.key));
+    return this.etiquetasDisponiveis().filter(e => e.key && !selecionadasKeys.has(e.key));
+  });
+
+  /** #2431 RN42-44 — Etapas (to-do list) da entrega. Staging local até Salvar Etapas. */
+  readonly etapas = signal<EntregaEtapa[]>([]);
+  readonly novaEtapaTexto = signal<string>('');
+  readonly salvandoEtapas = signal(false);
+  readonly erroEtapas = signal<string | null>(null);
+  /** Limite de caracteres por etapa (RN42). */
+  readonly etapaMaxLength = 150;
+  /** Índice da etapa em edição inline (-1 = nenhuma). */
+  readonly etapaEditandoIndex = signal(-1);
+  /** Controla a exibição do campo de adicionar etapa. */
+  readonly adicionandoEtapa = signal(false);
+  /** Índice da etapa pendente de confirmação de remoção (-1 = sem confirmação). */
+  readonly etapaRemoverIndex = signal(-1);
 
   /** Percentual visual do preenchimento (valor atingido / meta), limitado a 100% (RN14). */
   /**
@@ -227,6 +258,241 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.modalAberto.set(true);
   }
 
+  // --- #2431 RN41 Etiquetas da Entrega ---
+
+  /** Gera a key da etiqueta no mesmo formato do V1: md5(removeAcentos(value.toLowerCase())). */
+  private gerarKeyEtiqueta(value: string): string {
+    const normalizado = this.removeAcentos(value.trim().toLowerCase());
+    return Md5.hashStr(normalizado);
+  }
+
+  private removeAcentos(source: string): string {
+    return source.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  /** Inclui (staging) uma etiqueta do catálogo pela key. */
+  incluirEtiqueta(key: string): void {
+    if (!key) return;
+    const etiqueta = this.etiquetasDisponiveis().find(e => e.key === key);
+    if (!etiqueta) return;
+    if (this.etiquetasSelecionadas().some(e => e.key === key)) return;
+    this.etiquetasSelecionadas.update(lista => [...lista, etiqueta]);
+  }
+
+  /**
+   * searchFn do busca-select: filtra o catálogo completo (em memória) por termo.
+   * Mostra todas as etiquetas do catálogo (inclusive as já aplicadas); a reinclusão
+   * de uma já aplicada é no-op (incluirEtiqueta deduplica). Isso mantém as etiquetas
+   * criadas visíveis no select, conforme esperado.
+   */
+  readonly buscarEtiquetasCatalogo = (termo: string | null, _page: number, _size: number) => {
+    const t = (termo ?? '').trim().toLowerCase();
+    const itens = this.etiquetasDisponiveis()
+      .filter(e => !t || (e.value ?? '').toLowerCase().includes(t));
+    return of({ items: itens, total: itens.length });
+  };
+
+  readonly etiquetaKeyOf = (e: EntregaEtiqueta) => e.key ?? '';
+  readonly etiquetaLabelOf = (e: EntregaEtiqueta) => e.value ?? '';
+
+  onEtiquetaCatalogoSelecionada(e: EntregaEtiqueta | null): void {
+    if (e?.key) {
+      this.incluirEtiqueta(e.key);
+    }
+  }
+
+  /** Cria (staging) uma nova etiqueta a partir do texto digitado (RN41 — criação). */
+  criarEtiqueta(): void {
+    const texto = this.novaEtiquetaTexto().trim();
+    if (!texto) return;
+
+    const key = this.gerarKeyEtiqueta(texto);
+    if (this.etiquetasSelecionadas().some(e => e.key === key)) {
+      this.novaEtiquetaTexto.set('');
+      return;
+    }
+
+    const nova: EntregaEtiqueta = { key, value: texto, color: '#686868', icon: undefined };
+    this.etiquetasSelecionadas.update(lista => [...lista, nova]);
+    // Também passa a figurar entre as disponíveis desta sessão.
+    this.etiquetasDisponiveis.update(lista => lista.some(e => e.key === key) ? lista : [...lista, nova]);
+    this.novaEtiquetaTexto.set('');
+  }
+
+  onNovaEtiquetaInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.novaEtiquetaTexto.set(target?.value ?? '');
+  }
+
+  removerEtiqueta(key: string): void {
+    this.etiquetasSelecionadas.update(lista => lista.filter(e => e.key !== key));
+  }
+
+  /** RN41: entra no modo de edição das etiquetas (exibe os controles). */
+  editarEtiquetas(): void {
+    this.erroEtiquetas.set(null);
+    this.novaEtiquetaTexto.set('');
+    this.editandoEtiquetas.set(true);
+  }
+
+  /** Cancela a edição, descartando as alterações não salvas (recarrega as aplicadas). */
+  cancelarEdicaoEtiquetas(): void {
+    this.novaEtiquetaTexto.set('');
+    this.editandoEtiquetas.set(false);
+    this.erroEtiquetas.set(null);
+    this.carregarEtiquetas();
+  }
+
+  /** RN41: persiste o conjunto final de etiquetas, recarrega e sai do modo de edição. */
+  salvarEtiquetas(): void {
+    if (this.salvandoEtiquetas()) return;
+    this.salvandoEtiquetas.set(true);
+    this.erroEtiquetas.set(null);
+
+    this.api.sincronizarEtiquetas(this.planoEntregaId, this.entregaId, this.etiquetasSelecionadas())
+      .pipe(finalize(() => this.salvandoEtiquetas.set(false)))
+      .subscribe({
+        next: () => {
+          this.editandoEtiquetas.set(false);
+          this.novaEtiquetaTexto.set('');
+          this.carregar();
+          this.carregarEtiquetas();
+        },
+        error: () => this.erroEtiquetas.set('Não foi possível salvar as etiquetas.'),
+      });
+  }
+
+  /** Carrega o catálogo de etiquetas disponíveis e inicializa a seleção com as aplicadas. */
+  private carregarEtiquetas(): void {
+    this.api.getEtiquetasDisponiveis(this.planoEntregaId, this.entregaId).subscribe({
+      next: ({ disponiveis, aplicadas }) => {
+        this.etiquetasDisponiveis.set(disponiveis);
+        this.etiquetasSelecionadas.set(aplicadas);
+      },
+      error: () => {
+        this.etiquetasDisponiveis.set([]);
+        this.etiquetasSelecionadas.set([]);
+      },
+    });
+  }
+
+  // --- #2431 RN42-44 Etapas da Entrega (to-do list) ---
+
+  /** RN43-I: abre a edição inline de uma etapa específica. */
+  editarEtapa(index: number): void {
+    this.erroEtapas.set(null);
+    this.etapaEditandoIndex.set(index);
+  }
+
+  /** Fecha a edição inline e persiste a alteração do texto. */
+  concluirEdicaoEtapa(): void {
+    this.etapaEditandoIndex.set(-1);
+    this.salvarEtapas();
+  }
+
+  /** Abre o campo de adicionar etapa. */
+  abrirAdicionarEtapa(): void {
+    this.erroEtapas.set(null);
+    this.novaEtapaTexto.set('');
+    this.adicionandoEtapa.set(true);
+  }
+
+  /** Fecha o campo de adicionar etapa sem incluir. */
+  cancelarAdicionarEtapa(): void {
+    this.novaEtapaTexto.set('');
+    this.adicionandoEtapa.set(false);
+  }
+
+  onNovaEtapaInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.novaEtapaTexto.set(target?.value ?? '');
+  }
+
+  /** Adiciona a etapa e persiste imediatamente (RN42: máx. 150). */
+  adicionarEtapa(): void {
+    const texto = this.novaEtapaTexto().trim().slice(0, this.etapaMaxLength);
+    if (!texto) return;
+    this.etapas.update(lista => [...lista, { texto, checked: false }]);
+    this.novaEtapaTexto.set('');
+    this.adicionandoEtapa.set(false);
+    this.salvarEtapas();
+  }
+
+  /** RN43-IV: alterna a conclusão da etapa e persiste (RN44: não altera meta/situação). */
+  toggleEtapa(index: number): void {
+    this.etapas.update(lista => lista.map((et, i) => i === index ? { ...et, checked: !et.checked } : et));
+    this.salvarEtapas();
+  }
+
+  /** RN43-I: edita o texto da etapa em memória (persistência ao sair do campo). */
+  editarEtapaTexto(index: number, event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    const texto = (target?.value ?? '').slice(0, this.etapaMaxLength);
+    this.etapas.update(lista => lista.map((et, i) => i === index ? { ...et, texto } : et));
+  }
+
+  /** RN43-II: solicita confirmação antes de remover a etapa. */
+  confirmarRemoverEtapa(index: number): void {
+    this.etapaRemoverIndex.set(index);
+  }
+
+  /** Cancela a remoção pendente. */
+  cancelarRemoverEtapa(): void {
+    this.etapaRemoverIndex.set(-1);
+  }
+
+  /** Texto da etapa pendente de remoção (para a mensagem de confirmação). */
+  etapaRemoverTexto(): string {
+    const index = this.etapaRemoverIndex();
+    return index >= 0 ? (this.etapas()[index]?.texto ?? '') : '';
+  }
+
+  /** RN43-II: remove a etapa confirmada e persiste. */
+  removerEtapa(): void {
+    const index = this.etapaRemoverIndex();
+    if (index < 0) return;
+    this.etapaRemoverIndex.set(-1);
+    this.etapas.update(lista => lista.filter((_, i) => i !== index));
+    this.salvarEtapas();
+  }
+
+  /** RN43-III: reordena a etapa (move para cima/baixo) e persiste. */
+  moverEtapa(index: number, direcao: -1 | 1): void {
+    const destino = index + direcao;
+    let alterou = false;
+    this.etapas.update(lista => {
+      if (destino < 0 || destino >= lista.length) return lista;
+      const copia = [...lista];
+      [copia[index], copia[destino]] = [copia[destino], copia[index]];
+      alterou = true;
+      return copia;
+    });
+    if (alterou) this.salvarEtapas();
+  }
+
+  /** Persiste o conjunto final de etapas (ignora etapas sem texto). */
+  salvarEtapas(): void {
+    if (this.salvandoEtapas()) return;
+
+    const etapas = this.etapas().filter(et => et.texto.trim() !== '');
+
+    this.salvandoEtapas.set(true);
+    this.erroEtapas.set(null);
+    this.api.sincronizarEtapas(this.planoEntregaId, this.entregaId, etapas)
+      .pipe(finalize(() => this.salvandoEtapas.set(false)))
+      .subscribe({
+        next: (lista) => this.etapas.set(lista),
+        error: () => this.erroEtapas.set('Não foi possível salvar as etapas.'),
+      });
+  }
+
+  private carregarEtapas(): void {
+    this.api.getEtapas(this.planoEntregaId, this.entregaId).subscribe({
+      next: etapas => this.etapas.set(etapas),
+      error: () => this.etapas.set([]),
+    });
+  }
+
   onEntregaSalva(): void {
     this.modalAberto.set(false);
     this.carregar();
@@ -322,6 +588,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.erro.set(null);
     this.carregarRegistros(); // RN49/RN63: independe do detalhe — dispara em paralelo
     this.carregarVinculos(); // #2495 RN02/RN03: contagem para o rótulo do botão
+    this.carregarEtiquetas(); // #2431 RN41: catálogo + aplicadas
+    this.carregarEtapas(); // #2431 RN42-44: to-do list
     this.api.getEntregaDetalhe(this.planoEntregaId, this.entregaId)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
