@@ -266,4 +266,104 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNull('uia.deleted_at')
             ->exists();
     }
+
+    public function listarPorPlano(string $planoEntregaId): array
+    {
+        return $this->query()
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->orderBy('descricao_entrega')
+            ->get(['id', 'descricao_entrega', 'descricao'])
+            ->map(static fn (PlanoEntregaEntrega $e): array => [
+                'id' => (string) $e->id,
+                'nome' => (string) ($e->descricao_entrega ?: $e->descricao),
+            ])
+            ->all();
+    }
+
+    public function dadosEncadeamento(array $entregaIds): array
+    {
+        if ($entregaIds === []) {
+            return [];
+        }
+
+        $entregas = $this->query()
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,nome'])
+            ->whereIn('id', $entregaIds)
+            ->get();
+
+        $resultado = [];
+        foreach ($entregas as $entrega) {
+            $unidadeNome = $entrega->unidade
+                ? trim(($entrega->unidade->sigla ? $entrega->unidade->sigla.' - ' : '').(string) $entrega->unidade->nome)
+                : '';
+            $planoNome = (string) ($entrega->planoEntrega?->nome ?? '');
+            $entregaNome = (string) ($entrega->descricao_entrega ?: $entrega->descricao);
+
+            $cadeia = array_values(array_filter(
+                [$unidadeNome, $planoNome, $entregaNome],
+                static fn (string $n): bool => $n !== '',
+            ));
+
+            $etiquetas = is_array($entrega->etiquetas) ? $entrega->etiquetas : [];
+
+            $resultado[(string) $entrega->id] = [
+                'cadeia' => $cadeia,
+                'nome' => $entregaNome,
+                'etiqueta' => $this->primeiraEtiqueta($etiquetas),
+                'unidade_id' => (string) $entrega->unidade_id,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    public function idsForaDasUnidades(array $entregaIds, array $unidadeIdsElegiveis): array
+    {
+        if ($entregaIds === []) {
+            return [];
+        }
+
+        if ($unidadeIdsElegiveis === []) {
+            return array_values($entregaIds);
+        }
+
+        $elegiveis = $this->query()
+            ->whereIn('id', $entregaIds)
+            ->whereIn('unidade_id', $unidadeIdsElegiveis)
+            ->pluck('id')
+            ->map(static fn ($v): string => (string) $v)
+            ->all();
+
+        return array_values(array_diff($entregaIds, $elegiveis));
+    }
+
+    /**
+     * Primeira etiqueta legível de uma lista (string direta ou {texto|nome|label}).
+     *
+     * @param array<int|string, mixed> $etiquetas
+     */
+    private function primeiraEtiqueta(array $etiquetas): ?string
+    {
+        foreach ($etiquetas as $etiqueta) {
+            if (is_string($etiqueta) && $etiqueta !== '') {
+                return $etiqueta;
+            }
+
+            if (is_array($etiqueta)) {
+                $texto = $etiqueta['texto'] ?? $etiqueta['nome'] ?? $etiqueta['label'] ?? $etiqueta['value'] ?? null;
+                if (is_string($texto) && $texto !== '') {
+                    return $texto;
+                }
+            }
+
+            if (is_object($etiqueta)) {
+                $texto = $etiqueta->texto ?? $etiqueta->nome ?? $etiqueta->label ?? $etiqueta->value ?? null;
+                if (is_string($texto) && $texto !== '') {
+                    return $texto;
+                }
+            }
+        }
+
+        return null;
+    }
 }

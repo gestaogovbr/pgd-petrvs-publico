@@ -35,6 +35,16 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->findById($id);
     }
 
+    /**
+     * #2495 RN39: Planos de Entregas "Em execução" (ATIVO) da unidade.
+     *
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarEmExecucaoDaUnidade(string $unidadeId): array
+    {
+        return $this->readRepository->listarEmExecucaoDaUnidade($unidadeId);
+    }
+
     public function findByIdComRelacoes(string $id): ?PlanoEntrega
     {
         return $this->readRepository->findByIdComRelacoes($id);

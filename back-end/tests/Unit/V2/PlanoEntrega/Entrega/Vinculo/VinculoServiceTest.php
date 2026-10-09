@@ -6,8 +6,12 @@ use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
+use App\Repository\CadeiaValor\Contracts\CadeiaValorReadRepositoryContract;
+use App\Repository\Planejamento\Contracts\PlanejamentoReadRepositoryContract;
+use App\Repository\PlanejamentoObjetivo\Contracts\PlanejamentoObjetivoReadRepositoryContract;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\Repository\PlanoEntregaEntregaVinculoRepository;
+use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\SincronizarVinculosDTO;
@@ -26,6 +30,10 @@ beforeEach(function () {
     $this->vinculoRepo = Mockery::mock(PlanoEntregaEntregaVinculoRepository::class);
     $this->entregaRepo = Mockery::mock(PlanoEntregaEntregaRepository::class);
     $this->unidadeRepo = Mockery::mock(UnidadeRepository::class);
+    $this->planejamentoRepo = Mockery::mock(PlanejamentoReadRepositoryContract::class);
+    $this->objetivoRepo = Mockery::mock(PlanejamentoObjetivoReadRepositoryContract::class);
+    $this->cadeiaValorRepo = Mockery::mock(CadeiaValorReadRepositoryContract::class);
+    $this->planoEntregaRepo = Mockery::mock(PlanoEntregaRepository::class);
     $this->leituraAuth = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
     $this->gestaoAuth = Mockery::mock(PlanoEntregaEntregaAuthorizationValidator::class);
 
@@ -33,6 +41,10 @@ beforeEach(function () {
         $this->vinculoRepo,
         $this->entregaRepo,
         $this->unidadeRepo,
+        $this->planejamentoRepo,
+        $this->objetivoRepo,
+        $this->cadeiaValorRepo,
+        $this->planoEntregaRepo,
         $this->leituraAuth,
         $this->gestaoAuth,
     );
@@ -57,7 +69,7 @@ describe('navegar', function () {
     test('nível inicial de Planejamento lista planejamentos não selecionáveis', function () {
         $this->leituraAuth->shouldReceive('autorizarLeitura')->once()->with('plano-1', 'user-1');
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn(vinculoEntrega());
-        $this->vinculoRepo->shouldReceive('listarPlanejamentos')->once()->andReturn([
+        $this->planejamentoRepo->shouldReceive('listarTodos')->once()->andReturn([
             ['id' => 'pl-1', 'nome' => 'Planejamento 2026'],
         ]);
         $this->vinculoRepo->shouldReceive('listarObjetivosVinculados')->once()->andReturn([]);
@@ -73,7 +85,7 @@ describe('navegar', function () {
     test('objetivos de um planejamento são selecionáveis e marcam ja_vinculado', function () {
         $this->leituraAuth->shouldReceive('autorizarLeitura')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(vinculoEntrega());
-        $this->vinculoRepo->shouldReceive('listarObjetivos')->once()->with('pl-1', null)->andReturn([
+        $this->objetivoRepo->shouldReceive('listarPorNivel')->once()->with('pl-1', null)->andReturn([
             ['id' => 'obj-1', 'nome' => 'Objetivo A', 'tem_filhos' => true],
             ['id' => 'obj-2', 'nome' => 'Objetivo B', 'tem_filhos' => false],
         ]);
@@ -93,7 +105,7 @@ describe('navegar', function () {
         $this->leituraAuth->shouldReceive('autorizarLeitura')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(vinculoEntrega('entrega-1', 'unidade-filho'));
         $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-filho')->andReturn(['raiz', 'unidade-pai', 'unidade-filho']);
-        $this->vinculoRepo->shouldReceive('listarUnidadesComPlanoEntrega')->once()->with(['raiz', 'unidade-pai'])->andReturn([
+        $this->unidadeRepo->shouldReceive('listarComPlanoEntrega')->once()->with(['raiz', 'unidade-pai'])->andReturn([
             ['id' => 'unidade-pai', 'nome' => 'PAI - Unidade Pai'],
         ]);
         $this->vinculoRepo->shouldReceive('listarVinculosEntregaVinculados')->once()->andReturn([]);
@@ -109,7 +121,7 @@ describe('navegar', function () {
     test('entregas: nível final lista entregas selecionáveis', function () {
         $this->leituraAuth->shouldReceive('autorizarLeitura')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(vinculoEntrega());
-        $this->vinculoRepo->shouldReceive('listarEntregasDoPlano')->once()->with('pe-sel')->andReturn([
+        $this->entregaRepo->shouldReceive('listarPorPlano')->once()->with('pe-sel')->andReturn([
             ['id' => 'ent-x', 'nome' => 'Entrega X'],
         ]);
         $this->vinculoRepo->shouldReceive('listarVinculosEntregaVinculados')->once()->andReturn([]);
@@ -137,7 +149,7 @@ describe('sincronizar', function () {
         $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1');
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->with($entrega, 'user-1');
-        $this->vinculoRepo->shouldReceive('objetivosInexistentes')->once()->with(['obj-1'])->andReturn([]);
+        $this->objetivoRepo->shouldReceive('idsInexistentes')->once()->with(['obj-1'])->andReturn([]);
         $this->vinculoRepo->shouldReceive('sincronizarObjetivos')->once()->with('entrega-1', ['obj-1'])->andReturn(['incluidos' => 1, 'removidos' => 0]);
 
         $dto = new SincronizarVinculosDTO('plano-1', 'entrega-1', TipoVinculo::PLANEJAMENTO, ['obj-1']);
@@ -163,7 +175,7 @@ describe('sincronizar', function () {
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
-        $this->vinculoRepo->shouldReceive('objetivosInexistentes')->once()->andReturn(['obj-x']);
+        $this->objetivoRepo->shouldReceive('idsInexistentes')->once()->andReturn(['obj-x']);
         $this->vinculoRepo->shouldNotReceive('sincronizarObjetivos');
 
         $dto = new SincronizarVinculosDTO('plano-1', 'entrega-1', TipoVinculo::PLANEJAMENTO, ['obj-x']);
@@ -178,7 +190,7 @@ describe('sincronizar', function () {
         $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
         $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-filho')->andReturn(['unidade-pai', 'unidade-filho']);
         $this->unidadeRepo->shouldReceive('getSubordinadasRecursivasIds')->once()->with(['unidade-filho'])->andReturn(['unidade-neta']);
-        $this->vinculoRepo->shouldReceive('entregasForaDasUnidades')->once()->with(['ent-y'], ['unidade-pai', 'unidade-neta'])->andReturn([]);
+        $this->entregaRepo->shouldReceive('idsForaDasUnidades')->once()->with(['ent-y'], ['unidade-pai', 'unidade-neta'])->andReturn([]);
         $this->vinculoRepo->shouldReceive('sincronizarVinculosEntregas')->once()->with('entrega-1', ['ent-y'])->andReturn(['incluidos' => 1, 'removidos' => 0]);
 
         $dto = new SincronizarVinculosDTO('plano-1', 'entrega-1', TipoVinculo::ENTREGA_SUPERIOR, ['ent-y']);
@@ -192,7 +204,7 @@ describe('sincronizar', function () {
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
-        $this->vinculoRepo->shouldNotReceive('objetivosInexistentes');
+        $this->objetivoRepo->shouldNotReceive('idsInexistentes');
         $this->vinculoRepo->shouldReceive('sincronizarObjetivos')->once()->with('entrega-1', [])->andReturn(['incluidos' => 0, 'removidos' => 2]);
 
         $dto = new SincronizarVinculosDTO('plano-1', 'entrega-1', TipoVinculo::PLANEJAMENTO, []);
@@ -212,12 +224,12 @@ describe('vinculosCadastrados', function () {
             ['id' => 'v-b', 'planejamento_objetivo_id' => 'obj-b'],
             ['id' => 'v-a', 'planejamento_objetivo_id' => 'obj-a'],
         ]);
-        $this->vinculoRepo->shouldReceive('dadosEncadeamentoObjetivos')->once()->andReturn([
+        $this->objetivoRepo->shouldReceive('dadosEncadeamento')->once()->andReturn([
             'obj-b' => ['cadeia' => ['Plano', 'Beta'], 'nome' => 'Beta'],
             'obj-a' => ['cadeia' => ['Plano', 'Alfa'], 'nome' => 'Alfa'],
         ]);
         $this->vinculoRepo->shouldReceive('listarProcessosVinculados')->once()->andReturn([]);
-        $this->vinculoRepo->shouldReceive('dadosEncadeamentoProcessos')->once()->andReturn([]);
+        $this->cadeiaValorRepo->shouldReceive('dadosEncadeamentoProcessos')->once()->andReturn([]);
         $this->vinculoRepo->shouldReceive('listarVinculosEntregaVinculados')->twice()->andReturn([]);
 
         $secoes = $this->service->vinculosCadastrados('plano-1', 'entrega-1');
@@ -234,9 +246,9 @@ describe('vinculosCadastrados', function () {
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
 
         $this->vinculoRepo->shouldReceive('listarObjetivosVinculados')->once()->andReturn([]);
-        $this->vinculoRepo->shouldReceive('dadosEncadeamentoObjetivos')->once()->andReturn([]);
+        $this->objetivoRepo->shouldReceive('dadosEncadeamento')->once()->andReturn([]);
         $this->vinculoRepo->shouldReceive('listarProcessosVinculados')->once()->andReturn([]);
-        $this->vinculoRepo->shouldReceive('dadosEncadeamentoProcessos')->once()->andReturn([]);
+        $this->cadeiaValorRepo->shouldReceive('dadosEncadeamentoProcessos')->once()->andReturn([]);
 
         // Duas chamadas (seção superior e subordinada)
         $this->vinculoRepo->shouldReceive('listarVinculosEntregaVinculados')->twice()->andReturn([
@@ -244,7 +256,7 @@ describe('vinculosCadastrados', function () {
             ['id' => 've-2', 'entrega_vinculada_id' => 'ent-neta'],
         ]);
         $this->unidadeRepo->shouldReceive('linhaAscendente')->twice()->with('unidade-filho')->andReturn(['unidade-pai', 'unidade-filho']);
-        $this->vinculoRepo->shouldReceive('dadosEncadeamentoEntregas')->twice()->andReturn([
+        $this->entregaRepo->shouldReceive('dadosEncadeamento')->twice()->andReturn([
             'ent-pai' => ['cadeia' => ['PAI', 'PE', 'Entrega Pai'], 'nome' => 'Entrega Pai', 'etiqueta' => 'urgente', 'unidade_id' => 'unidade-pai'],
             'ent-neta' => ['cadeia' => ['NETA', 'PE', 'Entrega Neta'], 'nome' => 'Entrega Neta', 'etiqueta' => null, 'unidade_id' => 'unidade-neta'],
         ]);

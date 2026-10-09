@@ -28,6 +28,15 @@ class UnidadeRepository
         return $this->readRepository->hasUsuarioLotacao($unidadeId, $usuarioId, $subordinadas);
     }
 
+    /**
+     * @param list<string> $unidadeIds
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarComPlanoEntrega(array $unidadeIds): array
+    {
+        return $this->readRepository->listarComPlanoEntrega($unidadeIds);
+    }
+
     public function isUsuarioGestorRecursivo(string $unidadeId, string $usuarioId, bool $incluirDelegado = true): bool
     {
         return $this->readRepository->isUsuarioGestorRecursivo($unidadeId, $usuarioId, $incluirDelegado);

@@ -48,6 +48,17 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         return parent::findById($id);
     }
 
+    public function listarEmExecucaoDaUnidade(string $unidadeId): array
+    {
+        return $this->query()
+            ->where('unidade_id', $unidadeId)
+            ->where('status', StatusEnum::ATIVO->value)
+            ->orderBy('nome')
+            ->get(['id', 'nome'])
+            ->map(static fn (PlanoEntrega $p): array => ['id' => (string) $p->id, 'nome' => (string) $p->nome])
+            ->all();
+    }
+
     public function findByIdComRelacoes(string $id): ?PlanoEntrega
     {
         /** @var PlanoEntrega|null */

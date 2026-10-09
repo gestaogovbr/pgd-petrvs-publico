@@ -18,6 +18,14 @@ interface PlanoEntregaReadRepositoryContract
 {
     public function findById(string|int $id): ?PlanoEntrega;
 
+    /**
+     * #2495 RN39: Planos de Entregas da unidade no status "Em execução" (ATIVO),
+     * ordenados por nome. Retorno escalar (id, nome) para navegação de vínculos.
+     *
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarEmExecucaoDaUnidade(string $unidadeId): array;
+
     public function findByIdComRelacoes(string $id): ?PlanoEntrega;
 
     public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;

@@ -526,6 +526,24 @@ class EloquentUnidadeReadRepository extends AbstractEloquentReadRepository imple
             ->first();
     }
 
+    public function listarComPlanoEntrega(array $unidadeIds): array
+    {
+        if ($unidadeIds === []) {
+            return [];
+        }
+
+        return $this->query()
+            ->whereIn('id', $unidadeIds)
+            ->whereHas('planosEntrega')
+            ->orderBy('sigla')
+            ->get(['id', 'sigla', 'nome'])
+            ->map(static fn (Unidade $u): array => [
+                'id' => (string) $u->id,
+                'nome' => trim(($u->sigla ? $u->sigla.' - ' : '').(string) $u->nome),
+            ])
+            ->all();
+    }
+
     /**
      * @return Collection<int, Unidade>
      */

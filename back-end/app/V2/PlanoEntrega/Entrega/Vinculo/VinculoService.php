@@ -7,8 +7,12 @@ namespace App\V2\PlanoEntrega\Entrega\Vinculo;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
+use App\Repository\CadeiaValor\Contracts\CadeiaValorReadRepositoryContract;
+use App\Repository\Planejamento\Contracts\PlanejamentoReadRepositoryContract;
+use App\Repository\PlanejamentoObjetivo\Contracts\PlanejamentoObjetivoReadRepositoryContract;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\Repository\PlanoEntregaEntregaVinculoRepository;
+use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\SincronizarVinculosDTO;
@@ -17,11 +21,12 @@ use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoNavegacaoNodeDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoNavegacaoQueryDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 /**
  * #2495: orquestra a navegação, a listagem e a sincronização dos vínculos de uma
- * Entrega. Regras de negócio em alto nível; acesso a dados via repositories.
+ * Entrega. Regras de negócio em alto nível; o acesso a dados é feito pelos
+ * repositórios próprios de cada entidade (o repositório de vínculos cuida apenas
+ * das suas tabelas de junção).
  */
 class VinculoService
 {
@@ -29,6 +34,10 @@ class VinculoService
         private readonly PlanoEntregaEntregaVinculoRepository $vinculoRepository,
         private readonly PlanoEntregaEntregaRepository $entregaRepository,
         private readonly UnidadeRepository $unidadeRepository,
+        private readonly PlanejamentoReadRepositoryContract $planejamentoRepository,
+        private readonly PlanejamentoObjetivoReadRepositoryContract $objetivoRepository,
+        private readonly CadeiaValorReadRepositoryContract $cadeiaValorRepository,
+        private readonly PlanoEntregaRepository $planoEntregaRepository,
         private readonly PlanoEntregaAuthorizationValidator $leituraAuthorizationValidator,
         private readonly PlanoEntregaEntregaAuthorizationValidator $gestaoAuthorizationValidator,
     ) {}
@@ -95,12 +104,14 @@ class VinculoService
 
         $this->validarElementos($dto, $entrega);
 
-        return DB::transaction(fn (): array => match ($dto->tipo) {
+        // A atomicidade do diff (N inclusões + remoções) é garantida pelo próprio
+        // repositório de escrita, dono dessa operação de múltiplas queries.
+        return match ($dto->tipo) {
             TipoVinculo::PLANEJAMENTO => $this->vinculoRepository->sincronizarObjetivos($entrega->id, $dto->elementoIds),
             TipoVinculo::CADEIA_VALOR => $this->vinculoRepository->sincronizarProcessos($entrega->id, $dto->elementoIds),
             TipoVinculo::ENTREGA_SUPERIOR,
             TipoVinculo::ENTREGA_SUBORDINADA => $this->vinculoRepository->sincronizarVinculosEntregas($entrega->id, $dto->elementoIds),
-        });
+        };
     }
 
     private function carregarEntrega(string $planoEntregaId, string $entregaId): PlanoEntregaEntrega
@@ -126,7 +137,7 @@ class VinculoService
                     temFilhos: true,
                     selecionavel: false,
                 ),
-                $this->vinculoRepository->listarPlanejamentos(),
+                $this->planejamentoRepository->listarTodos(),
             );
         }
 
@@ -138,7 +149,7 @@ class VinculoService
                 temFilhos: $o['tem_filhos'],
                 selecionavel: true,
             ),
-            $this->vinculoRepository->listarObjetivos($query->planejamentoId, $query->parentId),
+            $this->objetivoRepository->listarPorNivel($query->planejamentoId, $query->parentId),
         );
     }
 
@@ -155,7 +166,7 @@ class VinculoService
                     temFilhos: true,
                     selecionavel: false,
                 ),
-                $this->vinculoRepository->listarCadeiasValor(),
+                $this->cadeiaValorRepository->listarCadeias(),
             );
         }
 
@@ -170,7 +181,7 @@ class VinculoService
                 temFilhos: $p['tem_filhos'],
                 selecionavel: true,
             ),
-            $this->vinculoRepository->listarProcessos($cadeiaValorId, $query->parentId),
+            $this->cadeiaValorRepository->listarProcessosPorNivel($cadeiaValorId, $query->parentId),
         );
     }
 
@@ -192,7 +203,7 @@ class VinculoService
                     temFilhos: true,
                     selecionavel: false, // RN41: Unidade é apenas navegação.
                 ),
-                $this->vinculoRepository->listarUnidadesComPlanoEntrega($unidadeIds),
+                $this->unidadeRepository->listarComPlanoEntrega($unidadeIds),
             );
         }
 
@@ -205,7 +216,7 @@ class VinculoService
                     temFilhos: true,
                     selecionavel: false, // RN41: Plano de Entregas é apenas navegação.
                 ),
-                $this->vinculoRepository->listarPlanosEntregaEmExecucaoDaUnidade($query->unidadeSelecionadaId),
+                $this->planoEntregaRepository->listarEmExecucaoDaUnidade($query->unidadeSelecionadaId),
             );
         }
 
@@ -217,7 +228,7 @@ class VinculoService
                 temFilhos: false,
                 selecionavel: true,
             ),
-            $this->vinculoRepository->listarEntregasDoPlano($query->planoEntregaSelecionadoId),
+            $this->entregaRepository->listarPorPlano($query->planoEntregaSelecionadoId),
         );
     }
 
@@ -256,7 +267,7 @@ class VinculoService
     {
         $vinculados = $this->vinculoRepository->listarObjetivosVinculados($entregaId);
         $ids = array_column($vinculados, 'planejamento_objetivo_id');
-        $dados = $this->vinculoRepository->dadosEncadeamentoObjetivos($ids);
+        $dados = $this->objetivoRepository->dadosEncadeamento($ids);
 
         $itens = array_map(
             fn (array $v): VinculoCadastradoDTO => new VinculoCadastradoDTO(
@@ -277,7 +288,7 @@ class VinculoService
     {
         $vinculados = $this->vinculoRepository->listarProcessosVinculados($entregaId);
         $ids = array_column($vinculados, 'cadeia_processo_id');
-        $dados = $this->vinculoRepository->dadosEncadeamentoProcessos($ids);
+        $dados = $this->cadeiaValorRepository->dadosEncadeamentoProcessos($ids);
 
         $itens = array_map(
             fn (array $v): VinculoCadastradoDTO => new VinculoCadastradoDTO(
@@ -308,7 +319,7 @@ class VinculoService
         }
 
         $ids = array_column($vinculados, 'entrega_vinculada_id');
-        $dados = $this->vinculoRepository->dadosEncadeamentoEntregas($ids);
+        $dados = $this->entregaRepository->dadosEncadeamento($ids);
         $superioresIds = $this->unidadesElegiveis($entrega, superior: true);
 
         $tipo = $superior ? TipoVinculo::ENTREGA_SUPERIOR : TipoVinculo::ENTREGA_SUBORDINADA;
@@ -365,7 +376,7 @@ class VinculoService
         }
 
         if ($dto->tipo === TipoVinculo::PLANEJAMENTO) {
-            $inexistentes = $this->vinculoRepository->objetivosInexistentes($dto->elementoIds);
+            $inexistentes = $this->objetivoRepository->idsInexistentes($dto->elementoIds);
             if ($inexistentes !== []) {
                 throw new ValidateException('Há itens de Planejamento Institucional inválidos.');
             }
@@ -374,7 +385,7 @@ class VinculoService
         }
 
         if ($dto->tipo === TipoVinculo::CADEIA_VALOR) {
-            $inexistentes = $this->vinculoRepository->processosInexistentes($dto->elementoIds);
+            $inexistentes = $this->cadeiaValorRepository->processosInexistentes($dto->elementoIds);
             if ($inexistentes !== []) {
                 throw new ValidateException('Há itens de Cadeia de Valor inválidos.');
             }
@@ -389,7 +400,7 @@ class VinculoService
             $this->unidadesElegiveis($entrega, superior: false),
         )));
 
-        $foraDasUnidades = $this->vinculoRepository->entregasForaDasUnidades($dto->elementoIds, $unidadesElegiveis);
+        $foraDasUnidades = $this->entregaRepository->idsForaDasUnidades($dto->elementoIds, $unidadesElegiveis);
 
         if ($foraDasUnidades !== []) {
             throw new ValidateException('Há Entregas que não pertencem às unidades superiores ou subordinadas.');

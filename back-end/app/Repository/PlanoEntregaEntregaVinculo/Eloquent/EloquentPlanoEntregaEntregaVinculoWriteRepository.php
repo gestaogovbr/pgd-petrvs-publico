@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntregaVinculo\Eloquent;
 
-use App\Models\PlanoEntregaEntregaObjetivo;
-use App\Models\PlanoEntregaEntregaProcesso;
+use App\Factories\VinculoEntregaFactory;
 use App\Models\PlanoEntregaEntregaVinculo;
 use App\Repository\Eloquent\AbstractEloquentWriteRepository;
 use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoWriteRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\SecaoVinculoDTO;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @extends AbstractEloquentWriteRepository<PlanoEntregaEntregaVinculo>
@@ -23,87 +24,61 @@ class EloquentPlanoEntregaEntregaVinculoWriteRepository extends AbstractEloquent
 
     public function sincronizarObjetivos(string $entregaId, array $objetivoIds): array
     {
-        return $this->sincronizar(
-            fn (): Builder => PlanoEntregaEntregaObjetivo::query()->where('entrega_id', $entregaId),
-            'planejamento_objetivo_id',
-            $objetivoIds,
-            fn (string $elementoId): array => [
-                'planejamento_objetivo_id' => $elementoId,
-                'entrega_id' => $entregaId,
-            ],
-        );
+        return $this->sincronizar(SecaoVinculoDTO::planejamento(), $entregaId, $objetivoIds);
     }
 
     public function sincronizarProcessos(string $entregaId, array $processoIds): array
     {
-        return $this->sincronizar(
-            fn (): Builder => PlanoEntregaEntregaProcesso::query()->where('entrega_id', $entregaId),
-            'cadeia_processo_id',
-            $processoIds,
-            fn (string $elementoId): array => [
-                'cadeia_processo_id' => $elementoId,
-                'entrega_id' => $entregaId,
-            ],
-        );
+        return $this->sincronizar(SecaoVinculoDTO::cadeiaValor(), $entregaId, $processoIds);
     }
 
     public function sincronizarVinculosEntregas(string $entregaId, array $entregaVinculadaIds): array
     {
-        return $this->sincronizar(
-            fn (): Builder => PlanoEntregaEntregaVinculo::query()->where('entrega_id', $entregaId),
-            'entrega_vinculada_id',
-            $entregaVinculadaIds,
-            fn (string $elementoId): array => [
-                'entrega_vinculada_id' => $elementoId,
-                'entrega_id' => $entregaId,
-            ],
-        );
+        return $this->sincronizar(SecaoVinculoDTO::entregas(), $entregaId, $entregaVinculadaIds);
     }
 
     /**
      * Diff genérico: compara o estado atual (não soft-deletado) com os ids desejados,
-     * cria os novos e soft-deleta os removidos.
+     * cria os novos (via Factory, na tabela específica) e soft-deleta os removidos.
      *
-     * @param callable():Builder $baseQuery query filtrada pela entrega
      * @param list<string> $desejadosIds
-     * @param callable(string):array<string, mixed> $atributosNovo
      * @return array{incluidos: int, removidos: int}
      */
-    private function sincronizar(callable $baseQuery, string $coluna, array $desejadosIds, callable $atributosNovo): array
+    private function sincronizar(SecaoVinculoDTO $secao, string $entregaId, array $desejadosIds): array
     {
         $desejados = array_values(array_unique($desejadosIds));
 
-        $atuais = $baseQuery()->pluck($coluna)->map(static fn ($v): string => (string) $v)->all();
+        return DB::transaction(function () use ($secao, $entregaId, $desejados): array {
+            $atuais = $this->queryDaEntrega($secao, $entregaId)
+                ->pluck($secao->coluna)
+                ->map(static fn ($v): string => (string) $v)
+                ->all();
 
-        $incluir = array_values(array_diff($desejados, $atuais));
-        $remover = array_values(array_diff($atuais, $desejados));
+            $incluir = array_values(array_diff($desejados, $atuais));
+            $remover = array_values(array_diff($atuais, $desejados));
 
-        foreach ($incluir as $elementoId) {
-            $this->criar($coluna, $atributosNovo($elementoId));
-        }
+            foreach ($incluir as $elementoId) {
+                VinculoEntregaFactory::criar($secao, $entregaId, $elementoId);
+            }
 
-        if ($remover !== []) {
-            $baseQuery()->whereIn($coluna, $remover)->delete();
-        }
+            if ($remover !== []) {
+                $this->queryDaEntrega($secao, $entregaId)->whereIn($secao->coluna, $remover)->delete();
+            }
 
-        return [
-            'incluidos' => count($incluir),
-            'removidos' => count($remover),
-        ];
+            return [
+                'incluidos' => count($incluir),
+                'removidos' => count($remover),
+            ];
+        });
     }
 
     /**
-     * Cria um registro na tabela correta inferida pela coluna de elemento.
+     * Query da tabela de junção da seção, filtrada pela entrega "dona" do vínculo.
      *
-     * @param array<string, mixed> $atributos
+     * @return \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>
      */
-    private function criar(string $coluna, array $atributos): void
+    private function queryDaEntrega(SecaoVinculoDTO $secao, string $entregaId): Builder
     {
-        match ($coluna) {
-            'planejamento_objetivo_id' => PlanoEntregaEntregaObjetivo::create($atributos),
-            'cadeia_processo_id' => PlanoEntregaEntregaProcesso::create($atributos),
-            'entrega_vinculada_id' => PlanoEntregaEntregaVinculo::create($atributos),
-            default => null,
-        };
+        return $secao->modelClass::query()->where('entrega_id', $entregaId);
     }
 }

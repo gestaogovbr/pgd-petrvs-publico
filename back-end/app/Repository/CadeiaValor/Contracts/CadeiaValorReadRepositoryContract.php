@@ -12,6 +12,37 @@ interface CadeiaValorReadRepositoryContract
 {
     public function findCadeiaValor(string $id): ?CadeiaValor;
 
+    /**
+     * #2495 RN30: lista todas as Cadeias de Valor (id, nome), ordenadas.
+     *
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarCadeias(): array;
+
+    /**
+     * #2495 RN31-35: processos do nível imediatamente subsequente (navegação de vínculos).
+     * $processoPaiId null = processos raiz da cadeia. Marca tem_filhos.
+     *
+     * @return list<array{id: string, nome: string, tem_filhos: bool}>
+     */
+    public function listarProcessosPorNivel(string $cadeiaValorId, ?string $processoPaiId): array;
+
+    /**
+     * #2495 RN48: encadeamento hierárquico (cadeia + ancestrais + próprio) por id de processo.
+     *
+     * @param list<string> $processoIds
+     * @return array<string, array{cadeia: list<string>, nome: string}>
+     */
+    public function dadosEncadeamentoProcessos(array $processoIds): array;
+
+    /**
+     * #2495 RN21/RN35: dentre os ids de processo informados, quais não existem.
+     *
+     * @param list<string> $processoIds
+     * @return list<string>
+     */
+    public function processosInexistentes(array $processoIds): array;
+
     public function findProcesso(string $processoId, string $cadeiaValorId): ?CadeiaValorProcesso;
 
     /** @return Collection<int, CadeiaValorProcesso> */
