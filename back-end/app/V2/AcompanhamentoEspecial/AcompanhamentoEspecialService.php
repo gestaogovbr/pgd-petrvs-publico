@@ -8,7 +8,6 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Models\AcompanhamentoEspecialCategoria;
 use App\Models\AcompanhamentoEspecialEntrega;
-use App\Models\Usuario;
 use App\Repository\AcompanhamentoEspecialRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialCategoriaDTO;
@@ -18,7 +17,6 @@ use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialGrupoDTO;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialIndexDTO;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialIndexResultDTO;
 use App\V2\AcompanhamentoEspecial\DTOs\UnidadeHierarquiaDTO;
-use App\V2\AcompanhamentoEspecial\Support\AcompanhamentoEspecialAcessoResolver;
 use App\V2\AcompanhamentoEspecial\Support\CategoriaAgrupamentoAssembler;
 use App\V2\AcompanhamentoEspecial\Support\CategoriaCorPalette;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowFilter;
@@ -30,30 +28,28 @@ class AcompanhamentoEspecialService
 {
     public function __construct(
         private readonly AcompanhamentoEspecialRepository $repository,
-        private readonly AcompanhamentoEspecialAcessoResolver $acesso,
         private readonly UnidadeAgrupamentoAssembler $unidadeAgrupamento,
         private readonly CategoriaAgrupamentoAssembler $categoriaAgrupamento,
         private readonly EntregaRowSorter $sorter,
         private readonly PlanoEntregaEntregaReadRepositoryContract $entregaRead,
     ) {}
 
-    public function index(AcompanhamentoEspecialIndexDTO $dto, Usuario $usuario): AcompanhamentoEspecialIndexResultDTO
+    public function index(AcompanhamentoEspecialIndexDTO $dto): AcompanhamentoEspecialIndexResultDTO
     {
-        $acessiveis = $this->acesso->unidadesAcessiveis($usuario);
         $consulta = now()->toDateString();
 
-        $todasAcessiveis = $this->repository->queryEntregasMarcadas(
+        $marcadas = $this->repository->queryEntregasMarcadas(
             $dto->usuarioId,
             null,
             null,
-            $acessiveis,
+            null,
         )->map(fn ($row) => AcompanhamentoEspecialEntregaRowDTO::fromQueryRow($row, $consulta))->all();
 
-        $filtroUnidades = $this->filtrosUnidade($todasAcessiveis);
+        $filtroUnidades = $this->filtrosUnidade($marcadas);
         $categorias = $this->mapCategorias($this->repository->listCategorias($dto->usuarioId)->all());
 
         $entregas = array_values(array_filter(
-            $todasAcessiveis,
+            $marcadas,
             function (AcompanhamentoEspecialEntregaRowDTO $entrega) use ($dto): bool {
                 if ($dto->unidadeId !== null && $entrega->unidade_id !== $dto->unidadeId) {
                     return false;

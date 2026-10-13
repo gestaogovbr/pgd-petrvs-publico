@@ -325,7 +325,7 @@ describe('GET /api/v2/acompanhamento-especial (happy path)', function () {
         expect(acompEspIdsDasEntregas($response->json('data.grupos')))->not->toContain($entrega->id);
     });
 
-    test('não lista entrega marcada em unidade sem atribuição do usuário', function () {
+    test('lista entrega marcada mesmo fora das unidades de atribuição do usuário', function () {
         $outraUnidade = Unidade::factory()->create();
         $entregaFora = acompEspCriarEntrega($this, $outraUnidade);
 
@@ -336,13 +336,9 @@ describe('GET /api/v2/acompanhamento-especial (happy path)', function () {
         $response = $this->getJson('/api/__tests/v2/acompanhamento-especial');
 
         $response->assertStatus(200)
-            ->assertJsonPath('data.totalEntregas', 0);
+            ->assertJsonPath('data.totalEntregas', 1);
 
-        $this->assertDatabaseHas('acompanhamento_especial_entregas', [
-            'usuario_id' => $this->usuario->id,
-            'plano_entrega_entrega_id' => $entregaFora->id,
-            'marcado' => 1,
-        ]);
+        expect(acompEspIdsDasEntregas($response->json('data.grupos')))->toContain($entregaFora->id);
     });
 });
 

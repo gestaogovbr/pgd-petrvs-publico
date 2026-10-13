@@ -20,8 +20,6 @@ final class AcompanhamentoEspecialConstantes
 
     public const MENSAGEM_SEM_DADOS = 'Sem dados para exibir.';
 
-    public const CAPACIDADE_QUALQUER_UNIDADE = 'MOD_PENT_QQR_UND';
-
     /** @var list<string> */
     public const COLUNAS_FILTRO_GRID = [
         'entregaNome',
