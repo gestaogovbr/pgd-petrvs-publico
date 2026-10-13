@@ -19,7 +19,7 @@
             <th scope="col">Meta</th>
             <th scope="col">Situação</th>
             <th scope="col">Plano de Entregas</th>
-            <th scope="col">Categoria temática</th>
+            <th scope="col">Categoria de Acompanhamento</th>
           </tr>
           <ng-container *ngTemplateOutlet="filtrosTpl" />
         </thead>
@@ -93,7 +93,7 @@
                     Plano de Entregas <i [class]="sortIcon('plano_rotulo')"></i>
                   </th>
                   <th scope="col" class="sortable" [title]="tooltipCategoria()" (click)="onSort('categoria_nome')">
-                    Categoria temática
+                    Categoria de Acompanhamento
                     <i class="bi bi-info-circle" [title]="tooltipCategoria()"></i>
                     <i [class]="sortIcon('categoria_nome')"></i>
                   </th>

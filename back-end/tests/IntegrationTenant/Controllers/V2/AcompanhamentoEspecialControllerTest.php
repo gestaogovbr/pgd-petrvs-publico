@@ -478,7 +478,7 @@ describe('DELETE /api/v2/acompanhamento-especial/categorias/{id}', function () {
 
         $this->deleteJson('/api/__tests/v2/acompanhamento-especial/categorias/' . $categoriaId)
             ->assertStatus(404)
-            ->assertJsonPath('error', 'Categoria temática não encontrada.');
+            ->assertJsonPath('error', 'Categoria de Acompanhamento não encontrada.');
     });
 });
 

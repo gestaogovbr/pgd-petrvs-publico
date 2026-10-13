@@ -19,7 +19,7 @@
             (selected)="onUnidade($event ?? '')" />
         </div>
         <div class="col-12 col-md-4">
-          <label class="form-label" for="filtro-categoria">Categoria temática</label>
+          <label class="form-label" for="filtro-categoria">Categoria de Acompanhamento</label>
           <select id="filtro-categoria" class="form-select" [ngModel]="facade.categoriaId() ?? ''" (ngModelChange)="onCategoriaFiltro($event)">
             <option value="">Todas</option>
             @for (c of facade.categorias(); track c.id) {
@@ -32,7 +32,7 @@
           <label class="form-label" for="agrupamento">Agrupar por</label>
           <select id="agrupamento" class="form-select" [ngModel]="facade.agrupamento()" (ngModelChange)="onAgrupamento($event)">
             <option value="unidade">Unidade</option>
-            <option value="categoria">Categoria temática</option>
+            <option value="categoria">Categoria de Acompanhamento</option>
           </select>
         </div>
       </div>

@@ -164,7 +164,7 @@ class AcompanhamentoEspecialService
     {
         $categoria = $this->repository->findCategoria($usuarioId, $categoriaId);
         if ($categoria === null) {
-            throw new NotFoundException('Categoria temática não encontrada.');
+            throw new NotFoundException('Categoria de Acompanhamento não encontrada.');
         }
         $this->assertNomeCategoriaUnico($usuarioId, $nome, $categoriaId);
 
@@ -177,7 +177,7 @@ class AcompanhamentoEspecialService
     {
         $categoria = $this->repository->findCategoria($usuarioId, $categoriaId);
         if ($categoria === null) {
-            throw new NotFoundException('Categoria temática não encontrada.');
+            throw new NotFoundException('Categoria de Acompanhamento não encontrada.');
         }
 
         DB::transaction(function () use ($usuarioId, $categoriaId): void {
@@ -196,7 +196,7 @@ class AcompanhamentoEspecialService
         if ($categoriaId !== null) {
             $categoria = $this->repository->findCategoria($usuarioId, $categoriaId);
             if ($categoria === null) {
-                throw new NotFoundException('Categoria temática não encontrada.');
+                throw new NotFoundException('Categoria de Acompanhamento não encontrada.');
             }
         }
 
