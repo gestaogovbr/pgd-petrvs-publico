@@ -17,6 +17,9 @@
         @if (podeEditar()) {
           <br-button emphasis="secondary" density="small" (click)="editar()"><i class="fas fa-pen mr-1"></i>Editar</br-button>
         }
+        @if (podeEditar()) {
+          <br-button emphasis="secondary" density="small" (click)="abrirContribuicoes()"><i class="fas fa-table mr-1"></i>Definir Contribuições</br-button>
+        }
         @if (podeClonar()) {
           <br-button emphasis="secondary" density="small" (click)="clonar()"><i class="fas fa-clone mr-1"></i>Clonar</br-button>
         }
@@ -416,6 +419,13 @@
   [entrega]="entregaParaEdicao()"
   (saved)="onEntregaSalva($event)"
   (modalClosed)="fecharModal()"
+/>
+
+<app-contribuicoes-modal
+  [visivel]="contribuicoesModalAberto()"
+  [planoEntregaId]="planoEntregaId"
+  (saved)="onContribuicoesSalvas()"
+  (modalClosed)="fecharContribuicoes()"
 />
 
 @if (acaoPendente()) {

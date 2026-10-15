@@ -1853,6 +1853,32 @@ CREATE TABLE `planos_entregas_entregas` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `planos_entregas_contribuicoes`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_contribuicoes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_contribuicoes` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `percentual` decimal(6,2) NOT NULL COMMENT 'Percentual de contribuição planejado do participante na entrega (>= 0, pode ultrapassar 100)',
+  `plano_entrega_id` char(36) NOT NULL COMMENT 'Plano de Entregas ao qual a contribuição pertence',
+  `plano_entrega_entrega_id` char(36) NOT NULL COMMENT 'Entrega do Plano de Entregas',
+  `usuario_id` char(36) NOT NULL COMMENT 'Participante ao qual o percentual se refere',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_contribuicao_entrega_usuario` (`plano_entrega_entrega_id`,`usuario_id`),
+  KEY `planos_entregas_contribuicoes_plano_entrega_id_index` (`plano_entrega_id`),
+  KEY `planos_entregas_contribuicoes_usuario_id_foreign` (`usuario_id`),
+  CONSTRAINT `planos_entregas_contribuicoes_plano_entrega_entrega_id_foreign` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_contribuicoes_plano_entrega_id_foreign` FOREIGN KEY (`plano_entrega_id`) REFERENCES `planos_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_contribuicoes_usuario_id_foreign` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `planos_entregas_ciencias`
 --
 

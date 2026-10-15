@@ -6,6 +6,7 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
+import { ContribuicoesModalComponent } from './components/contribuicoes-modal.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
@@ -15,7 +16,7 @@ import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/i
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe],
   templateUrl: './show.page.html',
 })
 export class PlanoEntregaV2ShowPage implements OnInit {
@@ -34,6 +35,9 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   readonly modalAberto = signal(false);
   readonly entregaParaEdicao = signal<PlanoEntregaEntregaResponse | null>(null);
+
+  /** #2461: estado do modal "Definir Contribuições dos Participantes". */
+  readonly contribuicoesModalAberto = signal(false);
 
   /** Ação de ciclo de vida aguardando confirmação (null = sem modal). */
   readonly acaoPendente = signal<PlanoEntregaAcao | null>(null);
@@ -258,6 +262,20 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   fecharModal(): void {
     this.modalAberto.set(false);
+  }
+
+  // --- #2461 Contribuições dos Participantes ---
+
+  abrirContribuicoes(): void {
+    this.contribuicoesModalAberto.set(true);
+  }
+
+  fecharContribuicoes(): void {
+    this.contribuicoesModalAberto.set(false);
+  }
+
+  onContribuicoesSalvas(): void {
+    this.contribuicoesModalAberto.set(false);
   }
 
   // --- Ações de ciclo de vida ---

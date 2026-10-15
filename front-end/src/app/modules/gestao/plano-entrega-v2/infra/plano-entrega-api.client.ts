@@ -334,6 +334,29 @@ export interface PlanoEntregaLogsQueryParams {
   };
 }
 
+/** #2461: matriz de contribuições dos participantes definida pela chefia. */
+export interface ContribuicaoMatrizEntrega {
+  id: string;
+  descricao: string;
+}
+
+export interface ContribuicaoMatrizParticipante {
+  id: string;
+  nome: string;
+}
+
+export interface ContribuicaoCelula {
+  plano_entrega_entrega_id: string;
+  usuario_id: string;
+  percentual: number;
+}
+
+export interface ContribuicaoMatriz {
+  entregas: ContribuicaoMatrizEntrega[];
+  participantes: ContribuicaoMatrizParticipante[];
+  contribuicoes: ContribuicaoCelula[];
+}
+
 @Injectable()
 export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   protected readonly apiPath = '/api/v2/plano-entrega';
@@ -388,6 +411,20 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaHistoricoItem[] }>(this.resourceUrl(`/${id}/historico`))
       .pipe(map(r => r.data ?? []));
+  }
+
+  // --- #2461 Contribuições dos Participantes ---
+
+  getContribuicoes(planoEntregaId: string): Observable<ContribuicaoMatriz> {
+    return this.http
+      .get<{ success: boolean; data: ContribuicaoMatriz }>(this.resourceUrl(`/${planoEntregaId}/contribuicoes`))
+      .pipe(map(r => r.data));
+  }
+
+  salvarContribuicoes(planoEntregaId: string, contribuicoes: ContribuicaoCelula[]): Observable<void> {
+    return this.http
+      .put<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/contribuicoes`), { contribuicoes })
+      .pipe(map(() => void 0));
   }
 
   listEntregas(planoEntregaId: string): Observable<PlanoEntregaEntregaItem[]> {

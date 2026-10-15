@@ -7,6 +7,7 @@ use App\V2\PlanoTrabalho\Documento\DocumentoController as DocumentoV2;
 use App\V2\PlanoTrabalho\Entrega\PlanoTrabalhoEntregaController as PlanoTrabalhoEntregaV2;
 use App\V2\PlanoTrabalho\Log\PlanoTrabalhoLogController as PlanoTrabalhoLogV2;
 use App\V2\PlanoTrabalho\PlanoTrabalhoController as PlanoTrabalhoV2;
+use App\V2\PlanoEntrega\Contribuicao\PlanoEntregaContribuicaoController as PlanoEntregaContribuicaoV2;
 use Illuminate\Support\Facades\Route;
 
 Route::get('plano-trabalho', [PlanoTrabalhoV2::class, 'index']);
@@ -14,6 +15,8 @@ Route::get('plano-trabalho/aguardando-minha-assinatura', [PlanoTrabalhoV2::class
 Route::get('plano-trabalho/aguardando-minha-avaliacao', [PlanoTrabalhoV2::class, 'aguardandoMinhaAvaliacao']);
 Route::get('plano-trabalho/aguardando-meu-registro-execucao', [PlanoTrabalhoV2::class, 'aguardandoMeuRegistroExecucao']);
 Route::get('plano-trabalho/statuses', [PlanoTrabalhoV2::class, 'statuses']);
+// #2461 RN23/RN27: contribuições definidas pela chefia disponíveis para o participante/unidade do PT.
+Route::get('plano-trabalho/contribuicoes-chefia', [PlanoEntregaContribuicaoV2::class, 'disponiveisChefia']);
 Route::get('plano-trabalho/{id}', [PlanoTrabalhoV2::class, 'show']);
 Route::post('plano-trabalho', [PlanoTrabalhoV2::class, 'store']);
 Route::patch('plano-trabalho/{id}', [PlanoTrabalhoV2::class, 'update']);

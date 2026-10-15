@@ -1,0 +1,88 @@
+// Modal em flex column para fixar header/footer e deixar o scroll apenas na
+// tabela (o br-modal não oferece "corpo fixo + conteúdo rolável" nativamente).
+br-modal.contribuicoes-modal-principal::part(container) {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  width: 95vw;
+  max-width: 95vw;
+}
+
+br-modal.contribuicoes-modal-principal::part(body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.contribuicoes-modal-body {
+  display: contents;
+}
+
+// Mensagens (aviso/erro) não rolam; a tabela ocupa o espaço restante e rola.
+.contribuicoes-modal-body > br-message {
+  flex: 0 0 auto;
+}
+
+.contribuicoes-tabela-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+// O sticky das células precisa ancorar no wrapper externo: propaga a altura
+// até o grid interno e neutraliza o overflow-x que o br-table aplica no
+// container (que criaria um segundo contêiner de scroll e quebraria o sticky).
+.contribuicoes-tabela,
+.contribuicoes-tabela::part(container),
+.contribuicoes-tabela::part(content) {
+  height: 100%;
+}
+
+.contribuicoes-tabela::part(container) {
+  overflow: visible;
+}
+
+// Sticky: header no topo, primeira coluna à esquerda e a interseção acima de
+// ambos. Fundo opaco para não deixar o conteúdo rolar por baixo.
+.contribuicoes-tabela br-table-header-cell::part(cell) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--gray-2, #f8f8f8);
+}
+
+.contribuicoes-tabela .col-entrega::part(cell) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--gray-2, #f8f8f8);
+}
+
+.contribuicoes-tabela br-table-header-cell.col-entrega::part(cell) {
+  z-index: 3;
+}
+
+// Linha de totais em destaque (primeira coluna também fixa à esquerda).
+.contribuicoes-tabela .linha-total br-table-cell::part(cell) {
+  font-weight: bold;
+  background: var(--gray-2, #f1f1f1);
+}
+
+.contribuicoes-tabela .linha-total .col-entrega::part(cell) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+// Input de percentual na célula: layout (flex/gap) e a cor do "%" vêm de
+// classes utilitárias no template. Aqui só a largura do campo e o alinhamento
+// à direita do valor digitado (o text-align precisa alcançar o input interno
+// via ::part, fora do alcance das classes utilitárias).
+.celula-input br-input {
+  width: 72px;
+}
+
+.celula-input br-input::part(input) {
+  text-align: right;
+}
