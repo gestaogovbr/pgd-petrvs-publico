@@ -23,9 +23,16 @@ class EloquentPlanoEntregaContribuicaoWriteRepository extends AbstractEloquentWr
     public function substituirDoPlano(string $planoEntregaId, array $linhas): void
     {
         DB::transaction(function () use ($planoEntregaId, $linhas) {
-            $this->model->newQuery()
+            // Carrega os models e os exclui individualmente para disparar os
+            // eventos de exclusão exigidos pelo mecanismo de envio/replicação
+            // (forceDelete em massa via query builder não os aciona).
+            $existentes = $this->model->newQuery()
                 ->where('plano_entrega_id', $planoEntregaId)
-                ->forceDelete();
+                ->get();
+
+            foreach ($existentes as $contribuicao) {
+                $contribuicao->forceDelete();
+            }
 
             if ($linhas === []) {
                 return;
