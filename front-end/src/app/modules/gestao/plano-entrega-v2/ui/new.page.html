@@ -11,6 +11,16 @@
       Informações gerais
     </div>
     <div class="card-content">
+      @if (semUnidadeExecutora()) {
+        <div class="row">
+          <div class="col-12 mb-3">
+            <span class="feedback warning" role="alert">
+              <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+              Nenhuma unidade executora com acesso disponível para o usuário.
+            </span>
+          </div>
+        </div>
+      }
       <form [formGroup]="form">
         @if (erro()) {
           <div class="row">
@@ -53,7 +63,7 @@
 
           <div class="col-md-6 mb-3">
             <div class="br-input">
-              <br-select class="w-100" label="Regramento de Instituição PGD" [options]="programasOptions()" (valueChange)="selecionarPrograma($event)" />
+              <br-select class="w-100" label="Regramento de Instituição PGD" [options]="programasOptions()" [disabled]="semUnidadeExecutora()" (valueChange)="selecionarPrograma($event)" />
             </div>
             @if (erroRegramento()) {
               <span class="feedback warning" role="alert">

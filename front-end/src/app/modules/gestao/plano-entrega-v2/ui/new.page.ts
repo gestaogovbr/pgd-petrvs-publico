@@ -46,6 +46,12 @@ export class PlanoEntregaV2NewPage implements OnInit {
   readonly erroPeriodo = signal(false);
   readonly erroRegramento = signal('');
   readonly erro = signal<string | null>(null);
+  /**
+   * #2461 RN08: usuário sem nenhuma unidade executora disponível. Quando verdadeiro,
+   * o bloco Informações Gerais abre com todos os campos desabilitados e a tela
+   * apresenta a mensagem orientativa, impedindo a inclusão.
+   */
+  readonly semUnidadeExecutora = signal(false);
   readonly confirmacao = signal<{ titulo: string; mensagem: string; onConfirmar: () => void } | null>(null);
 
   private readonly unidades = signal<UnidadeResumo[]>([]);
@@ -69,7 +75,7 @@ export class PlanoEntregaV2NewPage implements OnInit {
   readonly formStatus = signal(this.form.status);
 
   readonly podeSalvar = computed(() =>
-    this.formStatus() === 'VALID' && !!this.programaId() && !this.saving() && !this.erroRegramento()
+    this.formStatus() === 'VALID' && !!this.programaId() && !this.saving() && !this.erroRegramento() && !this.semUnidadeExecutora()
   );
 
   readonly unidadesOptions = computed<SelectOption[]>(() => {
@@ -174,6 +180,16 @@ export class PlanoEntregaV2NewPage implements OnInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(unidades => {
       this.unidades.set(unidades);
+
+      // #2461 RN08: nenhuma unidade executora disponível — desabilita o bloco
+      // Informações Gerais e exibe a mensagem orientativa, impedindo a inclusão.
+      if (unidades.length === 0) {
+        this.semUnidadeExecutora.set(true);
+        this.form.disable();
+        return;
+      }
+
+      this.semUnidadeExecutora.set(false);
       this.preselecionarUnidadePrioritaria(unidades);
     });
   }
