@@ -4,6 +4,7 @@ namespace Tests\Unit\V2\PlanoEntrega\Entrega\RegistroExecucao;
 
 use App\Enums\EntregaSituacao;
 use App\Models\Entrega;
+use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaProgresso;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
@@ -80,8 +81,10 @@ function colecao(array $items): Collection
 describe('RegistroExecucaoService::store', function () {
     test('cria o registro e sincroniza a Entrega com o valor mais recente (RN32/RN35)', function () {
         $entrega = mockEntrega();
+        $plano = Mockery::mock(PlanoEntrega::class);
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->entregaRepository->shouldReceive('findByIdAndPlanoComTipoIndicador')->with('e-1', 'pe-1')->andReturn($entrega);
-        $this->authorizationValidator->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->authorizationValidator->shouldReceive('autorizarRegistroExecucao')->once();
 
         // 1ª chamada: validação (sem registros); 2ª: dentro do create; 3ª: sincronização
         $novo = mockProgresso('r1', '2026-09-05', 30.0, '2026-09-05 10:00:00');
@@ -110,8 +113,10 @@ describe('RegistroExecucaoService::store', function () {
 
     test('persiste o valor informado; detalhamento é opcional (RN14)', function () {
         $entrega = mockEntrega();
+        $plano = Mockery::mock(PlanoEntrega::class);
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->entregaRepository->shouldReceive('findByIdAndPlanoComTipoIndicador')->andReturn($entrega);
-        $this->authorizationValidator->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->authorizationValidator->shouldReceive('autorizarRegistroExecucao')->once();
 
         $existente = mockProgresso('r1', '2026-09-01', 50.0, '2026-09-01 09:00:00');
         $criado = mockProgresso('r2', '2026-09-05', 60.0, '2026-09-05 09:00:00');
@@ -134,9 +139,10 @@ describe('RegistroExecucaoService::store', function () {
 describe('RegistroExecucaoService::historico', function () {
     test('monta a timeline com alcance por registro e flag do último editável (RN40/RN46)', function () {
         $entrega = mockEntrega();
-        $this->authorizationValidator->shouldReceive('validar')->once();
+        $plano = Mockery::mock(PlanoEntrega::class);
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->entregaRepository->shouldReceive('findByIdAndPlanoComTipoIndicador')->andReturn($entrega);
-        $this->authorizationValidator->shouldReceive('podeGerirEntrega')->andReturn(true);
+        $this->authorizationValidator->shouldReceive('podeGerirRegistroExecucao')->andReturn(true);
 
         $r1 = mockProgresso('r1', '2026-09-01', 50.0, '2026-09-01 09:00:00', 'inicial');
         $r2 = mockProgresso('r2', '2026-09-10', 100.0, '2026-09-10 09:00:00', null);

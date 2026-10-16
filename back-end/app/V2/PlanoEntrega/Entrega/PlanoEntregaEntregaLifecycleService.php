@@ -126,6 +126,8 @@ class PlanoEntregaEntregaLifecycleService
     {
         $plano = $this->authorizationValidator->validar($planoEntregaId, (string) Auth::id());
 
+        $this->authorizationValidator->autorizarCicloVida($plano, (string) Auth::id());
+
         if ($exigePlanoEmExecucao && $plano->status !== PlanoEntregaStatus::ATIVO->value) {
             throw new ValidateException('A ação só é permitida quando o Plano de Entregas estiver Em execução.');
         }

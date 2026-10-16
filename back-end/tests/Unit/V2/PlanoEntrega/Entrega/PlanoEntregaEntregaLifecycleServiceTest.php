@@ -40,6 +40,10 @@ beforeEach(function () {
 
     Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+
+    // RN10: a autorização de ciclo de vida é testada no AuthorizationValidatorTest;
+    // aqui liberamos por padrão para focar nos guards de situação/status.
+    $this->authValidator->shouldReceive('autorizarCicloVida')->byDefault();
 });
 
 afterEach(function () {

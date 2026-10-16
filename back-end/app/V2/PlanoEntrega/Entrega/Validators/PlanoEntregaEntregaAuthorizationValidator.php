@@ -24,6 +24,7 @@ class PlanoEntregaEntregaAuthorizationValidator
         private readonly PlanoEntregaEntregaGestaoPolicy $gestaoPolicy,
     ) {}
 
+    /** Carrega o Plano de Entregas (sem checar permissão) e o devolve para reuso. */
     public function validar(string $planoEntregaId, string $usuarioLogadoId): PlanoEntrega
     {
         $plano = $this->planoEntregaRepository->findById($planoEntregaId);
@@ -36,19 +37,37 @@ class PlanoEntregaEntregaAuthorizationValidator
     }
 
     /**
-     * RN01-04: autoriza a gestão (inclusão/edição) de uma Entrega já carregada.
-     * Lança ForbiddenException quando o usuário só tem acesso de consulta.
+     * RN10: autoriza o ciclo de vida da Entrega (incluir, editar, excluir, iniciar,
+     * pausar, continuar, finalizar, cancelar finalização). Gestão recursiva
+     * (titular/substituta/delegado) na Unidade Executora do Plano ou ascendente.
      */
-    public function autorizarGestaoEntrega(PlanoEntregaEntrega $entrega, string $usuarioLogadoId): void
+    public function autorizarCicloVida(PlanoEntrega $plano, string $usuarioLogadoId): void
     {
-        if (!$this->gestaoPolicy->podeGerir($entrega, $usuarioLogadoId)) {
+        if (!$this->gestaoPolicy->podeGerirCicloVida($plano, $usuarioLogadoId)) {
             throw new ForbiddenException('Usuário sem permissão para gerenciar esta Entrega.');
         }
     }
 
-    /** RN01-04: indica se o usuário pode gerir a Entrega (para exposição de permissões). */
-    public function podeGerirEntrega(PlanoEntregaEntrega $entrega, string $usuarioLogadoId): bool
+    /** RN10: indica se o usuário pode gerir o ciclo de vida da Entrega (exposição de permissões). */
+    public function autorizarCicloVidaBool(PlanoEntrega $plano, string $usuarioLogadoId): bool
     {
-        return $this->gestaoPolicy->podeGerir($entrega, $usuarioLogadoId);
+        return $this->gestaoPolicy->podeGerirCicloVida($plano, $usuarioLogadoId);
+    }
+
+    /**
+     * RN01-04: autoriza a gestão de Registros de Execução da Entrega. Gestão recursiva
+     * na Unidade Executora do Plano ou ascendente OU Ponto Focal da Entrega.
+     */
+    public function autorizarRegistroExecucao(PlanoEntrega $plano, PlanoEntregaEntrega $entrega, string $usuarioLogadoId): void
+    {
+        if (!$this->gestaoPolicy->podeGerirRegistroExecucao($plano, $entrega, $usuarioLogadoId)) {
+            throw new ForbiddenException('Usuário sem permissão para gerenciar os Registros de Execução desta Entrega.');
+        }
+    }
+
+    /** RN01-04: indica se o usuário pode gerir Registros de Execução (exposição de permissões). */
+    public function podeGerirRegistroExecucao(PlanoEntrega $plano, PlanoEntregaEntrega $entrega, string $usuarioLogadoId): bool
+    {
+        return $this->gestaoPolicy->podeGerirRegistroExecucao($plano, $entrega, $usuarioLogadoId);
     }
 }

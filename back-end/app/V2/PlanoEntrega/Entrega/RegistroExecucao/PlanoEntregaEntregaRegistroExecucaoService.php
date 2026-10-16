@@ -46,10 +46,10 @@ class PlanoEntregaEntregaRegistroExecucaoService
      */
     public function historico(string $planoEntregaId, string $entregaId): array
     {
-        $this->authorizationValidator->validar($planoEntregaId, (string) Auth::id());
+        $plano = $this->authorizationValidator->validar($planoEntregaId, (string) Auth::id());
         $entrega = $this->carregarEntrega($planoEntregaId, $entregaId);
 
-        $podeGerir = $this->authorizationValidator->podeGerirEntrega($entrega, (string) Auth::id());
+        $podeGerir = $this->authorizationValidator->podeGerirRegistroExecucao($plano, $entrega, (string) Auth::id());
         $tipoIndicador = $this->tipoIndicador($entrega);
         $registros = $this->progressoRepository->findByEntregaId($entregaId)->all();
 
@@ -62,8 +62,9 @@ class PlanoEntregaEntregaRegistroExecucaoService
     /** RN32: cria o Registro de Execução e sincroniza a Entrega. */
     public function store(RegistroExecucaoStoreDTO $dto): PlanoEntregaEntrega
     {
+        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
         $entrega = $this->carregarEntrega($dto->planoEntregaId, $dto->entregaId);
-        $this->authorizationValidator->autorizarGestaoEntrega($entrega, (string) Auth::id());
+        $this->authorizationValidator->autorizarRegistroExecucao($plano, $entrega, (string) Auth::id());
 
         $tipoIndicador = $this->tipoIndicador($entrega);
         $registros = $this->progressoRepository->findByEntregaId($dto->entregaId)->all();
@@ -90,8 +91,9 @@ class PlanoEntregaEntregaRegistroExecucaoService
     /** RN43-47: edita Detalhamento (qualquer registro) e/ou Valor Atingido (último). */
     public function update(RegistroExecucaoUpdateDTO $dto): PlanoEntregaEntrega
     {
+        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
         $entrega = $this->carregarEntrega($dto->planoEntregaId, $dto->entregaId);
-        $this->authorizationValidator->autorizarGestaoEntrega($entrega, (string) Auth::id());
+        $this->authorizationValidator->autorizarRegistroExecucao($plano, $entrega, (string) Auth::id());
 
         $registro = $this->progressoRepository->findByIdAndEntrega($dto->registroId, $dto->entregaId);
         if ($registro === null) {

@@ -117,7 +117,8 @@ class PlanoEntregaLifecycleService
         $plano = $this->authorizationValidator->autorizarGestao(
             $planoEntregaId,
             (string) Auth::id(),
-            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+            'Usuário sem atribuição de chefia titular ou substituta na unidade executora do plano de entregas.',
+            incluirDelegado: false,
         );
 
         if (!$this->statusPolicy->isRascunho($plano->status)) {
@@ -147,7 +148,8 @@ class PlanoEntregaLifecycleService
         $plano = $this->authorizationValidator->autorizarGestao(
             $planoEntregaId,
             (string) Auth::id(),
-            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+            'Usuário sem atribuição de chefia titular ou substituta na unidade executora do plano de entregas.',
+            incluirDelegado: false,
         );
 
         if (!$this->statusPolicy->isAguardandoHomologacao($plano->status)) {
@@ -187,7 +189,7 @@ class PlanoEntregaLifecycleService
         $plano = $this->authorizationValidator->autorizarGestao(
             $planoEntregaId,
             (string) Auth::id(),
-            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+            'Usuário sem atribuição de gestão na unidade executora do plano de entregas.',
         );
 
         if (!$this->statusPolicy->isRascunho($plano->status)) {
@@ -254,7 +256,8 @@ class PlanoEntregaLifecycleService
         $plano = $this->authorizationValidator->autorizarGestao(
             $planoEntregaId,
             (string) Auth::id(),
-            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+            'Usuário sem atribuição de chefia titular ou substituta na unidade executora do plano de entregas.',
+            incluirDelegado: false,
         );
 
         if (!$this->statusPolicy->isEmExecucao($plano->status)) {
@@ -276,7 +279,8 @@ class PlanoEntregaLifecycleService
         $plano = $this->authorizationValidator->autorizarGestao(
             $planoEntregaId,
             (string) Auth::id(),
-            'Usuário sem atribuição de chefia na unidade executora do plano de entregas.',
+            'Usuário sem atribuição de chefia titular ou substituta na unidade executora do plano de entregas.',
+            incluirDelegado: false,
         );
 
         if (!$this->statusPolicy->isAguardandoAvaliacao($plano->status)) {

@@ -19,13 +19,21 @@ afterEach(function () {
     Mockery::close();
 });
 
+function fakePlano(string $unidadeId = 'unidade-plano'): PlanoEntrega
+{
+    $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+    $plano->unidade_id = $unidadeId;
+
+    return $plano;
+}
+
 /**
  * @param array<string, string|null> $overrides
  */
 function fakeEntrega(array $overrides = []): PlanoEntregaEntrega
 {
     $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
-    $entrega->unidade_id = $overrides['unidade_id'] ?? 'unidade-1';
+    $entrega->unidade_id = $overrides['unidade_id'] ?? 'unidade-entrega';
     $entrega->ponto_focal_id = $overrides['ponto_focal_id'] ?? null;
 
     return $entrega;
@@ -59,66 +67,71 @@ describe('PlanoEntregaEntregaAuthorizationValidator::validar', function () {
     })->throws(NotFoundException::class, 'Plano de Entregas não encontrado.');
 });
 
-describe('PlanoEntregaEntregaAuthorizationValidator RN01-04', function () {
+describe('PlanoEntregaEntregaAuthorizationValidator RN10 (ciclo de vida)', function () {
 
-    test('autoriza chefia titular da unidade da entrega', function () {
+    test('autoriza gestor recursivo (com delegado) da unidade do plano', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('isUsuarioGestorTitularDaUnidade')->once()->with('unidade-1', 'chefe')->andReturn(true);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')->once()->with('unidade-plano', 'chefe', true)->andReturn(true);
 
         $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
 
-        expect($validator->podeGerirEntrega(fakeEntrega(), 'chefe'))->toBeTrue();
+        expect($validator->autorizarCicloVidaBool(fakePlano(), 'chefe'))->toBeTrue();
     });
 
-    test('autoriza chefia substituta da unidade da entrega', function () {
+    test('NÃO autoriza o Ponto Focal no ciclo de vida (RN10 não contempla Ponto Focal)', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('isUsuarioGestorTitularDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorSubstitutoDaUnidade')->once()->with('unidade-1', 'substituto')->andReturn(true);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')->once()->with('unidade-plano', 'focal', true)->andReturn(false);
 
         $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
 
-        expect($validator->podeGerirEntrega(fakeEntrega(), 'substituto'))->toBeTrue();
+        expect($validator->autorizarCicloVidaBool(fakePlano(), 'focal'))->toBeFalse();
     });
 
-    test('autoriza delegado da unidade da entrega', function () {
+    test('autorizarCicloVida lança ForbiddenException quando não é gestor', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('isUsuarioGestorTitularDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorSubstitutoDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorDelegadoDaUnidade')->once()->with('unidade-1', 'delegado')->andReturn(true);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')->once()->andReturn(false);
 
         $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
 
-        expect($validator->podeGerirEntrega(fakeEntrega(), 'delegado'))->toBeTrue();
+        $validator->autorizarCicloVida(fakePlano(), 'consulta');
+    })->throws(ForbiddenException::class, 'Usuário sem permissão para gerenciar esta Entrega.');
+});
+
+describe('PlanoEntregaEntregaAuthorizationValidator RN01-04 (registros de execução)', function () {
+
+    test('autoriza gestor recursivo (com delegado) da unidade do plano', function () {
+        $unidadeRepo = Mockery::mock(UnidadeRepository::class);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')->once()->with('unidade-plano', 'chefe', true)->andReturn(true);
+
+        $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
+
+        expect($validator->podeGerirRegistroExecucao(fakePlano(), fakeEntrega(), 'chefe'))->toBeTrue();
     });
 
     test('autoriza o Ponto Focal da entrega sem consultar atribuições da unidade (RN02)', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldNotReceive('isUsuarioGestorTitularDaUnidade');
+        $unidadeRepo->shouldNotReceive('isUsuarioGestorRecursivo');
 
         $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
 
-        expect($validator->podeGerirEntrega(fakeEntrega(['ponto_focal_id' => 'focal']), 'focal'))->toBeTrue();
+        expect($validator->podeGerirRegistroExecucao(fakePlano(), fakeEntrega(['ponto_focal_id' => 'focal']), 'focal'))->toBeTrue();
     });
 
     test('nega usuário sem atribuição e que não é ponto focal (RN04)', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('isUsuarioGestorTitularDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorSubstitutoDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorDelegadoDaUnidade')->once()->andReturn(false);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')->once()->andReturn(false);
 
         $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
 
-        expect($validator->podeGerirEntrega(fakeEntrega(), 'consulta'))->toBeFalse();
+        expect($validator->podeGerirRegistroExecucao(fakePlano(), fakeEntrega(), 'consulta'))->toBeFalse();
     });
 
-    test('autorizarGestaoEntrega lança ForbiddenException quando não pode gerir', function () {
+    test('autorizarRegistroExecucao lança ForbiddenException quando não pode gerir', function () {
         $unidadeRepo = Mockery::mock(UnidadeRepository::class);
-        $unidadeRepo->shouldReceive('isUsuarioGestorTitularDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorSubstitutoDaUnidade')->once()->andReturn(false);
-        $unidadeRepo->shouldReceive('isUsuarioGestorDelegadoDaUnidade')->once()->andReturn(false);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')->once()->andReturn(false);
 
         $validator = makeValidator(Mockery::mock(PlanoEntregaRepository::class), $unidadeRepo);
 
-        $validator->autorizarGestaoEntrega(fakeEntrega(), 'consulta');
-    })->throws(ForbiddenException::class, 'Usuário sem permissão para gerenciar esta Entrega.');
+        $validator->autorizarRegistroExecucao(fakePlano(), fakeEntrega(), 'consulta');
+    })->throws(ForbiddenException::class, 'Usuário sem permissão para gerenciar os Registros de Execução desta Entrega.');
 });

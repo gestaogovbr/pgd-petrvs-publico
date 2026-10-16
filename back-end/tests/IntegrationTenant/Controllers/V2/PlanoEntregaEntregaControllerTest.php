@@ -40,6 +40,16 @@ beforeEach(function () {
         'programa_id'        => $this->programa->id,
         'criacao_usuario_id' => $this->usuario->id,
     ]);
+
+    // RN05/RN10/RN14: gestão da Entrega exige gestor (titular) da unidade do plano.
+    $integrante = \App\Models\UnidadeIntegrante::create([
+        'unidade_id' => $this->unidade->id,
+        'usuario_id' => $this->usuario->id,
+    ]);
+    \App\Models\UnidadeIntegranteAtribuicao::create([
+        'unidade_integrante_id' => $integrante->id,
+        'atribuicao' => 'GESTOR',
+    ]);
 });
 
 afterEach(function () {

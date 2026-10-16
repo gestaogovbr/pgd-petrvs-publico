@@ -40,6 +40,21 @@ describe('PlanoEntregaLifecycleAuthorizationValidator::autorizarGestao', functio
         expect($validator->autorizarGestao('pe-1', 'gestor-1', 'msg'))->toBe($plano);
     });
 
+    test('RN29/37/47/52 - exclui delegado quando incluirDelegado é false', function () {
+        $plano = planoLifecycle();
+
+        $planoRepo = Mockery::mock(PlanoEntregaRepository::class);
+        $planoRepo->shouldReceive('findById')->once()->with('pe-1')->andReturn($plano);
+
+        $unidadeRepo = Mockery::mock(UnidadeRepository::class);
+        $unidadeRepo->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'chefe', false)->andReturn(true);
+
+        $validator = new PlanoEntregaLifecycleAuthorizationValidator($planoRepo, $unidadeRepo);
+
+        expect($validator->autorizarGestao('pe-1', 'chefe', 'msg', incluirDelegado: false))->toBe($plano);
+    });
+
     test('nega quando não é gestor', function () {
         $plano = planoLifecycle();
 

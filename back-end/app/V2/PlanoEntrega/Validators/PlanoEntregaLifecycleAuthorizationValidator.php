@@ -13,10 +13,14 @@ use App\Repository\UnidadeRepository;
 /**
  * Autorização das ações de ciclo de vida do Plano de Entregas (#2498).
  *
- * - Ações de gestão (excluir, enviar/cancelar homologação, arquivar, desarquivar):
- *   chefia titular/substituta/delegado na Unidade Executora (gestor recursivo).
- * - Homologar: chefia titular/substituta em qualquer unidade hierarquicamente
- *   superior à Unidade Executora (RN42).
+ * - Incluir/Editar/Excluir/Arquivar/Desarquivar/Clonar (RN05/14/24/69/75/81):
+ *   chefia titular/substituta/delegado na Unidade Executora ou ascendente
+ *   (gestor recursivo com delegado).
+ * - Enviar/Cancelar homologação e Enviar/Cancelar avaliação (RN29/37/47/52):
+ *   exclusivamente chefia titular/substituta na Unidade Executora ou ascendente
+ *   (gestor recursivo SEM delegado).
+ * - Homologar/Avaliar (RN42/RN57): chefia titular/substituta em qualquer unidade
+ *   hierarquicamente superior à Unidade Executora.
  */
 class PlanoEntregaLifecycleAuthorizationValidator
 {
@@ -25,11 +29,20 @@ class PlanoEntregaLifecycleAuthorizationValidator
         private readonly UnidadeRepository $unidadeRepository,
     ) {}
 
-    public function autorizarGestao(string $planoEntregaId, string $usuarioLogadoId, string $mensagem): PlanoEntrega
-    {
+    /**
+     * @param bool $incluirDelegado quando false, apenas chefia titular/substituta
+     *                              (RN29/37/47/52); quando true, inclui delegado
+     *                              (RN05/14/24/69/75/81).
+     */
+    public function autorizarGestao(
+        string $planoEntregaId,
+        string $usuarioLogadoId,
+        string $mensagem,
+        bool $incluirDelegado = true,
+    ): PlanoEntrega {
         $plano = $this->buscar($planoEntregaId);
 
-        if (!$this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioLogadoId, true)) {
+        if (!$this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioLogadoId, $incluirDelegado)) {
             throw new ForbiddenException($mensagem);
         }
 

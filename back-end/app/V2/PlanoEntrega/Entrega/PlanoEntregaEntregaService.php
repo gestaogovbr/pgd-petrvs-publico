@@ -49,7 +49,8 @@ class PlanoEntregaEntregaService
 
     public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
     {
-        $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $this->authorizationValidator->autorizarCicloVida($plano, (string) Auth::id());
         $this->storeValidator->validar($dto);
 
         return DB::transaction(function () use ($dto) {
@@ -69,7 +70,8 @@ class PlanoEntregaEntregaService
 
     public function update(PlanoEntregaEntregaUpdateDTO $dto): PlanoEntregaEntrega
     {
-        $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $this->authorizationValidator->autorizarCicloVida($plano, (string) Auth::id());
 
         $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($dto->entregaId, $dto->planoEntregaId);
 
@@ -106,7 +108,7 @@ class PlanoEntregaEntregaService
 
     public function detalhe(string $planoEntregaId, string $entregaId): EntregaDetalheDTO
     {
-        $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
+        $plano = $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
 
         $entrega = $this->planoEntregaEntregaRepository->findByIdComRelacoes($entregaId, $planoEntregaId);
 
@@ -127,7 +129,7 @@ class PlanoEntregaEntregaService
 
         $historico = $this->montarHistorico($entrega);
 
-        $podeGerir = $this->authorizationValidator->podeGerirEntrega($entrega, (string) Auth::id());
+        $podeGerir = $this->authorizationValidator->autorizarCicloVidaBool($plano, (string) Auth::id());
 
         return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar, $historico, $podeGerir);
     }
@@ -175,7 +177,8 @@ class PlanoEntregaEntregaService
      */
     public function definirPontoFocal(DefinirPontoFocalDTO $dto): PlanoEntregaEntrega
     {
-        $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $this->authorizationValidator->autorizarCicloVida($plano, (string) Auth::id());
 
         $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($dto->entregaId, $dto->planoEntregaId);
 
