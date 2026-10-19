@@ -38,6 +38,7 @@ beforeEach(function () {
         new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy(),
         $this->historicoProvider,
         $this->entregaRepository,
+        new \App\V2\PlanoEntrega\PlanoEntregaHomologacaoPolicy($this->unidadeRepository),
     );
 
     \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -233,6 +234,10 @@ describe('PlanoEntregaService::show', function () {
         $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
             ->once()->with('unidade-1', 'usuario-1')->andReturn(false);
 
+        // #2498 RN34: 3 níveis na linha ascendente → NÃO dispensado de homologação.
+        $this->unidadeRepository->shouldReceive('linhaAscendente')
+            ->once()->with('unidade-1')->andReturn(['raiz', 'intermediaria', 'unidade-1']);
+
         $result = $this->service->show('pe-1');
 
         expect($result['plano'])->toBe($plano)
@@ -247,7 +252,49 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
             ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse()
             ->and($result['permissoes']['pode_cancelar_avaliacao'])->toBeFalse()
+            ->and($result['dispensado_homologacao'])->toBeFalse()
             ->and($result)->not->toHaveKey('historico');
+    });
+
+    test('dispensado_homologacao é true quando unidade imediatamente subordinada à unidade máxima (RN34)', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+        Auth::shouldReceive('user')->andReturn($usuarioLogado);
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+
+        $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
+            quantidadeEntregas: 0,
+            esforcoPlanejado: 0.0,
+            esforcoRealizado: 0.0,
+            mediaAlcanceMetas: 0.0,
+            quantidadePlanosTrabalhoVinculados: 0,
+            quantidadeParticipantes: 0,
+            entregasVinculadasPlanejamento: 0,
+            entregasVinculadasCadeiaValor: 0,
+        );
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('pe-1', 'usuario-1')->andReturn($plano);
+        $this->planoEntregaRepository->shouldReceive('buscarIndicadores')
+            ->once()->with('pe-1')->andReturn($indicadores);
+        $this->planoEntregaRepository->shouldReceive('buscarAvaliacao')
+            ->once()->with('pe-1')->andReturn(null);
+
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
+            ->once()->with('unidade-1', 'usuario-1')->andReturn(false);
+
+        // 2 níveis (unidade máxima + executora) → dispensado de homologação.
+        $this->unidadeRepository->shouldReceive('linhaAscendente')
+            ->once()->with('unidade-1')->andReturn(['unidade-maxima', 'unidade-1']);
+
+        $result = $this->service->show('pe-1');
+
+        expect($result['dispensado_homologacao'])->toBeTrue();
     });
 
     test('historico é carregado sob demanda via provider', function () {

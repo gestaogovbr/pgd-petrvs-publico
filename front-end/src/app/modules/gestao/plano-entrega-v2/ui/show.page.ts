@@ -83,6 +83,14 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     'desarquivar': 'Ao desarquivar este Plano de Entregas, ele voltará a ser apresentado normalmente nas consultas do sistema. Deseja confirmar?',
   };
 
+  /**
+   * #2498 RN35: quando a Unidade Executora é imediatamente subordinada à Unidade máxima
+   * do órgão (RN34), o envio dispensa homologação e o plano passa direto para execução.
+   * Nesse caso, a confirmação de "Enviar para Homologação" exibe esta mensagem específica.
+   */
+  private readonly mensagemDispensaHomologacao =
+    'Este Plano de Entregas está dispensado de homologação, por isso ele passará imediatamente para a fase de execução. Ao confirmar esta ação, o Plano de Entregas não poderá mais ser excluído. Deseja continuar?';
+
   private readonly statusLabels: Record<string, string> = {
     INCLUIDO: 'Rascunho',
     HOMOLOGANDO: 'Aguardando Homologação',
@@ -297,7 +305,16 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   mensagemAcao(): string {
     const acao = this.acaoPendente();
-    return acao ? this.mensagensAcao[acao] : '';
+    if (!acao) return '';
+    if (acao === 'enviar-homologacao' && this.dispensadoDeHomologacao()) {
+      return this.mensagemDispensaHomologacao;
+    }
+    return this.mensagensAcao[acao];
+  }
+
+  /** #2498 RN34: unidade executora imediatamente subordinada à unidade máxima do órgão. */
+  private dispensadoDeHomologacao(): boolean {
+    return this.detalhe()?.dispensado_homologacao ?? false;
   }
 
   /** #2498 RN66: apenas o cancelamento da avaliação exige justificativa. */

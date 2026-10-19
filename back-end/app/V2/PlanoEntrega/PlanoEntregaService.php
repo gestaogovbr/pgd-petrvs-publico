@@ -38,6 +38,7 @@ class PlanoEntregaService
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
         private readonly HistoricoPlanoDataProvider $historicoDataProvider,
         private readonly PlanoEntregaEntregaRepository $planoEntregaEntregaRepository,
+        private readonly PlanoEntregaHomologacaoPolicy $homologacaoPolicy,
     ) {}
 
     public function store(array $data): PlanoEntrega
@@ -171,7 +172,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array<string, bool>}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array<string, bool>, dispensado_homologacao: bool}
      */
     public function show(string $id): array
     {
@@ -191,6 +192,9 @@ class PlanoEntregaService
                 // #2498 RN63: cancelar avaliação é exclusivo do Administrador Master (capacidade MOD_PENT_CANC_AVAL).
                 'pode_cancelar_avaliacao' => AuthenticatedUsuario::logged()?->hasPermissionTo('MOD_PENT_CANC_AVAL') ?? false,
             ],
+            // #2498 RN34/RN35: informa ao front se o envio dispensa homologação (vai direto para execução),
+            // para que a confirmação exiba a mensagem específica da RN35.
+            'dispensado_homologacao' => $this->homologacaoPolicy->isDispensadoDeHomologacao($plano->unidade_id),
         ];
     }
 

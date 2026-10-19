@@ -96,6 +96,8 @@ export interface PlanoEntregaDetalhe {
   indicadores: PlanoEntregaIndicadores;
   avaliacao: PlanoEntregaAvaliacao | null;
   permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean };
+  /** #2498 RN34/RN35: envio dispensa homologação (unidade imediatamente subordinada à unidade máxima). */
+  dispensado_homologacao: boolean;
 }
 
 export interface PlanoEntregaAvaliacao {

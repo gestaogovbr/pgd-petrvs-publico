@@ -31,6 +31,7 @@ class PlanoEntregaLifecycleService
         private readonly PlanoEntregaStatusPolicy $statusPolicy,
         private readonly PlanoEntregaUpdateValidator $updateValidator,
         private readonly PlanoEntregaCienciaRepository $cienciaRepository,
+        private readonly PlanoEntregaHomologacaoPolicy $homologacaoPolicy,
     ) {}
 
     /**
@@ -129,7 +130,7 @@ class PlanoEntregaLifecycleService
             throw new ValidateException('O Plano de Entregas deve possuir ao menos uma Entrega para ser enviado para homologação.');
         }
 
-        $dispensado = $this->isImediatamenteSubordinadaAUnidadeMaxima($plano->unidade_id);
+        $dispensado = $this->homologacaoPolicy->isDispensadoDeHomologacao($plano->unidade_id);
 
         return DB::transaction(function () use ($plano, $dispensado) {
             $dispensado
@@ -297,15 +298,5 @@ class PlanoEntregaLifecycleService
     private function contarEntregas(string $planoEntregaId): int
     {
         return $this->planoEntregaRepository->findAllEntregasByPlanoId($planoEntregaId)->count();
-    }
-
-    /**
-     * Unidade executora imediatamente subordinada à unidade máxima do órgão:
-     * a linha ascendente (raiz → executora) possui no máximo dois níveis
-     * (a própria unidade máxima e a executora).
-     */
-    private function isImediatamenteSubordinadaAUnidadeMaxima(string $unidadeId): bool
-    {
-        return count($this->unidadeRepository->linhaAscendente($unidadeId)) <= 2;
     }
 }

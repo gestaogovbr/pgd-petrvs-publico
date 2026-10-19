@@ -34,6 +34,7 @@ beforeEach(function () {
         new PlanoEntregaStatusPolicy(),
         $this->updateValidator,
         $this->cienciaRepo,
+        new \App\V2\PlanoEntrega\PlanoEntregaHomologacaoPolicy($this->unidadeRepo),
     );
 
     Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();
