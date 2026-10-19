@@ -87,7 +87,7 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
         'data_inicio', /* datetime; NOT NULL; */ // Data inicial do plano de entregas
         'data_fim', /* datetime; */ // Data final do plano de entregas
         'avaliado_at', /* date; data em que o plano teve o status trasicionado para AVALIADO */
-        //'avaliacao_id',
+        'avaliacao_id', /* char(36); avaliação vigente vinculada ao plano (#2461/#2498) */
         //'deleted_at', /* timestamp; */
         //'numero', /* int; NOT NULL; */// Número do plano de entrega (Gerado pelo sistema)
         'cod_unidade_autorizadora',

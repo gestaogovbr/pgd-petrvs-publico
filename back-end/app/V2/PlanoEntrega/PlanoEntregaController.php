@@ -5,6 +5,7 @@ namespace App\V2\PlanoEntrega;
 use App\Exceptions\Contracts\IBaseException;
 use App\Http\Controllers\Controller;
 use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoStoreDTO;
+use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoCancelamentoDTO;
 use App\V2\PlanoEntrega\Avaliacao\PlanoEntregaAvaliacaoService;
 use App\V2\PlanoEntrega\Avaliacao\Validators\PlanoEntregaAvaliacaoRequestValidator;
 use App\V2\PlanoEntrega\DataProviders\AvaliacaoPendentePEDataProvider;
@@ -190,6 +191,24 @@ class PlanoEntregaController extends Controller
             $avaliacao = $this->avaliacaoService->avaliar($dto);
 
             return response()->json(['success' => true, 'data' => ['id' => $avaliacao->id]], Response::HTTP_CREATED);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function cancelarAvaliacao(Request $request, string $id): JsonResponse
+    {
+        try {
+            $data = PlanoEntregaAvaliacaoRequestValidator::cancelar($request);
+            $dto = PlanoEntregaAvaliacaoCancelamentoDTO::fromArray($data, $id, (string) Auth::id());
+            $plano = $this->avaliacaoService->cancelarAvaliacao($dto);
+
+            return response()->json(['success' => true, 'data' => $plano]);
         } catch (ValidationException $e) {
             return response()->json(['error' => $e->getMessage()], $e->status);
         } catch (IBaseException $e) {

@@ -32,8 +32,8 @@
         @if (podeEnviarAvaliacao()) {
           <br-button emphasis="secondary" density="small" (click)="solicitarAcao('enviar-avaliacao')">Enviar para Avaliação</br-button>
         }
-        @if (podeCancelarAvaliacao()) {
-          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('cancelar-avaliacao')">Cancelar Envio</br-button>
+        @if (podeCancelarEnvioAvaliacao()) {
+          <br-button emphasis="secondary" density="small" (click)="solicitarAcao('cancelar-envio-avaliacao')">Cancelar Envio</br-button>
         }
         @if (podeArquivar()) {
           <br-button emphasis="secondary" density="small" (click)="solicitarAcao('arquivar')">Arquivar</br-button>
@@ -139,6 +139,13 @@
                 </div>
               }
             </div>
+            @if (podeCancelarAvaliacao()) {
+              <div class="d-flex justify-content-end">
+                <br-button emphasis="secondary" density="small" (click)="solicitarAcao('cancelar-avaliacao')">
+                  <i class="fas fa-backspace mr-1"></i>Cancelar Avaliação
+                </br-button>
+              </div>
+            }
           } @else if (podeAvaliar()) {
             <!-- #2498 RN59: mesmo modelo visual da avaliação do PT (cards de nota) -->
             <p class="text-muted">Selecione a nota para avaliar a execução deste Plano de Entregas.</p>
@@ -424,6 +431,14 @@
       <div class="card-header text-weight-semi-bold p-3">Confirmação</div>
       <div class="card-content">
         <p>{{ mensagemAcao() }}</p>
+        @if (acaoExigeJustificativa()) {
+          <div class="br-textarea mt-2">
+            <label for="justificativa-cancelar-avaliacao">Justificativa</label>
+            <textarea id="justificativa-cancelar-avaliacao" maxlength="500"
+              placeholder="Informe o motivo do cancelamento da avaliação"
+              [value]="justificativaCancelamento()" (input)="onJustificativaCancelamento($event)"></textarea>
+          </div>
+        }
         @if (erroAcao()) {
           <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAcao() }}</br-message>
         }

@@ -20,4 +20,19 @@ class PlanoEntregaAvaliacaoRequestValidator
             'justificativa.max' => 'A justificativa não pode exceder 500 caracteres.',
         ]);
     }
+
+    /**
+     * #2498 RN66: o cancelamento da avaliação exige justificativa.
+     *
+     * @return array<string, mixed>
+     */
+    public static function cancelar(Request $request): array
+    {
+        return $request->validate([
+            'justificativa' => ['required', 'string', 'max:500'],
+        ], [
+            'justificativa.required' => 'A justificativa é obrigatória para cancelar a avaliação.',
+            'justificativa.max' => 'A justificativa não pode exceder 500 caracteres.',
+        ]);
+    }
 }

@@ -183,6 +183,9 @@ describe('PlanoEntregaService::show', function () {
 
     test('retorna plano com relações e indicadores', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
+        $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+        Auth::shouldReceive('user')->andReturn($usuarioLogado);
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
         $plano->unidade_id = 'unidade-1';
         $plano->id = 'pe-1';
@@ -243,6 +246,7 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['avaliacao']['nota_descricao'])->toBe('Plano executado dentro do esperado')
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
             ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse()
+            ->and($result['permissoes']['pode_cancelar_avaliacao'])->toBeFalse()
             ->and($result)->not->toHaveKey('historico');
     });
 

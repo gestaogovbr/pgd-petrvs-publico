@@ -3,6 +3,7 @@
 namespace App\V2\PlanoEntrega;
 
 use App\Models\PlanoEntrega;
+use App\Support\AuthenticatedUsuario;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
@@ -187,6 +188,8 @@ class PlanoEntregaService
             'permissoes' => [
                 'pode_gerir' => $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true),
                 'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
+                // #2498 RN63: cancelar avaliação é exclusivo do Administrador Master (capacidade MOD_PENT_CANC_AVAL).
+                'pode_cancelar_avaliacao' => AuthenticatedUsuario::logged()?->hasPermissionTo('MOD_PENT_CANC_AVAL') ?? false,
             ],
         ];
     }

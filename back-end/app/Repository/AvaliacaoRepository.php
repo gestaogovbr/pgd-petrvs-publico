@@ -21,6 +21,15 @@ class AvaliacaoRepository
         return $this->writeRepository->create($attributes);
     }
 
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function update(string|int $id, array $attributes): ?Avaliacao
+    {
+        /** @var Avaliacao|null */
+        return $this->writeRepository->update($id, $attributes);
+    }
+
     public function findById(string|int $id): ?Avaliacao
     {
         return $this->readRepository->findById($id);

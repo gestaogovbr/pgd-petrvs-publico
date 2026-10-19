@@ -389,6 +389,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->leftJoin('usuarios as u', 'u.id', '=', 'a.avaliador_id')
             ->where('a.plano_entrega_id', $planoEntregaId)
             ->whereNull('a.deleted_at')
+            ->whereNull('a.cancelada_em')
             ->orderByDesc('a.data_avaliacao')
             ->select('a.nota', 'a.justificativa', 'a.data_avaliacao', 'tan.descricao as nota_descricao', 'u.nome as avaliador')
             ->first();

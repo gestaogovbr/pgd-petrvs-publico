@@ -13,6 +13,7 @@ export type PlanoEntregaAcao =
   | 'cancelar-homologacao'
   | 'homologar'
   | 'enviar-avaliacao'
+  | 'cancelar-envio-avaliacao'
   | 'cancelar-avaliacao'
   | 'arquivar'
   | 'desarquivar';
@@ -54,8 +55,13 @@ export class PlanoEntregaAcoesPolicy {
   }
 
   /** RN52/RN54: cancelar envio por chefia da unidade, em Aguardando Avaliação. */
-  static podeCancelarAvaliacao(status: string, podeGerir: boolean): boolean {
+  static podeCancelarEnvioAvaliacao(status: string, podeGerir: boolean): boolean {
     return podeGerir && status === 'CONCLUIDO';
+  }
+
+  /** #2498 RN63/RN65: cancelar avaliação pelo Administrador Master, apenas em Avaliado. */
+  static podeCancelarAvaliacao(status: string, podeCancelarAvaliacao: boolean): boolean {
+    return podeCancelarAvaliacao && status === 'AVALIADO';
   }
 
   /** RN69/RN71: arquivar por quem gere a unidade, apenas Avaliado e não arquivado. */

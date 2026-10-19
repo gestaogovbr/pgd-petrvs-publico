@@ -95,7 +95,7 @@ export interface PlanoEntregaDetalhe {
   };
   indicadores: PlanoEntregaIndicadores;
   avaliacao: PlanoEntregaAvaliacao | null;
-  permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean };
+  permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean };
 }
 
 export interface PlanoEntregaAvaliacao {
@@ -505,8 +505,16 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.acao(id, 'enviar-avaliacao');
   }
 
-  cancelarAvaliacao(id: string): Observable<void> {
-    return this.acao(id, 'cancelar-avaliacao');
+  /** RN52: cancela o ENVIO para avaliação (Aguardando Avaliação → Em Execução). */
+  cancelarEnvioAvaliacao(id: string): Observable<void> {
+    return this.acao(id, 'cancelar-envio-avaliacao');
+  }
+
+  /** #2498 RN63-68: cancela a avaliação realizada (Avaliado → Aguardando Avaliação), exige justificativa. */
+  cancelarAvaliacao(id: string, justificativa: string): Observable<void> {
+    return this.http
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/cancelar-avaliacao`), { justificativa })
+      .pipe(map(() => void 0));
   }
 
   getNotasAvaliacao(id: string): Observable<PlanoEntregaNotaAvaliacao[]> {

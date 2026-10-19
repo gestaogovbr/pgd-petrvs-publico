@@ -40,6 +40,9 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly processandoAcao = signal(false);
   readonly erroAcao = signal<string | null>(null);
 
+  /** #2498 RN66: justificativa obrigatória no cancelamento da avaliação (ação cancelar-avaliacao). */
+  readonly justificativaCancelamento = signal('');
+
   /** #2461 RN47-50 - ações por entrega */
   readonly menuEntregaAberto = signal<string | null>(null);
   readonly processandoEntrega = signal(false);
@@ -74,7 +77,8 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     'cancelar-homologacao': 'O Plano de Entregas retornará à etapa de planejamento e será necessário novo encaminhamento à apreciação do nível hierárquico superior. Deseja confirmar?',
     'homologar': 'O Plano de Entregas passará à fase de execução e ficará disponível para vinculação de Planos de Trabalho. Deseja confirmar?',
     'enviar-avaliacao': 'O Plano de Entregas será encaminhado para avaliação do nível hierárquico superior. Após o envio, não será possível realizar alterações. Deseja confirmar?',
-    'cancelar-avaliacao': 'O Plano de Entregas retornará à fase de execução, permitindo a realização de novos ajustes. Será necessário novo encaminhamento para avaliação. Deseja confirmar?',
+    'cancelar-envio-avaliacao': 'O Plano de Entregas retornará à fase de execução, permitindo a realização de novos ajustes. Será necessário novo encaminhamento para avaliação. Deseja confirmar?',
+    'cancelar-avaliacao': 'O Plano de Entregas voltará ao status Aguardando Avaliação. Deseja confirmar?',
     'arquivar': 'Ao arquivar este Plano de Entregas, ele deixará de ser apresentado nas consultas padrão, ficando disponível quando incluída a consulta de Planos de Entregas arquivados. Deseja confirmar?',
     'desarquivar': 'Ao desarquivar este Plano de Entregas, ele voltará a ser apresentado normalmente nas consultas do sistema. Deseja confirmar?',
   };
@@ -132,6 +136,10 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     return this.detalhe()?.permissoes.pode_homologar_avaliar ?? false;
   }
 
+  private podeCancelarAvaliacaoPerm(): boolean {
+    return this.detalhe()?.permissoes.pode_cancelar_avaliacao ?? false;
+  }
+
   podeEditar(): boolean { return PlanoEntregaAcoesPolicy.podeEditar(this.status(), this.podeGerir()); }
   podeExcluir(): boolean { return PlanoEntregaAcoesPolicy.podeExcluir(this.status(), this.podeGerir()); }
   podeEnviarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarHomologacao(this.status(), this.podeGerir()); }
@@ -139,7 +147,8 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   podeHomologar(): boolean { return PlanoEntregaAcoesPolicy.podeHomologar(this.status(), this.podeHomologarAvaliar()); }
   podeAvaliar(): boolean { return PlanoEntregaAcoesPolicy.podeAvaliar(this.status(), this.podeHomologarAvaliar()); }
   podeEnviarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarAvaliacao(this.status(), this.podeGerir()); }
-  podeCancelarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarAvaliacao(this.status(), this.podeGerir()); }
+  podeCancelarEnvioAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarEnvioAvaliacao(this.status(), this.podeGerir()); }
+  podeCancelarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarAvaliacao(this.status(), this.podeCancelarAvaliacaoPerm()); }
   podeArquivar(): boolean { return PlanoEntregaAcoesPolicy.podeArquivar(this.status(), this.arquivado(), this.podeGerir()); }
   podeDesarquivar(): boolean { return PlanoEntregaAcoesPolicy.podeDesarquivar(this.arquivado(), this.podeGerir()); }
 
@@ -277,11 +286,13 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   solicitarAcao(acao: PlanoEntregaAcao): void {
     this.erroAcao.set(null);
+    this.justificativaCancelamento.set('');
     this.acaoPendente.set(acao);
   }
 
   cancelarAcao(): void {
     this.acaoPendente.set(null);
+    this.justificativaCancelamento.set('');
   }
 
   mensagemAcao(): string {
@@ -289,9 +300,23 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     return acao ? this.mensagensAcao[acao] : '';
   }
 
+  /** #2498 RN66: apenas o cancelamento da avaliação exige justificativa. */
+  acaoExigeJustificativa(): boolean {
+    return this.acaoPendente() === 'cancelar-avaliacao';
+  }
+
+  onJustificativaCancelamento(event: Event): void {
+    this.justificativaCancelamento.set((event.target as HTMLTextAreaElement).value ?? '');
+  }
+
   confirmarAcao(): void {
     const acao = this.acaoPendente();
     if (!acao) return;
+
+    if (this.acaoExigeJustificativa() && !this.justificativaCancelamento().trim()) {
+      this.erroAcao.set('A justificativa é obrigatória para cancelar a avaliação.');
+      return;
+    }
 
     this.processandoAcao.set(true);
     this.erroAcao.set(null);
@@ -300,6 +325,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     chamada.pipe(finalize(() => this.processandoAcao.set(false))).subscribe({
       next: () => {
         this.acaoPendente.set(null);
+        this.justificativaCancelamento.set('');
         if (acao === 'excluir') {
           this.router.navigate(['gestao', 'plano-entrega-v2']);
           return;
@@ -319,7 +345,8 @@ export class PlanoEntregaV2ShowPage implements OnInit {
       case 'cancelar-homologacao': return this.api.cancelarHomologacao(id);
       case 'homologar': return this.api.homologar(id);
       case 'enviar-avaliacao': return this.api.enviarAvaliacao(id);
-      case 'cancelar-avaliacao': return this.api.cancelarAvaliacao(id);
+      case 'cancelar-envio-avaliacao': return this.api.cancelarEnvioAvaliacao(id);
+      case 'cancelar-avaliacao': return this.api.cancelarAvaliacao(id, this.justificativaCancelamento().trim());
       case 'arquivar': return this.api.arquivar(id);
       default: return this.api.desarquivar(id);
     }

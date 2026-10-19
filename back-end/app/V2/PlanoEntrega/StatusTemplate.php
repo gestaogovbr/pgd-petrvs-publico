@@ -96,6 +96,19 @@ class StatusTemplate
         );
     }
 
+    /**
+     * #2498 RN63-68: cancelamento da avaliação pelo Administrador Master
+     * (Avaliado → Aguardando Avaliação).
+     */
+    public static function avaliacaoCancelada(PlanoEntrega $plano, string $justificativa): void
+    {
+        self::statusService()->atualizaStatus(
+            $plano,
+            PlanoEntregaStatus::CONCLUIDO->value,
+            $justificativa,
+        );
+    }
+
     private static function statusService(): StatusService
     {
         return app(StatusService::class);
