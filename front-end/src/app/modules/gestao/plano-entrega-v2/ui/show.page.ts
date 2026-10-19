@@ -9,6 +9,7 @@ import { EntregaDadosModalComponent } from './components/entrega-dados-modal.com
 import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
+import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-acoes.messages';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
 @Component({
@@ -68,28 +69,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly historicoCarregando = signal(false);
   readonly historicoErro = signal<string | null>(null);
   readonly historico = signal<PlanoEntregaHistoricoItem[]>([]);
-
-  /** Mensagens de confirmação por ação (#2498). */
-  private readonly mensagensAcao: Record<PlanoEntregaAcao, string> = {
-    'editar': '',
-    'excluir': 'Ao excluir este Plano de Entregas, ele será removido definitivamente do sistema. Essa ação é irreversível. Deseja confirmar?',
-    'enviar-homologacao': 'O Plano de Entregas será encaminhado para apreciação do nível hierárquico superior e não poderá mais ser excluído. Deseja confirmar?',
-    'cancelar-homologacao': 'O Plano de Entregas retornará à etapa de planejamento e será necessário novo encaminhamento à apreciação do nível hierárquico superior. Deseja confirmar?',
-    'homologar': 'O Plano de Entregas passará à fase de execução e ficará disponível para vinculação de Planos de Trabalho. Deseja confirmar?',
-    'enviar-avaliacao': 'O Plano de Entregas será encaminhado para avaliação do nível hierárquico superior. Após o envio, não será possível realizar alterações. Deseja confirmar?',
-    'cancelar-envio-avaliacao': 'O Plano de Entregas retornará à fase de execução, permitindo a realização de novos ajustes. Será necessário novo encaminhamento para avaliação. Deseja confirmar?',
-    'cancelar-avaliacao': 'O Plano de Entregas voltará ao status Aguardando Avaliação. Deseja confirmar?',
-    'arquivar': 'Ao arquivar este Plano de Entregas, ele deixará de ser apresentado nas consultas padrão, ficando disponível quando incluída a consulta de Planos de Entregas arquivados. Deseja confirmar?',
-    'desarquivar': 'Ao desarquivar este Plano de Entregas, ele voltará a ser apresentado normalmente nas consultas do sistema. Deseja confirmar?',
-  };
-
-  /**
-   * #2498 RN35: quando a Unidade Executora é imediatamente subordinada à Unidade máxima
-   * do órgão (RN34), o envio dispensa homologação e o plano passa direto para execução.
-   * Nesse caso, a confirmação de "Enviar para Homologação" exibe esta mensagem específica.
-   */
-  private readonly mensagemDispensaHomologacao =
-    'Este Plano de Entregas está dispensado de homologação, por isso ele passará imediatamente para a fase de execução. Ao confirmar esta ação, o Plano de Entregas não poderá mais ser excluído. Deseja continuar?';
 
   private readonly statusLabels: Record<string, string> = {
     INCLUIDO: 'Rascunho',
@@ -306,10 +285,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   mensagemAcao(): string {
     const acao = this.acaoPendente();
     if (!acao) return '';
-    if (acao === 'enviar-homologacao' && this.dispensadoDeHomologacao()) {
-      return this.mensagemDispensaHomologacao;
-    }
-    return this.mensagensAcao[acao];
+    return mensagemAcaoDe(acao, { dispensadoHomologacao: this.dispensadoDeHomologacao() });
   }
 
   /** #2498 RN34: unidade executora imediatamente subordinada à unidade máxima do órgão. */

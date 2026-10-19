@@ -12,6 +12,7 @@ import { UnidadeService } from 'src/app/services/unidade.service';
 import { MessageService } from 'src/app/v2/services/message.service';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
+import { mensagemAcao, TITULOS_ACAO } from '../application/plano-entrega-acoes.messages';
 import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from 'rxjs';
 
 @Component({
@@ -216,32 +217,32 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
 
   arquivar(p: PlanoEntregaListItem): void {
     this.confirmacaoPendente.set({
-      titulo: 'Arquivar Plano de Entregas',
-      mensagem: 'Ao arquivar este Plano de Entregas, ele deixará de ser exibido na listagem, ficando disponível apenas quando consultado. Deseja confirmar?',
+      titulo: TITULOS_ACAO['arquivar'],
+      mensagem: mensagemAcao('arquivar'),
       onConfirm: () => this.executarAcao(this.api.arquivar(p.id), 'Plano de Entregas arquivado com sucesso.'),
     });
   }
 
   desarquivar(p: PlanoEntregaListItem): void {
     this.confirmacaoPendente.set({
-      titulo: 'Desarquivar Plano de Entregas',
-      mensagem: 'Ao desarquivar este Plano de Entregas, ele voltará a ser exibido na listagem. Deseja confirmar?',
+      titulo: TITULOS_ACAO['desarquivar'],
+      mensagem: mensagemAcao('desarquivar'),
       onConfirm: () => this.executarAcao(this.api.desarquivar(p.id), 'Plano de Entregas desarquivado com sucesso.'),
     });
   }
 
   excluir(p: PlanoEntregaListItem): void {
     this.confirmacaoPendente.set({
-      titulo: 'Excluir Plano de Entregas',
-      mensagem: 'Ao excluir este Plano de Entregas, ele será removido definitivamente do sistema. Essa ação é irreversível. Deseja confirmar?',
+      titulo: TITULOS_ACAO['excluir'],
+      mensagem: mensagemAcao('excluir'),
       onConfirm: () => this.executarAcao(this.api.excluir(p.id), 'Plano de Entregas excluído com sucesso.'),
     });
   }
 
   homologar(p: PlanoEntregaListItem): void {
     this.confirmacaoPendente.set({
-      titulo: 'Homologar Plano de Entregas',
-      mensagem: 'Ao homologar este Plano de Entregas, ele passará para Em Execução. Deseja confirmar?',
+      titulo: TITULOS_ACAO['homologar'],
+      mensagem: mensagemAcao('homologar'),
       onConfirm: () => this.executarAcao(this.api.homologar(p.id), 'Plano de Entregas homologado com sucesso.'),
     });
   }
