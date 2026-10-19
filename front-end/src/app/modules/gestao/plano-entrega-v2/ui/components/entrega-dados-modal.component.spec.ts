@@ -331,6 +331,20 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       preencherFormValido();
       expect(component.isSalvarDesabilitado).toBeFalse();
     });
+
+    it('habilita após seleção do demandante quando os demais campos já são válidos', () => {
+      // Preenche tudo menos o demandante → botão desabilitado
+      preencherFormValido();
+      component.form.controls.demandante_id.setValue('');
+      expect(component.isSalvarDesabilitado).toBeTrue();
+
+      // Simula a seleção da unidade via unidade-select (CVA atualiza o control)
+      component.form.controls.demandante_id.setValue('unidade-9');
+      component.onDemandanteSelected({ id: 'unidade-9', sigla: 'UN9', nome: 'Unidade Nove' });
+
+      expect(component.form.controls.demandante_id.valid).toBeTrue();
+      expect(component.isSalvarDesabilitado).toBeFalse();
+    });
   });
 
   // ── RN55: cadastro inicial ──────────────────────────────────────────
@@ -416,11 +430,38 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     it('RN59 - confirmar descarta e fecha', () => {
       const closedSpy = jasmine.createSpy('closed');
       component.modalClosed.subscribe(closedSpy);
+      component.form.controls.descricao_entrega.setValue('Relatório descartado');
+      component.form.controls.destinatario.setValue('Destinatário descartado');
+      component.demandanteSigla.set('UN');
+      component.demandanteNome.set('Unidade Um');
       component.form.markAsDirty();
       component.onVoltar();
       component.confirmarVoltar();
+
       expect(component.confirmandoVoltar()).toBeFalse();
       expect(closedSpy).toHaveBeenCalled();
+      // RN59: as informações não salvas devem ser descartadas
+      expect(component.form.controls.descricao_entrega.value).toBe('');
+      expect(component.form.controls.destinatario.value).toBe('');
+      expect(component.form.controls.demandante_id.value).toBe('');
+      expect(component.demandanteSigla()).toBe('');
+      expect(component.demandanteNome()).toBe('');
+      // defaults explícitos preservados
+      expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
+      expect(component.form.controls.progresso_inicio.value).toBe(0);
+      expect(component.form.controls.iniciar_automaticamente.value).toBeTrue();
+      expect(component.form.pristine).toBeTrue();
+    });
+
+    it('RN57/RN59 - voltar sem alterações também descarta dados remanescentes', () => {
+      const closedSpy = jasmine.createSpy('closed');
+      component.modalClosed.subscribe(closedSpy);
+      component.form.controls.descricao_entrega.setValue('Resíduo');
+      component.form.markAsPristine();
+      component.onVoltar();
+
+      expect(closedSpy).toHaveBeenCalled();
+      expect(component.form.controls.descricao_entrega.value).toBe('');
     });
 
     it('RN60 - cancelar mantém a modal aberta e preserva dados', () => {

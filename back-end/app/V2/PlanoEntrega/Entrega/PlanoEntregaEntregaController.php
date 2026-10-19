@@ -59,10 +59,13 @@ class PlanoEntregaEntregaController extends Controller
     public function elegiveisPontoFocal(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
     {
         try {
-            $query = ElegiveisPontoFocalQueryDTO::fromRequest($request->all(), $planoEntregaId, $entregaId);
+            $data = PlanoEntregaEntregaRequestValidator::elegiveisPontoFocal($request);
+            $query = ElegiveisPontoFocalQueryDTO::fromRequest($data, $planoEntregaId, $entregaId);
             $elegiveis = $this->service->elegiveisPontoFocal($query);
 
             return response()->json(['success' => true, 'data' => $elegiveis]);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->status);
         } catch (IBaseException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {

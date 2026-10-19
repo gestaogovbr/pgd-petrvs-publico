@@ -6,18 +6,18 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
-import { BuscaSelectComponent } from 'src/app/v2/components/busca-select/busca-select.component';
+import { AgentePublicoSelectComponent, AgentePublicoSelectEvent } from 'src/app/modules/gestao/ocorrencia-v2/ui/components/agente-publico-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, BuscaSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, AgentePublicoSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -61,9 +61,9 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   /** RN73/RN74: botão habilitado exclusivamente quando a Entrega está Em andamento. */
   readonly botaoExecucaoHabilitado = computed(() => this.entrega()?.situacao === 'EM_ANDAMENTO');
 
-  /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização (via busca-select). */
+  /** #2431 RN39/RN40 - gerenciamento do Ponto Focal no bloco Organização (via agente-publico-select). */
   readonly pontoFocalSelecionado = signal<string>('');
-  /** Nome do ponto focal selecionado (preserva o rótulo exibido no busca-select). */
+  /** Nome do ponto focal selecionado (preserva o rótulo exibido no seletor). */
   readonly pontoFocalSelecionadoNome = signal<string>('');
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
@@ -187,16 +187,18 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.organizacaoExpandido.set(abrindo);
   }
 
-  /** searchFn do busca-select: página de elegíveis a Ponto Focal (nome + paginação). */
+  /** searchFn do agente-publico-select: página de elegíveis a Ponto Focal (nome + paginação). */
   readonly buscarPontosFocais = (termo: string | null, page: number, size: number) =>
     this.api.elegiveisPontoFocal(this.planoEntregaId, this.entregaId, termo ?? undefined, page, size);
 
-  readonly pontoFocalId = (u: ElegivelPontoFocal) => u.id;
-  readonly pontoFocalNome = (u: ElegivelPontoFocal) => u.nome;
+  onPontoFocalSelecionado(agente: AgentePublicoSelectEvent): void {
+    this.pontoFocalSelecionado.set(agente.id);
+    this.pontoFocalSelecionadoNome.set(agente.nome);
+  }
 
-  onPontoFocalSelecionado(u: ElegivelPontoFocal | null): void {
-    this.pontoFocalSelecionado.set(u?.id ?? '');
-    this.pontoFocalSelecionadoNome.set(u?.nome ?? '');
+  onPontoFocalLimpo(): void {
+    this.pontoFocalSelecionado.set('');
+    this.pontoFocalSelecionadoNome.set('');
   }
 
   /** #2431 RN39/RN40 - salva o Ponto Focal via endpoint dedicado e recarrega a entrega. */

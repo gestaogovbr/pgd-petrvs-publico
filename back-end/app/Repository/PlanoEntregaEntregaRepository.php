@@ -9,6 +9,7 @@ use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadReposito
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class PlanoEntregaEntregaRepository
 {
@@ -59,8 +60,8 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->contribuicoesIndividuais($entregaId);
     }
 
-    /** @return array{items: array<int, array{id: string, nome: string}>, total: int} */
-    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): array
+    /** @return LengthAwarePaginator<object{id: string, nome: string}> */
+    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): LengthAwarePaginator
     {
         return $this->readRepository->usuariosElegiveisPontoFocal($unidadeId, $query);
     }

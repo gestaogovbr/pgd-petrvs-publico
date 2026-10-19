@@ -22,21 +22,15 @@ export class PlanoApiClient extends TenantV2ResourceApiBase {
   }
 
   queryAguardandoMinhaAssinatura(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.http
-      .get<unknown>(this.resourceUrl('/aguardando-minha-assinatura'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
-      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-minha-assinatura');
   }
 
   queryAguardandoMinhaAvaliacao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.http
-      .get<unknown>(this.resourceUrl('/aguardando-minha-avaliacao'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
-      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-minha-avaliacao');
   }
 
   queryAguardandoMeuRegistroExecucao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.http
-      .get<unknown>(this.resourceUrl('/aguardando-meu-registro-execucao'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
-      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-meu-registro-execucao');
   }
 
   private ordenacaoParams(page: number, size: number, orderBy?: string, orderDir?: 'asc' | 'desc'): Record<string, string> {

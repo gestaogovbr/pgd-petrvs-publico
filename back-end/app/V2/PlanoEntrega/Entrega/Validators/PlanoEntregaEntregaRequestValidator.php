@@ -31,6 +31,17 @@ class PlanoEntregaEntregaRequestValidator
         ]);
     }
 
+    /** @return array<string, mixed> */
+    public static function elegiveisPontoFocal(Request $request): array
+    {
+        return $request->validate([
+            'size' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'filters' => ['sometimes', 'array'],
+            'filters.termo' => ['sometimes', 'nullable', 'string'],
+        ]);
+    }
+
     /** #2499 RN48: a ação Pausar exige justificativa. @return array<string, mixed> */
     public static function pausar(Request $request): array
     {

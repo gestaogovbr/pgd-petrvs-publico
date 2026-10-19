@@ -6,6 +6,7 @@ namespace App\Repository\PlanoEntregaEntrega\Contracts;
 
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -45,8 +46,8 @@ interface PlanoEntregaEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function contribuicoesIndividuais(string $entregaId): array;
 
-    /** @return array{items: array<int, array{id: string, nome: string}>, total: int} */
-    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): array;
+    /** @return LengthAwarePaginator<object{id: string, nome: string}> */
+    public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): LengthAwarePaginator;
 
     public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool;
 

@@ -140,7 +140,12 @@ describe('PlanoEntregaEntregaRepository', function () {
     });
 
     test('delega listagem de elegíveis a ponto focal por unidade', function () {
-        $elegiveis = ['items' => [['id' => 'u-1', 'nome' => 'Ana'], ['id' => 'u-2', 'nome' => 'Bruno']], 'total' => 2];
+        $elegiveis = new \Illuminate\Pagination\LengthAwarePaginator(
+            [(object) ['id' => 'u-1', 'nome' => 'Ana'], (object) ['id' => 'u-2', 'nome' => 'Bruno']],
+            2,
+            20,
+            1,
+        );
         $query = new \App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO('plano-1', 'entrega-1', null, 1, 20);
 
         $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);

@@ -5,6 +5,7 @@ namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use Tests\TestCase;
@@ -217,5 +218,47 @@ describe('DefinirPontoFocalDTO - mapeamento (RN39/RN40)', function () {
         expect($ausente->pontoFocalId)->toBeNull()
             ->and($vazio->pontoFocalId)->toBeNull()
             ->and($nulo->pontoFocalId)->toBeNull();
+    });
+});
+
+describe('ElegiveisPontoFocalQueryDTO - mapeamento (padrão size/filters[termo])', function () {
+    test('lê size, page e filters[termo] do request', function () {
+        $dto = ElegiveisPontoFocalQueryDTO::fromRequest(
+            ['size' => 50, 'page' => 3, 'filters' => ['termo' => 'Ana']],
+            'plano-1',
+            'entrega-1',
+        );
+
+        expect($dto->planoEntregaId)->toBe('plano-1')
+            ->and($dto->entregaId)->toBe('entrega-1')
+            ->and($dto->perPage)->toBe(50)
+            ->and($dto->page)->toBe(3)
+            ->and($dto->termo)->toBe('Ana');
+    });
+
+    test('aplica defaults quando ausentes (page 1, size padrão, termo nulo)', function () {
+        $dto = ElegiveisPontoFocalQueryDTO::fromRequest([], 'plano-1', 'entrega-1');
+
+        expect($dto->page)->toBe(1)
+            ->and($dto->perPage)->toBe(20)
+            ->and($dto->termo)->toBeNull();
+    });
+
+    test('normaliza termo vazio/whitespace para nulo', function () {
+        $dto = ElegiveisPontoFocalQueryDTO::fromRequest(
+            ['filters' => ['termo' => '   ']],
+            'plano-1',
+            'entrega-1',
+        );
+
+        expect($dto->termo)->toBeNull();
+    });
+
+    test('limita size ao máximo e mínimo', function () {
+        $maximo = ElegiveisPontoFocalQueryDTO::fromRequest(['size' => 999], 'p', 'e');
+        $minimo = ElegiveisPontoFocalQueryDTO::fromRequest(['size' => 0], 'p', 'e');
+
+        expect($maximo->perPage)->toBe(100)
+            ->and($minimo->perPage)->toBe(1);
     });
 });

@@ -20,6 +20,7 @@ use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValid
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -156,9 +157,9 @@ class PlanoEntregaEntregaService
      * @return array<int, array{id: string, nome: string}>
      */
     /**
-     * @return array{items: array<int, array{id: string, nome: string}>, total: int}
+     * @return LengthAwarePaginator<object{id: string, nome: string}>
      */
-    public function elegiveisPontoFocal(ElegiveisPontoFocalQueryDTO $query): array
+    public function elegiveisPontoFocal(ElegiveisPontoFocalQueryDTO $query): LengthAwarePaginator
     {
         $this->planoAuthorizationValidator->autorizarLeitura($query->planoEntregaId, (string) Auth::id());
 

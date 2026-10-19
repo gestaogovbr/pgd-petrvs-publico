@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   effect,
   inject,
@@ -10,6 +11,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { PlanoEntregaApiClient, PlanoEntregaEntregaPayload, PlanoEntregaEntregaResponse, RepeticaoUnidade, TipoMeta } from '../../infra/plano-entrega-api.client';
 import { UnidadeSelectComponent, UnidadeSelectEvent } from 'src/app/v2/components/unidade-select/unidade-select.component';
@@ -54,6 +56,7 @@ function umaCasaDecimal(control: AbstractControl): ValidationErrors | null {
 export class EntregaDadosModalComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PlanoEntregaApiClient);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   /** ID do plano de entregas ao qual a entrega pertence */
   readonly planoEntregaId = input.required<string>();
@@ -263,6 +266,14 @@ export class EntregaDadosModalComponent {
   constructor() {
     this.configurarRepeticaoCondicional();
 
+    // Sob OnPush, atualizações programáticas do form vindas de componentes
+    // filhos (ex.: unidade-select → demandante_id) não marcam este componente
+    // como dirty. Observar statusChanges garante que o estado do botão Salvar
+    // ([disabled]="isSalvarDesabilitado") seja reavaliado.
+    this.form.statusChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.cdr.markForCheck());
+
     // Ao abrir o modal, reseta e preenche o formulário conforme o modo (cadastro/edição).
     // O preenchimento é adiado para o próximo ciclo, garantindo que o br-datetime-picker
     // já esteja inicializado antes de receber o valor (Date), senão a data não renderiza.
@@ -277,6 +288,7 @@ export class EntregaDadosModalComponent {
   onDemandanteSelected(evento: UnidadeSelectEvent): void {
     this.demandanteSigla.set(evento.sigla);
     this.demandanteNome.set(evento.nome);
+    this.cdr.markForCheck();
   }
 
   onSalvar(): void {
@@ -301,16 +313,49 @@ export class EntregaDadosModalComponent {
       this.confirmandoVoltar.set(true);
       return;
     }
+    this.resetarFormulario();
     this.modalClosed.emit();
   }
 
   confirmarVoltar(): void {
     this.confirmandoVoltar.set(false);
+    this.resetarFormulario();
     this.modalClosed.emit();
   }
 
   cancelarVoltar(): void {
     this.confirmandoVoltar.set(false);
+  }
+
+  /**
+   * Restaura o formulário ao estado inicial de cadastro (RN59: descartar dados
+   * não salvos). Usa defaults explícitos porque `form.reset()` sem argumentos
+   * zera os controls para null, ignorando os valores iniciais declarados.
+   * Chama markForCheck para que os componentes stencil (OnPush) reflitam a
+   * limpeza imediatamente, sem depender de um refresh da página.
+   */
+  private resetarFormulario(): void {
+    this.form.reset({
+      descricao_entrega: '',
+      descricao: '',
+      data_inicio: null,
+      data_fim: null,
+      iniciar_automaticamente: true,
+      tipo_meta: 'QUANTIDADE',
+      meta_valor: null,
+      progresso_inicio: 0,
+      descricao_meta: '',
+      repeticao_ativa: false,
+      repeticao_valor: '',
+      repeticao_unidade: '',
+      demandante_id: '',
+      destinatario: '',
+    });
+    this.demandanteSigla.set('');
+    this.demandanteNome.set('');
+    this.form.markAsPristine();
+    this.form.markAsUntouched();
+    this.cdr.markForCheck();
   }
 
   onToggleRepeticao(ativo: boolean): void {
@@ -328,9 +373,7 @@ export class EntregaDadosModalComponent {
 
     if (!entrega) {
       // Modo cadastro: garante formulário limpo ao (re)abrir
-      this.form.reset();
-      this.demandanteSigla.set('');
-      this.demandanteNome.set('');
+      this.resetarFormulario();
       return;
     }
 

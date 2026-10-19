@@ -3,14 +3,16 @@
   [placeholder]="'Pesquise por nome ou sigla'"
   [emptyText]="'Nenhuma unidade encontrada'"
   [perPage]="perPage"
-  [value]="displayValue()"
+  [selectedLabel]="selectedLabel()"
   [state]="state"
   [searchFn]="search"
   [displayFn]="displayFn"
+  [idOf]="idOf"
   (selected)="onSelected($event)"
+  (touched)="onTouchedRelay()"
 >
   <ng-template #itemTemplate let-unidade>
-    <strong>{{ unidade.sigla }}</strong> - {{ unidade.nome }}
+    @if (unidade.codigo) { {{ unidade.codigo }} - }<strong>{{ unidade.sigla }}</strong> - {{ unidade.nome }}
   </ng-template>
   <ng-content select="[slot=feedback]"></ng-content>
 </paginated-select>
