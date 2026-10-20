@@ -8,6 +8,10 @@ use App\Repository\PlanoEntregaContribuicao\Contracts\PlanoEntregaContribuicaoRe
 use App\Repository\PlanoEntregaContribuicao\Contracts\PlanoEntregaContribuicaoWriteRepositoryContract;
 use App\Repository\PlanoEntregaContribuicao\Eloquent\EloquentPlanoEntregaContribuicaoReadRepository;
 use App\Repository\PlanoEntregaContribuicao\Eloquent\EloquentPlanoEntregaContribuicaoWriteRepository;
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalhoConsolidacaoContribuicaoReadRepositoryContract;
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract;
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoReadRepository;
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Eloquent\EloquentPlanoEntregaEntregaReadRepository;
@@ -727,6 +731,15 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             PlanoEntregaContribuicaoWriteRepositoryContract::class,
             EloquentPlanoEntregaContribuicaoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoTrabalhoConsolidacaoContribuicaoReadRepositoryContract::class,
+            EloquentPlanoTrabalhoConsolidacaoContribuicaoReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract::class,
+            EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository::class,
         );
     }
 
