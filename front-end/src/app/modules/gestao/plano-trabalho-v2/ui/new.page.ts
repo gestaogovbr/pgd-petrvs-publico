@@ -10,6 +10,7 @@ import { Usuario } from 'src/app/models/usuario.model';
 import { Unidade } from 'src/app/models/unidade.model';
 import { Perfil } from 'src/app/models/perfil.model';
 import { PlanoTrabalhoApiClient } from '../infra/api-client';
+import { ContribuicaoChefiaItem } from '../infra/plano-api.client';
 import { ModalidadePgdOption, TipoModalidadeService } from 'src/app/v2/services/tipo-modalidade.service';
 import { UsuarioService, UsuarioSearchItem } from 'src/app/v2/services/usuario.service';
 import { ProgramaApiService } from 'src/app/v2/services/programa-api.service';
@@ -50,6 +51,13 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
   readonly cloneDe = signal<string | null>(null);
   readonly cloneDeNumero = signal<number | null>(null);
   erroRegramento = signal('');
+
+  // #2461 RN25-31: contribuições definidas pela chefia para o participante/unidade.
+  private readonly contribuicoesChefia = signal<ContribuicaoChefiaItem[]>([]);
+  readonly usarContribuicoesChefia = signal(false);
+
+  /** RN25/RN30: o toggle só aparece quando há contribuições disponíveis. */
+  readonly mostrarToggleContribuicoes = computed(() => this.contribuicoesChefia().length > 0);
 
   private programas = signal<Programa[]>([]);
   programaId = signal('');
@@ -172,6 +180,7 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
       if (!unidadeId) return;
       this.selectedUnidadeId.set(unidadeId);
       void this.carregarRegramento(unidadeId);
+      this.verificarContribuicoesChefia();
     });
 
     this.form.controls.modalidade_pgd.valueChanges.pipe(
@@ -187,6 +196,7 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
     ).subscribe(() => {
       this.erroPeriodo.set(false);
       this.selecionarProgramaPorPeriodo();
+      this.verificarContribuicoesChefia();
     });
 
     if (this.cloneDe()) {
@@ -212,6 +222,7 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
     this.agentePublicoQuery.setValue(item.nome_exibicao, { emitEvent: false });
     this.sugestoesUsuarios.set([]);
     this.carregarUnidades(item as Usuario);
+    this.verificarContribuicoesChefia();
   }
 
   onModalidadeChange(event: any) {
@@ -232,6 +243,8 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
     this.form.controls.usuario_id.setValue('');
     this.form.controls.unidade_id.setValue('');
     this.form.controls.modalidade_pgd.setValue('');
+    this.contribuicoesChefia.set([]);
+    this.usarContribuicoesChefia.set(false);
   }
 
   salvar() {
@@ -250,7 +263,8 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
       data_fim: this.form.controls.data_fim.value,
       modalidade_pgd: this.form.controls.modalidade_pgd.value,
       justificativa_modalidade: this.form.controls.justificativa_modalidade.value || null,
-      clone_de: this.cloneDe() || null
+      clone_de: this.cloneDe() || null,
+      usar_contribuicoes_chefia: this.usarContribuicoesChefia(),
     };
 
     this.saving.set(true);
@@ -259,6 +273,37 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
       .subscribe(res => {
         this.router.navigate(['gestao', 'plano-trabalho-v2', 'editar', res.id]);
       });
+  }
+
+  // --- #2461 RN23-31: Contribuições definidas pela chefia ---
+
+  /** RN23/RN24/RN30: busca contribuições disponíveis para o participante/unidade
+   * e vigência; o toggle só é oferecido quando há interseção de período. */
+  private verificarContribuicoesChefia(): void {
+    const usuarioId = this.form.controls.usuario_id.value;
+    const unidadeId = this.form.controls.unidade_id.value;
+    const dataInicio = this.form.controls.data_inicio.value;
+    const dataFim = this.form.controls.data_fim.value;
+
+    this.contribuicoesChefia.set([]);
+    this.usarContribuicoesChefia.set(false);
+
+    if (!usuarioId || !unidadeId || !dataInicio || !dataFim) {
+      return;
+    }
+
+    this.api.getContribuicoesChefia(usuarioId, unidadeId, dataInicio, dataFim)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: itens => this.contribuicoesChefia.set(itens ?? []),
+        error: () => this.contribuicoesChefia.set([]),
+      });
+  }
+
+  /** RN26: toggle inicia desligado; alterna a opção de usar as contribuições. */
+  onToggleContribuicoes(event?: Event): void {
+    const ligado = (event as CustomEvent<boolean> | undefined)?.detail ?? !this.usarContribuicoesChefia();
+    this.usarContribuicoesChefia.set(ligado);
   }
 
   private async carregarRegramento(unidadeId: string) {
@@ -365,6 +410,7 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
         this.selectedUnidadeId.set(unidadeIdValue);
         this.form.controls.unidade_id.setValue(unidadeIdValue, { emitEvent: false });
         await this.carregarRegramento(unidadeIdValue);
+        this.verificarContribuicoesChefia();
       }
     }
 
@@ -414,6 +460,7 @@ export class PlanoTrabalhoV2NewPage implements OnInit {
       this.selectedUnidadeId.set(unidadeId);
       this.form.controls.unidade_id.setValue(unidadeId, { emitEvent: false });
       await this.carregarRegramento(unidadeId);
+      this.verificarContribuicoesChefia();
     }
 
     this.modalidades.set(await this.tipoModalidadeApi.listar());

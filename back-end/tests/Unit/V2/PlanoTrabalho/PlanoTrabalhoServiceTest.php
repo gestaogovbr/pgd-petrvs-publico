@@ -62,6 +62,7 @@ beforeEach(function () {
     $this->tcrInvalidador = Mockery::mock(TCRInvalidador::class);
     $this->consolidacaoRepository = Mockery::mock(PlanoTrabalhoConsolidacaoRepository::class);
     $this->entregaWriteRepository = Mockery::mock(PlanoTrabalhoEntregaWriteRepositoryContract::class);
+    $this->contribuicaoChefiaRepository = Mockery::mock(\App\Repository\PlanoEntregaContribuicaoRepository::class);
 
     $this->service = new PlanoTrabalhoService(
         $this->readRepository,
@@ -83,6 +84,7 @@ beforeEach(function () {
         $this->tcrInvalidador,
         $this->consolidacaoRepository,
         $this->entregaWriteRepository,
+        $this->contribuicaoChefiaRepository,
     );
 });
 
@@ -264,6 +266,11 @@ describe('PlanoTrabalhoService::index', function () {
 
 describe('PlanoTrabalhoService::store', function () {
 
+    beforeEach(function () {
+        // store não-clone agora roda em transação; executa o callback inline.
+        DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+    });
+
     test('chama validação e persiste via repository', function () {
         Auth::shouldReceive('id')->andReturn('criador-1');
 
@@ -361,6 +368,101 @@ describe('PlanoTrabalhoService::store', function () {
             'data_fim' => '2024-12-31',
             'modalidade_pgd' => 'presencial',
         ]);
+    });
+
+    test('#2461 RN27: cria entregas a partir das contribuições da chefia quando a flag está ativa', function () {
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $plano = Mockery::mock(PlanoTrabalho::class)->makePartial();
+        $plano->id = 'plano-1';
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+        $this->writeRepository->shouldReceive('create')->once()->andReturn($plano);
+
+        $this->contribuicaoChefiaRepository
+            ->shouldReceive('disponiveisParaParticipante')
+            ->once()
+            ->with('user-1', 'unidade-1', '2024-01-01', '2024-12-31')
+            ->andReturn([
+                ['plano_entrega_entrega_id' => 'pee-1', 'descricao' => 'Entrega 1', 'percentual' => 40.0],
+                ['plano_entrega_entrega_id' => 'pee-2', 'descricao' => 'Entrega 2', 'percentual' => 60.0],
+            ]);
+
+        $this->entregaWriteRepository
+            ->shouldReceive('createForPlano')
+            ->once()
+            ->with('plano-1', ['plano_entrega_entrega_id' => 'pee-1', 'descricao' => 'Entrega 1', 'forca_trabalho' => 40.0]);
+        $this->entregaWriteRepository
+            ->shouldReceive('createForPlano')
+            ->once()
+            ->with('plano-1', ['plano_entrega_entrega_id' => 'pee-2', 'descricao' => 'Entrega 2', 'forca_trabalho' => 60.0]);
+
+        $result = $this->service->store([
+            'usuario_id' => 'user-1',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2024-01-01',
+            'data_fim' => '2024-12-31',
+            'modalidade_pgd' => 'presencial',
+            'usar_contribuicoes_chefia' => true,
+        ]);
+
+        expect($result)->toBe($plano);
+    });
+
+    test('#2461: não cria entregas quando a flag está desativada', function () {
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $plano = Mockery::mock(PlanoTrabalho::class)->makePartial();
+        $plano->id = 'plano-1';
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+        $this->writeRepository->shouldReceive('create')->once()->andReturn($plano);
+
+        $this->contribuicaoChefiaRepository->shouldNotReceive('disponiveisParaParticipante');
+        $this->entregaWriteRepository->shouldNotReceive('createForPlano');
+
+        $this->service->store([
+            'usuario_id' => 'user-1',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2024-01-01',
+            'data_fim' => '2024-12-31',
+            'modalidade_pgd' => 'presencial',
+        ]);
+    });
+
+    test('#2461 RN31: flag ativa sem contribuições disponíveis não cria entregas e não quebra', function () {
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $plano = Mockery::mock(PlanoTrabalho::class)->makePartial();
+        $plano->id = 'plano-1';
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+        $this->writeRepository->shouldReceive('create')->once()->andReturn($plano);
+
+        $this->contribuicaoChefiaRepository
+            ->shouldReceive('disponiveisParaParticipante')
+            ->once()
+            ->with('user-1', 'unidade-1', '2024-01-01', '2024-12-31')
+            ->andReturn([]);
+
+        $this->entregaWriteRepository->shouldNotReceive('createForPlano');
+
+        $result = $this->service->store([
+            'usuario_id' => 'user-1',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2024-01-01',
+            'data_fim' => '2024-12-31',
+            'modalidade_pgd' => 'presencial',
+            'usar_contribuicoes_chefia' => true,
+        ]);
+
+        expect($result)->toBe($plano);
     });
 });
 

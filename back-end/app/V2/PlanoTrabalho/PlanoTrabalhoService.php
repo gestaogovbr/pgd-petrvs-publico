@@ -7,6 +7,7 @@ use App\Models\PlanoTrabalhoEntrega;
 use App\Models\Usuario;
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoReadRepositoryContract;
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoWriteRepositoryContract;
+use App\Repository\PlanoEntregaContribuicaoRepository;
 use App\Repository\PlanoTrabalhoConsolidacaoRepository;
 use App\Repository\PlanoTrabalhoEntrega\Contracts\PlanoTrabalhoEntregaWriteRepositoryContract;
 use App\Repository\UnidadeRepository;
@@ -61,6 +62,7 @@ class PlanoTrabalhoService
         private readonly TCRInvalidador $tcrInvalidador,
         private readonly PlanoTrabalhoConsolidacaoRepository $consolidacaoRepository,
         private readonly PlanoTrabalhoEntregaWriteRepositoryContract $entregaWriteRepository,
+        private readonly PlanoEntregaContribuicaoRepository $contribuicaoChefiaRepository,
     ) {}
 
 
@@ -98,7 +100,15 @@ class PlanoTrabalhoService
         $dto = $dto->withCargaHoraria($this->calcularCargaHoraria($dto->usuarioId));
 
         if (!$dto->isClone()) {
-            return $this->writeRepository->create($dto->toArray());
+            return DB::transaction(function () use ($dto) {
+                $plano = $this->writeRepository->create($dto->toArray());
+
+                if ($dto->usarContribuicoesChefia) {
+                    $this->aplicarContribuicoesChefia($plano->id, $dto);
+                }
+
+                return $plano;
+            });
         }
 
         $planoOriginal = $this->clonarValidator->validar($dto->cloneDe, Auth::id());
@@ -317,6 +327,30 @@ class PlanoTrabalhoService
         }
 
         return true;
+    }
+
+    /**
+     * #2461 RN27/RN31: ao criar o PT com o toggle ativo, cria as entregas a partir
+     * das contribuições definidas pela chefia para o participante e a unidade do PT,
+     * restritas às entregas com interseção de período com a vigência do PT. A
+     * inexistência de contribuições (ou de interseção) não impede a criação (RN31).
+     */
+    private function aplicarContribuicoesChefia(string $planoTrabalhoId, PlanoTrabalhoStoreDTO $dto): void
+    {
+        $contribuicoes = $this->contribuicaoChefiaRepository->disponiveisParaParticipante(
+            $dto->usuarioId,
+            $dto->unidadeId,
+            $dto->dataInicio,
+            $dto->dataFim,
+        );
+
+        foreach ($contribuicoes as $contribuicao) {
+            $this->entregaWriteRepository->createForPlano($planoTrabalhoId, [
+                'plano_entrega_entrega_id' => $contribuicao['plano_entrega_entrega_id'],
+                'descricao' => $contribuicao['descricao'],
+                'forca_trabalho' => $contribuicao['percentual'],
+            ]);
+        }
     }
 
     private function isMesmoCpfDoParticipante(PlanoTrabalho $plano): bool

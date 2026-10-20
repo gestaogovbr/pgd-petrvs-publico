@@ -5,6 +5,7 @@ use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaController as PlanoEntregaEnt
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\PlanoEntregaEntregaRegistroExecucaoController as RegistroExecucaoV2;
 use App\V2\PlanoEntrega\Log\PlanoEntregaLogController as PlanoEntregaLogV2;
 use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaController as PlanoEntregaCienciaV2;
+use App\V2\PlanoEntrega\Contribuicao\PlanoEntregaContribuicaoController as PlanoEntregaContribuicaoV2;
 use Illuminate\Support\Facades\Route;
 
 Route::get('plano-entrega/listagem', [PlanoEntregaV2::class, 'index']);
@@ -52,5 +53,9 @@ Route::get('plano-entrega/{planoEntregaId}/logs/modelos', [PlanoEntregaLogV2::cl
 Route::get('plano-entrega/{planoEntregaId}/logs', [PlanoEntregaLogV2::class, 'index'])->whereUuid('planoEntregaId');
 
 Route::get('plano-entrega/{id}/historico', [PlanoEntregaV2::class, 'historico'])->whereUuid('id');
+
+// #2461: definição das contribuições dos participantes (matriz Entrega × Participante).
+Route::get('plano-entrega/{planoEntregaId}/contribuicoes', [PlanoEntregaContribuicaoV2::class, 'index'])->whereUuid('planoEntregaId');
+Route::put('plano-entrega/{planoEntregaId}/contribuicoes', [PlanoEntregaContribuicaoV2::class, 'salvar'])->whereUuid('planoEntregaId');
 
 Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');

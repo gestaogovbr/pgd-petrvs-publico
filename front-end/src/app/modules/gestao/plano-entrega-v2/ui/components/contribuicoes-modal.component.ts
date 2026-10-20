@@ -1,0 +1,214 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  LOCALE_ID,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { CommonModule, formatNumber } from '@angular/common';
+import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
+import { finalize } from 'rxjs';
+import {
+  ContribuicaoMatrizEntrega,
+  ContribuicaoMatrizParticipante,
+  PlanoEntregaApiClient,
+} from '../../infra/plano-entrega-api.client';
+
+/**
+ * #2461: Modal "Definir Contribuições dos Participantes".
+ *
+ * Apresenta a matriz Entrega × Participante (RN04-07): linhas = entregas do PE,
+ * colunas = participantes da unidade, células = percentual de contribuição. O
+ * somatório por participante é exibido ao final de cada coluna. A definição é
+ * opcional e substitui integralmente a anterior ao salvar (RN11/RN18).
+ */
+@Component({
+  selector: 'app-contribuicoes-modal',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, WebcomponentsAngularModule],
+  templateUrl: './contribuicoes-modal.component.html',
+  styleUrl: './contribuicoes-modal.component.scss',
+})
+export class ContribuicoesModalComponent {
+  private readonly api = inject(PlanoEntregaApiClient);
+  private readonly locale = inject(LOCALE_ID);
+
+  readonly planoEntregaId = input.required<string>();
+  readonly visivel = input<boolean>(false);
+
+  /** Emitido ao salvar com sucesso. */
+  readonly saved = output<void>();
+  /** Emitido ao fechar sem salvar. */
+  readonly modalClosed = output<void>();
+
+  readonly carregando = signal(false);
+  readonly salvando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly confirmandoVoltar = signal(false);
+
+  readonly entregas = signal<ContribuicaoMatrizEntrega[]>([]);
+  readonly participantes = signal<ContribuicaoMatrizParticipante[]>([]);
+
+  /** Estado editável das células: mapa "entregaId::usuarioId" => percentual (string do input). */
+  readonly valores = signal<Record<string, string>>({});
+
+  /** Snapshot do estado salvo, para o dirty-check do Voltar (RN19/RN20). */
+  private estadoInicial: Record<string, string> = {};
+
+  readonly temAlteracoes = computed(() => {
+    const atual = this.valores();
+    const inicial = this.estadoInicial;
+    const chaves = new Set([...Object.keys(atual), ...Object.keys(inicial)]);
+    for (const chave of chaves) {
+      if (this.normalizar(atual[chave]) !== this.normalizar(inicial[chave])) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  readonly matrizVazia = computed(() =>
+    this.entregas().length === 0 || this.participantes().length === 0
+  );
+
+  constructor() {
+    // Carrega a matriz sempre que o modal é aberto.
+    effect(() => {
+      if (this.visivel()) {
+        untracked(() => this.carregar());
+      }
+    });
+  }
+
+  chaveCelula(entregaId: string, usuarioId: string): string {
+    return `${entregaId}::${usuarioId}`;
+  }
+
+  valorCelula(entregaId: string, usuarioId: string): string {
+    return this.valores()[this.chaveCelula(entregaId, usuarioId)] ?? '';
+  }
+
+  onCelulaInput(entregaId: string, usuarioId: string, event: Event): void {
+    const valor = (event.target as HTMLInputElement).value ?? '';
+    this.valores.update(mapa => ({ ...mapa, [this.chaveCelula(entregaId, usuarioId)]: valor }));
+  }
+
+  /** RN06/RN07: somatório das contribuições de um participante (coluna). */
+  totalParticipante(usuarioId: string): number {
+    return this.entregas().reduce((soma, entrega) => {
+      const valor = this.normalizar(this.valorCelula(entrega.id, usuarioId));
+      return soma + valor;
+    }, 0);
+  }
+
+  totalParticipanteLabel(usuarioId: string): string {
+    const total = this.totalParticipante(usuarioId);
+    return `${formatNumber(total, this.locale, '1.0-2')}\u00A0%`;
+  }
+
+  onVoltar(): void {
+    if (this.temAlteracoes()) {
+      this.confirmandoVoltar.set(true);
+      return;
+    }
+    this.fechar();
+  }
+
+  confirmarVoltar(): void {
+    this.confirmandoVoltar.set(false);
+    this.fechar();
+  }
+
+  cancelarVoltar(): void {
+    this.confirmandoVoltar.set(false);
+  }
+
+  salvar(): void {
+    if (this.salvando()) {
+      return;
+    }
+    this.salvando.set(true);
+    this.erro.set(null);
+
+    const payload = this.montarPayload();
+    this.api.salvarContribuicoes(this.planoEntregaId(), payload)
+      .pipe(finalize(() => this.salvando.set(false)))
+      .subscribe({
+        next: () => {
+          this.estadoInicial = { ...this.valores() };
+          this.saved.emit();
+        },
+        error: () => this.erro.set('Não foi possível salvar as contribuições. Tente novamente.'),
+      });
+  }
+
+  private fechar(): void {
+    this.modalClosed.emit();
+  }
+
+  private carregar(): void {
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.confirmandoVoltar.set(false);
+
+    this.api.getContribuicoes(this.planoEntregaId())
+      .pipe(finalize(() => this.carregando.set(false)))
+      .subscribe({
+        next: matriz => {
+          this.entregas.set(matriz.entregas);
+          this.participantes.set(matriz.participantes);
+
+          const estado: Record<string, string> = {};
+          for (const celula of matriz.contribuicoes) {
+            estado[this.chaveCelula(celula.plano_entrega_entrega_id, celula.usuario_id)] =
+              this.valorBrutoInput(celula.percentual);
+          }
+          this.valores.set(estado);
+          this.estadoInicial = { ...estado };
+        },
+        error: () => this.erro.set('Não foi possível carregar as contribuições.'),
+      });
+  }
+
+  /** RN15: células sem valor são omitidas (equivalem a 0%). */
+  private montarPayload(): { plano_entrega_entrega_id: string; usuario_id: string; percentual: number }[] {
+    const payload: { plano_entrega_entrega_id: string; usuario_id: string; percentual: number }[] = [];
+    for (const entrega of this.entregas()) {
+      for (const participante of this.participantes()) {
+        const valor = this.normalizar(this.valorCelula(entrega.id, participante.id));
+        if (valor > 0) {
+          payload.push({
+            plano_entrega_entrega_id: entrega.id,
+            usuario_id: participante.id,
+            percentual: valor,
+          });
+        }
+      }
+    }
+    return payload;
+  }
+
+  private normalizar(valor: string | undefined): number {
+    if (valor === undefined || valor === '') {
+      return 0;
+    }
+    const numero = Number(valor.replace(',', '.'));
+    return Number.isFinite(numero) && numero > 0 ? numero : 0;
+  }
+
+  /**
+   * Valor para popular o campo editável no padrão pt-BR (separador vírgula),
+   * coerente com o que o usuário digita. A conversão para número ocorre em
+   * normalizar(), que aceita vírgula ou ponto.
+   */
+  private valorBrutoInput(valor: number): string {
+    const comDuasCasas = Number.isInteger(valor) ? String(valor) : String(Number(valor.toFixed(2)));
+    return comDuasCasas.replace('.', ',');
+  }
+}
