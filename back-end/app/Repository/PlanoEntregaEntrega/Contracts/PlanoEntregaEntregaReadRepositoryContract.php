@@ -46,6 +46,12 @@ interface PlanoEntregaEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function contribuicoesIndividuais(string $entregaId): array;
 
+    /** @return array<int, array<string, mixed>> */
+    public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array;
+
+    /** @return array<int, array{usuario_id: string, nome: string}> */
+    public function participantesComRegistroIndividual(string $entregaId): array;
+
     /** @return LengthAwarePaginator<object{id: string, nome: string}> */
     public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): LengthAwarePaginator;
 

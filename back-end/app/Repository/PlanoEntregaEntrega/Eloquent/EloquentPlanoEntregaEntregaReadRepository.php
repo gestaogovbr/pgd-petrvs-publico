@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
+use App\Enums\StatusEnum;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +49,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->where('sj.plano_entrega_entrega_id', $entregaId)
             ->whereNull('sj.deleted_at')
             ->orderBy('sj.created_at')
-            ->select('sj.codigo', 'sj.justificativa', 'sj.created_at as data_hora', 'u.nome as responsavel')
+            ->select('sj.codigo', 'sj.justificativa', 'sj.created_at as data_hora', DB::raw('COALESCE(u.nome_social, u.nome) as responsavel'))
             ->get();
 
         return $rows->map(fn ($r) => [
@@ -73,7 +75,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         return $this->query()
             ->where('id', $id)
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome', 'entrega:id,tipo_indicador'])
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome,nome_social', 'entrega:id,tipo_indicador'])
             ->first();
     }
 
@@ -89,27 +91,42 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
 
     /**
      * Resumo escalar da entrega em uma única consulta: esforço planejado/realizado
-     * (soma ponderada dos PTs vinculados) e flags de vínculo com planejamento e
+     * (soma ponderada dos PTs vinculados, fórmula canônica do PGD via
+     * {@see EsforcoPlanoTrabalhoSqlSupport}) e flags de vínculo com planejamento e
      * cadeia de valor (via EXISTS correlacionado, respeitando soft-deletes).
+     *
+     *   planejado = Σ_pte ( CHD × dias úteis do PT × forca_trabalho / 100 )
+     *   realizado = Σ_pte ( CHD × Σ_PA ( esforco_executado/100 × dias úteis do PA ) ),
+     *               considerando apenas períodos avaliativos CONCLUIDO/AVALIADO registrados.
      */
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
-        $row = DB::table('planos_trabalhos_entregas as pte')
-            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->where('pte.plano_entrega_entrega_id', $entregaId)
-            ->whereNull('pte.deleted_at')
-            ->whereNull('pt.deleted_at')
-            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0) as planejado')
-            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0) as realizado')
-            ->selectRaw('EXISTS(
-                SELECT 1 FROM planos_entregas_entregas_objetivos peo
-                WHERE peo.entrega_id = ? AND peo.deleted_at IS NULL
-            ) as vinculo_planejamento', [$entregaId])
-            ->selectRaw('EXISTS(
-                SELECT 1 FROM planos_entregas_entregas_processos pep
-                WHERE pep.entrega_id = ? AND pep.deleted_at IS NULL
-            ) as vinculo_cadeia_valor', [$entregaId])
-            ->first();
+        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
+
+        $row = DB::selectOne(
+            <<<SQL
+            SELECT
+                COALESCE(SUM(({$chd}) * {$diasPeriodo} * (pte.forca_trabalho / 100.0)), 0) AS planejado,
+                COALESCE(SUM({$esforcoExecutadoHoras}), 0) AS realizado,
+                EXISTS(
+                    SELECT 1 FROM planos_entregas_entregas_objetivos peo
+                    WHERE peo.entrega_id = ? AND peo.deleted_at IS NULL
+                ) AS vinculo_planejamento,
+                EXISTS(
+                    SELECT 1 FROM planos_entregas_entregas_processos pep
+                    WHERE pep.entrega_id = ? AND pep.deleted_at IS NULL
+                ) AS vinculo_cadeia_valor
+            FROM planos_trabalhos_entregas pte
+            INNER JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id AND pt.deleted_at IS NULL
+            {$esforcoExecutadoJoin}
+            WHERE pte.plano_entrega_entrega_id = ?
+              AND pte.deleted_at IS NULL
+            SQL,
+            [$entregaId, $entregaId, $entregaId],
+        );
 
         return new ResumoEntregaDTO(
             esforcoPlanejado: (float) ($row->planejado ?? 0),
@@ -143,7 +160,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 LIMIT 1
             )', [$entregaId])
             ->orderBy('u.nome')
-            ->select('u.id as usuario_id', 'u.nome', 'pt.id as plano_trabalho_id', 'pt.numero as plano_trabalho_numero')
+            ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'), 'pt.id as plano_trabalho_id', 'pt.numero as plano_trabalho_numero')
             ->distinct()
             ->get();
 
@@ -156,62 +173,181 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     }
 
     /**
-     * Contribuições individuais: último PT pactuado de cada participante vinculado à entrega.
-     * Esforço planejado = carga_horaria * forca_trabalho / 100; realizado = carga_horaria * esforco_executado / 100.
+     * Contribuições individuais: último PT NÃO cancelado de cada participante vinculado
+     * à entrega. Esforço planejado e realizado seguem a fórmula canônica do PGD
+     * (ponderada por dias úteis e CHD), via {@see EsforcoPlanoTrabalhoSqlSupport}:
+     *   planejado = CHD × dias úteis do PT × (forca_trabalho / 100)
+     *   realizado = CHD × Σ_PA ( (esforco_executado / 100) × dias úteis do PA ),
+     *               considerando apenas períodos avaliativos CONCLUIDO/AVALIADO registrados.
      *
      * @return array<int, array<string, mixed>>
      */
     public function contribuicoesIndividuais(string $entregaId): array
     {
-        $rows = DB::table('planos_trabalhos_entregas as pte')
-            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
-            ->join('unidades as un', 'un.id', '=', 'pt.unidade_id')
-            ->where('pte.plano_entrega_entrega_id', $entregaId)
-            ->whereNull('pte.deleted_at')
-            ->whereNull('pt.deleted_at')
-            ->whereRaw('pt.id = (
+        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
+        $cancelado = StatusEnum::CANCELADO->value;
+
+        $rows = DB::select(
+            <<<SQL
+            SELECT
+                COALESCE(u.nome_social, u.nome) AS participante,
+                pt.id AS plano_trabalho_id,
+                pt.numero AS plano_trabalho_numero,
+                pt.status AS status,
+                pt.data_inicio AS data_inicio,
+                pt.data_fim AS data_fim,
+                un.sigla AS unidade_sigla,
+                ROUND(({$chd}) * {$diasPeriodo} * (pte.forca_trabalho / 100.0), 1) AS esforco_planejado,
+                ROUND({$esforcoExecutadoHoras}, 1) AS esforco_realizado
+            FROM planos_trabalhos_entregas pte
+            INNER JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id AND pt.deleted_at IS NULL
+            INNER JOIN usuarios u ON u.id = pt.usuario_id
+            INNER JOIN unidades un ON un.id = pt.unidade_id
+            {$esforcoExecutadoJoin}
+            WHERE pte.plano_entrega_entrega_id = ?
+              AND pte.deleted_at IS NULL
+              AND pt.status <> ?
+              AND pt.id = (
                 SELECT pt2.id FROM planos_trabalhos pt2
                 JOIN planos_trabalhos_entregas pte2 ON pte2.plano_trabalho_id = pt2.id
                 WHERE pt2.usuario_id = pt.usuario_id
-                AND pte2.plano_entrega_entrega_id = ?
-                AND pt2.deleted_at IS NULL
-                AND pte2.deleted_at IS NULL
+                  AND pte2.plano_entrega_entrega_id = ?
+                  AND pt2.deleted_at IS NULL
+                  AND pte2.deleted_at IS NULL
+                  AND pt2.status <> ?
                 ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
                 LIMIT 1
-            )', [$entregaId])
-            ->orderBy('u.nome')
+              )
+            ORDER BY u.nome
+            SQL,
+            [$entregaId, $cancelado, $entregaId, $cancelado],
+        );
+
+        return array_map(static fn ($r) => [
+            'participante' => $r->participante,
+            'plano_trabalho_id' => $r->plano_trabalho_id,
+            'plano_trabalho_numero' => (int) $r->plano_trabalho_numero,
+            'status' => $r->status,
+            'data_inicio' => $r->data_inicio,
+            'data_fim' => $r->data_fim,
+            'unidade_sigla' => $r->unidade_sigla,
+            'esforco_planejado' => (float) $r->esforco_planejado,
+            'esforco_realizado' => (float) $r->esforco_realizado,
+        ], $rows);
+    }
+
+    /**
+     * #2676 RN04/RN13-17: Registros de Execução Individuais de uma entrega — as
+     * contribuições de execução (planos_trabalhos_consolidacoes_contribuicoes) de
+     * todos os PTs que possuem ou possuíram contribuição vinculada à entrega.
+     *
+     * Considera apenas contribuições efetivamente registradas (registrado_at != null)
+     * e preserva o histórico (withTrashed na entrega do planejamento) — RN05.
+     *
+     * Esforço realizado = pt.carga_horaria * ptcc.esforco_executado / 100 (por período).
+     * Esforço planejado = pt.carga_horaria * pte.forca_trabalho / 100; null quando a
+     * contribuição não tem entrega de planejamento de origem (executada sem planejamento).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array
+    {
+        $query = DB::table('planos_trabalhos_consolidacoes_contribuicoes as ptcc')
+            ->join('planos_trabalhos_consolidacoes as cons', 'cons.id', '=', 'ptcc.plano_trabalho_consolidacao_id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'cons.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->leftJoin('planos_trabalhos_entregas as pte', 'pte.id', '=', 'ptcc.plano_trabalho_entrega_id')
+            ->where('ptcc.plano_entrega_entrega_id', $entregaId)
+            ->whereNull('ptcc.deleted_at')
+            ->whereNotNull('ptcc.registrado_at')
+            ->whereNull('cons.deleted_at')
+            ->whereNull('pt.deleted_at');
+
+        if ($participanteId !== null) {
+            $query->where('pt.usuario_id', $participanteId);
+        }
+
+        if ($periodoInicio !== null) {
+            $query->whereDate('pt.data_fim', '>=', $periodoInicio);
+        }
+
+        if ($periodoFim !== null) {
+            $query->whereDate('pt.data_inicio', '<=', $periodoFim);
+        }
+
+        $rows = $query
+            ->orderByDesc('ptcc.registrado_at')
             ->select(
-                'u.nome as participante',
+                'ptcc.id',
+                'ptcc.descricao',
+                'ptcc.esforco_executado',
+                'ptcc.registrado_at',
+                'ptcc.plano_trabalho_entrega_id',
+                DB::raw('COALESCE(u.nome_social, u.nome) as participante'),
                 'pt.id as plano_trabalho_id',
                 'pt.numero as plano_trabalho_numero',
-                'pt.status',
-                'pt.data_inicio',
-                'pt.data_fim',
-                'un.sigla as unidade_sigla',
                 'pt.carga_horaria',
+                'pt.data_inicio as pt_data_inicio',
+                'pt.data_fim as pt_data_fim',
+                'cons.data_inicio as periodo_inicio',
+                'cons.data_fim as periodo_fim',
                 'pte.forca_trabalho',
-                'pte.esforco_executado',
             )
-            ->distinct()
             ->get();
 
         return $rows->map(function ($r) {
-            $planejado = round((float) $r->carga_horaria * (float) $r->forca_trabalho / 100, 1);
-            $realizado = round((float) $r->carga_horaria * (float) $r->esforco_executado / 100, 1);
+            $cargaHoraria = (float) $r->carga_horaria;
+            $realizado = round($cargaHoraria * (float) $r->esforco_executado / 100, 1);
+            $planejado = $r->plano_trabalho_entrega_id !== null
+                ? round($cargaHoraria * (float) $r->forca_trabalho / 100, 1)
+                : null;
 
             return [
+                'id' => $r->id,
                 'participante' => $r->participante,
                 'plano_trabalho_id' => $r->plano_trabalho_id,
                 'plano_trabalho_numero' => (int) $r->plano_trabalho_numero,
-                'status' => $r->status,
-                'data_inicio' => $r->data_inicio,
-                'data_fim' => $r->data_fim,
-                'unidade_sigla' => $r->unidade_sigla,
+                'pt_data_inicio' => $r->pt_data_inicio,
+                'pt_data_fim' => $r->pt_data_fim,
+                'periodo_inicio' => $r->periodo_inicio,
+                'periodo_fim' => $r->periodo_fim,
                 'esforco_planejado' => $planejado,
                 'esforco_realizado' => $realizado,
+                'conteudo' => $r->descricao,
+                'registrado_at' => $r->registrado_at,
             ];
         })->all();
+    }
+
+    /**
+     * #2676 RN08/RN09: participantes que possuem ou possuíram contribuição de execução
+     * registrada vinculada à entrega — alimenta o filtro por Participante da modal.
+     *
+     * @return array<int, array{usuario_id: string, nome: string}>
+     */
+    public function participantesComRegistroIndividual(string $entregaId): array
+    {
+        $rows = DB::table('planos_trabalhos_consolidacoes_contribuicoes as ptcc')
+            ->join('planos_trabalhos_consolidacoes as cons', 'cons.id', '=', 'ptcc.plano_trabalho_consolidacao_id')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'cons.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->where('ptcc.plano_entrega_entrega_id', $entregaId)
+            ->whereNull('ptcc.deleted_at')
+            ->whereNotNull('ptcc.registrado_at')
+            ->whereNull('cons.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->orderBy('u.nome')
+            ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
+            ->distinct()
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'usuario_id' => $r->usuario_id,
+            'nome' => $r->nome,
+        ])->all();
     }
 
     /**
@@ -237,10 +373,10 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         }
 
         return $base
-            ->select('u.id', 'u.nome')
+            ->select('u.id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()
             ->orderBy('u.nome')
-            ->paginate(perPage: $query->perPage, columns: ['u.id', 'u.nome'], pageName: 'page', page: $query->page);
+            ->paginate(perPage: $query->perPage, columns: ['u.id', DB::raw('COALESCE(u.nome_social, u.nome) as nome')], pageName: 'page', page: $query->page);
     }
 
     public function isUsuarioElegivelPontoFocal(string $unidadeId, string $usuarioId): bool

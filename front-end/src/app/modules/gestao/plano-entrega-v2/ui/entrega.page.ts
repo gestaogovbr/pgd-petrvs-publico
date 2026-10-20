@@ -11,13 +11,14 @@ import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
+import { EntregaRegistrosIndividuaisModalComponent } from './components/entrega-registros-individuais-modal.component';
 import { EntregaDetalhe, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, AgentePublicoSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaRegistrosIndividuaisModalComponent, AgentePublicoSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -40,6 +41,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly organizacaoExpandido = signal(false);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
+  /** #2676 RN89: controla a Modal Consolidação dos Registros de Execução Individuais. */
+  readonly registrosIndividuaisModalAberto = signal(false);
 
   /** RN48-III/RN63: Registros de Execução da Entrega (base do gráfico e do último registro). */
   readonly registros = signal<RegistroExecucaoItem[]>([]);
@@ -241,6 +244,16 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       this.carregar(); // RN35-36: reflete valor/barra atualizados
       this.carregarRegistros(); // RN49/RN63: atualiza gráfico e último registro
     }
+  }
+
+  // --- #2676 Modal Consolidação dos Registros de Execução Individuais (RN88/RN89) ---
+
+  abrirRegistrosIndividuais(): void {
+    this.registrosIndividuaisModalAberto.set(true);
+  }
+
+  fecharRegistrosIndividuais(): void {
+    this.registrosIndividuaisModalAberto.set(false);
   }
 
   // --- #2499 Ações do ciclo de vida da entrega ---

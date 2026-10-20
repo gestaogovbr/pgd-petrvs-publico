@@ -7,7 +7,6 @@ namespace App\Repository\CadeiaValor\Eloquent;
 use App\Models\CadeiaValor;
 use App\Models\CadeiaValorProcesso;
 use App\Repository\CadeiaValor\Contracts\CadeiaValorReadRepositoryContract;
-use App\V2\ArvoreInstitucional\ArvoreInstitucionalEsforcoSupport;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 

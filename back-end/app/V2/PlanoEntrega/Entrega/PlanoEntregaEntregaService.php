@@ -16,6 +16,8 @@ use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\HistoricoEntregaLinhaDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\RegistroExecucaoIndividualLinhaDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\RegistrosExecucaoIndividuaisQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
@@ -133,6 +135,47 @@ class PlanoEntregaEntregaService
         $podeGerir = $this->authorizationValidator->autorizarCicloVidaBool($plano, (string) Auth::id());
 
         return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar, $historico, $podeGerir);
+    }
+
+    /**
+     * #2676 RN01-RN17: dados da modal Consolidação dos Registros de Execução
+     * Individuais — os registros (contribuições de execução registradas) vinculados
+     * à entrega, aplicando os filtros de período do PT e participante, além da
+     * lista de participantes para o filtro e a identificação da entrega (cabeçalho).
+     *
+     * @return array{entrega: array{id: string, numero: int, nome: string}, registros: array<int, array<string, mixed>>, participantes: array<int, array{usuario_id: string, nome: string}>}
+     */
+    public function registrosExecucaoIndividuais(RegistrosExecucaoIndividuaisQueryDTO $query): array
+    {
+        $this->planoAuthorizationValidator->autorizarLeitura($query->planoEntregaId, (string) Auth::id());
+
+        $entrega = $this->planoEntregaEntregaRepository->findByIdComRelacoes($query->entregaId, $query->planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        $registros = array_map(
+            fn (array $row) => RegistroExecucaoIndividualLinhaDTO::fromArray($row)->toArray(),
+            $this->planoEntregaEntregaRepository->registrosExecucaoIndividuais(
+                $entrega->id,
+                $query->participanteId,
+                $query->periodoInicio,
+                $query->periodoFim,
+            ),
+        );
+
+        $participantes = $this->planoEntregaEntregaRepository->participantesComRegistroIndividual($entrega->id);
+
+        return [
+            'entrega' => [
+                'id' => $entrega->id,
+                'numero' => (int) $entrega->numero,
+                'nome' => $entrega->descricao_entrega ?? '',
+            ],
+            'registros' => $registros,
+            'participantes' => $participantes,
+        ];
     }
 
     /**

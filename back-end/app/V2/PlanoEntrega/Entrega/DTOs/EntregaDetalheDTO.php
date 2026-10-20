@@ -105,7 +105,7 @@ class EntregaDetalheDTO
             unidadeSigla: $entrega->unidade?->sigla,
             unidadeNome: $entrega->unidade?->nome,
             pontoFocalId: $entrega->ponto_focal_id,
-            pontoFocalNome: $entrega->pontoFocal?->nome,
+            pontoFocalNome: $entrega->pontoFocal?->nome_exibicao,
             situacao: $entrega->situacao->value,
             situacaoLabel: $entrega->situacao->label(),
             situacaoComplementar: $situacaoComplementar,

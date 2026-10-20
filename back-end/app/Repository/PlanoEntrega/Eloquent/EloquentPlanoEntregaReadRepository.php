@@ -232,7 +232,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->whereNull('pee.deleted_at')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, pf.nome as ponto_focal_nome')
+                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
             ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0)
                 FROM planos_trabalhos_entregas pte
                 JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
@@ -269,7 +269,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->whereNull('pt.deleted_at')
             ->whereNull('pee.deleted_at')
             ->orderBy('u.nome')
-            ->select('pte.plano_entrega_entrega_id as entrega_id', 'u.nome')
+            ->select('pte.plano_entrega_entrega_id as entrega_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()
             ->get();
 

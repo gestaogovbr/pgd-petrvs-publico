@@ -63,29 +63,63 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
     {
         $entrega = PlanoEntregaEntrega::factory()->create();
 
-        // PT com carga 8h: planejado = 8 * 50/100 = 4; realizado = 8 * 25/100 = 2
-        $this->vincularPT($entrega, ['carga_horaria' => 8.00], forcaTrabalho: 50, esforcoExecutado: 25);
-        // PT com carga 10h: planejado = 10 * 100/100 = 10; realizado = 10 * 40/100 = 4
-        $this->vincularPT($entrega, ['carga_horaria' => 10.00], forcaTrabalho: 100, esforcoExecutado: 40);
+        // Período determinístico: seg 01/06 a sex 05/06 de 2026 = 5 dias úteis.
+        // PT com CHD 8h, forca 50% → planejado = 8 × 5 × 0,5 = 20.
+        $pt1 = $this->vincularPT($entrega, [
+            'carga_horaria' => 8.00,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+        ], forcaTrabalho: 50, esforcoExecutado: 0);
+        // PT com CHD 10h, forca 100% → planejado = 10 × 5 × 1,0 = 50.
+        $pt2 = $this->vincularPT($entrega, [
+            'carga_horaria' => 10.00,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        // Execução registrada só no PT2: PA CONCLUIDO com 40% → realizado = 10 × (0,4 × 5) = 20.
+        $pte2 = PlanoTrabalhoEntrega::where('plano_trabalho_id', $pt2->id)->first();
+        $consolidacao = \App\Models\PlanoTrabalhoConsolidacao::create([
+            'plano_trabalho_id' => $pt2->id,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+            'status' => 'CONCLUIDO',
+        ]);
+        \App\Models\PlanoTrabalhoConsolidacaoContribuicao::create([
+            'plano_trabalho_consolidacao_id' => $consolidacao->id,
+            'plano_trabalho_entrega_id' => $pte2->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+            'esforco_executado' => 40,
+            'registrado_at' => '2026-06-06 10:00:00',
+        ]);
 
         $resumo = $this->repository->resumoEscalarEntrega($entrega->id);
 
-        $this->assertEqualsWithDelta(14.0, $resumo->esforcoPlanejado, 0.001);
-        $this->assertEqualsWithDelta(6.0, $resumo->esforcoRealizado, 0.001);
+        $this->assertEqualsWithDelta(70.0, $resumo->esforcoPlanejado, 0.001);
+        $this->assertEqualsWithDelta(20.0, $resumo->esforcoRealizado, 0.001);
     }
 
     public function testEsforcoDaEntregaIgnoraPTSoftDeletado(): void
     {
         $entrega = PlanoEntregaEntrega::factory()->create();
-        $this->vincularPT($entrega, ['carga_horaria' => 8.00], forcaTrabalho: 100, esforcoExecutado: 50);
-        $ptExcluido = $this->vincularPT($entrega, ['carga_horaria' => 8.00], forcaTrabalho: 100, esforcoExecutado: 50);
+        // PT vivo: CHD 8h, forca 100%, 5 dias úteis → planejado = 8 × 5 = 40.
+        $this->vincularPT($entrega, [
+            'carga_horaria' => 8.00,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+        $ptExcluido = $this->vincularPT($entrega, [
+            'carga_horaria' => 8.00,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
         $ptExcluido->delete();
 
         $resumo = $this->repository->resumoEscalarEntrega($entrega->id);
 
-        // Apenas o PT vivo entra: planejado 8, realizado 4
-        $this->assertEqualsWithDelta(8.0, $resumo->esforcoPlanejado, 0.001);
-        $this->assertEqualsWithDelta(4.0, $resumo->esforcoRealizado, 0.001);
+        // Apenas o PT vivo entra: planejado 40; sem execução registrada, realizado 0.
+        $this->assertEqualsWithDelta(40.0, $resumo->esforcoPlanejado, 0.001);
+        $this->assertEqualsWithDelta(0.0, $resumo->esforcoRealizado, 0.001);
     }
 
     public function testEsforcoDaEntregaRetornaZeroSemVinculos(): void
@@ -123,27 +157,91 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         $this->vincularPT($entrega, [
             'usuario_id' => $usuario->id,
             'carga_horaria' => 8.00,
-            'data_inicio' => '2026-01-01',
+            'data_inicio' => '2026-01-05',
             'data_fim' => '2026-03-31',
         ], forcaTrabalho: 50, esforcoExecutado: 25);
 
-        // PT mais recente — deve ser o retornado
-        $this->vincularPT($entrega, [
+        // PT mais recente — deve ser o retornado. Vigência de uma semana útil
+        // (seg 01/06 a sex 05/06 de 2026 = 5 dias úteis) para cálculo determinístico.
+        $ptRecente = $this->vincularPT($entrega, [
             'usuario_id' => $usuario->id,
             'carga_horaria' => 10.00,
             'data_inicio' => '2026-06-01',
-            'data_fim' => '2026-08-31',
+            'data_fim' => '2026-06-05',
             'status' => 'ATIVO',
         ], forcaTrabalho: 100, esforcoExecutado: 30);
+
+        // Período avaliativo CONCLUIDO com execução registrada (ptcc) na mesma semana,
+        // para que o esforço realizado canônico seja contabilizado.
+        $pteRecente = PlanoTrabalhoEntrega::where('plano_trabalho_id', $ptRecente->id)->first();
+        $consolidacao = \App\Models\PlanoTrabalhoConsolidacao::create([
+            'plano_trabalho_id' => $ptRecente->id,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+            'status' => 'CONCLUIDO',
+        ]);
+        \App\Models\PlanoTrabalhoConsolidacaoContribuicao::create([
+            'plano_trabalho_consolidacao_id' => $consolidacao->id,
+            'plano_trabalho_entrega_id' => $pteRecente->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+            'esforco_executado' => 40,
+            'registrado_at' => '2026-06-06 10:00:00',
+        ]);
 
         $contribuicoes = $this->repository->contribuicoesIndividuais($entrega->id);
 
         $this->assertCount(1, $contribuicoes);
         $this->assertSame('ATIVO', $contribuicoes[0]['status']);
         $this->assertSame('2026-06-01', substr((string) $contribuicoes[0]['data_inicio'], 0, 10));
-        // O PT mais recente tem carga 10: planejado = 10 * 100/100 = 10; realizado = 10 * 30/100 = 3
-        $this->assertEqualsWithDelta(10.0, $contribuicoes[0]['esforco_planejado'], 0.001);
-        $this->assertEqualsWithDelta(3.0, $contribuicoes[0]['esforco_realizado'], 0.001);
+        // Canônico: 5 dias úteis, CHD 10.
+        // Planejado = 10 × 5 × (100/100) = 50.
+        $this->assertEqualsWithDelta(50.0, $contribuicoes[0]['esforco_planejado'], 0.001);
+        // Realizado = 10 × (40/100 × 5) = 20 (PA CONCLUIDO registrado).
+        $this->assertEqualsWithDelta(20.0, $contribuicoes[0]['esforco_realizado'], 0.001);
+    }
+
+    public function testContribuicoesIndividuaisIgnoraPTCancelado(): void
+    {
+        $entrega = PlanoEntregaEntrega::factory()->create();
+        $usuario = Usuario::factory()->create(['nome' => 'Carla Dias']);
+
+        // PT não cancelado (mais antigo) — deve ser o retornado.
+        $this->vincularPT($entrega, [
+            'usuario_id' => $usuario->id,
+            'carga_horaria' => 8.00,
+            'data_inicio' => '2026-02-02',
+            'data_fim' => '2026-02-06',
+            'status' => 'ATIVO',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        // PT mais recente, porém CANCELADO — deve ser ignorado pelo filtro.
+        $this->vincularPT($entrega, [
+            'usuario_id' => $usuario->id,
+            'carga_horaria' => 10.00,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+            'status' => 'CANCELADO',
+        ], forcaTrabalho: 100, esforcoExecutado: 50);
+
+        $contribuicoes = $this->repository->contribuicoesIndividuais($entrega->id);
+
+        $this->assertCount(1, $contribuicoes);
+        $this->assertSame('ATIVO', $contribuicoes[0]['status']);
+        $this->assertSame('2026-02-02', substr((string) $contribuicoes[0]['data_inicio'], 0, 10));
+    }
+
+    public function testContribuicoesIndividuaisOmiteParticipanteQuandoTodosPTsCancelados(): void
+    {
+        $entrega = PlanoEntregaEntrega::factory()->create();
+        $usuario = Usuario::factory()->create(['nome' => 'Diego Lima']);
+
+        $this->vincularPT($entrega, [
+            'usuario_id' => $usuario->id,
+            'carga_horaria' => 8.00,
+            'status' => 'CANCELADO',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        $this->assertCount(0, $this->repository->contribuicoesIndividuais($entrega->id));
     }
 
     public function testResumoEscalarEntregaDetectaVinculos(): void
