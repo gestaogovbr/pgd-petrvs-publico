@@ -52,7 +52,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $planos_trabalho_count
  * @property float $esforco_total
  * @property float $esforco_realizado
- * @property float $media_alcance_metas
  */
 class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {

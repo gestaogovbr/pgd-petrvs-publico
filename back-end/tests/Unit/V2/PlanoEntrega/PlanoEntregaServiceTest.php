@@ -195,7 +195,6 @@ describe('PlanoEntregaService::show', function () {
             quantidadeEntregas: 3,
             esforcoPlanejado: 40.0,
             esforcoRealizado: 25.5,
-            mediaAlcanceMetas: 62.5,
             quantidadePlanosTrabalhoVinculados: 4,
             quantidadeParticipantes: 7,
             entregasVinculadasPlanejamento: 2,
@@ -246,7 +245,6 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['indicadores']['esforco_planejado'])->toBe(40.0)
             ->and($result['indicadores']['esforco_realizado'])->toBe(25.5)
             ->and($result['indicadores']['quantidade_planos_trabalho_vinculados'])->toBe(4)
-            ->and($result['indicadores']['media_alcance_metas'])->toBe(62.5)
             ->and($result['avaliacao']['nota'])->toBe('Adequado')
             ->and($result['avaliacao']['nota_descricao'])->toBe('Plano executado dentro do esperado')
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
@@ -269,7 +267,6 @@ describe('PlanoEntregaService::show', function () {
             quantidadeEntregas: 0,
             esforcoPlanejado: 0.0,
             esforcoRealizado: 0.0,
-            mediaAlcanceMetas: 0.0,
             quantidadePlanosTrabalhoVinculados: 0,
             quantidadeParticipantes: 0,
             entregasVinculadasPlanejamento: 0,
@@ -392,12 +389,6 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->with(['pe-1', 'pe-2'])
             ->andReturn(['pe-1' => 90.3, 'pe-2' => 60.0]);
 
-        $this->planoEntregaRepository
-            ->shouldReceive('mediaAlcanceMetasPorPlanosEntrega')
-            ->once()
-            ->with(['pe-1', 'pe-2'])
-            ->andReturn(['pe-1' => 75.5, 'pe-2' => 50.0]);
-
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
         ]);
@@ -406,11 +397,9 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
         expect($items[0]->planos_trabalho_count)->toBe(12)
             ->and($items[0]->esforco_total)->toBe(120.5)
             ->and($items[0]->esforco_realizado)->toBe(90.3)
-            ->and($items[0]->media_alcance_metas)->toBe(75.5)
             ->and($items[1]->planos_trabalho_count)->toBe(6)
             ->and($items[1]->esforco_total)->toBe(80.0)
-            ->and($items[1]->esforco_realizado)->toBe(60.0)
-            ->and($items[1]->media_alcance_metas)->toBe(50.0);
+            ->and($items[1]->esforco_realizado)->toBe(60.0);
     });
 
     test('atribui valores padrão para PEs sem dados gerenciais', function () {
@@ -456,11 +445,6 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->once()
             ->andReturn([]);
 
-        $this->planoEntregaRepository
-            ->shouldReceive('mediaAlcanceMetasPorPlanosEntrega')
-            ->once()
-            ->andReturn([]);
-
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
         ]);
@@ -468,8 +452,7 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
         $item = $result->items()[0];
         expect($item->planos_trabalho_count)->toBe(0)
             ->and($item->esforco_total)->toBe(0.0)
-            ->and($item->esforco_realizado)->toBe(0.0)
-            ->and($item->media_alcance_metas)->toBe(0.0);
+            ->and($item->esforco_realizado)->toBe(0.0);
     });
 
     test('não chama métodos gerenciais quando paginação está vazia', function () {
@@ -502,7 +485,6 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
         $this->planoEntregaRepository->shouldNotReceive('planosTrabalhoCountPorPlanosEntrega');
         $this->planoEntregaRepository->shouldNotReceive('esforcoTotalPorPlanosEntrega');
         $this->planoEntregaRepository->shouldNotReceive('esforcoRealizadoPorPlanosEntrega');
-        $this->planoEntregaRepository->shouldNotReceive('mediaAlcanceMetasPorPlanosEntrega');
 
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],

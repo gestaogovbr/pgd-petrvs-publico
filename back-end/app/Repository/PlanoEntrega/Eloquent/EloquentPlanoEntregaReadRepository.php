@@ -322,7 +322,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         $entregas = DB::table('planos_entregas_entregas')
             ->where('plano_entrega_id', $planoEntregaId)
             ->whereNull('deleted_at')
-            ->selectRaw('COUNT(*) as total, COALESCE(AVG(progresso_realizado), 0) as media')
+            ->selectRaw('COUNT(*) as total')
             ->first();
 
         $participantes = DB::table('planos_entregas_entregas as pee')
@@ -370,7 +370,6 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             quantidadeEntregas: (int) ($entregas->total ?? 0),
             esforcoPlanejado: round((float) ($esforcos->esforco_planejado ?? 0), 1),
             esforcoRealizado: round((float) ($esforcos->esforco_realizado ?? 0), 1),
-            mediaAlcanceMetas: round((float) ($entregas->media ?? 0), 1),
             quantidadePlanosTrabalhoVinculados: (int) ($esforcos->planos_trabalho ?? 0),
             quantidadeParticipantes: $participantes,
             entregasVinculadasPlanejamento: $vinculadasPlanejamento,
@@ -660,37 +659,6 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         $map = [];
         foreach ($results as $row) {
             $map[$row->plano_entrega_id] = (int) $row->total_planos_trabalho;
-        }
-
-        return $map;
-    }
-
-    /**
-     * Calcula a média do alcance das metas por PE.
-     * Fórmula: AVG(progresso_realizado) das entregas do PE.
-     *
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float> [plano_entrega_id => media_percentual]
-     */
-    public function mediaAlcanceMetasPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        if (empty($planosEntregaIds)) {
-            return [];
-        }
-
-        $results = DB::table('planos_entregas_entregas as pee')
-            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
-            ->whereNull('pee.deleted_at')
-            ->groupBy('pee.plano_entrega_id')
-            ->select(
-                'pee.plano_entrega_id',
-                DB::raw('AVG(pee.progresso_realizado) as media_alcance')
-            )
-            ->get();
-
-        $map = [];
-        foreach ($results as $row) {
-            $map[$row->plano_entrega_id] = round((float) $row->media_alcance, 1);
         }
 
         return $map;

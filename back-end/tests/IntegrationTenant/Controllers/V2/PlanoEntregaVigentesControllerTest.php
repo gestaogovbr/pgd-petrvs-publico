@@ -65,7 +65,7 @@ describe('GET /api/v2/plano-entrega/vigentes (happy path)', function () {
             ->and($item)->toHaveKeys([
                 'id', 'numero', 'nome', 'unidade_id', 'data_inicio', 'data_fim',
                 'data_arquivamento', 'status', 'entregas_count', 'planos_trabalho_count',
-                'esforco_total', 'esforco_realizado', 'media_alcance_metas',
+                'esforco_total', 'esforco_realizado',
             ]);
     });
 

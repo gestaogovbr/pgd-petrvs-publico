@@ -244,15 +244,6 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->esforcoRealizadoPorPlanosEntrega($planosEntregaIds);
     }
 
-    /**
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float>
-     */
-    public function mediaAlcanceMetasPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        return $this->readRepository->mediaAlcanceMetasPorPlanosEntrega($planosEntregaIds);
-    }
-
     public function countPlanosEntregaHomologacao(array $unidadesIds): int
     {
         return $this->readRepository->countPlanosEntregaHomologacao($unidadesIds);

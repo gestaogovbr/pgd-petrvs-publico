@@ -19,7 +19,6 @@ export interface PlanoEntregaListItem {
   planos_trabalho_count: number;
   esforco_total: number;
   esforco_realizado: number;
-  media_alcance_metas: number;
 }
 
 export interface PlanoEntregaPage {
@@ -80,7 +79,6 @@ export interface PlanoEntregaIndicadores {
   quantidade_entregas: number;
   esforco_planejado: number;
   esforco_realizado: number;
-  media_alcance_metas: number;
   quantidade_planos_trabalho_vinculados: number;
   quantidade_participantes: number;
   entregas_vinculadas_planejamento: number;
