@@ -7,9 +7,11 @@ namespace App\V2\PlanoEntrega\Entrega;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Enums\TipoMeta;
+use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\EntregaRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
+use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
@@ -19,6 +21,7 @@ use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
+use App\V2\PlanoEntrega\PlanoEntregaStatusPolicy;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +49,8 @@ class PlanoEntregaEntregaService
         private readonly EntregaRepository $catalogoEntregaRepository,
         private readonly PlanoEntregaAuthorizationValidator $planoAuthorizationValidator,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
+        private readonly PlanoEntregaStatusPolicy $statusPolicy,
+        private readonly PlanoEntregaCienciaRegistrar $cienciaRegistrar,
     ) {}
 
     public function store(PlanoEntregaEntregaStoreDTO $dto): PlanoEntregaEntrega
@@ -54,7 +59,7 @@ class PlanoEntregaEntregaService
         $this->authorizationValidator->autorizarCicloVida($plano, (string) Auth::id());
         $this->storeValidator->validar($dto);
 
-        return DB::transaction(function () use ($dto) {
+        return DB::transaction(function () use ($dto, $plano) {
             $data = $dto->toModelArray();
             $data['entrega_id'] = $this->resolverEntregaCatalogoId($dto->tipoMeta);
 
@@ -64,6 +69,12 @@ class PlanoEntregaEntregaService
 
             // #2431 RN92: registra a Inclusão no histórico (responsável = usuário logado).
             StatusTemplate::incluida($entrega);
+
+            // #2461 RN28-RN31: inclusão de Entrega em plano Em Execução gera ciência
+            // para a chefia da unidade imediatamente superior.
+            if ($this->planoEmExecucao($plano)) {
+                $this->cienciaRegistrar->registrarInclusaoEntrega($plano, $entrega);
+            }
 
             return $entrega;
         });
@@ -82,7 +93,11 @@ class PlanoEntregaEntregaService
 
         $this->updateValidator->validar($dto, $entrega);
 
-        return DB::transaction(function () use ($entrega, $dto) {
+        // #2461 RN28-RN31: avalia a alteração dos campos de meta ANTES de aplicar o
+        // update, para decidir se a chefia superior deve ser notificada.
+        $metaAlterada = $this->metaFoiAlterada($entrega, $dto);
+
+        return DB::transaction(function () use ($entrega, $dto, $plano, $metaAlterada) {
             // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
 
             $dados = $dto->toModelArray();
@@ -101,6 +116,13 @@ class PlanoEntregaEntregaService
 
             if ($atualizada === null) {
                 throw new NotFoundException('Entrega não encontrada.');
+            }
+
+            // #2461 RN28-RN31: alteração dos campos de meta (Tipo da Meta, Meta,
+            // Progresso ao início e Descrição da Meta) em plano Em Execução gera ciência
+            // para a chefia da unidade imediatamente superior.
+            if ($metaAlterada && $this->planoEmExecucao($plano)) {
+                $this->cienciaRegistrar->registrarAlteracaoMetaEntrega($plano, $atualizada);
             }
 
             return $atualizada;
@@ -207,6 +229,78 @@ class PlanoEntregaEntregaService
         if (!$this->planoEntregaEntregaRepository->isUsuarioElegivelPontoFocal($unidadeId, $pontoFocalId)) {
             throw new ValidateException('O Ponto Focal deve estar lotado, vinculado ou ser delegado da unidade responsável pela Entrega.');
         }
+    }
+
+    /** #2461: a ciência da chefia superior só se aplica a planos Em Execução (ATIVO). */
+    private function planoEmExecucao(PlanoEntrega $plano): bool
+    {
+        return $this->statusPolicy->isEmExecucao((string) $plano->status);
+    }
+
+    /**
+     * #2461 RN28-RN31: indica se algum campo de meta foi alterado em relação ao estado
+     * atual da Entrega. Campos considerados: Tipo da Meta, Meta, Progresso ao início
+     * deste plano e Descrição da Meta.
+     */
+    private function metaFoiAlterada(PlanoEntregaEntrega $entrega, PlanoEntregaEntregaUpdateDTO $dto): bool
+    {
+        $chaveAtual = $this->chaveMetaAtual($entrega);
+        $chaveNova = $dto->tipoMeta->chaveValor();
+
+        if ($chaveAtual !== $chaveNova) {
+            return true;
+        }
+
+        if ($this->valorMeta($entrega->meta, $chaveAtual) !== $dto->metaValor) {
+            return true;
+        }
+
+        if ($this->valorMeta($entrega->progresso_inicio, $chaveAtual) !== $dto->progressoInicio) {
+            return true;
+        }
+
+        return (string) ($entrega->descricao_meta ?? '') !== $dto->descricaoMeta;
+    }
+
+    /** Sub-chave do JSON de meta atualmente armazenada (quantitativo/porcentagem). */
+    private function chaveMetaAtual(PlanoEntregaEntrega $entrega): string
+    {
+        $meta = $this->jsonParaArray($entrega->meta);
+
+        return array_key_exists('porcentagem', $meta) ? 'porcentagem' : 'quantitativo';
+    }
+
+    /** Extrai o valor numérico de um JSON de meta/progresso pela sub-chave informada. */
+    private function valorMeta(mixed $json, string $chave): float
+    {
+        $dados = $this->jsonParaArray($json);
+
+        return (float) ($dados[$chave] ?? 0);
+    }
+
+    /**
+     * Normaliza o valor de uma coluna JSON (meta/progresso) para array associativo.
+     * O cast AsJson devolve stdClass (json_decode sem associative), então convertemos.
+     *
+     * @return array<string, mixed>
+     */
+    private function jsonParaArray(mixed $json): array
+    {
+        if (is_array($json)) {
+            return $json;
+        }
+
+        if (is_object($json)) {
+            return (array) $json;
+        }
+
+        if (is_string($json) && $json !== '') {
+            $decoded = json_decode($json, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
     }
 
     /**

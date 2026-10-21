@@ -11,7 +11,7 @@ import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
-import { EntregaDetalhe, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta } from '../infra/plano-entrega-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
@@ -142,6 +142,15 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   statusLabel(status: string): string {
     return this.statusLabels[status] ?? status;
+  }
+
+  /** Rótulo do Tipo de Meta (RN24-A), espelhando as opções do cadastro. */
+  tipoMetaLabel(tipo: TipoMeta | null | undefined): string {
+    const rotulos: Record<TipoMeta, string> = {
+      QUANTIDADE: 'Quantidade',
+      PORCENTAGEM: 'Percentual',
+    };
+    return tipo ? rotulos[tipo] ?? tipo : '-';
   }
 
   /** Rótulo da repetição da meta: "A cada N dia(s)/semana(s)/mês(es)". */

@@ -30,6 +30,8 @@ beforeEach(function () {
     $this->catalogoRepository = Mockery::mock(EntregaRepository::class);
     $this->planoAuthorizationValidator = Mockery::mock(PlanoEntregaAuthorizationValidator::class);
     $this->situacaoPolicy = new \App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy();
+    $this->statusPolicy = new \App\V2\PlanoEntrega\PlanoEntregaStatusPolicy();
+    $this->cienciaRegistrar = Mockery::mock(\App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar::class);
     $this->statusService = Mockery::mock(\App\V2\StatusService::class);
     app()->instance(\App\V2\StatusService::class, $this->statusService);
 
@@ -41,9 +43,15 @@ beforeEach(function () {
         $this->catalogoRepository,
         $this->planoAuthorizationValidator,
         $this->situacaoPolicy,
+        $this->statusPolicy,
+        $this->cienciaRegistrar,
     );
 
     DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
+
+    // Por padrão, nenhuma ciência é registrada (planos sem status / não Em Execução).
+    $this->cienciaRegistrar->shouldReceive('registrarInclusaoEntrega')->byDefault();
+    $this->cienciaRegistrar->shouldReceive('registrarAlteracaoMetaEntrega')->byDefault();
 
     // Catálogo padrão resolvido por tipo (QUANTIDADE por default); os testes de store
     // específicos sobrescrevem com expectativas próprias (->once()->with(...)).
@@ -111,7 +119,7 @@ describe('PlanoEntregaEntregaService::store', function () {
 
     test('autoriza, valida, monta dados e cria a entrega com a unidade', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $plano = Mockery::mock(\App\Models\PlanoEntrega::class);
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once()->with($plano, 'usuario-1');
         $this->storeValidator->shouldReceive('validar')->once();
@@ -139,9 +147,43 @@ describe('PlanoEntregaEntregaService::store', function () {
         expect($this->service->store(storeDTO()))->toBe($entrega);
     });
 
+    test('#2461 RN28-31 - inclusão em plano Em Execução registra ciência da chefia superior', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->status = 'ATIVO';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
+        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class);
+        $this->entregaRepository->shouldReceive('create')->once()->andReturn($entrega);
+        $this->statusService->shouldReceive('atualizaStatus')->once();
+
+        $this->cienciaRegistrar->shouldReceive('registrarInclusaoEntrega')->once()->with($plano, $entrega);
+
+        expect($this->service->store(storeDTO()))->toBe($entrega);
+    });
+
+    test('#2461 - inclusão em plano fora de Em Execução NÃO registra ciência', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->status = 'INCLUIDO';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
+        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class);
+        $this->entregaRepository->shouldReceive('create')->once()->andReturn($entrega);
+        $this->statusService->shouldReceive('atualizaStatus')->once();
+
+        $this->cienciaRegistrar->shouldNotReceive('registrarInclusaoEntrega');
+
+        expect($this->service->store(storeDTO()))->toBe($entrega);
+    });
+
     test('cria entrega de catálogo padrão quando não existe uma do tipo QUANTIDADE', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->storeValidator->shouldReceive('validar')->once();
 
@@ -166,7 +208,7 @@ describe('PlanoEntregaEntregaService::store', function () {
 
     test('RN24-A/B - tipo PORCENTAGEM resolve catálogo PORCENTAGEM e grava meta em porcentagem', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->storeValidator->shouldReceive('validar')->once();
 
@@ -215,7 +257,7 @@ describe('PlanoEntregaEntregaService::update', function () {
 
     test('autoriza, busca por id+plano, valida e atualiza a entrega', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $plano = Mockery::mock(\App\Models\PlanoEntrega::class);
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once()->with($plano, 'usuario-1');
 
@@ -238,9 +280,61 @@ describe('PlanoEntregaEntregaService::update', function () {
         expect($this->service->update(updateDTO()))->toBe($atualizada);
     });
 
+    test('#2461 RN28-31 - alteração de meta em plano Em Execução registra ciência da chefia superior', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->status = 'ATIVO';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
+        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
+
+        // Entrega atual com meta 20; updateDTO() altera para 30 → meta alterada.
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+        $entrega->ponto_focal_id = null;
+        $entrega->meta = ['quantitativo' => 20];
+        $entrega->progresso_inicio = ['quantitativo' => 0];
+        $entrega->descricao_meta = 'Meta original';
+
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->updateValidator->shouldReceive('validar')->once();
+
+        $atualizada = Mockery::mock(PlanoEntregaEntrega::class);
+        $this->entregaRepository->shouldReceive('update')->once()->andReturn($atualizada);
+
+        $this->cienciaRegistrar->shouldReceive('registrarAlteracaoMetaEntrega')->once()->with($plano, $atualizada);
+
+        expect($this->service->update(updateDTO()))->toBe($atualizada);
+    });
+
+    test('#2461 - alteração sem mudança de meta em plano Em Execução NÃO registra ciência', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->status = 'ATIVO';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
+        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
+
+        // Entrega atual já com os MESMOS valores de meta do updateDTO() (30 / 0 / 'Meta revisada').
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->unidade_id = 'unidade-1';
+        $entrega->ponto_focal_id = null;
+        $entrega->meta = ['quantitativo' => 30];
+        $entrega->progresso_inicio = ['quantitativo' => 0];
+        $entrega->descricao_meta = 'Meta revisada';
+
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->updateValidator->shouldReceive('validar')->once();
+        $this->entregaRepository->shouldReceive('update')->once()->andReturn(Mockery::mock(PlanoEntregaEntrega::class));
+
+        $this->cienciaRegistrar->shouldNotReceive('registrarAlteracaoMetaEntrega');
+
+        $this->service->update(updateDTO());
+    });
+
     test('#2431 RN40 - limpa o ponto focal quando a unidade muda e ele deixa de ser elegível', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
@@ -262,7 +356,7 @@ describe('PlanoEntregaEntregaService::update', function () {
 
     test('#2431 RN40 - mantém o ponto focal quando a unidade muda mas ele continua elegível', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
@@ -283,7 +377,7 @@ describe('PlanoEntregaEntregaService::update', function () {
 
     test('lança NotFoundException quando a entrega não pertence ao plano', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
 
         $dto = new PlanoEntregaEntregaUpdateDTO(
@@ -346,7 +440,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $planoEntrega->numero = 42;
         $entrega->setRelation('planoEntrega', $planoEntrega);
 
-        $planoDetalhe = Mockery::mock(\App\Models\PlanoEntrega::class);
+        $planoDetalhe = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
             ->once()->with('plano-1', 'usuario-1')->andReturn($planoDetalhe);
 
@@ -403,7 +497,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
     test('lança NotFoundException quando a entrega não existe', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
-            ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+            ->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
 
         $this->entregaRepository->shouldReceive('findByIdComRelacoes')
             ->once()->with('entrega-x', 'plano-1')->andReturn(null);
@@ -423,7 +517,7 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
         $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-2')
@@ -442,7 +536,7 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->entregaRepository->shouldNotReceive('isUsuarioElegivelPontoFocal');
@@ -460,7 +554,7 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'estranho')
@@ -475,7 +569,7 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
     test('lança NotFoundException quando a entrega não existe', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class));
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn(null);
         $this->entregaRepository->shouldNotReceive('update');

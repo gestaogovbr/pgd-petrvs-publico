@@ -3,9 +3,9 @@
 use App\Enums\PlanoEntregaStatus;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
-use App\Repository\PlanoEntregaCienciaRepository;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
+use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar;
 use App\V2\PlanoEntrega\PlanoEntregaLifecycleService;
 use App\V2\PlanoEntrega\PlanoEntregaStatusPolicy;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaLifecycleAuthorizationValidator;
@@ -22,18 +22,17 @@ beforeEach(function () {
     $this->authValidator = Mockery::mock(PlanoEntregaLifecycleAuthorizationValidator::class);
     $this->statusService = Mockery::mock(StatusService::class);
     $this->updateValidator = Mockery::mock(\App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator::class);
-    $this->cienciaRepo = Mockery::mock(PlanoEntregaCienciaRepository::class);
+    $this->cienciaRegistrar = Mockery::mock(PlanoEntregaCienciaRegistrar::class);
 
     // O StatusTemplate resolve o StatusService via container (app()); injetamos o mock.
     app()->instance(StatusService::class, $this->statusService);
 
     $this->service = new PlanoEntregaLifecycleService(
         $this->planoRepo,
-        $this->unidadeRepo,
         $this->authValidator,
         new PlanoEntregaStatusPolicy(),
         $this->updateValidator,
-        $this->cienciaRepo,
+        $this->cienciaRegistrar,
         new \App\V2\PlanoEntrega\PlanoEntregaHomologacaoPolicy($this->unidadeRepo),
     );
 
@@ -218,12 +217,12 @@ describe('editar', function () {
         $this->updateValidator->shouldReceive('validar')->once()->with($dto, $plano);
         $this->planoRepo->shouldReceive('update')->once()->with('pe-1', Mockery::type('array'))->andReturn($plano);
         $this->statusService->shouldNotReceive('atualizaStatus');
-        $this->cienciaRepo->shouldNotReceive('create');
+        $this->cienciaRegistrar->shouldNotReceive('registrarEdicaoPlano');
 
         expect($this->service->editar($dto))->toBe($plano);
     });
 
-    test('Em Execução: atualiza e não gera ciência quando não há unidade superior (RN29)', function () {
+    test('Em Execução: atualiza e registra ciência da edição (RN29)', function () {
         $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
         $dto = \App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO::fromArray([
             'nome' => 'Plano Editado',
@@ -239,12 +238,8 @@ describe('editar', function () {
         $this->updateValidator->shouldReceive('validar')->once()->with($dto, $plano);
         $this->planoRepo->shouldReceive('update')->once()->with('pe-1', Mockery::type('array'))->andReturn($atualizado);
 
-        // Unidade executora sem pai → sem chefia superior a notificar → sem ciência.
-        $unidadeSemPai = Mockery::mock(\App\Models\Unidade::class)->makePartial();
-        $unidadeSemPai->unidade_pai_id = null;
-        $this->unidadeRepo->shouldReceive('findById')->once()->with('unidade-1')->andReturn($unidadeSemPai);
-
-        $this->cienciaRepo->shouldNotReceive('create');
+        // Em Execução → delega a criação da ciência ao registrar.
+        $this->cienciaRegistrar->shouldReceive('registrarEdicaoPlano')->once()->with($atualizado);
 
         expect($this->service->editar($dto))->toBe($atualizado);
     });
@@ -263,7 +258,7 @@ describe('editar', function () {
         $this->updateValidator->shouldReceive('validar')->once()
             ->andThrow(new ValidateException('A edição só é permitida para planos em Rascunho ou Em Execução.'));
         $this->planoRepo->shouldNotReceive('update');
-        $this->cienciaRepo->shouldNotReceive('create');
+        $this->cienciaRegistrar->shouldNotReceive('registrarEdicaoPlano');
 
         expect(fn () => $this->service->editar($dto))->toThrow(ValidateException::class);
     });

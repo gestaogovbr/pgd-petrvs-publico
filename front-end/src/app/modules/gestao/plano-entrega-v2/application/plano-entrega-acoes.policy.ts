@@ -29,6 +29,18 @@ export class PlanoEntregaAcoesPolicy {
     return podeGerir && status === 'INCLUIDO';
   }
 
+  /**
+   * RN10: inclusão de Entrega por quem gere a unidade (chefia titular/substituta/
+   * delegado, de forma recursiva), restrita aos status em que o planejamento ainda
+   * pode receber entregas: Rascunho (INCLUIDO), Aguardando Homologação (HOMOLOGANDO)
+   * e Em Execução (ATIVO). Oculta nos demais (Aguardando Avaliação, Avaliado,
+   * Suspenso, Cancelado) e para quem não tem gestão.
+   */
+  static podeIncluirEntrega(status: string, podeGerir: boolean): boolean {
+    const statusPermitido = status === 'INCLUIDO' || status === 'HOMOLOGANDO' || status === 'ATIVO';
+    return podeGerir && statusPermitido;
+  }
+
   /** RN29/RN31: enviar para homologação por chefia da unidade, apenas em Rascunho. */
   static podeEnviarHomologacao(status: string, podeGerir: boolean): boolean {
     return podeGerir && status === 'INCLUIDO';

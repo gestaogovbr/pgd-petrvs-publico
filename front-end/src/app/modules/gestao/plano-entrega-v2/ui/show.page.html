@@ -186,9 +186,11 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10">
         <span class="text-weight-semi-bold text-up-02">Entregas do Plano</span>
-        <br-button emphasis="primary" density="small" (click)="abrirModalNovaEntrega()">
-          <i class="fas fa-plus mr-1"></i> Incluir Entrega
-        </br-button>
+        @if (podeIncluirEntrega()) {
+          <br-button emphasis="primary" density="small" (click)="abrirModalNovaEntrega()">
+            <i class="fas fa-plus mr-1"></i> Incluir Entrega
+          </br-button>
+        }
       </div>
       <div class="card-content">
         @if (entregas().length === 0) {

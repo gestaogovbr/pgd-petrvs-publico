@@ -32,13 +32,14 @@ class HistoricoPlanoFormatter
      */
     private const CAMPOS_DADOS_ENTREGA = [
         'descricao_entrega', 'descricao', 'data_inicio', 'data_fim',
-        'meta', 'descricao_meta', 'destinatario',
+        'meta', 'progresso_inicio', 'descricao_meta', 'destinatario',
         'repeticao_ativa', 'repeticao_valor', 'repeticao_unidade',
         'iniciar_automaticamente',
     ];
 
     private const ACAO_EDITAR_INFORMACOES_GERAIS = 'Editar Informações Gerais';
     private const ACAO_EDITAR_DADOS_ENTREGA = 'Editar Dados da Entrega';
+    private const ACAO_INCLUIR_ENTREGA = 'Incluir Entrega';
 
     /** Campos tratados como booleanos (Sim/Não) na coluna Especificação. */
     private const CAMPOS_BOOLEANOS = ['iniciar_automaticamente', 'repeticao_ativa'];
@@ -54,6 +55,7 @@ class HistoricoPlanoFormatter
         'descricao' => 'Descrição',
         'descricao_meta' => 'Descrição da Meta',
         'meta' => 'Meta',
+        'progresso_inicio' => 'Progresso ao início deste plano',
         'destinatario' => 'Destinatário',
         'ponto_focal_id' => 'Ponto Focal',
         'data' => 'Data',
@@ -129,6 +131,10 @@ class HistoricoPlanoFormatter
 
     private function resolverAcaoEntrega(Audit $audit): ?string
     {
+        if ($audit->event === 'created') {
+            return self::ACAO_INCLUIR_ENTREGA;
+        }
+
         if ($audit->event !== 'updated') {
             return null;
         }
@@ -200,6 +206,7 @@ class HistoricoPlanoFormatter
         return match ($acao) {
             self::ACAO_EDITAR_INFORMACOES_GERAIS => $this->especificacaoDiff($audit, self::CAMPOS_INFORMACOES_GERAIS),
             self::ACAO_EDITAR_DADOS_ENTREGA => $this->especificacaoDiff($audit, self::CAMPOS_DADOS_ENTREGA),
+            self::ACAO_INCLUIR_ENTREGA => $this->especificacaoDiff($audit, self::CAMPOS_DADOS_ENTREGA),
             default => 'Não se aplica',
         };
     }
@@ -281,7 +288,7 @@ class HistoricoPlanoFormatter
      */
     private function formatarCampo(string $campo, mixed $valor): string
     {
-        if ($campo === 'meta') {
+        if ($campo === 'meta' || $campo === 'progresso_inicio') {
             return $this->formatarMeta($valor);
         }
 
@@ -296,8 +303,13 @@ class HistoricoPlanoFormatter
     {
         $meta = is_string($valor) ? json_decode($valor, true) : $valor;
 
-        if (is_array($meta) && array_key_exists('quantitativo', $meta)) {
-            return $this->formatarValor($meta['quantitativo']);
+        if (is_array($meta)) {
+            if (array_key_exists('quantitativo', $meta)) {
+                return $this->formatarValor($meta['quantitativo']);
+            }
+            if (array_key_exists('porcentagem', $meta)) {
+                return $this->formatarValor($meta['porcentagem']) . '%';
+            }
         }
 
         return $this->formatarValor($valor);

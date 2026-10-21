@@ -156,8 +156,32 @@
               <span>{{ e.descricao || '-' }}</span>
             </div>
             <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Destinatário</span>
+              <span>{{ e.destinatario || '-' }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Iniciar Automaticamente</span>
+              <span>{{ e.iniciar_automaticamente ? 'Sim' : 'Não' }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Tipo de Meta</span>
+              <span>{{ tipoMetaLabel(e.tipo_meta) }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Meta</span>
+              <span>{{ e.meta_valor | metaValor:e.tipo_meta }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Progresso ao início deste plano</span>
+              <span>{{ e.progresso_inicio | metaValor:e.tipo_meta }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
               <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Descrição da Meta</span>
               <span>{{ e.descricao_meta || '-' }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Repetir Periodicamente</span>
+              <span>{{ e.repeticao_ativa ? 'Sim' : 'Não' }}</span>
             </div>
             @if (e.repeticao_ativa) {
               <div class="col-md-6 mb-3">
@@ -165,10 +189,6 @@
                 <span>{{ repeticaoLabel(e.repeticao_valor, e.repeticao_unidade) }}</span>
               </div>
             }
-            <div class="col-md-6 mb-3">
-              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Destinatário</span>
-              <span>{{ e.destinatario || '-' }}</span>
-            </div>
           </div>
           <br-button emphasis="secondary" (click)="editarDados()">
             <i class="fas fa-pen mr-1"></i> Editar Dados

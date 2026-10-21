@@ -162,4 +162,76 @@ class PlanoEntregaCienciaFluxoTest extends DatabaseTenantTestCase
         $this->assertSame(1, $this->cienciaRepository->countPendentesPorUnidades([$this->unidadeSuperior->id]));
         $this->assertSame(0, $this->cienciaRepository->countPendentesPorUnidades([$this->unidadeExecutora->id]));
     }
+
+    /**
+     * #2461 RN28-31: inclusão de nova Entrega em plano Em Execução gera ciência para a
+     * unidade superior, apontando para o audit `created` da Entrega.
+     */
+    public function test_incluir_entrega_em_plano_em_execucao_cria_ciencia_pendente(): void
+    {
+        $this->usuarioLogadoId = $this->gestorExecutora->id;
+
+        $registrar = app(\App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar::class);
+
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'unidade_id' => $this->unidadeExecutora->id,
+            'data_inicio' => '2026-02-01 00:00:00',
+            'data_fim' => '2026-06-30 00:00:00',
+        ]);
+
+        // Semeia o audit `created` que o owen-it geraria ao incluir a Entrega.
+        Audit::create([
+            'user_id' => $this->gestorExecutora->id,
+            'event' => 'created',
+            'auditable_type' => PlanoEntregaEntrega::class,
+            'auditable_id' => $entrega->id,
+            'old_values' => [],
+            'new_values' => ['descricao_entrega' => 'Nova Entrega'],
+        ]);
+
+        $registrar->registrarInclusaoEntrega($this->plano, $entrega);
+
+        $ciencia = PlanoEntregaCiencia::where('plano_entrega_id', $this->plano->id)->first();
+
+        $this->assertNotNull($ciencia, 'Incluir Entrega em PE Em Execução deve criar ciência.');
+        $this->assertSame($this->unidadeSuperior->id, $ciencia->unidade_id);
+        $this->assertNull($ciencia->confirmado_at);
+        $this->assertSame('created', $ciencia->audit->event);
+    }
+
+    /**
+     * #2461 RN28-31: alteração de campos de meta de uma Entrega em plano Em Execução
+     * gera ciência para a unidade superior, apontando para o audit `updated` da Entrega.
+     */
+    public function test_alterar_meta_de_entrega_em_plano_em_execucao_cria_ciencia_pendente(): void
+    {
+        $this->usuarioLogadoId = $this->gestorExecutora->id;
+
+        $registrar = app(\App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar::class);
+
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'unidade_id' => $this->unidadeExecutora->id,
+            'data_inicio' => '2026-02-01 00:00:00',
+            'data_fim' => '2026-06-30 00:00:00',
+        ]);
+
+        Audit::create([
+            'user_id' => $this->gestorExecutora->id,
+            'event' => 'updated',
+            'auditable_type' => PlanoEntregaEntrega::class,
+            'auditable_id' => $entrega->id,
+            'old_values' => ['meta' => ['quantitativo' => 10]],
+            'new_values' => ['meta' => ['quantitativo' => 20]],
+        ]);
+
+        $registrar->registrarAlteracaoMetaEntrega($this->plano, $entrega);
+
+        $ciencia = PlanoEntregaCiencia::where('plano_entrega_id', $this->plano->id)->first();
+
+        $this->assertNotNull($ciencia, 'Alterar meta de Entrega em PE Em Execução deve criar ciência.');
+        $this->assertSame($this->unidadeSuperior->id, $ciencia->unidade_id);
+        $this->assertSame('updated', $ciencia->audit->event);
+    }
 }

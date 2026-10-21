@@ -81,9 +81,10 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         $this->assertSame('Chefe Teste', $historico[0]['responsavel']);
     }
 
-    public function test_ignora_criacao_de_entrega_pois_nao_e_acao_da_rn67(): void
+    public function test_criacao_de_entrega_vira_acao_incluir_entrega(): void
     {
-        // A criação da Entrega (event=created) NAO deve virar "Editar Dados da Entrega".
+        // #2461 Ajuste 3: a inclusão da Entrega (event=created) passa a ser registrada
+        // como "Incluir Entrega" no histórico, para dar visibilidade/ciência à chefia superior.
         $this->audit(
             PlanoEntregaEntrega::class,
             $this->entrega->id,
@@ -94,7 +95,10 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
 
         $historico = $this->provider->historico($this->plano);
 
-        $this->assertSame([], $historico);
+        $this->assertCount(1, $historico);
+        $this->assertSame('Incluir Entrega (' . $this->entrega->id . ')', $historico[0]['acao']);
+        $this->assertStringContainsString('Nome da Entrega: (vazio) → teste', $historico[0]['especificacao']);
+        $this->assertStringContainsString('Meta: (vazio) → 1', $historico[0]['especificacao']);
     }
 
     public function test_transicoes_de_ciclo_de_vida_da_entrega_viram_acoes_especificas(): void

@@ -119,4 +119,12 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       expect(page.botaoExecucaoHabilitado()).withContext(situacao).toBeFalse();
     }
   });
+
+  it('tipoMetaLabel traduz os tipos de meta e trata vazio (Dados da Entrega)', () => {
+    const page = criar();
+    expect(page.tipoMetaLabel('QUANTIDADE')).toBe('Quantidade');
+    expect(page.tipoMetaLabel('PORCENTAGEM')).toBe('Percentual');
+    expect(page.tipoMetaLabel(null)).toBe('-');
+    expect(page.tipoMetaLabel(undefined)).toBe('-');
+  });
 });

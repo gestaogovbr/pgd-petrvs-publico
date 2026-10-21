@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\V2\PlanoEntrega;
 
 use App\Exceptions\ValidateException;
-use App\Models\Audit;
 use App\Models\PlanoEntrega;
-use App\Repository\PlanoEntregaCienciaRepository;
 use App\Repository\PlanoEntregaRepository;
-use App\Repository\UnidadeRepository;
+use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaLifecycleAuthorizationValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator;
@@ -26,11 +24,10 @@ class PlanoEntregaLifecycleService
 {
     public function __construct(
         private readonly PlanoEntregaRepository $planoEntregaRepository,
-        private readonly UnidadeRepository $unidadeRepository,
         private readonly PlanoEntregaLifecycleAuthorizationValidator $authorizationValidator,
         private readonly PlanoEntregaStatusPolicy $statusPolicy,
         private readonly PlanoEntregaUpdateValidator $updateValidator,
-        private readonly PlanoEntregaCienciaRepository $cienciaRepository,
+        private readonly PlanoEntregaCienciaRegistrar $cienciaRegistrar,
         private readonly PlanoEntregaHomologacaoPolicy $homologacaoPolicy,
     ) {}
 
@@ -57,55 +54,11 @@ class PlanoEntregaLifecycleService
             $atualizado = $this->planoEntregaRepository->update($dto->id, $dto->toArray()) ?? $plano;
 
             if ($eraEmExecucao) {
-                $this->registrarPendenciaCiencia($atualizado);
+                $this->cienciaRegistrar->registrarEdicaoPlano($atualizado);
             }
 
             return $atualizado;
         });
-    }
-
-    /**
-     * #2461 RN29: cria a pendência de ciência para a chefia da unidade imediatamente
-     * superior à executora, vinculada ao Audit da edição recém-realizada.
-     */
-    private function registrarPendenciaCiencia(PlanoEntrega $plano): void
-    {
-        $unidadeSuperiorId = $this->unidadeImediatamenteSuperior($plano->unidade_id);
-
-        if ($unidadeSuperiorId === null) {
-            return;
-        }
-
-        $auditId = $this->auditIdDaUltimaEdicao($plano->id);
-
-        if ($auditId === null) {
-            return;
-        }
-
-        $this->cienciaRepository->create([
-            'plano_entrega_id' => $plano->id,
-            'audit_id' => $auditId,
-            'unidade_id' => $unidadeSuperiorId,
-        ]);
-    }
-
-    private function unidadeImediatamenteSuperior(string $unidadeId): ?string
-    {
-        $unidade = $this->unidadeRepository->findById($unidadeId);
-
-        return $unidade?->unidade_pai_id;
-    }
-
-    private function auditIdDaUltimaEdicao(string $planoEntregaId): ?int
-    {
-        $audit = Audit::query()
-            ->where('auditable_type', PlanoEntrega::class)
-            ->where('auditable_id', $planoEntregaId)
-            ->where('event', 'updated')
-            ->orderByDesc('id')
-            ->first();
-
-        return $audit?->id;
     }
 
     /**
