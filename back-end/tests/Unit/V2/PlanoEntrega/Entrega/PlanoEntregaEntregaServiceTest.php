@@ -332,9 +332,11 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->service->update(updateDTO());
     });
 
-    test('#2431 RN40 - limpa o ponto focal quando a unidade muda e ele deixa de ser elegível', function () {
+    test('#2431 RN40 - limpa o ponto focal quando não é elegível na unidade responsável pela entrega', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'plano-1';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
@@ -344,8 +346,8 @@ describe('PlanoEntregaEntregaService::update', function () {
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->updateValidator->shouldReceive('validar')->once();
-        // updateDTO() usa demandanteId 'unidade-1' (diferente de 'unidade-antiga')
-        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-1')
+        // RN40: a referência é a unidade do plano (responsável pela entrega), não a demandante
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('plano-1', 'user-1')
             ->andReturn(false);
         $this->entregaRepository->shouldReceive('update')->once()
             ->with('entrega-1', Mockery::on(fn (array $d) => array_key_exists('ponto_focal_id', $d) && $d['ponto_focal_id'] === null))
@@ -354,9 +356,11 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->service->update(updateDTO());
     });
 
-    test('#2431 RN40 - mantém o ponto focal quando a unidade muda mas ele continua elegível', function () {
+    test('#2431 RN40 - mantém o ponto focal quando ele continua elegível na unidade responsável pela entrega', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'plano-1';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
@@ -366,7 +370,7 @@ describe('PlanoEntregaEntregaService::update', function () {
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->updateValidator->shouldReceive('validar')->once();
-        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-1')
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('plano-1', 'user-1')
             ->andReturn(true);
         $this->entregaRepository->shouldReceive('update')->once()
             ->with('entrega-1', Mockery::on(fn (array $d) => !array_key_exists('ponto_focal_id', $d)))
@@ -510,17 +514,19 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
 
 describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
 
-    test('RN40 - define o ponto focal quando elegível na unidade da entrega', function () {
+    test('RN40 - define o ponto focal quando elegível na unidade responsável pela entrega', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'plano-1';
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
-        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'user-2')
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('plano-1', 'user-2')
             ->andReturn(true);
         $this->entregaRepository->shouldReceive('update')->once()->with('entrega-1', ['ponto_focal_id' => 'user-2'])->andReturn($entrega);
 
@@ -536,7 +542,9 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'plano-1';
+        $this->authorizationValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->entregaRepository->shouldNotReceive('isUsuarioElegivelPontoFocal');
@@ -547,17 +555,19 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
         expect($this->service->definirPontoFocal($dto))->toBe($entrega);
     });
 
-    test('RN40 - rejeita ponto focal não elegível na unidade da entrega', function () {
+    test('RN40 - rejeita ponto focal não elegível na unidade responsável pela entrega', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
 
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
 
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial());
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'plano-1';
+        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('unidade-1', 'estranho')
+        $this->entregaRepository->shouldReceive('isUsuarioElegivelPontoFocal')->once()->with('plano-1', 'estranho')
             ->andReturn(false);
         $this->entregaRepository->shouldNotReceive('update');
 

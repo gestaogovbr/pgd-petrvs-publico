@@ -80,19 +80,44 @@
           </div>
         </div>
 
-        <div class="row mt-3">
+        <div class="row gx-4 mt-3">
           <div class="col-md-3 mb-3">
             <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Execução prevista</span>
             <span>{{ e.data_inicio | date:'dd/MM/yyyy' }} - {{ e.data_fim | date:'dd/MM/yyyy' }}</span>
           </div>
-          <div class="col-md-3 mb-3">
+          <div class="col-md-2 mb-3">
             <span class="d-block text-weight-semi-bold text-down-01 text-secondary"
                   title="Apresenta o total do Esforço Planejado para a Entrega, resultante das contribuições planejadas pelos participantes em seus respectivos Planos de Trabalho.">
               Esforço Planejado
             </span>
             <span>{{ e.esforco_planejado | number:'1.1-1' }} h</span>
           </div>
-          <div class="col-md-3 mb-3">
+          <div class="col-md-2 mb-3">
+            <!-- Barra de progresso (RN12-RN16): valores, sem porcentagem -->
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
+            <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento (cor da barra).
+                 Fica em faixa própria para não colidir com os rótulos inicial/meta. -->
+            <div class="position-relative" style="height: 1rem;">
+              @if (e.valor_atingido > e.progresso_inicio) {
+                <small class="text-weight-semi-bold position-absolute"
+                  [style.left.%]="progressoVisual()"
+                  style="transform: translateX(-50%); color:#1351b4; bottom:0;">
+                  {{ e.valor_atingido | metaValor:e.tipo_meta }}
+                </small>
+              }
+            </div>
+            <div class="progress position-relative" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
+              <div [style.width.%]="progressoVisual()"
+                [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
+                style="height:100%; background:#1351b4;"></div>
+            </div>
+            <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
+            <div class="d-flex justify-content-between mt-1">
+              <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
+              <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
+            </div>
+          </div>
+          <div class="col-md-2 mb-3">
             <span class="d-block text-weight-semi-bold text-down-01 text-secondary"
                   title="Apresenta o total do Esforço Realizado para a Entrega, resultante das contribuições realizadas pelos participantes em seus respectivos Planos de Trabalho.">
               Esforço Realizado
@@ -108,32 +133,6 @@
                 <small class="text-muted">Sem participantes</small>
               }
             </div>
-          </div>
-        </div>
-
-        <!-- Barra de progresso (RN12-RN16): valores, sem porcentagem -->
-        <div class="mt-2">
-          <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
-          <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento (cor da barra).
-               Fica em faixa própria para não colidir com os rótulos inicial/meta. -->
-          <div class="position-relative" style="height: 1rem;">
-            @if (e.valor_atingido > e.progresso_inicio) {
-              <small class="text-weight-semi-bold position-absolute"
-                [style.left.%]="progressoVisual()"
-                style="transform: translateX(-50%); color:#1351b4; bottom:0;">
-                {{ e.valor_atingido | metaValor:e.tipo_meta }}
-              </small>
-            }
-          </div>
-          <div class="progress position-relative" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
-            <div [style.width.%]="progressoVisual()"
-              [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
-              style="height:100%; background:#1351b4;"></div>
-          </div>
-          <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
-          <div class="d-flex justify-content-between mt-1">
-            <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
-            <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
           </div>
         </div>
       </div>

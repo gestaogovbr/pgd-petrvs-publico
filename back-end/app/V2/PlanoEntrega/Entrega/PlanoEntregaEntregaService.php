@@ -103,13 +103,12 @@ class PlanoEntregaEntregaService
             $dados = $dto->toModelArray();
             $dados['entrega_id'] = $this->resolverEntregaCatalogoId($dto->tipoMeta);
 
-            // #2431 RN40: se a unidade responsável mudar e o Ponto Focal atual não for
-            // mais elegível na nova unidade, a designação é removida (o Ponto Focal
-            // acompanha a unidade responsável pela Entrega).
-            if ($entrega->ponto_focal_id !== null && $dto->demandanteId !== $entrega->unidade_id) {
-                if (!$this->planoEntregaEntregaRepository->isUsuarioElegivelPontoFocal($dto->demandanteId, $entrega->ponto_focal_id)) {
-                    $dados['ponto_focal_id'] = null;
-                }
+            // #2431 RN40: o seletor de Ponto Focal referencia a unidade responsável
+            // pela Entrega (a unidade à qual o plano está ligado). Se o Ponto Focal
+            // atual não for mais elegível nessa unidade, a designação é removida.
+            if ($entrega->ponto_focal_id !== null
+                && !$this->planoEntregaEntregaRepository->isUsuarioElegivelPontoFocal($plano->unidade_id, $entrega->ponto_focal_id)) {
+                $dados['ponto_focal_id'] = null;
             }
 
             $atualizada = $this->planoEntregaEntregaRepository->update($entrega->id, $dados);
@@ -183,7 +182,7 @@ class PlanoEntregaEntregaService
      */
     public function elegiveisPontoFocal(ElegiveisPontoFocalQueryDTO $query): LengthAwarePaginator
     {
-        $this->planoAuthorizationValidator->autorizarLeitura($query->planoEntregaId, (string) Auth::id());
+        $plano = $this->planoAuthorizationValidator->autorizarLeitura($query->planoEntregaId, (string) Auth::id());
 
         $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($query->entregaId, $query->planoEntregaId);
 
@@ -191,7 +190,10 @@ class PlanoEntregaEntregaService
             throw new NotFoundException('Entrega não encontrada.');
         }
 
-        return $this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($entrega->unidade_id, $query);
+        // #2431 RN40: os elegíveis a Ponto Focal são referenciados pela unidade
+        // responsável pela entrega (unidade à qual o plano está ligado), não
+        // pela unidade demandante da entrega (`$entrega->unidade_id`).
+        return $this->planoEntregaEntregaRepository->usuariosElegiveisPontoFocal($plano->unidade_id, $query);
     }
 
     /**
@@ -209,7 +211,7 @@ class PlanoEntregaEntregaService
             throw new NotFoundException('Entrega não encontrada.');
         }
 
-        $this->validarPontoFocalElegivel($dto->pontoFocalId, $entrega->unidade_id);
+        $this->validarPontoFocalElegivel($dto->pontoFocalId, $plano->unidade_id);
 
         $atualizada = $this->planoEntregaEntregaRepository->update($entrega->id, ['ponto_focal_id' => $dto->pontoFocalId]);
 
