@@ -82,7 +82,9 @@ export class EntregaExecucaoModalComponent {
   readonly textoPreInclusao = EntregaExecucaoModalComponent.TEXTO_PRE_INCLUSAO;
 
   readonly form: FormGroup<InclusaoFormControls> = this.fb.group({
-    valor_atingido: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/^\d+(,\d)?$/)]),
+    // RN14/RN31: Valor Atingido vazio é tratado como igual ao Valor anterior —
+    // por isso o campo não é required (o pattern valida apenas quando preenchido).
+    valor_atingido: this.fb.nonNullable.control('', [Validators.pattern(/^\d+(,\d)?$/)]),
     data_referencia: this.fb.control<Date | string | null>(null, [Validators.required]),
     detalhamento: this.fb.nonNullable.control('', [Validators.maxLength(1000)]),
   });
@@ -129,6 +131,14 @@ export class EntregaExecucaoModalComponent {
   /** Valor Atingido informado convertido para número (vírgula decimal — RN19), ou null. */
   private valorInformado(): number | null {
     return this.parseValor(this.form.controls.valor_atingido.value);
+  }
+
+  /**
+   * Valor Atingido efetivo: o informado ou, quando o campo está vazio, o Valor
+   * anterior — vazio comporta-se como "igual ao Valor anterior" (RN14/RN31).
+   */
+  private valorEfetivo(): number {
+    return this.valorInformado() ?? this.valorAnterior();
   }
 
   /** Converte a string do campo (vírgula decimal) em número, ou null se vazio/inválido. */
@@ -187,26 +197,36 @@ export class EntregaExecucaoModalComponent {
   }
 
   /**
-   * Meta cumulativa (repeticao_ativa = false): o Valor Atingido deve ser maior ou
-   * igual ao Valor anterior (vizinho anterior por data ou progresso inicial). Na
-   * Repetição da Meta o valor é livre (sem validação).
+   * A mensagem de data duplicada só deve aparecer após o usuário interagir com o
+   * campo. O form recém-resetado (pós-salvar) é untouched — se a data padrão
+   * colidir com um registro existente, a mensagem não aparece ao salvar, apenas
+   * após interação com o campo.
    */
-  erroValorMenorQueAnterior(): boolean {
-    if (this.entrega().repeticao_ativa) return false;
-    const valor = this.parseValor(this.form.controls.valor_atingido.value);
-    if (valor === null) return false;
-    return valor < this.valorAnterior();
+  mostrarErroDataDuplicada(): boolean {
+    return this.form.controls.data_referencia.touched && this.erroDataDuplicada();
   }
 
   /**
-   * RN14/RN31: um registro só é válido se agrega informação. Se o Valor Atingido for
-   * igual ao Valor anterior, é obrigatório informar o Detalhamento da Execução.
+   * Meta cumulativa (repeticao_ativa = false): o Valor Atingido deve ser maior ou
+   * igual ao Valor anterior (vizinho anterior por data ou progresso inicial). Na
+   * Repetição da Meta o valor é livre (sem validação).
+   *
+   * Valor Atingido vazio é tratado como igual ao Valor anterior (RN14/RN31) —
+   * logo, nunca é "menor que o anterior".
+   */
+  erroValorMenorQueAnterior(): boolean {
+    if (this.entrega().repeticao_ativa) return false;
+    return this.valorEfetivo() < this.valorAnterior();
+  }
+
+  /**
+   * RN14/RN31: um registro só é válido se agrega informação. Se o Valor Atingido
+   * for igual ao Valor anterior — inclusive quando o campo está vazio —, é
+   * obrigatório informar o Detalhamento da Execução.
    */
   erroValorIgualSemDetalhamento(): boolean {
-    const valor = this.parseValor(this.form.controls.valor_atingido.value);
-    if (valor === null) return false;
     const temDetalhamento = this.form.controls.detalhamento.value.trim() !== '';
-    return valor === this.valorAnterior() && !temDetalhamento;
+    return this.valorEfetivo() === this.valorAnterior() && !temDetalhamento;
   }
 
   private temAlteracaoInclusao(): boolean {
@@ -251,8 +271,9 @@ export class EntregaExecucaoModalComponent {
   private executarInclusao(): void {
     this.salvando.set(true);
 
-    const valor = this.valorInformado();
-    if (valor === null) return; // Valor Atingido é obrigatório (RN14/RN31); guarda de segurança
+    // RN14/RN31: Valor Atingido vazio é tratado como igual ao Valor anterior —
+    // o valor efetivo (informado ou anterior) é enviado sem mudança de contrato.
+    const valor = this.valorEfetivo();
     const detalhamento = this.form.controls.detalhamento.value.trim();
 
     this.api.storeRegistroExecucao(this.planoEntregaId(), this.entrega().id, {
@@ -291,12 +312,16 @@ export class EntregaExecucaoModalComponent {
     this.editDetalhamento.set((event.target as HTMLTextAreaElement)?.value ?? '');
   }
 
-  /** Valor final na edição: o informado quando o registro permite editar o valor; senão o atual (inalterado). */
+  /**
+   * Valor final na edição: o informado quando o registro permite editar o valor;
+   * senão o atual (inalterado). Campo vazio não é editado — mantém o valor atual
+   * (comporta-se como igual ao Valor anterior, RN14/RN31).
+   */
   private valorFinalEdicao(registro: RegistroExecucaoItem): number | null {
     if (!registro.pode_editar_valor) {
       return registro.valor_atingido;
     }
-    return this.parseValor(this.editValor());
+    return this.parseValor(this.editValor()) ?? registro.valor_atingido;
   }
 
   salvarEdicao(registro: RegistroExecucaoItem): void {
@@ -353,7 +378,6 @@ export class EntregaExecucaoModalComponent {
   getErroValor(): string {
     const control = this.form.controls.valor_atingido;
     if (control.touched && control.errors) {
-      if (control.errors['required']) return 'O Valor Atingido é obrigatório.';
       if (control.errors['pattern']) return 'Use vírgula como separador e no máximo uma casa decimal.';
       return 'Valor inválido.';
     }
@@ -364,8 +388,9 @@ export class EntregaExecucaoModalComponent {
   }
 
   /**
-   * RN14/RN31: quando o Valor Atingido não muda em relação ao Valor anterior, o
-   * Detalhamento da Execução torna-se obrigatório (o registro precisa agregar algo).
+   * RN14/RN31: quando o Valor Atingido não muda em relação ao Valor anterior —
+   * inclusive quando o campo está vazio —, o Detalhamento da Execução torna-se
+   * obrigatório (o registro precisa agregar algo).
    */
   getErroDetalhamento(): string {
     if (!this.form.controls.detalhamento.touched) return '';

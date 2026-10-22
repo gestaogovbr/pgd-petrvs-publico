@@ -1,5 +1,5 @@
 <br-scrim [isOpen]="visivel()" [disableCloseOnClick]="true">
-<br-modal size="large" [scrollable]="true" [show]="visivel()" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+<br-modal class="execucao-modal-principal" size="large" [scrollable]="true" [show]="visivel()" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
 
   <!-- Cabeçalho: identificador + nome da Entrega (RN05-I/II) -->
   <header slot="header">
@@ -29,7 +29,10 @@
                 formControlName="data_referencia">
               </br-datetime-picker>
             }
-            @if (erroDataDuplicada()) {
+            <!-- touched: o form recém-resetado (pós-salvar) é pristine/untouched —
+                 se a data padrão colidir com um registro existente, a mensagem
+                 só aparece após interação do usuário com o campo, não ao salvar. -->
+            @if (mostrarErroDataDuplicada()) {
               <br-message state="danger" [isFeedback]="true" [showIcon]="true">
                 Já existe um Registro de Execução para a data informada.
               </br-message>

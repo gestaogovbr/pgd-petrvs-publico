@@ -194,6 +194,58 @@ describe('EntregaExecucaoModalComponent', () => {
     expect(component.isSalvarDesabilitado).toBeFalse();
   }));
 
+  it('RN14/RN31: Valor Atingido vazio comporta-se como igual ao Valor anterior', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([
+      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 30 }),
+    ]));
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 10 }));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    component.form.controls.valor_atingido.setValue(''); // vazio
+    component.form.controls.data_referencia.setValue(new Date(2026, 8, 20)); // anterior é r1 (30)
+
+    // vazio = igual ao anterior → sem Detalhamento, inválido
+    expect(component.erroValorIgualSemDetalhamento()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+
+    component.form.controls.detalhamento.setValue('mantendo o valor corrente'); // agrega informação
+    expect(component.erroValorIgualSemDetalhamento()).toBeFalse();
+    expect(component.getErroValor()).toBe('');
+    expect(component.isSalvarDesabilitado).toBeFalse();
+
+    // ao salvar, o Valor anterior (30) é enviado — o Valor Atingido não muda
+    apiSpy.storeRegistroExecucao.and.returnValue(of([]));
+    component.onSalvar();
+    component.confirmarInclusao();
+    tick();
+
+    expect(apiSpy.storeRegistroExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1', {
+      valor_atingido: 30,
+      data_referencia: '2026-09-20',
+      detalhamento: 'mantendo o valor corrente',
+    });
+  }));
+
+  it('RN44-47: editar com Valor Atingido vazio preserva o valor atual', fakeAsync(() => {
+    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarEdicao(component.registros()[0]);
+    component.editValor.set(''); // usuário limpa o campo
+    apiSpy.updateRegistroExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
+    component.salvarEdicao(component.registros()[0]);
+    tick();
+
+    expect(apiSpy.updateRegistroExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1', 'r1', {
+      valor_atingido: 50,
+      detalhamento: null,
+    });
+  }));
+
   it('RN31: Salvar desabilitado sem alteração de valor nem detalhamento', fakeAsync(() => {
     fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
@@ -224,6 +276,27 @@ describe('EntregaExecucaoModalComponent', () => {
     tick();
 
     expect(apiSpy.storeRegistroExecucao).toHaveBeenCalled();
+  }));
+
+  it('erro de data duplicada só aparece após interação do usuário com o campo', fakeAsync(() => {
+    const hoje = new Date();
+    const mesmoDiaISO = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    apiSpy.listRegistrosExecucao.and.returnValue(of([
+      registro({ data_referencia: mesmoDiaISO }),
+    ]));
+    fixture.componentRef.setInput('visivel', true);
+    fixture.detectChanges();
+    tick();
+
+    // Data duplicada, porém untouched (estado do form recém-resetado): a
+    // mensagem NÃO aparece — evita dar a impressão de falha logo após salvar.
+    component.form.controls.data_referencia.setValue(new Date(hoje));
+    expect(component.erroDataDuplicada()).toBeTrue();
+    expect(component.mostrarErroDataDuplicada()).toBeFalse();
+
+    component.form.controls.data_referencia.markAsTouched();
+
+    expect(component.mostrarErroDataDuplicada()).toBeTrue();
   }));
 
   it('não permite dois registros para o mesmo dia', fakeAsync(() => {
