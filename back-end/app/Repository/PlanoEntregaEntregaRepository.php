@@ -128,6 +128,15 @@ class PlanoEntregaEntregaRepository
     }
 
     /**
+     * RN71/RN72: exclui (soft delete) a Entrega e as informações a ela diretamente
+     * vinculadas (comentários, reações, progressos, produtos). Preserva o histórico.
+     */
+    public function deleteComDependencias(PlanoEntregaEntrega $entrega): void
+    {
+        $this->writeRepository->deleteComDependencias($entrega);
+    }
+
+    /**
      * #2498 RN85/RN87: Entregas de um plano com vínculos carregados, para clonagem.
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, PlanoEntregaEntrega>

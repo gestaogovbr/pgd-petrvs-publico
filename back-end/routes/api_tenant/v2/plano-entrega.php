@@ -25,6 +25,7 @@ Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEn
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/elegiveis-ponto-focal', [PlanoEntregaEntregaV2::class, 'elegiveisPontoFocal'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::post('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaEntregaV2::class, 'store'])->whereUuid('planoEntregaId');
 Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEntregaV2::class, 'update'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::delete('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEntregaV2::class, 'destroy'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/ponto-focal', [PlanoEntregaEntregaV2::class, 'definirPontoFocal'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/iniciar', [PlanoEntregaEntregaV2::class, 'iniciar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/pausar', [PlanoEntregaEntregaV2::class, 'pausar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');

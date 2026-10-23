@@ -89,10 +89,16 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly podeFinalizar = computed(() => ['EM_ANDAMENTO', 'PAUSADA'].includes(this.entrega()?.situacao ?? ''));
   readonly podeCancelarFinalizacao = computed(() => this.entrega()?.situacao === 'FINALIZADA');
 
+  /** RN66/RN67: Excluir disponível somente quando a Entrega está na situação Incluída. */
+  readonly podeExcluir = computed(() => this.entrega()?.situacao === 'INCLUIDO');
+
   readonly salvandoAcao = signal(false);
   readonly erroAcao = signal<string | null>(null);
   readonly pausarModalAberto = signal(false);
   readonly justificativaPausa = signal('');
+
+  /** RN70: confirmação da exclusão (ação definitiva e irreversível). */
+  readonly excluirModalAberto = signal(false);
 
   /** Mapeia o detalhe carregado para o formato esperado pelo modal de dados (edição). */
   readonly entregaParaModal = computed<PlanoEntregaEntregaResponse | null>(() => {
@@ -288,6 +294,32 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     if (!justificativa) return;
     this.pausarModalAberto.set(false);
     this.executarAcao(this.api.pausarEntrega(this.planoEntregaId, this.entregaId, justificativa));
+  }
+
+  // --- RN66-RN72 Exclusão da Entrega ---
+
+  abrirExcluir(): void {
+    this.erroAcao.set(null);
+    this.excluirModalAberto.set(true);
+  }
+
+  fecharExcluir(): void {
+    this.excluirModalAberto.set(false);
+  }
+
+  confirmarExcluir(): void {
+    if (this.salvandoAcao()) return;
+    this.salvandoAcao.set(true);
+    this.erroAcao.set(null);
+    this.api.excluirEntrega(this.planoEntregaId, this.entregaId)
+      .pipe(finalize(() => this.salvandoAcao.set(false)))
+      .subscribe({
+        next: () => {
+          this.excluirModalAberto.set(false);
+          this.router.navigate(['/gestao/plano-entrega-v2/consultar', this.planoEntregaId]);
+        },
+        error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível excluir a Entrega. Verifique se ela está na situação Incluída e se não possui contribuições em Planos de Trabalho.')),
+      });
   }
 
   private executarAcao(obs: import('rxjs').Observable<void>): void {

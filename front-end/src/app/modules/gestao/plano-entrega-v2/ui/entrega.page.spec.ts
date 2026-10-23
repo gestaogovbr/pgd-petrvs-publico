@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 
 import { PlanoEntregaV2EntregaPage } from './entrega.page';
 import { PlanoEntregaApiClient, RegistroExecucaoItem } from '../infra/plano-entrega-api.client';
@@ -15,6 +15,7 @@ import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.s
 describe('PlanoEntregaV2EntregaPage (Execução)', () => {
   let apiSpy: jasmine.SpyObj<PlanoEntregaApiClient>;
   let breadcrumbStub: Partial<BreadcrumbService>;
+  let routerSpy: jasmine.SpyObj<Router>;
 
   function registro(data: string, over: Partial<RegistroExecucaoItem> = {}): RegistroExecucaoItem {
     return {
@@ -38,16 +39,20 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
       'getEntregaDetalhe',
       'listRegistrosExecucao',
+      'excluirEntrega',
     ]);
     apiSpy.getEntregaDetalhe.and.returnValue(of({} as any));
     apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    apiSpy.excluirEntrega.and.returnValue(of(void 0));
     breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
+    routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
     TestBed.configureTestingModule({
       imports: [PlanoEntregaV2EntregaPage],
       providers: [
         { provide: PlanoEntregaApiClient, useValue: apiSpy },
         { provide: BreadcrumbService, useValue: breadcrumbStub },
+        { provide: Router, useValue: routerSpy },
         { provide: ActivatedRoute, useValue: { snapshot: { params: { peId: 'plano-1', entregaId: 'entrega-1' }, queryParams: {} } } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -126,5 +131,58 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     expect(page.tipoMetaLabel('PORCENTAGEM')).toBe('Percentual');
     expect(page.tipoMetaLabel(null)).toBe('-');
     expect(page.tipoMetaLabel(undefined)).toBe('-');
+  });
+
+  describe('Exclusão da Entrega (RN66-RN72)', () => {
+    it('podeExcluir só quando a Entrega está Incluída (RN67)', () => {
+      const page = criar();
+      page.entrega.set({ situacao: 'INCLUIDO' } as any);
+      expect(page.podeExcluir()).toBeTrue();
+
+      for (const situacao of ['EM_ANDAMENTO', 'PAUSADA', 'FINALIZADA']) {
+        page.entrega.set({ situacao } as any);
+        expect(page.podeExcluir()).withContext(situacao).toBeFalse();
+      }
+    });
+
+    it('abrirExcluir abre o modal e limpa erro', () => {
+      const page = criar();
+      page.erroAcao.set('erro antigo');
+      page.abrirExcluir();
+      expect(page.excluirModalAberto()).toBeTrue();
+      expect(page.erroAcao()).toBeNull();
+    });
+
+    it('fecharExcluir fecha o modal', () => {
+      const page = criar();
+      page.abrirExcluir();
+      page.fecharExcluir();
+      expect(page.excluirModalAberto()).toBeFalse();
+    });
+
+    it('confirmarExcluir chama a API e navega de volta ao PE no sucesso (RN71)', () => {
+      const page = criar();
+      page.abrirExcluir();
+
+      page.confirmarExcluir();
+
+      expect(apiSpy.excluirEntrega).toHaveBeenCalledWith('plano-1', 'entrega-1');
+      expect(page.excluirModalAberto()).toBeFalse();
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/gestao/plano-entrega-v2/consultar', 'plano-1']);
+    });
+
+    it('confirmarExcluir exibe mensagem do backend e mantém o modal no erro (RN68)', () => {
+      const page = criar();
+      apiSpy.excluirEntrega.and.returnValue(
+        throwError(() => ({ error: { error: 'A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.' } })),
+      );
+      page.abrirExcluir();
+
+      page.confirmarExcluir();
+
+      expect(page.erroAcao()).toBe('A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.');
+      expect(page.excluirModalAberto()).toBeTrue();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
   });
 });

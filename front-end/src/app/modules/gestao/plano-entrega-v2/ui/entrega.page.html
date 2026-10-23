@@ -39,6 +39,11 @@
         @if (podeCancelarFinalizacao()) {
           <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="cancelarFinalizacao()">Cancelar finalização</br-button>
         }
+        @if (podeExcluir()) {
+          <br-button emphasis="secondary" density="small" [disabled]="salvandoAcao()" (click)="abrirExcluir()">
+            <i class="fas fa-trash mr-1"></i>Excluir Entrega
+          </br-button>
+        }
         <br-button (click)="voltar()">Voltar</br-button>
       </div>
     </div>
@@ -399,6 +404,18 @@
         </div>
         <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausar()">Cancelar</br-button>
         <br-button slot="footer" emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
+      </br-modal>
+    </br-scrim>
+
+    <!-- RN70: confirmação de exclusão (ação definitiva e irreversível) -->
+    <br-scrim [isOpen]="excluirModalAberto()" [disableCloseOnClick]="true">
+      <br-modal titleText="Excluir Entrega" size="medium" alignFooter="end" [show]="excluirModalAberto()" (brModalBeforeClose)="fecharExcluir()">
+        <p>Esta ação é <strong>definitiva e irreversível</strong>. A Entrega e as informações a ela diretamente vinculadas serão excluídas. Deseja confirmar a exclusão?</p>
+        @if (erroAcao()) {
+          <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAcao() }}</br-message>
+        }
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharExcluir()" [disabled]="salvandoAcao()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" [isLoading]="salvandoAcao()" (click)="confirmarExcluir()">Confirmar Exclusão</br-button>
       </br-modal>
     </br-scrim>
   }

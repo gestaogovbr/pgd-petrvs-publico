@@ -7,9 +7,20 @@ use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\Unidade;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
+use Illuminate\Support\Facades\Schema;
 
 describe('EloquentPlanoEntregaEntregaWriteRepository — eager load de unidade', function () {
     beforeEach(function () {
+        // A exclusão da Entrega dispara o hook deleting (marcações de acompanhamento
+        // especial); garante a tabela no schema de teste.
+        if (! Schema::connection('tenant')->hasTable('acompanhamento_especial_entregas')) {
+            $this->artisan('migrate', [
+                '--path' => 'database/migrations/tenant/2026_09_09_000000_create_acompanhamento_especial_tables.php',
+                '--database' => 'tenant',
+                '--force' => true,
+            ]);
+        }
+
         $this->repository = app(PlanoEntregaEntregaWriteRepositoryContract::class);
         $this->unidade = Unidade::factory()->create();
         $this->plano = PlanoEntrega::factory()->create(['unidade_id' => $this->unidade->id]);
@@ -51,5 +62,17 @@ describe('EloquentPlanoEntregaEntregaWriteRepository — eager load de unidade',
 
     it('update retorna null quando a entrega não existe', function () {
         expect($this->repository->update('00000000-0000-0000-0000-000000000000', ['descricao' => 'x']))->toBeNull();
+    });
+
+    it('deleteComDependencias faz soft delete da entrega (RN71/RN72)', function () {
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'unidade_id' => $this->unidade->id,
+            'entrega_id' => $this->catalogo->id,
+        ]);
+
+        $this->repository->deleteComDependencias($entrega);
+
+        $this->assertSoftDeleted('planos_entregas_entregas', ['id' => $entrega->id]);
     });
 });

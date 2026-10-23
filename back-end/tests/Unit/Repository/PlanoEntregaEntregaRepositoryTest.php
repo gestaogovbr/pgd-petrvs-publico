@@ -181,4 +181,17 @@ describe('PlanoEntregaEntregaRepository', function () {
 
         expect($repository->historicoEntrega('entrega-1'))->toBe($historico);
     });
+
+    test('delega exclusão com dependências ao write repository', function () {
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class);
+
+        $writeRepository = Mockery::mock(PlanoEntregaEntregaWriteRepositoryContract::class);
+        $writeRepository->shouldReceive('deleteComDependencias')->once()->with($entrega);
+
+        $readRepository = Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
+
+        $repository = new PlanoEntregaEntregaRepository($readRepository, $writeRepository);
+
+        $repository->deleteComDependencias($entrega);
+    });
 });

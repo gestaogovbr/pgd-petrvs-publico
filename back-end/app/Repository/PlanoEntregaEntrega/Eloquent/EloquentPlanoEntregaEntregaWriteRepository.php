@@ -69,4 +69,14 @@ class EloquentPlanoEntregaEntregaWriteRepository extends AbstractEloquentWriteRe
             ]);
         }
     }
+
+    /**
+     * RN71/RN72: exclui (soft delete) a Entrega e, em cascata, as informações a ela
+     * diretamente vinculadas definidas em $delete_cascade (comentários, reações,
+     * progressos, produtos). O histórico de situação é preservado.
+     */
+    public function deleteComDependencias(PlanoEntregaEntrega $entrega): void
+    {
+        $entrega->deleteCascade();
+    }
 }

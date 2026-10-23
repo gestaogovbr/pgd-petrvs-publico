@@ -11,6 +11,7 @@ use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaProgresso;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
+use App\Repository\PlanoTrabalhoEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaLifecycleService;
 use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
@@ -27,6 +28,7 @@ beforeEach(function () {
     $this->entregaRepo = Mockery::mock(PlanoEntregaEntregaRepository::class);
     $this->progressoRepo = Mockery::mock(PlanoEntregaEntregaProgressoRepository::class);
     $this->statusService = Mockery::mock(StatusService::class);
+    $this->planoTrabalhoEntregaRepo = Mockery::mock(PlanoTrabalhoEntregaRepository::class);
 
     // O StatusTemplate resolve o StatusService via container (app()); injetamos o mock.
     app()->instance(StatusService::class, $this->statusService);
@@ -36,6 +38,7 @@ beforeEach(function () {
         $this->entregaRepo,
         $this->progressoRepo,
         new PlanoEntregaEntregaSituacaoPolicy(),
+        $this->planoTrabalhoEntregaRepo,
     );
 
     Auth::shouldReceive('id')->andReturn('usuario-1')->byDefault();
@@ -208,5 +211,62 @@ describe('PlanoEntregaEntregaLifecycleService::cancelarFinalizacao', function ()
 
         expect(fn () => $this->service->cancelarFinalizacao('plano-1', 'entrega-1'))
             ->toThrow(ValidateException::class);
+    });
+});
+
+describe('PlanoEntregaEntregaLifecycleService::excluir', function () {
+
+    test('RN66-72 - exclui entrega Incluída sem contribuição em PT não-cancelado', function () {
+        $entrega = entregaComSituacao(EntregaSituacao::INCLUIDA);
+        $this->authValidator->shouldReceive('validar')->once()->with('plano-1', 'usuario-1')->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+        $this->planoTrabalhoEntregaRepo->shouldReceive('possuiContribuicaoEmPlanoNaoCancelado')->once()
+            ->with('entrega-1')->andReturn(false);
+        $this->entregaRepo->shouldReceive('deleteComDependencias')->once()->with($entrega);
+
+        $this->service->excluir('plano-1', 'entrega-1');
+    });
+
+    test('RN67 - rejeita excluir quando a entrega não está Incluída', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(entregaComSituacao(EntregaSituacao::EM_ANDAMENTO));
+        $this->planoTrabalhoEntregaRepo->shouldNotReceive('possuiContribuicaoEmPlanoNaoCancelado');
+        $this->entregaRepo->shouldNotReceive('deleteComDependencias');
+
+        expect(fn () => $this->service->excluir('plano-1', 'entrega-1'))
+            ->toThrow(ValidateException::class, 'A Entrega só pode ser excluída quando estiver na situação Incluída.');
+    });
+
+    test('RN68/RN69 - rejeita excluir quando há contribuição em PT não-cancelado', function () {
+        $entrega = entregaComSituacao(EntregaSituacao::INCLUIDA);
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        $this->planoTrabalhoEntregaRepo->shouldReceive('possuiContribuicaoEmPlanoNaoCancelado')->once()
+            ->with('entrega-1')->andReturn(true);
+        $this->entregaRepo->shouldNotReceive('deleteComDependencias');
+
+        expect(fn () => $this->service->excluir('plano-1', 'entrega-1'))
+            ->toThrow(ValidateException::class, 'A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.');
+    });
+
+    test('RN69 - permite excluir quando as contribuições estão apenas em PT cancelado', function () {
+        $entrega = entregaComSituacao(EntregaSituacao::INCLUIDA);
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
+        // Só há contribuições em PT cancelado -> a checagem de "não-cancelado" retorna false.
+        $this->planoTrabalhoEntregaRepo->shouldReceive('possuiContribuicaoEmPlanoNaoCancelado')->once()
+            ->with('entrega-1')->andReturn(false);
+        $this->entregaRepo->shouldReceive('deleteComDependencias')->once()->with($entrega);
+
+        $this->service->excluir('plano-1', 'entrega-1');
+    });
+
+    test('lança NotFound quando a entrega não existe', function () {
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(planoAtivo());
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(null);
+        $this->planoTrabalhoEntregaRepo->shouldNotReceive('possuiContribuicaoEmPlanoNaoCancelado');
+
+        expect(fn () => $this->service->excluir('plano-1', 'entrega-x'))
+            ->toThrow(NotFoundException::class, 'Entrega não encontrada.');
     });
 });

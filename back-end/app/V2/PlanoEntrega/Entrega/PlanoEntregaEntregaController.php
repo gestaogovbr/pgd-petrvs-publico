@@ -129,6 +129,20 @@ class PlanoEntregaEntregaController extends Controller
         return $this->executarAcaoSituacao(fn () => $this->lifecycleService->cancelarFinalizacao($planoEntregaId, $entregaId));
     }
 
+    public function destroy(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        try {
+            $this->lifecycleService->excluir($planoEntregaId, $entregaId);
+
+            return response()->json(['success' => true], Response::HTTP_OK);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     /**
      * Executa uma ação de situação sem corpo de request e padroniza o tratamento de erros.
      */

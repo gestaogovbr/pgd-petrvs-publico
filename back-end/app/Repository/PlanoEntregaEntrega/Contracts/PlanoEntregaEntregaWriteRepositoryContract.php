@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Contracts;
 
+use App\Models\PlanoEntregaEntrega;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -38,6 +39,12 @@ interface PlanoEntregaEntregaWriteRepositoryContract
      * @param array<int, string> $processosIds cadeia_processo_id
      */
     public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void;
+
+    /**
+     * RN71/RN72: exclui (soft delete) a Entrega e as informações a ela diretamente
+     * vinculadas (comentários, reações, progressos, produtos). Preserva o histórico.
+     */
+    public function deleteComDependencias(PlanoEntregaEntrega $entrega): void;
 
     /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
     public function proximoNumero(): int;

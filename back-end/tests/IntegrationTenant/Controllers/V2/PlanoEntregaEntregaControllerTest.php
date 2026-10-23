@@ -2,14 +2,29 @@
 
 use App\V2\PlanoEntrega\PlanoEntregaController;
 use App\V2\PlanoEntrega\PlanoEntregaService;
+use App\Enums\EntregaSituacao;
+use App\Models\Entrega;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\Models\PlanoTrabalho;
+use App\Models\PlanoTrabalhoEntrega;
 use App\Models\Programa;
 use App\Models\Unidade;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    // A exclusão da Entrega dispara o hook deleting (marcações de acompanhamento
+    // especial); garante a tabela no schema de teste.
+    if (! Schema::connection('tenant')->hasTable('acompanhamento_especial_entregas')) {
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/tenant/2026_09_09_000000_create_acompanhamento_especial_tables.php',
+            '--database' => 'tenant',
+            '--force' => true,
+        ]);
+    }
+
     if (!Route::has('__tests.v2.plano-entrega.buscarEntregasPorPlano')) {
         Route::middleware(['api'])
             ->get('/api/__tests/v2/plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaController::class, 'buscarEntregasPorPlano'])
@@ -28,6 +43,13 @@ beforeEach(function () {
         Route::middleware(['api'])
             ->put('/api/__tests/v2/plano-entrega/{planoEntregaId}/entrega/{entregaId}', [\App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaController::class, 'update'])
             ->name('__tests.v2.plano-entrega.entrega.update')
+            ->whereUuid('planoEntregaId')->whereUuid('entregaId');
+    }
+
+    if (!Route::has('__tests.v2.plano-entrega.entrega.destroy')) {
+        Route::middleware(['api'])
+            ->delete('/api/__tests/v2/plano-entrega/{planoEntregaId}/entrega/{entregaId}', [\App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaController::class, 'destroy'])
+            ->name('__tests.v2.plano-entrega.entrega.destroy')
             ->whereUuid('planoEntregaId')->whereUuid('entregaId');
     }
 
@@ -267,5 +289,94 @@ describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso 
         expect((float) ((array) $entrega->meta)['porcentagem'])->toBe(75.0)
             ->and((float) ((array) $entrega->progresso_inicio)['porcentagem'])->toBe(30.0)
             ->and($entrega->entrega->tipo_indicador)->toBe('PORCENTAGEM');
+    });
+});
+
+// ── DELETE: exclusão da Entrega (RN66-RN72) ────────────────────────────
+
+describe('DELETE /api/v2/plano-entrega/{id}/entrega/{entregaId}', function () {
+
+    function criarEntregaIncluida($plano, $unidade): PlanoEntregaEntrega
+    {
+        $catalogo = Entrega::factory()->create(['unidade_id' => $unidade->id]);
+
+        return PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $plano->id,
+            'entrega_id' => $catalogo->id,
+            'unidade_id' => $unidade->id,
+            'situacao' => EntregaSituacao::INCLUIDA->value,
+        ]);
+    }
+
+    test('RN66/RN71 - exclui (soft delete) entrega Incluída sem contribuições', function () {
+        $this->actingAs($this->usuario, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+        $this->assertSoftDeleted('planos_entregas_entregas', ['id' => $entrega->id]);
+    });
+
+    test('RN67 - rejeita (422) excluir entrega que não está Incluída', function () {
+        $this->actingAs($this->usuario, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+        $entrega->update(['situacao' => EntregaSituacao::EM_ANDAMENTO->value]);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(422);
+        $this->assertDatabaseHas('planos_entregas_entregas', ['id' => $entrega->id, 'deleted_at' => null]);
+    });
+
+    test('RN68 - rejeita (422) excluir entrega com contribuição em PT não-cancelado', function () {
+        $this->actingAs($this->usuario, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+
+        $pt = PlanoTrabalho::factory()->ativo()->create();
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(422);
+        $this->assertDatabaseHas('planos_entregas_entregas', ['id' => $entrega->id, 'deleted_at' => null]);
+    });
+
+    test('RN69 - exclui entrega cuja contribuição está apenas em PT cancelado', function () {
+        $this->actingAs($this->usuario, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+
+        $pt = PlanoTrabalho::factory()->create(['status' => 'CANCELADO']);
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+        $this->assertSoftDeleted('planos_entregas_entregas', ['id' => $entrega->id]);
+    });
+
+    test('retorna 404 quando a entrega não existe', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/00000000-0000-0000-0000-000000000000');
+
+        $response->assertStatus(404);
+    });
+
+    test('RN10 - retorna 403 quando o usuário não é gestor da unidade executora', function () {
+        $outro = Usuario::factory()->create();
+        $this->actingAs($outro, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(403);
+        $this->assertDatabaseHas('planos_entregas_entregas', ['id' => $entrega->id, 'deleted_at' => null]);
     });
 });

@@ -55,6 +55,9 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly pausarEntregaId = signal<string | null>(null);
   readonly justificativaPausa = signal('');
 
+  /** RN70: entrega aguardando confirmação de exclusão (null = sem modal). */
+  readonly excluirEntregaId = signal<string | null>(null);
+
   /** #2461 RN64/RN65 + #2498 RN57-62 - avaliação do PE (inline, modelo do PT). */
   readonly notasAvaliacao = signal<PlanoEntregaNotaAvaliacao[]>([]);
   readonly carregandoNotas = signal(false);
@@ -393,6 +396,9 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   entregaPodeFinalizar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'EM_ANDAMENTO' || e.situacao === 'PAUSADA'; }
   entregaPodeCancelarFinalizacao(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'FINALIZADA'; }
 
+  /** RN66/RN67: Excluir disponível somente quando a Entrega está na situação Incluída. */
+  entregaPodeExcluir(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'INCLUIDO'; }
+
   toggleMenuEntrega(id: string): void {
     this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
   }
@@ -518,6 +524,35 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     if (!id || !justificativa) return;
     this.pausarEntregaId.set(null);
     this.executarAcaoEntrega(this.api.pausarEntrega(this.planoEntregaId, id, justificativa));
+  }
+
+  // --- RN66-RN72 Exclusão da Entrega ---
+
+  abrirExcluirEntrega(e: PlanoEntregaEntregaItem): void {
+    this.menuEntregaAberto.set(null);
+    this.erroEntrega.set(null);
+    this.excluirEntregaId.set(e.id);
+  }
+
+  fecharExcluirEntrega(): void {
+    this.excluirEntregaId.set(null);
+  }
+
+  confirmarExcluirEntrega(): void {
+    const id = this.excluirEntregaId();
+    if (!id || this.processandoEntrega()) return;
+    this.processandoEntrega.set(true);
+    this.erroEntrega.set(null);
+    this.api.excluirEntrega(this.planoEntregaId, id)
+      .pipe(finalize(() => this.processandoEntrega.set(false)))
+      .subscribe({
+        next: () => {
+          this.excluirEntregaId.set(null);
+          this.carregar();
+          this.carregarEntregas();
+        },
+        error: (err) => this.erroEntrega.set(this.mensagemErro(err, 'Não foi possível excluir a Entrega. Verifique se ela está na situação Incluída e se não possui contribuições em Planos de Trabalho.')),
+      });
   }
 
   private executarAcaoEntrega(obs: import('rxjs').Observable<void>): void {

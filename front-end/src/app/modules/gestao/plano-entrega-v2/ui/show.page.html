@@ -312,6 +312,7 @@
                             @if (entregaPodeContinuar(e)) { <button type="button" class="br-item" (click)="continuarEntrega(e)"><i class="fas fa-play mr-2"></i>Continuar</button> }
                             @if (entregaPodeFinalizar(e)) { <button type="button" class="br-item" (click)="finalizarEntrega(e)"><i class="fas fa-flag-checkered mr-2"></i>Finalizar</button> }
                             @if (entregaPodeCancelarFinalizacao(e)) { <button type="button" class="br-item" (click)="cancelarFinalizacaoEntrega(e)"><i class="fas fa-undo mr-2"></i>Cancelar finalização</button> }
+                            @if (entregaPodeExcluir(e)) { <button type="button" class="br-item text-danger" (click)="abrirExcluirEntrega(e)"><i class="fas fa-trash mr-2"></i>Excluir</button> }
                           </div>
                         }
                       </td>
@@ -469,6 +470,19 @@
       </div>
       <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausarEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
       <br-button slot="footer" emphasis="primary" (click)="confirmarPausarEntrega()" [disabled]="!justificativaPausa().trim()" [loading]="processandoEntrega()">Confirmar Pausa</br-button>
+    </br-modal>
+  </br-scrim>
+}
+
+@if (excluirEntregaId()) {
+  <br-scrim [isOpen]="!!excluirEntregaId()" [disableCloseOnClick]="true">
+    <br-modal titleText="Excluir Entrega" size="medium" alignFooter="end" [show]="!!excluirEntregaId()" (brModalBeforeClose)="fecharExcluirEntrega()">
+      <p>Esta ação é <strong>definitiva e irreversível</strong>. A Entrega e as informações a ela diretamente vinculadas serão excluídas. Deseja confirmar a exclusão?</p>
+      @if (erroEntrega()) {
+        <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroEntrega() }}</br-message>
+      }
+      <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharExcluirEntrega()" [disabled]="processandoEntrega()">Cancelar</br-button>
+      <br-button slot="footer" emphasis="primary" (click)="confirmarExcluirEntrega()" [loading]="processandoEntrega()">Confirmar Exclusão</br-button>
     </br-modal>
   </br-scrim>
 }

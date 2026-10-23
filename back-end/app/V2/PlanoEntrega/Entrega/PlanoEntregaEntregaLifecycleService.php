@@ -11,6 +11,7 @@ use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
+use App\Repository\PlanoTrabalhoEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,7 @@ class PlanoEntregaEntregaLifecycleService
         private readonly PlanoEntregaEntregaRepository $entregaRepository,
         private readonly PlanoEntregaEntregaProgressoRepository $progressoRepository,
         private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
+        private readonly PlanoTrabalhoEntregaRepository $planoTrabalhoEntregaRepository,
     ) {}
 
     /** #2499 RN43-RN46: Iniciar (Incluída → Em andamento; plano Em execução). */
@@ -115,6 +117,29 @@ class PlanoEntregaEntregaLifecycleService
             StatusTemplate::finalizacaoCancelada($entrega, $anterior);
 
             return $entrega;
+        });
+    }
+
+    /**
+     * RN66-RN72: exclui (soft delete) definitivamente a Entrega. Guard: situação
+     * Incluída (RN67) e ausência de contribuição em Plano de Trabalho não-cancelado
+     * (RN68/RN69). A exclusão remove a Entrega e as informações a ela diretamente
+     * vinculadas (RN71/RN72), preservando o histórico de situação.
+     */
+    public function excluir(string $planoEntregaId, string $entregaId): void
+    {
+        $entrega = $this->autorizarECarregar($planoEntregaId, $entregaId, false);
+
+        if ($entrega->situacao !== EntregaSituacao::INCLUIDA) {
+            throw new ValidateException('A Entrega só pode ser excluída quando estiver na situação Incluída.');
+        }
+
+        if ($this->planoTrabalhoEntregaRepository->possuiContribuicaoEmPlanoNaoCancelado($entrega->id)) {
+            throw new ValidateException('A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.');
+        }
+
+        DB::transaction(function () use ($entrega) {
+            $this->entregaRepository->deleteComDependencias($entrega);
         });
     }
 
