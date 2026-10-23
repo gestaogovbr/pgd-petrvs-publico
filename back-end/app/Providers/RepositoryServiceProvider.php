@@ -12,6 +12,12 @@ use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalho
 use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract;
 use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoReadRepository;
 use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository;
+use App\Repository\Planejamento\Contracts\PlanejamentoReadRepositoryContract;
+use App\Repository\Planejamento\Eloquent\EloquentPlanejamentoReadRepository;
+use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoReadRepositoryContract;
+use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoWriteRepositoryContract;
+use App\Repository\PlanoEntregaEntregaVinculo\Eloquent\EloquentPlanoEntregaEntregaVinculoReadRepository;
+use App\Repository\PlanoEntregaEntregaVinculo\Eloquent\EloquentPlanoEntregaEntregaVinculoWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Eloquent\EloquentPlanoEntregaEntregaReadRepository;
@@ -740,6 +746,20 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract::class,
             EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaVinculoReadRepositoryContract::class,
+            EloquentPlanoEntregaEntregaVinculoReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoEntregaEntregaVinculoWriteRepositoryContract::class,
+            EloquentPlanoEntregaEntregaVinculoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanejamentoReadRepositoryContract::class,
+            EloquentPlanejamentoReadRepository::class,
         );
     }
 

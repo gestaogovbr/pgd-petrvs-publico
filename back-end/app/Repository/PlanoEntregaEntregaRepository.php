@@ -48,6 +48,39 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->resumoEscalarEntrega($entregaId);
     }
 
+    /**
+     * #2495 RN40/RN42: entregas de um Plano de Entregas (para seleção de vínculo).
+     *
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->listarPorPlano($planoEntregaId);
+    }
+
+    /**
+     * #2495 RN48-50: encadeamento Unidade › Plano › Entrega + etiqueta, por id.
+     *
+     * @param list<string> $entregaIds
+     * @return array<string, array{cadeia: list<string>, nome: string, etiqueta: ?string, unidade_id: string}>
+     */
+    public function dadosEncadeamento(array $entregaIds): array
+    {
+        return $this->readRepository->dadosEncadeamento($entregaIds);
+    }
+
+    /**
+     * #2495 RN37/RN38/RN42: entregas que NÃO pertencem às unidades elegíveis.
+     *
+     * @param list<string> $entregaIds
+     * @param list<string> $unidadeIdsElegiveis
+     * @return list<string>
+     */
+    public function idsForaDasUnidades(array $entregaIds, array $unidadeIdsElegiveis): array
+    {
+        return $this->readRepository->idsForaDasUnidades($entregaIds, $unidadeIdsElegiveis);
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function participantesDaEntrega(string $entregaId): array
     {

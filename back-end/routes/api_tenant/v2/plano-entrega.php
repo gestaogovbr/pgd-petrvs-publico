@@ -3,6 +3,9 @@
 use App\V2\PlanoEntrega\PlanoEntregaController as PlanoEntregaV2;
 use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaController as PlanoEntregaEntregaV2;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\PlanoEntregaEntregaRegistroExecucaoController as RegistroExecucaoV2;
+use App\V2\PlanoEntrega\Entrega\Vinculo\VinculoController as VinculoV2;
+use App\V2\PlanoEntrega\Entrega\Etiqueta\EtiquetaController as EtiquetaV2;
+use App\V2\PlanoEntrega\Entrega\Etapa\EtapaController as EtapaV2;
 use App\V2\PlanoEntrega\Log\PlanoEntregaLogController as PlanoEntregaLogV2;
 use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaController as PlanoEntregaCienciaV2;
 use App\V2\PlanoEntrega\Contribuicao\PlanoEntregaContribuicaoController as PlanoEntregaContribuicaoV2;
@@ -36,6 +39,21 @@ Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/cancelar-finali
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao', [RegistroExecucaoV2::class, 'index'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::post('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao', [RegistroExecucaoV2::class, 'store'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao/{registroId}', [RegistroExecucaoV2::class, 'update'])->whereUuid('planoEntregaId')->whereUuid('entregaId')->whereUuid('registroId');
+
+// #2495: Modal de Gerenciamento de Vínculos da Entrega.
+Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/vinculos', [VinculoV2::class, 'index'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/vinculos/navegacao', [VinculoV2::class, 'navegacao'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/vinculos/planejamento', [VinculoV2::class, 'sincronizarPlanejamento'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/vinculos/cadeia-valor', [VinculoV2::class, 'sincronizarCadeiaValor'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/vinculos/entregas', [VinculoV2::class, 'sincronizarEntregas'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+
+// #2431 RN41: Gestão das etiquetas da Entrega (bloco Organização da Entrega).
+Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/etiquetas/disponiveis', [EtiquetaV2::class, 'disponiveis'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/etiquetas', [EtiquetaV2::class, 'sincronizar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+
+// #2431 RN42-44: Gestão das etapas (to-do list) da Entrega (bloco Organização da Entrega).
+Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/etapas', [EtapaV2::class, 'index'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/etapas', [EtapaV2::class, 'sincronizar'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 
 Route::patch('plano-entrega/{id}/enviar-homologacao', [PlanoEntregaV2::class, 'enviarHomologacao'])->whereUuid('id');
 Route::patch('plano-entrega/{id}/cancelar-homologacao', [PlanoEntregaV2::class, 'cancelarHomologacao'])->whereUuid('id');

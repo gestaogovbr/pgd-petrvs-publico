@@ -40,10 +40,19 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       'getEntregaDetalhe',
       'listRegistrosExecucao',
       'excluirEntrega',
+      'getVinculos',
+      'getEtiquetasDisponiveis',
+      'getEtapas',
+      'sincronizarEtapas',
     ]);
     apiSpy.getEntregaDetalhe.and.returnValue(of({} as any));
     apiSpy.listRegistrosExecucao.and.returnValue(of([]));
     apiSpy.excluirEntrega.and.returnValue(of(void 0));
+    apiSpy.getVinculos.and.returnValue(of({ PLANEJAMENTO: [], CADEIA_VALOR: [], ENTREGA_SUPERIOR: [], ENTREGA_SUBORDINADA: [] }));
+    apiSpy.getEtiquetasDisponiveis.and.returnValue(of({ disponiveis: [], aplicadas: [] }));
+    apiSpy.getEtapas.and.returnValue(of([]));
+    // Persistência imediata: devolve o conjunto enviado (eco), simulando o back.
+    apiSpy.sincronizarEtapas.and.callFake((_p: string, _e: string, etapas: any) => of(etapas));
     breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
     routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
@@ -184,5 +193,178 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       expect(page.excluirModalAberto()).toBeTrue();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
     });
+  });
+
+  // --- #2431 RN41 Etiquetas ---
+
+  it('ngOnInit carrega o catálogo de etiquetas e inicializa a seleção com as aplicadas', () => {
+    apiSpy.getEtiquetasDisponiveis.and.returnValue(of({
+      disponiveis: [{ key: 'a', value: 'A' }, { key: 'b', value: 'B' }],
+      aplicadas: [{ key: 'a', value: 'A' }],
+    }));
+    const page = criar();
+    page.ngOnInit();
+
+    expect(apiSpy.getEtiquetasDisponiveis).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['a']);
+    // Selecionáveis exclui as já selecionadas (RN41 seleção).
+    expect(page.etiquetasSelecionaveis().map(e => e.key)).toEqual(['b']);
+  });
+
+  it('incluirEtiqueta adiciona do catálogo sem duplicar', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([{ key: 'a', value: 'A' }]);
+    page.incluirEtiqueta('a');
+    page.incluirEtiqueta('a');
+    expect(page.etiquetasSelecionadas().length).toBe(1);
+  });
+
+  it('criarEtiqueta cria nova com key md5 e a adiciona à seleção e disponíveis (RN41 criação)', () => {
+    const page = criar();
+    page.novaEtiquetaTexto.set('Urgente');
+    page.criarEtiqueta();
+
+    const sel = page.etiquetasSelecionadas();
+    expect(sel.length).toBe(1);
+    expect(sel[0].value).toBe('Urgente');
+    expect(sel[0].key).toBeTruthy();
+    expect(page.novaEtiquetaTexto()).toBe('');
+    expect(page.etiquetasDisponiveis().some(e => e.key === sel[0].key)).toBeTrue();
+  });
+
+  it('removerEtiqueta retira pela key', () => {
+    const page = criar();
+    page.etiquetasSelecionadas.set([{ key: 'a', value: 'A' }, { key: 'b', value: 'B' }]);
+    page.removerEtiqueta('a');
+    expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['b']);
+  });
+
+  it('salvarEtiquetas envia o conjunto final e recarrega', () => {
+    apiSpy.sincronizarEtiquetas = jasmine.createSpy('sincronizarEtiquetas').and.returnValue(of([]));
+    const page = criar();
+    page.etiquetasSelecionadas.set([{ key: 'a', value: 'A' }]);
+    page.salvarEtiquetas();
+    expect(apiSpy.sincronizarEtiquetas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ key: 'a', value: 'A' }]);
+  });
+
+  it('editarEtiquetas entra no modo de edição; cancelar sai e recarrega as aplicadas', () => {
+    const page = criar();
+    expect(page.editandoEtiquetas()).toBeFalse();
+
+    page.editarEtiquetas();
+    expect(page.editandoEtiquetas()).toBeTrue();
+
+    apiSpy.getEtiquetasDisponiveis.calls.reset();
+    page.cancelarEdicaoEtiquetas();
+    expect(page.editandoEtiquetas()).toBeFalse();
+    expect(apiSpy.getEtiquetasDisponiveis).toHaveBeenCalledWith('plano-1', 'entrega-1');
+  });
+
+  it('salvarEtiquetas sai do modo de edição após sucesso', () => {
+    apiSpy.sincronizarEtiquetas = jasmine.createSpy('sincronizarEtiquetas').and.returnValue(of([]));
+    const page = criar();
+    page.editarEtiquetas();
+    page.salvarEtiquetas();
+    expect(page.editandoEtiquetas()).toBeFalse();
+  });
+
+  // --- #2431 RN42-44 Etapas ---
+
+  it('ngOnInit carrega as etapas da entrega', () => {
+    apiSpy.getEtapas.and.returnValue(of([{ id: 'e1', texto: 'A', checked: false }]));
+    const page = criar();
+    page.ngOnInit();
+    expect(apiSpy.getEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(page.etapas().length).toBe(1);
+  });
+
+  it('editarEtapa abre edição inline; concluirEdicaoEtapa fecha e persiste', () => {
+    apiSpy.sincronizarEtapas = jasmine.createSpy('sincronizarEtapas').and.returnValue(of([]));
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }]);
+    page.editarEtapa(0);
+    expect(page.etapaEditandoIndex()).toBe(0);
+    page.concluirEdicaoEtapa();
+    expect(page.etapaEditandoIndex()).toBe(-1);
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalled();
+  });
+
+  it('abrirAdicionarEtapa mostra o campo; cancelarAdicionarEtapa oculta', () => {
+    const page = criar();
+    page.abrirAdicionarEtapa();
+    expect(page.adicionandoEtapa()).toBeTrue();
+    page.cancelarAdicionarEtapa();
+    expect(page.adicionandoEtapa()).toBeFalse();
+  });
+
+  it('adicionarEtapa inclui etapa, limpa o input e persiste imediatamente', () => {
+    const page = criar();
+    page.novaEtapaTexto.set('Levantar requisitos');
+    page.adicionarEtapa();
+    expect(page.novaEtapaTexto()).toBe('');
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'Levantar requisitos', checked: false }]);
+    expect(page.etapas()).toEqual([{ texto: 'Levantar requisitos', checked: false }]);
+  });
+
+  it('adicionarEtapa ignora texto vazio (não persiste)', () => {
+    const page = criar();
+    page.novaEtapaTexto.set('   ');
+    page.adicionarEtapa();
+    expect(page.etapas().length).toBe(0);
+    expect(apiSpy.sincronizarEtapas).not.toHaveBeenCalled();
+  });
+
+  it('toggleEtapa alterna o checked e persiste (RN43-IV)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }]);
+    page.toggleEtapa(0);
+    expect(page.etapas()[0].checked).toBeTrue();
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'A', checked: true }]);
+  });
+
+  it('removerEtapa pede confirmação e remove apenas após confirmar (RN43-II)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }, { texto: 'B', checked: false }]);
+
+    page.confirmarRemoverEtapa(0);
+    expect(page.etapaRemoverIndex()).toBe(0);
+    // Ainda não removeu (aguarda confirmação).
+    expect(page.etapas().map(e => e.texto)).toEqual(['A', 'B']);
+
+    page.removerEtapa();
+    expect(page.etapas().map(e => e.texto)).toEqual(['B']);
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'B', checked: false }]);
+  });
+
+  it('cancelarRemoverEtapa aborta a remoção', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }]);
+    page.confirmarRemoverEtapa(0);
+    page.cancelarRemoverEtapa();
+    expect(page.etapaRemoverIndex()).toBe(-1);
+    expect(page.etapas().map(e => e.texto)).toEqual(['A']);
+  });
+
+  it('moverEtapa reordena e persiste (RN43-III)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }, { texto: 'B', checked: false }]);
+    page.moverEtapa(0, 1);
+    expect(page.etapas().map(e => e.texto)).toEqual(['B', 'A']);
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'B', checked: false }, { texto: 'A', checked: false }]);
+  });
+
+  it('moverEtapa no limite não persiste', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }, { texto: 'B', checked: false }]);
+    page.moverEtapa(0, -1); // índice 0 para cima: sem mudança
+    expect(page.etapas().map(e => e.texto)).toEqual(['A', 'B']);
+    expect(apiSpy.sincronizarEtapas).not.toHaveBeenCalled();
+  });
+
+  it('salvarEtapas envia o conjunto final (ignora etapas sem texto)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: true }, { texto: '  ', checked: false }]);
+    page.salvarEtapas();
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'A', checked: true }]);
   });
 });

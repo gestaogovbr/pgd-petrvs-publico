@@ -19,6 +19,15 @@ interface UnidadeReadRepositoryContract
 {
     public function hasUsuarioLotacao(string $unidadeId, string $usuarioId, bool $subordinadas = true): bool;
 
+    /**
+     * #2495 RN37/RN38: dentre as unidades informadas, as que possuem ao menos um
+     * Plano de Entregas. Retorna id + rótulo "SIGLA - Nome", ordenado por sigla.
+     *
+     * @param list<string> $unidadeIds
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarComPlanoEntrega(array $unidadeIds): array;
+
     public function isUsuarioGestorRecursivo(string $unidadeId, string $usuarioId, bool $incluirDelegado = true): bool;
 
     public function isUsuarioGestorDaUnidade(string $unidadeId, string $usuarioId): bool;

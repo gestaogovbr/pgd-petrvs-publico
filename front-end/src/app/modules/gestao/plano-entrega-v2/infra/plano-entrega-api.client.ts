@@ -157,6 +157,13 @@ export interface EntregaEtiqueta {
   value?: string;
 }
 
+/** #2431 RN42-44: uma Etapa (item de to-do list) da Entrega. */
+export interface EntregaEtapa {
+  id?: string;
+  texto: string;
+  checked: boolean;
+}
+
 export interface EntregaParticipante {
   usuario_id: string;
   nome: string;
@@ -357,6 +364,51 @@ export interface ContribuicaoMatriz {
   contribuicoes: ContribuicaoCelula[];
 }
 
+/** #2495: tipos de vínculo da Entrega. */
+export type TipoVinculo = 'PLANEJAMENTO' | 'CADEIA_VALOR' | 'ENTREGA_SUPERIOR' | 'ENTREGA_SUBORDINADA';
+
+/** #2495 RN45-51: vínculo cadastrado, com encadeamento hierárquico. */
+export interface VinculoCadastrado {
+  id: string;
+  elemento_id: string;
+  tipo: TipoVinculo;
+  nome: string;
+  cadeia: string[];
+  etiqueta: string | null;
+}
+
+/** #2495: resposta das seções de vínculos cadastrados. */
+export interface VinculosCadastrados {
+  PLANEJAMENTO: VinculoCadastrado[];
+  CADEIA_VALOR: VinculoCadastrado[];
+  ENTREGA_SUPERIOR: VinculoCadastrado[];
+  ENTREGA_SUBORDINADA: VinculoCadastrado[];
+}
+
+/** #2495 RN17: nó navegável da coluna "Incluir Vínculo". */
+export interface VinculoNavegacaoNode {
+  id: string;
+  nome: string;
+  tem_filhos: boolean;
+  selecionavel: boolean;
+  ja_vinculado: boolean;
+}
+
+/** #2495: parâmetros da navegação progressiva. */
+export interface VinculoNavegacaoParams {
+  tipo: TipoVinculo;
+  planejamento_id?: string | null;
+  parent_id?: string | null;
+  unidade_id?: string | null;
+  plano_entrega_selecionado_id?: string | null;
+}
+
+export interface VinculoSyncResult {
+  incluidos: number;
+  removidos: number;
+}
+
+
 @Injectable()
 export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   protected readonly apiPath = '/api/v2/plano-entrega';
@@ -480,6 +532,46 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .patch<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/ponto-focal`), { ponto_focal_id: pontoFocalId })
       .pipe(map(() => void 0));
+  }
+
+  // --- #2431 RN41 Etiquetas da Entrega (bloco Organização) ---
+
+  /** RN41: catálogo de etiquetas da unidade (+ ascendentes) e as já aplicadas. */
+  getEtiquetasDisponiveis(planoEntregaId: string, entregaId: string): Observable<{ disponiveis: EntregaEtiqueta[]; aplicadas: EntregaEtiqueta[] }> {
+    return this.http
+      .get<{ success: boolean; data: { disponiveis: EntregaEtiqueta[]; aplicadas: EntregaEtiqueta[] } }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etiquetas/disponiveis`),
+      )
+      .pipe(map(r => r.data ?? { disponiveis: [], aplicadas: [] }));
+  }
+
+  /** RN41: sincroniza o conjunto final de etiquetas da entrega (permite criar novas). */
+  sincronizarEtiquetas(planoEntregaId: string, entregaId: string, etiquetas: EntregaEtiqueta[]): Observable<EntregaEtiqueta[]> {
+    return this.http
+      .patch<{ success: boolean; data: EntregaEtiqueta[] }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etiquetas`),
+        { etiquetas },
+      )
+      .pipe(map(r => r.data ?? []));
+  }
+
+  // --- #2431 RN42-44 Etapas da Entrega (to-do list, bloco Organização) ---
+
+  /** RN42-44: lista as etapas (to-do) da entrega. */
+  getEtapas(planoEntregaId: string, entregaId: string): Observable<EntregaEtapa[]> {
+    return this.http
+      .get<{ success: boolean; data: EntregaEtapa[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etapas`))
+      .pipe(map(r => r.data ?? []));
+  }
+
+  /** RN43: sincroniza o conjunto final de etapas (inclusão/edição/remoção/reordenação). */
+  sincronizarEtapas(planoEntregaId: string, entregaId: string, etapas: EntregaEtapa[]): Observable<EntregaEtapa[]> {
+    return this.http
+      .patch<{ success: boolean; data: EntregaEtapa[] }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/etapas`),
+        { etapas },
+      )
+      .pipe(map(r => r.data ?? []));
   }
 
   // --- #2499 Ciclo de vida da Entrega (seccionado) ---
@@ -614,6 +706,55 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaLogModelOption[] }>(this.resourceUrl(`/${planoEntregaId}/logs/modelos`))
       .pipe(map(r => r.data ?? []));
+  }
+
+  // --- #2495 Vínculos da Entrega (Modal Gerenciamento de Vínculos) ---
+
+  /** RN45-51: vínculos cadastrados, agrupados nas 4 seções. */
+  getVinculos(planoEntregaId: string, entregaId: string): Observable<VinculosCadastrados> {
+    return this.http
+      .get<{ success: boolean; data: VinculosCadastrados }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/vinculos`))
+      .pipe(map(r => r.data));
+  }
+
+  /** RN17/RN24-42: navegação progressiva da coluna "Incluir Vínculo". */
+  navegarVinculos(planoEntregaId: string, entregaId: string, params: VinculoNavegacaoParams): Observable<VinculoNavegacaoNode[]> {
+    const query: Record<string, string> = { tipo: params.tipo };
+    if (params.planejamento_id) query['planejamento_id'] = params.planejamento_id;
+    if (params.parent_id) query['parent_id'] = params.parent_id;
+    if (params.unidade_id) query['unidade_id'] = params.unidade_id;
+    if (params.plano_entrega_selecionado_id) query['plano_entrega_selecionado_id'] = params.plano_entrega_selecionado_id;
+
+    return this.http
+      .get<{ success: boolean; data: VinculoNavegacaoNode[] }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/vinculos/navegacao`),
+        { params: query },
+      )
+      .pipe(map(r => r.data ?? []));
+  }
+
+  /** RN11/RN20: sincroniza (estado final) os vínculos de Planejamento Institucional. */
+  sincronizarVinculosPlanejamento(planoEntregaId: string, entregaId: string, ids: string[]): Observable<VinculoSyncResult> {
+    return this.sincronizarVinculos(planoEntregaId, entregaId, 'planejamento', ids);
+  }
+
+  /** RN11/RN20: sincroniza (estado final) os vínculos de Cadeia de Valor. */
+  sincronizarVinculosCadeiaValor(planoEntregaId: string, entregaId: string, ids: string[]): Observable<VinculoSyncResult> {
+    return this.sincronizarVinculos(planoEntregaId, entregaId, 'cadeia-valor', ids);
+  }
+
+  /** RN11/RN20: sincroniza (estado final) os vínculos com Entregas (sup. + sub. combinadas). */
+  sincronizarVinculosEntregas(planoEntregaId: string, entregaId: string, ids: string[]): Observable<VinculoSyncResult> {
+    return this.sincronizarVinculos(planoEntregaId, entregaId, 'entregas', ids);
+  }
+
+  private sincronizarVinculos(planoEntregaId: string, entregaId: string, secao: string, ids: string[]): Observable<VinculoSyncResult> {
+    return this.http
+      .patch<{ success: boolean; data: VinculoSyncResult }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/vinculos/${secao}`),
+        { ids },
+      )
+      .pipe(map(r => r.data));
   }
 
   private static mapLogsPage(response: unknown, defaultPerPage: number): Page<PlanoEntregaAuditLog> {
