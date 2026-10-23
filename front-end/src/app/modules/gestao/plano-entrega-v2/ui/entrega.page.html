@@ -275,16 +275,14 @@
               <div class="etiqueta-colunas d-flex flex-column flex-md-row gap-3">
                 <!-- RN41: selecionar do catálogo da unidade do PE -->
                 <div class="flex-grow-1">
-                  <!-- TODO #2486: migrar para <paginated-select> (busca-select removido na consolidação de selects v2).
-                  <busca-select
+                  <paginated-select
                     label="Incluir etiqueta existente"
                     placeholder="Pesquise pelo nome"
                     [searchFn]="buscarEtiquetasCatalogo"
+                    [displayFn]="etiquetaDisplayFn"
                     [idOf]="etiquetaKeyOf"
-                    [labelOf]="etiquetaLabelOf"
-                    (itemSelected)="onEtiquetaCatalogoSelecionada($event)">
-                  </busca-select>
-                  -->
+                    (selected)="onEtiquetaCatalogoSelecionada($event)">
+                  </paginated-select>
                   @if (etiquetasDisponiveis().length === 0) {
                     <p class="text-muted mb-0 mt-1">
                       <small>Nenhuma etiqueta cadastrada para a unidade. Use "Criar nova etiqueta".</small>

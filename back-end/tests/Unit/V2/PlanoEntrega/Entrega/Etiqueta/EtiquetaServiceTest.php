@@ -104,10 +104,11 @@ describe('disponiveis', function () {
 describe('sincronizar', function () {
     test('salva etiquetas na entrega e incorpora as novas ao catálogo da unidade do PE (RN41)', function () {
         $entrega = etiquetaEntrega([], 'unidade-entrega');
+        $plano = etiquetaPlano('unidade-pe');
 
-        $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1')->andReturn(etiquetaPlano('unidade-pe'));
+        $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1')->andReturn($plano);
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->with($entrega, 'user-1');
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once()->with($plano, 'user-1');
 
         // Grava as etiquetas da entrega (conjunto final).
         $this->entregaRepo->shouldReceive('update')->once()->with('entrega-1', Mockery::on(function ($attrs) {
@@ -136,7 +137,7 @@ describe('sincronizar', function () {
         $entrega = etiquetaEntrega([], 'unidade-1');
         $this->gestaoAuth->shouldReceive('validar')->once()->andReturn(etiquetaPlano());
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->andThrow(new ForbiddenException('x'));
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once()->andThrow(new ForbiddenException('x'));
         $this->entregaRepo->shouldNotReceive('update');
 
         $dto = new SincronizarEtiquetasDTO('plano-1', 'entrega-1', []);
@@ -148,7 +149,7 @@ describe('sincronizar', function () {
         $entrega = etiquetaEntrega([['key' => 'a', 'value' => 'A', 'color' => null, 'icon' => null]], 'unidade-1');
         $this->gestaoAuth->shouldReceive('validar')->once()->andReturn(etiquetaPlano());
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once();
 
         $this->entregaRepo->shouldReceive('update')->once()->with('entrega-1', ['etiquetas' => []])->andReturn($entrega);
         // Nenhuma nova → não busca/atualiza catálogo.

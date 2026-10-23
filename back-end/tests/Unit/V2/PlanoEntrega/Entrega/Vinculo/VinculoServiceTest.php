@@ -146,9 +146,10 @@ describe('navegar', function () {
 describe('sincronizar', function () {
     test('RN04: aplica diff de planejamento após autorizar gestão', function () {
         $entrega = vinculoEntrega();
-        $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class);
+        $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1')->andReturn($plano);
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->with($entrega, 'user-1');
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once()->with($plano, 'user-1');
         $this->objetivoRepo->shouldReceive('idsInexistentes')->once()->with(['obj-1'])->andReturn([]);
         $this->vinculoRepo->shouldReceive('sincronizarObjetivos')->once()->with('entrega-1', ['obj-1'])->andReturn(['incluidos' => 1, 'removidos' => 0]);
 
@@ -162,7 +163,7 @@ describe('sincronizar', function () {
         $entrega = vinculoEntrega();
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->andThrow(new ForbiddenException('x'));
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once()->andThrow(new ForbiddenException('x'));
         $this->vinculoRepo->shouldNotReceive('sincronizarObjetivos');
 
         $dto = new SincronizarVinculosDTO('plano-1', 'entrega-1', TipoVinculo::PLANEJAMENTO, ['obj-1']);
@@ -174,7 +175,7 @@ describe('sincronizar', function () {
         $entrega = vinculoEntrega();
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once();
         $this->objetivoRepo->shouldReceive('idsInexistentes')->once()->andReturn(['obj-x']);
         $this->vinculoRepo->shouldNotReceive('sincronizarObjetivos');
 
@@ -187,7 +188,7 @@ describe('sincronizar', function () {
         $entrega = vinculoEntrega('entrega-1', 'unidade-filho');
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once();
         $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-filho')->andReturn(['unidade-pai', 'unidade-filho']);
         $this->unidadeRepo->shouldReceive('getSubordinadasRecursivasIds')->once()->with(['unidade-filho'])->andReturn(['unidade-neta']);
         $this->entregaRepo->shouldReceive('idsForaDasUnidades')->once()->with(['ent-y'], ['unidade-pai', 'unidade-neta'])->andReturn([]);
@@ -203,7 +204,7 @@ describe('sincronizar', function () {
         $entrega = vinculoEntrega();
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once();
         $this->objetivoRepo->shouldNotReceive('idsInexistentes');
         $this->vinculoRepo->shouldReceive('sincronizarObjetivos')->once()->with('entrega-1', [])->andReturn(['incluidos' => 0, 'removidos' => 2]);
 

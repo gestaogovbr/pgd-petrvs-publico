@@ -219,6 +219,44 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     expect(page.etiquetasSelecionadas().length).toBe(1);
   });
 
+  it('buscarEtiquetasCatalogo filtra pelo termo e omite as já selecionadas (searchFn do paginated-select)', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([{ key: 'a', value: 'Alpha' }, { key: 'b', value: 'Beta' }, { key: 'c', value: 'Gamma' }]);
+    page.etiquetasSelecionadas.set([{ key: 'a', value: 'Alpha' }]);
+
+    let resultado: any;
+    page.buscarEtiquetasCatalogo('a', 1, 20).subscribe(p => (resultado = p));
+
+    // 'a' casa com "Gamma" e "Beta" (contém 'a'); "Alpha" é excluída por já estar selecionada.
+    expect(resultado.items.map((e: any) => e.key)).toEqual(['b', 'c']);
+    expect(resultado.total).toBe(2);
+    expect(resultado.page).toBe(1);
+    expect(resultado.lastPage).toBe(1);
+  });
+
+  it('buscarEtiquetasCatalogo pagina o catálogo em memória', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([
+      { key: 'a', value: 'A' }, { key: 'b', value: 'B' }, { key: 'c', value: 'C' },
+    ]);
+
+    let p1: any;
+    let p2: any;
+    page.buscarEtiquetasCatalogo(null, 1, 2).subscribe(p => (p1 = p));
+    page.buscarEtiquetasCatalogo(null, 2, 2).subscribe(p => (p2 = p));
+
+    expect(p1.items.map((e: any) => e.key)).toEqual(['a', 'b']);
+    expect(p1.lastPage).toBe(2);
+    expect(p2.items.map((e: any) => e.key)).toEqual(['c']);
+  });
+
+  it('onEtiquetaCatalogoSelecionada inclui a etiqueta escolhida (contrato do paginated-select)', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([{ key: 'a', value: 'A' }]);
+    page.onEtiquetaCatalogoSelecionada({ key: 'a', value: 'A' });
+    expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['a']);
+  });
+
   it('criarEtiqueta cria nova com key md5 e a adiciona à seleção e disponíveis (RN41 criação)', () => {
     const page = criar();
     page.novaEtiquetaTexto.set('Urgente');

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, of } from 'rxjs';
+import { finalize, of, Observable } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
@@ -14,12 +14,14 @@ import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-g
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
 import { Md5 } from 'ts-md5/dist/md5';
+import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
+import type { Page } from 'src/app/v2/domain/pagination';
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, AgentePublicoSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -297,25 +299,35 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   }
 
   /**
-   * TODO #2486: reativar no template via <paginated-select> (busca-select removido na
-   * consolidação de selects v2). Métodos mantidos para a migração em commit dedicado.
+   * #2486: searchFn do paginated-select, operando sobre o catálogo em memória
+   * (staging). Filtra as etiquetas selecionáveis (catálogo menos as já selecionadas)
+   * pelo termo e devolve o resultado no formato Page esperado pelo componente.
    *
-   * searchFn do busca-select: filtra o catálogo completo (em memória) por termo.
-   * Mostra todas as etiquetas do catálogo (inclusive as já aplicadas); a reinclusão
-   * de uma já aplicada é no-op (incluirEtiqueta deduplica). Isso mantém as etiquetas
-   * criadas visíveis no select, conforme esperado.
+   * As etiquetas criadas localmente (ainda não salvas) permanecem visíveis porque
+   * entram em `etiquetasDisponiveis`/`etiquetasSelecionaveis` no momento da criação.
    */
-  readonly buscarEtiquetasCatalogo = (termo: string | null, _page: number, _size: number) => {
+  readonly buscarEtiquetasCatalogo = (termo: string | null, page: number, size: number): Observable<Page<EntregaEtiqueta>> => {
     const t = (termo ?? '').trim().toLowerCase();
-    const itens = this.etiquetasDisponiveis()
+    const itens = this.etiquetasSelecionaveis()
       .filter(e => !t || (e.value ?? '').toLowerCase().includes(t));
-    return of({ items: itens, total: itens.length });
+    const perPage = Math.max(1, size);
+    const inicio = Math.max(0, (page - 1) * perPage);
+    const pagina = itens.slice(inicio, inicio + perPage);
+
+    return of({
+      items: pagina,
+      total: itens.length,
+      page,
+      perPage,
+      lastPage: Math.max(1, Math.ceil(itens.length / perPage)),
+    });
   };
 
   readonly etiquetaKeyOf = (e: EntregaEtiqueta) => e.key ?? '';
-  readonly etiquetaLabelOf = (e: EntregaEtiqueta) => e.value ?? '';
+  readonly etiquetaDisplayFn = (e: EntregaEtiqueta) => e.value ?? '';
 
-  onEtiquetaCatalogoSelecionada(e: EntregaEtiqueta | null): void {
+  /** paginated-select: inclui a etiqueta escolhida (staging). */
+  onEtiquetaCatalogoSelecionada(e: EntregaEtiqueta): void {
     if (e?.key) {
       this.incluirEtiqueta(e.key);
     }

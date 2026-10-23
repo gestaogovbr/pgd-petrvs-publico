@@ -80,10 +80,11 @@ describe('listar', function () {
 describe('sincronizar', function () {
     test('salva o conjunto final na coluna checklist preservando a ordem (RN43)', function () {
         $entrega = etapaEntrega();
+        $plano = etapaPlano();
 
-        $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1')->andReturn(etapaPlano());
+        $this->gestaoAuth->shouldReceive('validar')->once()->with('plano-1', 'user-1')->andReturn($plano);
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->with($entrega, 'user-1');
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once()->with($plano, 'user-1');
 
         $this->entregaRepo->shouldReceive('update')->once()->with('entrega-1', Mockery::on(function ($attrs) {
             $ids = array_column($attrs['checklist'] ?? [], 'id');
@@ -104,7 +105,7 @@ describe('sincronizar', function () {
         $entrega = etapaEntrega();
         $this->gestaoAuth->shouldReceive('validar')->once()->andReturn(etapaPlano());
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once()->andThrow(new ForbiddenException('x'));
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once()->andThrow(new ForbiddenException('x'));
         $this->entregaRepo->shouldNotReceive('update');
 
         $dto = new SincronizarEtapasDTO('plano-1', 'entrega-1', []);
@@ -116,7 +117,7 @@ describe('sincronizar', function () {
         $entrega = etapaEntrega([['id' => 'a', 'texto' => 'A', 'checked' => false]]);
         $this->gestaoAuth->shouldReceive('validar')->once()->andReturn(etapaPlano());
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->gestaoAuth->shouldReceive('autorizarGestaoEntrega')->once();
+        $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once();
         $this->entregaRepo->shouldReceive('update')->once()->with('entrega-1', ['checklist' => []])->andReturn($entrega);
 
         $salvas = $this->service->sincronizar(new SincronizarEtapasDTO('plano-1', 'entrega-1', []));

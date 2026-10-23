@@ -48,9 +48,9 @@ class EtapaService
      */
     public function sincronizar(SincronizarEtapasDTO $dto): array
     {
-        $this->gestaoAuthorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
+        $plano = $this->gestaoAuthorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
         $entrega = $this->carregarEntrega($dto->planoEntregaId, $dto->entregaId);
-        $this->gestaoAuthorizationValidator->autorizarGestaoEntrega($entrega, (string) Auth::id());
+        $this->gestaoAuthorizationValidator->autorizarCicloVida($plano, (string) Auth::id());
 
         $etapas = $dto->toModelArray();
 
