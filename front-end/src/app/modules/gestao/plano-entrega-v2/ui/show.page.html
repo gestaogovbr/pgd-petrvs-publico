@@ -419,20 +419,22 @@
   }
 </div>
 
-<app-entrega-dados-modal
-  [visivel]="modalAberto()"
-  [planoEntregaId]="planoEntregaId"
-  [entrega]="entregaParaEdicao()"
-  (saved)="onEntregaSalva($event)"
-  (modalClosed)="fecharModal()"
-/>
+@if (modalAberto()) {
+  <app-entrega-dados-modal
+    [planoEntregaId]="planoEntregaId"
+    [entrega]="entregaParaEdicao()"
+    (saved)="onEntregaSalva($event)"
+    (modalClosed)="fecharModal()"
+  />
+}
 
-<app-contribuicoes-modal
-  [visivel]="contribuicoesModalAberto()"
-  [planoEntregaId]="planoEntregaId"
-  (saved)="onContribuicoesSalvas()"
-  (modalClosed)="fecharContribuicoes()"
-/>
+@if (contribuicoesModalAberto()) {
+  <app-contribuicoes-modal
+    [planoEntregaId]="planoEntregaId"
+    (saved)="onContribuicoesSalvas()"
+    (modalClosed)="fecharContribuicoes()"
+  />
+}
 
 @if (acaoPendente()) {
   <div class="br-scrim-util foco is-visible" style="position:fixed; inset:0; z-index:1050; display:flex; align-items:center; justify-content:center;">

@@ -2,12 +2,12 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  effect,
+  ElementRef,
   inject,
   input,
   output,
   signal,
-  untracked,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
@@ -58,11 +58,15 @@ export class EntregaDadosModalComponent {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly cdr = inject(ChangeDetectorRef);
 
+  /**
+   * Referência ao `<form>` nativo. Usado para disparar `reset()` e, com isso, o
+   * `formResetCallback` dos br-input — o único caminho que reescreve o valor
+   * exibido no shadow DOM (o `writeValue` do Angular não o atualiza).
+   */
+  private readonly formRef = viewChild<ElementRef<HTMLFormElement>>('formRef');
+
   /** ID do plano de entregas ao qual a entrega pertence */
   readonly planoEntregaId = input.required<string>();
-
-  /** Controla a visibilidade do modal. */
-  readonly visivel = input<boolean>(false);
 
   /** Entrega existente para edição. Se null, modo cadastro. */
   readonly entrega = input<PlanoEntregaEntregaResponse | null>(null);
@@ -274,14 +278,11 @@ export class EntregaDadosModalComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.cdr.markForCheck());
 
-    // Ao abrir o modal, reseta e preenche o formulário conforme o modo (cadastro/edição).
-    // O preenchimento é adiado para o próximo ciclo, garantindo que o br-datetime-picker
-    // já esteja inicializado antes de receber o valor (Date), senão a data não renderiza.
-    effect(() => {
-      if (this.visivel()) {
-        untracked(() => setTimeout(() => this.preencherCamposEdicao()));
-      }
-    });
+    // O componente é criado sob demanda pelo pai (`@if`), já no estado visível.
+    // O preenchimento é adiado para o próximo ciclo, garantindo que o
+    // br-datetime-picker já esteja inicializado antes de receber o valor (Date),
+    // senão a data não renderiza.
+    setTimeout(() => this.preencherCamposEdicao());
   }
 
   /** Handler de seleção de demandante via unidade-select (atualiza exibição; valor/touched são geridos pelo formControlName) */
@@ -331,10 +332,21 @@ export class EntregaDadosModalComponent {
    * Restaura o formulário ao estado inicial de cadastro (RN59: descartar dados
    * não salvos). Usa defaults explícitos porque `form.reset()` sem argumentos
    * zera os controls para null, ignorando os valores iniciais declarados.
-   * Chama markForCheck para que os componentes stencil (OnPush) reflitam a
-   * limpeza imediatamente, sem depender de um refresh da página.
+   *
+   * Depois do reset do form reativo, aciona `reset()` no `<form>` nativo: é o que
+   * dispara o `formResetCallback` de cada br-input (form-associated), reescrevendo
+   * o `<input>` do shadow DOM. Sem isso, o modelo fica limpo mas os campos
+   * continuam exibindo o texto anterior — porque o `writeValue` do Angular não
+   * atualiza a exibição dos web components governados pelo Stencil.
    */
   private resetarFormulario(): void {
+    // ORDEM IMPORTANTE: o reset nativo vem primeiro. Ele dispara o
+    // `formResetCallback` dos web components, que restaura o `initialValue`
+    // capturado na criação do elemento (vazio). Se rodasse depois, apagaria os
+    // defaults definidos abaixo (ex.: `iniciar_automaticamente` e
+    // `progresso_inicio` deixariam de aparecer).
+    this.formRef()?.nativeElement.reset();
+
     this.form.reset({
       descricao_entrega: '',
       descricao: '',

@@ -1,12 +1,21 @@
-<br-scrim [isOpen]="visivel()" [disableCloseOnClick]="true">
-<br-modal size="large" [scrollable]='true' [show]="visivel()" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+<br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+<br-modal size="large" [scrollable]='true' [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
   <header slot="header">
     <h2>
       {{ isEdicao ? 'Editar Dados da Entrega' : 'Nova Entrega' }}
     </h2>
   </header>
 
-  <div class="entrega-modal-body" [formGroup]="form">
+  <!--
+    <form> nativo + [formGroup]: além do form reativo do Angular, o elemento
+    nativo permite acionar `reset()` programaticamente. É o que dispara o
+    `formResetCallback` dos br-input (form-associated), que reescreve o shadow
+    input — necessário porque o `writeValue` do Angular não limpa a exibição.
+    ATENÇÃO: `formResetCallback` restaura o `initialValue` capturado na criação
+    do elemento, portanto o reset nativo só é correto quando o estado-alvo é o
+    valor inicial (limpar/descartar). Não use para "restaurar valores carregados".
+  -->
+  <form class="entrega-modal-body" [formGroup]="form" #formRef>
 
     <!-- Nome da Entrega (RN05-06) -->
     <br-input
@@ -267,7 +276,7 @@
       </br-message>
     </br-input>
 
-  </div>
+  </form>
 
   <!-- Rodapé: Botões Voltar e Salvar (RN52-60) -->
   <footer slot="footer">

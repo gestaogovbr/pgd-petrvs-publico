@@ -107,7 +107,6 @@ describe('EntregaExecucaoModalComponent', () => {
       registro({ id: 'r2', data_referencia: '2026-09-10', valor_atingido: 80 }),
     ]));
     fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 15 }));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -126,7 +125,6 @@ describe('EntregaExecucaoModalComponent', () => {
 
   it('abre com o Valor Atingido vazio (sem default)', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -135,7 +133,6 @@ describe('EntregaExecucaoModalComponent', () => {
 
   it('ao mudar a data, mantém o Valor Atingido informado', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -148,7 +145,6 @@ describe('EntregaExecucaoModalComponent', () => {
   it('cumulativa: Valor Atingido menor que o Valor anterior desabilita Salvar', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([]));
     fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 30 }));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -163,7 +159,6 @@ describe('EntregaExecucaoModalComponent', () => {
   it('repetição: não valida o Valor Atingido contra o anterior (valor livre)', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([]));
     fixture.componentRef.setInput('entrega', entregaDetalhe({ repeticao_ativa: true, progresso_inicio: 30 }));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -174,7 +169,6 @@ describe('EntregaExecucaoModalComponent', () => {
   it('RN14/RN31: valor igual ao anterior exige Detalhamento', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([]));
     fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 30 }));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -199,7 +193,6 @@ describe('EntregaExecucaoModalComponent', () => {
       registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 30 }),
     ]));
     fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 10 }));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -230,7 +223,6 @@ describe('EntregaExecucaoModalComponent', () => {
 
   it('RN44-47: editar com Valor Atingido vazio preserva o valor atual', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -247,7 +239,6 @@ describe('EntregaExecucaoModalComponent', () => {
   }));
 
   it('RN31: Salvar desabilitado sem alteração de valor nem detalhamento', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -260,7 +251,6 @@ describe('EntregaExecucaoModalComponent', () => {
 
   it('RN33-34: inclusão com registros existentes pede confirmação prévia', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro()]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -284,7 +274,6 @@ describe('EntregaExecucaoModalComponent', () => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([
       registro({ data_referencia: mesmoDiaISO }),
     ]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -301,7 +290,6 @@ describe('EntregaExecucaoModalComponent', () => {
 
   it('não permite dois registros para o mesmo dia', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ data_referencia: '2026-09-10', valor_atingido: 50 })]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -336,7 +324,6 @@ describe('EntregaExecucaoModalComponent', () => {
   });
 
   it('RN10: fechar sem alterações emite modalClosed sem pedir confirmação', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -350,7 +337,6 @@ describe('EntregaExecucaoModalComponent', () => {
   }));
 
   it('RN10: fechar com alteração não salva pede confirmação', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -362,7 +348,6 @@ describe('EntregaExecucaoModalComponent', () => {
 
   it('carrega o histórico ao abrir (RN37)', fakeAsync(() => {
     apiSpy.listRegistrosExecucao.and.returnValue(of([registro(), registro({ id: 'r2' })]));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 

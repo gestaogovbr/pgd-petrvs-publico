@@ -2,12 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
+  ElementRef,
   inject,
   input,
+  OnInit,
   output,
   signal,
-  untracked,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -41,18 +42,22 @@ interface InclusaoFormControls {
   templateUrl: './entrega-execucao-modal.component.html',
   styleUrl: './entrega-execucao-modal.component.scss',
 })
-export class EntregaExecucaoModalComponent {
+export class EntregaExecucaoModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PlanoEntregaApiClient);
+
+  /**
+   * Referência ao `<form>` nativo do bloco de inclusão. Usado para disparar
+   * `reset()`, que aciona o `formResetCallback` dos br-input (form-associated)
+   * e reescreve o valor exibido no shadow DOM.
+   */
+  private readonly formRef = viewChild<ElementRef<HTMLFormElement>>('formRef');
 
   /** ID do plano de entregas ao qual a entrega pertence. */
   readonly planoEntregaId = input.required<string>();
 
   /** Detalhe da entrega (nome, meta, situação, permissões). */
   readonly entrega = input.required<EntregaDetalhe>();
-
-  /** Controla a visibilidade do modal. */
-  readonly visivel = input<boolean>(false);
 
   /** Emitido quando o modal é fechado. Informa se houve alteração persistida. */
   readonly modalClosed = output<{ houveAlteracao: boolean }>();
@@ -113,17 +118,18 @@ export class EntregaExecucaoModalComponent {
     // Mantém o signal da data sincronizado com o control, recalculando o "Valor anterior".
     // O Valor Atingido NÃO é mais apagado ao mudar a data de referência.
     this.form.controls.data_referencia.valueChanges.subscribe((data) => this.dataReferenciaValue.set(data ?? null));
+  }
 
-    // Ao abrir: carrega o histórico e, só então, prepara o formulário — o valor
-    // default do "Valor Atingido" depende dos registros carregados (RN15-16).
-    effect(() => {
-      if (this.visivel()) {
-        untracked(() => {
-          this.houveAlteracao = false;
-          this.carregarHistorico(() => this.prepararFormulario());
-        });
-      }
-    });
+  /**
+   * O componente é criado sob demanda pelo pai (`@if`), já com os inputs
+   * definidos. Carrega o histórico e, só então, prepara o formulário — o valor
+   * default do "Valor Atingido" depende dos registros carregados (RN15-16).
+   * Roda em ngOnInit (não no constructor) porque `planoEntregaId` e `entrega`
+   * são inputs obrigatórios e ainda não têm valor durante a construção.
+   */
+  ngOnInit(): void {
+    this.houveAlteracao = false;
+    this.carregarHistorico(() => this.prepararFormulario());
   }
 
   // ── Formulário de inclusão ────────────────────────────────────────
@@ -241,6 +247,13 @@ export class EntregaExecucaoModalComponent {
   }
 
   private prepararFormulario(): void {
+    // ORDEM IMPORTANTE: o reset nativo vem primeiro. Ele dispara o
+    // `formResetCallback` dos web components, que restaura o `initialValue`
+    // capturado na criação do elemento (vazio). Se rodasse depois, apagaria os
+    // defaults definidos abaixo — foi o que fazia a data de referência sumir.
+    this.formRef()?.nativeElement.reset();
+
+    // Depois o reset do form reativo, com os defaults do domínio (data = hoje).
     this.form.reset({
       valor_atingido: '',
       data_referencia: new Date(),

@@ -1,5 +1,5 @@
-<br-scrim [isOpen]="visivel()" [disableCloseOnClick]="true">
-<br-modal class="execucao-modal-principal" size="large" [scrollable]="true" [show]="visivel()" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+<br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+<br-modal class="execucao-modal-principal" size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
 
   <!-- Cabeçalho: identificador + nome da Entrega (RN05-I/II) -->
   <header slot="header">
@@ -13,22 +13,31 @@
 
     <!-- Bloco de inclusão (RN12-31) — somente para quem pode gerir e Entrega não Finalizada -->
     @if (controlesHabilitados()) {
-      <div class="br-card mb-3" [formGroup]="form">
+      <!--
+        <form> nativo + [formGroup]: o elemento nativo permite acionar `reset()`,
+        que dispara o `formResetCallback` dos br-input (form-associated) e reescreve
+        o `<input>` do shadow DOM. Necessário porque o `writeValue` do Angular não
+        limpa a exibição dos web components governados pelo Stencil — sem isso, o
+        formulário é resetado no modelo, mas os campos seguem preenchidos na tela
+        após salvar (RN32-VI mantém a modal aberta para novos registros).
+        ATENÇÃO: o reset restaura o `initialValue` capturado na criação do elemento;
+        só use quando o estado-alvo for o valor inicial (limpar).
+      -->
+      <form class="br-card mb-3" [formGroup]="form" #formRef>
         <div class="card-header p-2x bg-gray-10">
           <span class="text-weight-semi-bold">Novo Registro de Execução</span>
         </div>
         <div class="card-content">
           <div class="mb-3">
             <label for="data_referencia" class="br-field-label">Registro referente a... *</label>
-            <!-- Recriado a cada abertura: o br-datetime-picker lê o valor apenas na
-                 inicialização; sem isso, ao reabrir o modal a data ficaria desatualizada. -->
-            @if (visivel()) {
-              <br-datetime-picker
-                customId="data_referencia"
-                mode="date"
-                formControlName="data_referencia">
-              </br-datetime-picker>
-            }
+            <!-- O componente é criado sob demanda pelo pai (`@if`), então o
+                 br-datetime-picker é sempre recriado a cada abertura e lê o valor
+                 atual na inicialização. -->
+            <br-datetime-picker
+              customId="data_referencia"
+              mode="date"
+              formControlName="data_referencia">
+            </br-datetime-picker>
             <!-- touched: o form recém-resetado (pós-salvar) é pristine/untouched —
                  se a data padrão colidir com um registro existente, a mensagem
                  só aparece após interação do usuário com o campo, não ao salvar. -->
@@ -85,7 +94,7 @@
             </br-button>
           </div>
         </div>
-      </div>
+      </form>
     } @else if (finalizada() && podeGerir()) {
       <br-message state="info" class="mb-3" [showIcon]="true">
         A Entrega está Finalizada. Os controles de inclusão e edição estão desabilitados.

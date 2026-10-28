@@ -29,7 +29,6 @@ describe('EntregaVinculosModalComponent', () => {
     apiSpy.getVinculos.and.returnValue(of(cadastrados));
     fixture.componentRef.setInput('planoEntregaId', 'plano-1');
     fixture.componentRef.setInput('entregaId', 'entrega-1');
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
   }
 
@@ -41,6 +40,9 @@ describe('EntregaVinculosModalComponent', () => {
       'sincronizarVinculosCadeiaValor',
       'sincronizarVinculosEntregas',
     ]);
+    // A navegação é disparada por selecionarTipo(); sem retorno definido, o
+    // subscribe falharia nos testes que não configuram uma árvore específica.
+    apiSpy.navegarVinculos.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [EntregaVinculosModalComponent],

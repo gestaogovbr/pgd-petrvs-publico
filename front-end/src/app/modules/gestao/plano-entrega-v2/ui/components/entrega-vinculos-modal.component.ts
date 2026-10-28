@@ -2,12 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
+  OnInit,
   output,
   signal,
-  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
@@ -62,12 +61,11 @@ const TIPOS: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
   templateUrl: './entrega-vinculos-modal.component.html',
   styleUrl: './entrega-vinculos-modal.component.scss',
 })
-export class EntregaVinculosModalComponent {
+export class EntregaVinculosModalComponent implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
 
   readonly planoEntregaId = input.required<string>();
   readonly entregaId = input.required<string>();
-  readonly visivel = input<boolean>(false);
 
   /** Emitido ao fechar; informa se houve persistência (para o pai recarregar). */
   readonly modalClosed = output<{ houveAlteracao: boolean }>();
@@ -122,12 +120,13 @@ export class EntregaVinculosModalComponent {
     return new Set(this.secaoDoTipo(tipo)().map(v => v.elementoId));
   });
 
-  constructor() {
-    effect(() => {
-      if (this.visivel()) {
-        untracked(() => this.inicializar());
-      }
-    });
+  /**
+   * O componente é criado sob demanda pelo pai (`@if`), já com os inputs
+   * definidos. Roda em ngOnInit (não no constructor) porque `planoEntregaId` e
+   * `entregaId` são inputs obrigatórios e ainda não têm valor na construção.
+   */
+  ngOnInit(): void {
+    this.inicializar();
   }
 
   secaoPorTipo(tipo: TipoVinculo): VinculoLocal[] {

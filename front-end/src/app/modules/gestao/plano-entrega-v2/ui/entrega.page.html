@@ -589,28 +589,31 @@
       </div>
     </div>
 
-    <app-entrega-dados-modal
-      [visivel]="modalAberto()"
-      [planoEntregaId]="planoEntregaId"
-      [entrega]="entregaParaModal()"
-      (saved)="onEntregaSalva()"
-      (modalClosed)="fecharModal()"
-    />
+    @if (modalAberto()) {
+      <app-entrega-dados-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="entregaParaModal()"
+        (saved)="onEntregaSalva()"
+        (modalClosed)="fecharModal()"
+      />
+    }
 
-    <app-entrega-execucao-modal
-      [visivel]="execucaoModalAberto()"
-      [planoEntregaId]="planoEntregaId"
-      [entrega]="e"
-      (modalClosed)="onExecucaoModalClosed($event)"
-    />
+    @if (execucaoModalAberto()) {
+      <app-entrega-execucao-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="e"
+        (modalClosed)="onExecucaoModalClosed($event)"
+      />
+    }
 
     <!-- #2495: modal de Gerenciamento de Vínculos -->
-    <app-entrega-vinculos-modal
-      [visivel]="vinculosModalAberto()"
-      [planoEntregaId]="planoEntregaId"
-      [entregaId]="entregaId"
-      (modalClosed)="onVinculosModalClosed($event)"
-    />
+    @if (vinculosModalAberto()) {
+      <app-entrega-vinculos-modal
+        [planoEntregaId]="planoEntregaId"
+        [entregaId]="entregaId"
+        (modalClosed)="onVinculosModalClosed($event)"
+      />
+    }
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->
     <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">

@@ -379,15 +379,22 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
   // ── RN56: edição ────────────────────────────────────────────────────
   describe('RN50/RN56 - edição', () => {
+    /**
+     * O componente é criado sob demanda pelo pai (`@if`) já com a entrega
+     * definida; por isso o fixture é recriado com os inputs antes do primeiro
+     * ciclo — é o que acontece em produção.
+     */
     function abrirEmEdicao(): void {
+      fixture = TestBed.createComponent(EntregaDadosModalComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('planoEntregaId', 'plano-1');
       fixture.componentRef.setInput('entrega', respostaEntrega);
-      fixture.componentRef.setInput('visivel', true);
       fixture.detectChanges();
     }
 
     it('RN50 - abre com os campos preenchidos', fakeAsync(() => {
       abrirEmEdicao();
-      tick(); // executa o setTimeout do effect que preenche o formulário em modo edição
+      tick(); // executa o setTimeout do constructor que preenche o formulário em modo edição
       expect(component.isEdicao).toBeTrue();
       expect(component.form.controls.descricao_entrega.value).toBe('Relatório elaborado');
       expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
@@ -474,6 +481,30 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.confirmandoVoltar()).toBeFalse();
       expect(closedSpy).not.toHaveBeenCalled();
       expect(component.form.controls.descricao_entrega.value).toBe('Preservar');
+    });
+
+    /**
+     * Regressão: "campos limpos no modelo, mas preenchidos na tela".
+     *
+     * O reset do form reativo não limpa a exibição dos br-input (o `writeValue`
+     * do Angular não reescreve o shadow DOM do web component). A correção aciona
+     * `reset()` no `<form>` nativo, que dispara o `formResetCallback` dos
+     * elementos form-associated e reescreve o valor exibido.
+     *
+     * O ambiente de teste não carrega o runtime do Stencil, então não há shadow
+     * DOM para inspecionar — verificamos o contrato: o form nativo é resetado.
+     */
+    it('RN59 - aciona o reset do form nativo ao descartar (correção do fantasma visual)', () => {
+      const formNativo = { reset: jasmine.createSpy('reset') } as unknown as HTMLFormElement;
+      spyOn(component as unknown as { formRef: () => { nativeElement: HTMLFormElement } | undefined }, 'formRef')
+        .and.returnValue({ nativeElement: formNativo });
+      component.form.controls.descricao_entrega.setValue('Descartar');
+      component.form.markAsDirty();
+
+      component.onVoltar();
+      component.confirmarVoltar();
+
+      expect(formNativo.reset).toHaveBeenCalled();
     });
   });
 

@@ -2,13 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   LOCALE_ID,
+  OnInit,
   output,
   signal,
-  untracked,
 } from '@angular/core';
 import { CommonModule, formatNumber } from '@angular/common';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
@@ -35,12 +34,11 @@ import {
   templateUrl: './contribuicoes-modal.component.html',
   styleUrl: './contribuicoes-modal.component.scss',
 })
-export class ContribuicoesModalComponent {
+export class ContribuicoesModalComponent implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly locale = inject(LOCALE_ID);
 
   readonly planoEntregaId = input.required<string>();
-  readonly visivel = input<boolean>(false);
 
   /** Emitido ao salvar com sucesso. */
   readonly saved = output<void>();
@@ -77,13 +75,14 @@ export class ContribuicoesModalComponent {
     this.entregas().length === 0 || this.participantes().length === 0
   );
 
-  constructor() {
-    // Carrega a matriz sempre que o modal é aberto.
-    effect(() => {
-      if (this.visivel()) {
-        untracked(() => this.carregar());
-      }
-    });
+  /**
+   * O componente é criado sob demanda pelo pai (`@if`), então carrega a matriz
+   * na criação — não há estado residual de aberturas anteriores. Roda em
+   * ngOnInit (não no constructor) porque `planoEntregaId` é input obrigatório
+   * e ainda não tem valor durante a construção.
+   */
+  ngOnInit(): void {
+    this.carregar();
   }
 
   chaveCelula(entregaId: string, usuarioId: string): string {
