@@ -2,12 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
+  OnInit,
   output,
   signal,
-  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -36,7 +35,7 @@ import {
   templateUrl: './entrega-registros-individuais-modal.component.html',
   styleUrl: './entrega-registros-individuais-modal.component.scss',
 })
-export class EntregaRegistrosIndividuaisModalComponent {
+export class EntregaRegistrosIndividuaisModalComponent implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
 
   /** ID do plano de entregas ao qual a entrega pertence. */
@@ -44,9 +43,6 @@ export class EntregaRegistrosIndividuaisModalComponent {
 
   /** Detalhe da entrega (cabeçalho: id/numero/nome — RN01/RN02). */
   readonly entrega = input.required<EntregaDetalhe>();
-
-  /** Controla a visibilidade do modal. */
-  readonly visivel = input<boolean>(false);
 
   /** Emitido quando o modal é fechado. */
   readonly modalClosed = output<void>();
@@ -73,16 +69,15 @@ export class EntregaRegistrosIndividuaisModalComponent {
   readonly tooltipEsforcoPlanejado = EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_PLANEJADO;
   readonly tooltipEsforcoRealizado = EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_REALIZADO;
 
-  constructor() {
-    // Ao abrir: carrega a lista completa (sem filtros).
-    effect(() => {
-      if (this.visivel()) {
-        untracked(() => {
-          this.resetarFiltros();
-          this.carregar();
-        });
-      }
-    });
+  /**
+   * O componente é criado sob demanda pelo pai (`@if`), já com os inputs
+   * definidos. Carrega a lista completa (sem filtros) na abertura. Roda em
+   * ngOnInit (não no constructor) porque `planoEntregaId` e `entrega` são
+   * inputs obrigatórios e ainda não têm valor durante a construção.
+   */
+  ngOnInit(): void {
+    this.resetarFiltros();
+    this.carregar();
   }
 
   onParticipante(event: Event): void {

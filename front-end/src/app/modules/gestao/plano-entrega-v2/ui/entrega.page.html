@@ -622,12 +622,14 @@
       />
     }
 
-    <app-entrega-registros-individuais-modal
-      [visivel]="registrosIndividuaisModalAberto()"
-      [planoEntregaId]="planoEntregaId"
-      [entrega]="e"
-      (modalClosed)="fecharRegistrosIndividuais()"
-    />
+    <!-- #2676: modal de Consolidação dos Registros de Execução Individuais -->
+    @if (registrosIndividuaisModalAberto()) {
+      <app-entrega-registros-individuais-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="e"
+        (modalClosed)="fecharRegistrosIndividuais()"
+      />
+    }
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->
     <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">

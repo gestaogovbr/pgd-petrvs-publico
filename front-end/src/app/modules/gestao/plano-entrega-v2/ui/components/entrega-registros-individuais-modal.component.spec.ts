@@ -114,7 +114,6 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
   });
 
   it('ao abrir, carrega registros e participantes sem filtros (RN04/RN09)', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -130,7 +129,6 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
 
   it('RN12: semDados é verdadeiro quando não há registros', fakeAsync(() => {
     apiSpy.listRegistrosExecucaoIndividuais.and.returnValue(of(resposta({ registros: [] })));
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -138,7 +136,6 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
   }));
 
   it('filtro por participante recarrega enviando o participante_id (RN08/RN11)', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -153,7 +150,6 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
   }));
 
   it('filtro por período recarrega enviando as datas (RN06/RN10)', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -170,7 +166,6 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
   }));
 
   it('limparFiltros zera os filtros e recarrega', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
@@ -188,7 +183,6 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
   }));
 
   it('mantém a lista de participantes ao filtrar (não "some" opções)', fakeAsync(() => {
-    fixture.componentRef.setInput('visivel', true);
     fixture.detectChanges();
     tick();
 
