@@ -589,3 +589,102 @@ describe('PlanoEntregaEntregaService::definirPontoFocal', function () {
         $this->service->definirPontoFocal($dto);
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });
+
+describe('registrosExecucaoIndividuais (#2676 RN01-RN17)', function () {
+    test('autoriza leitura, monta cabeçalho da entrega e delega filtros ao repository', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')->once()->with('plano-1', 'usuario-1');
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->numero = 7;
+        $entrega->descricao_entrega = 'Relatório elaborado';
+
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+
+        $this->entregaRepository->shouldReceive('registrosExecucaoIndividuais')
+            ->once()
+            ->with('entrega-1', 'user-9', '2025-01-01', '2025-12-31')
+            ->andReturn([[
+                'id' => 'ptcc-1',
+                'participante' => 'Ana',
+                'plano_trabalho_id' => 'pt-1',
+                'plano_trabalho_numero' => 3,
+                'pt_data_inicio' => '2025-01-01 00:00:00',
+                'pt_data_fim' => '2025-06-30 00:00:00',
+                'periodo_inicio' => '2025-01-01',
+                'periodo_fim' => '2025-01-31',
+                'esforco_planejado' => 4.0,
+                'esforco_realizado' => 2.0,
+                'conteudo' => 'Fiz X',
+                'registrado_at' => '2025-02-01 10:00:00',
+            ]]);
+
+        $this->entregaRepository->shouldReceive('participantesComRegistroIndividual')
+            ->once()
+            ->with('entrega-1')
+            ->andReturn([['usuario_id' => 'user-9', 'nome' => 'Ana']]);
+
+        $query = new \App\V2\PlanoEntrega\Entrega\DTOs\RegistrosExecucaoIndividuaisQueryDTO(
+            planoEntregaId: 'plano-1',
+            entregaId: 'entrega-1',
+            participanteId: 'user-9',
+            periodoInicio: '2025-01-01',
+            periodoFim: '2025-12-31',
+        );
+
+        $resultado = $this->service->registrosExecucaoIndividuais($query);
+
+        expect($resultado['entrega'])->toBe(['id' => 'entrega-1', 'numero' => 7, 'nome' => 'Relatório elaborado']);
+        expect($resultado['registros'])->toHaveCount(1);
+        expect($resultado['registros'][0]['esforco_planejado'])->toBe(4.0);
+        expect($resultado['registros'][0]['conteudo'])->toBe('Fiz X');
+        expect($resultado['participantes'])->toBe([['usuario_id' => 'user-9', 'nome' => 'Ana']]);
+    });
+
+    test('preserva esforço planejado nulo vindo do repository (registro sem planejamento)', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')->once();
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->numero = 1;
+        $entrega->descricao_entrega = 'Entrega';
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')->once()->andReturn($entrega);
+
+        $this->entregaRepository->shouldReceive('registrosExecucaoIndividuais')->once()->andReturn([[
+            'id' => 'ptcc-1',
+            'participante' => 'Ana',
+            'plano_trabalho_id' => 'pt-1',
+            'plano_trabalho_numero' => 3,
+            'pt_data_inicio' => '2025-01-01 00:00:00',
+            'pt_data_fim' => '2025-06-30 00:00:00',
+            'periodo_inicio' => '2025-01-01',
+            'periodo_fim' => '2025-01-31',
+            'esforco_planejado' => null,
+            'esforco_realizado' => 2.0,
+            'conteudo' => 'Executado sem planejamento',
+            'registrado_at' => '2025-02-01 10:00:00',
+        ]]);
+        $this->entregaRepository->shouldReceive('participantesComRegistroIndividual')->once()->andReturn([]);
+
+        $query = new \App\V2\PlanoEntrega\Entrega\DTOs\RegistrosExecucaoIndividuaisQueryDTO('plano-1', 'entrega-1');
+
+        $resultado = $this->service->registrosExecucaoIndividuais($query);
+
+        expect($resultado['registros'][0]['esforco_planejado'])->toBeNull();
+    });
+
+    test('lança NotFoundException quando a entrega não existe', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')->once();
+        $this->entregaRepository->shouldReceive('findByIdComRelacoes')->once()->andReturn(null);
+        $this->entregaRepository->shouldNotReceive('registrosExecucaoIndividuais');
+
+        $query = new \App\V2\PlanoEntrega\Entrega\DTOs\RegistrosExecucaoIndividuaisQueryDTO('plano-1', 'entrega-x');
+
+        $this->service->registrosExecucaoIndividuais($query);
+    })->throws(NotFoundException::class, 'Entrega não encontrada.');
+});

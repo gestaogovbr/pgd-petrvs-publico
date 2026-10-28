@@ -161,7 +161,7 @@ class PlanoEntregaEntregaRegistroExecucaoService
             valorAtingido: $valor,
             detalhamento: $detalhamento,
             registradoEm: $registro->created_at !== null ? $registro->created_at->format('Y-m-d H:i:s') : null,
-            responsavel: $registro->usuario?->nome,
+            responsavel: $registro->usuario?->nome_exibicao,
             podeEditarValor: $podeEditarValor,
             podeEditarDetalhamento: $podeEditarDetalhamento,
         );

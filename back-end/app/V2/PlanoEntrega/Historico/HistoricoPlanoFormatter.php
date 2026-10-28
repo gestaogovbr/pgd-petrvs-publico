@@ -81,7 +81,7 @@ class HistoricoPlanoFormatter
         return [
             'acao' => $this->rotularAcao($audit, $acao),
             'data_hora' => $this->dataHora($audit),
-            'responsavel' => $audit->user?->nome,
+            'responsavel' => $audit->user?->nome_exibicao,
             'especificacao' => $this->especificacao($audit, $acao),
             'ciencia' => $ciencia !== null ? $this->textoCiencia($ciencia) : null,
         ];
@@ -247,7 +247,7 @@ class HistoricoPlanoFormatter
             return 'Ciência pendente';
         }
 
-        $nome = $ciencia->usuarioCiente?->nome ?? 'chefia do nível hierárquico superior';
+        $nome = $ciencia->usuarioCiente?->nome_exibicao ?? 'chefia do nível hierárquico superior';
         $quando = Carbon::parse($ciencia->confirmado_at)->format('d/m/Y H:i');
 
         return "Ciência dada por {$nome} em {$quando}";

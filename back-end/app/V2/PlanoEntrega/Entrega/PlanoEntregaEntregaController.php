@@ -10,6 +10,7 @@ use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\RegistrosExecucaoIndividuaisQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaRequestValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,21 @@ class PlanoEntregaEntregaController extends Controller
             $detalhe = $this->service->detalhe($planoEntregaId, $entregaId);
 
             return response()->json(['success' => true, 'data' => $detalhe->toArray()]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function registrosExecucaoIndividuais(Request $request, string $planoEntregaId, string $entregaId): JsonResponse
+    {
+        try {
+            $query = RegistrosExecucaoIndividuaisQueryDTO::fromArray($request->all(), $planoEntregaId, $entregaId);
+            $dados = $this->service->registrosExecucaoIndividuais($query);
+
+            return response()->json(['success' => true, 'data' => $dados]);
         } catch (IBaseException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {

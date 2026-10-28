@@ -12,6 +12,7 @@ import { EntregaDadosModalComponent } from './components/entrega-dados-modal.com
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
+import { EntregaRegistrosIndividuaisModalComponent } from './components/entrega-registros-individuais-modal.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
 import { Md5 } from 'ts-md5/dist/md5';
 import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
@@ -21,7 +22,7 @@ import type { Page } from 'src/app/v2/domain/pagination';
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, EntregaRegistrosIndividuaisModalComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -44,6 +45,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly organizacaoExpandido = signal(false);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
+  /** #2676 RN89: controla a Modal Consolidação dos Registros de Execução Individuais. */
+  readonly registrosIndividuaisModalAberto = signal(false);
 
   /** #2495: modal de Gerenciamento de Vínculos. */
   readonly vinculosModalAberto = signal(false);
@@ -559,6 +562,16 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     if (evento.houveAlteracao) {
       this.carregarVinculos(); // RN02/RN03: atualiza contagem e rótulo do botão
     }
+  }
+
+  // --- #2676 Modal Consolidação dos Registros de Execução Individuais (RN88/RN89) ---
+
+  abrirRegistrosIndividuais(): void {
+    this.registrosIndividuaisModalAberto.set(true);
+  }
+
+  fecharRegistrosIndividuais(): void {
+    this.registrosIndividuaisModalAberto.set(false);
   }
 
   // --- #2499 Ações do ciclo de vida da entrega ---

@@ -257,6 +257,36 @@ export interface RegistroExecucaoUpdatePayload {
   detalhamento: string | null;
 }
 
+/** #2676 Modal "Consolidação dos Registros de Execução Individuais". */
+export interface RegistroExecucaoIndividual {
+  id: string;
+  participante: string;
+  plano_trabalho_id: string;
+  plano_trabalho_numero: number;
+  plano_trabalho_inicio: string | null;
+  plano_trabalho_fim: string | null;
+  periodo_inicio: string | null;
+  periodo_fim: string | null;
+  /** Nulo quando a contribuição foi executada sem planejamento de origem (exibir "-"). */
+  esforco_planejado: number | null;
+  esforco_realizado: number;
+  conteudo: string | null;
+  registrado_at: string | null;
+}
+
+export interface RegistrosExecucaoIndividuaisResponse {
+  entrega: { id: string; numero: number; nome: string };
+  registros: RegistroExecucaoIndividual[];
+  participantes: { usuario_id: string; nome: string }[];
+}
+
+/** Filtros opcionais e combináveis da modal (RN06-RN11). */
+export interface RegistrosExecucaoIndividuaisFiltros {
+  participante_id?: string | null;
+  periodo_inicio?: string | null;
+  periodo_fim?: string | null;
+}
+
 export interface PlanoEntregaEntregaPayload {
   descricao_entrega: string;
   descricao: string;
@@ -521,6 +551,27 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .put<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao/${registroId}`), payload)
       .pipe(map(r => r.data ?? []));
+  }
+
+  // --- #2676 Modal Consolidação dos Registros de Execução Individuais ---
+
+  listRegistrosExecucaoIndividuais(
+    planoEntregaId: string,
+    entregaId: string,
+    filtros: RegistrosExecucaoIndividuaisFiltros = {},
+  ): Observable<RegistrosExecucaoIndividuaisResponse> {
+    // Params planos (o back-end lê participante_id/periodo_inicio/periodo_fim do request).
+    const params: Record<string, string> = {};
+    if (filtros.participante_id) params['participante_id'] = filtros.participante_id;
+    if (filtros.periodo_inicio) params['periodo_inicio'] = filtros.periodo_inicio;
+    if (filtros.periodo_fim) params['periodo_fim'] = filtros.periodo_fim;
+
+    return this.http
+      .get<{ success: boolean; data: RegistrosExecucaoIndividuaisResponse }>(
+        this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao-individual`),
+        { params },
+      )
+      .pipe(map(r => r.data));
   }
 
   elegiveisPontoFocal(planoEntregaId: string, entregaId: string, termo?: string, page = 1, perPage = 20): Observable<Page<ElegivelPontoFocal>> {

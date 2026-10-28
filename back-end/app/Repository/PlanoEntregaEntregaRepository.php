@@ -93,6 +93,18 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->contribuicoesIndividuais($entregaId);
     }
 
+    /** @return array<int, array<string, mixed>> */
+    public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array
+    {
+        return $this->readRepository->registrosExecucaoIndividuais($entregaId, $participanteId, $periodoInicio, $periodoFim);
+    }
+
+    /** @return array<int, array{usuario_id: string, nome: string}> */
+    public function participantesComRegistroIndividual(string $entregaId): array
+    {
+        return $this->readRepository->participantesComRegistroIndividual($entregaId);
+    }
+
     /** @return LengthAwarePaginator<object{id: string, nome: string}> */
     public function usuariosElegiveisPontoFocal(string $unidadeId, ElegiveisPontoFocalQueryDTO $query): LengthAwarePaginator
     {

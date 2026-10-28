@@ -525,8 +525,8 @@
                     <th scope="col">Unidade</th>
                     <th scope="col">Vigência</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Esforço Planejado</th>
-                    <th scope="col">Esforço Realizado</th>
+                    <th scope="col" title="Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano.">Esforço Planejado</th>
+                    <th scope="col" title="Apresenta o percentual de contribuição atribuído para a Entrega na execução do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano. Para Planos de Trabalho concluídos no modelo antigo do sistema, o valor do Esforço Realizado deve ser equivalente ao valor planejado.">Esforço Realizado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -548,6 +548,13 @@
             </div>
           </div>
         }
+        <!-- RN88/RN89: rodapé do bloco — abre a Modal Consolidação dos Registros de Execução Individuais -->
+        <div class="d-flex justify-content-end mt-3">
+          <br-button emphasis="secondary" density="small" (click)="abrirRegistrosIndividuais()">
+            <i class="fas fa-list-ul mr-1" aria-hidden="true"></i>
+            Ver Registros de Execução Individuais
+          </br-button>
+        </div>
       </div>
     </div>
 
@@ -614,6 +621,13 @@
         (modalClosed)="onVinculosModalClosed($event)"
       />
     }
+
+    <app-entrega-registros-individuais-modal
+      [visivel]="registrosIndividuaisModalAberto()"
+      [planoEntregaId]="planoEntregaId"
+      [entrega]="e"
+      (modalClosed)="fecharRegistrosIndividuais()"
+    />
 
     <!-- #2499 RN48: modal de justificativa para Pausar -->
     <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">
