@@ -1,3 +1,55 @@
+## 3.2.3 26/10/2026
+
+### Corrigido
+- A carga individual do SIAPE passa a atualizar a hierarquia de unidades já cadastradas como raiz quando o SIAPE informa uma unidade superior
+- Quando a unidade superior não é encontrada, a carga registra a pendência e continua a processar as demais unidades
+
+## 3.2.3 26/10/2026
+
+### Adicionado
+- Plano de Trabalho: a execução deixa de ficar presa ao planejamento. Cada período avaliativo passa a ter as suas próprias contribuições, copiadas do planejamento quando o plano entra em execução, e o participante pode incluir, alterar e excluir contribuições durante o período
+- Mural de Avisos: o botão de acesso volta a ficar disponível na Home
+
+### Modificado
+- Trabalho Executado passa a ser contabilizado por período avaliativo, e não mais pelo total do plano; o painel da árvore institucional passa a somar os períodos a partir de "Aguardando Avaliação", considerando o percentual sobre a carga horária de cada período
+- A conclusão do período passa a exigir que todas as contribuições tenham o trabalho executado registrado e solicita justificativa própria quando a carga horária executada divergir da planejada
+- Publicação de avisos no mural fica limitada a 3 avisos por mês por emissor (Órgão Central e tenant), na criação e na edição
+- Avisos vigentes passam a ser ordenados com os do Órgão Central primeiro e os mais recentes no topo; os já lidos vão para o final e são destacados visualmente
+- Gestão de avisos do mural passa a ser restrita ao configurador: avisos globais e avisos emitidos pelo Órgão Central não aparecem para gestão nem podem ser alterados ou excluídos pelo tenant
+
+### Corrigido
+- Planejamento volta a ser imutável após a ativação do Plano de Trabalho
+- Conclusão do período avaliativo deixa de falhar por erro no agendamento de envio à API do PGD
+- Criação de Plano de Trabalho deixa de falhar no navegador com a resposta cortada pelo proxy de produção: o Apache volta a enviar o tamanho da resposta, e o plano gravado deixa de aparecer como erro
+
+### Removido
+- Telas antigas de planos de trabalho
+- Recursos e tabelas que não eram mais utilizados
+
+## 3.2.2 21/10/2026
+
+### Corrigido
+- Ambiente de execução atualizado para PHP 8.4.27, fechando as vulnerabilidades críticas de execução remota de código CVE-2026-109618 e CVE-2026-109619
+
+### Modificado
+- Bibliotecas de planilha atualizadas para acompanhar o PHP 8.4.27: OpenSpout 4.32.0, PhpSpreadsheet 1.30.7 e Laravel Excel 3.1.70
+
+## 3.2.1 13/10/2026
+
+### Modificado
+- Painel de Modalidades: valores percentuais passam a ser exibidos acima de cada barra (rótulos de dados), com formatação no padrão brasileiro, tanto na tela quanto na exportação em PDF
+- Relatórios passam a exportar em segundo plano.
+- Relatório de Entregas: a coluna "Planejamento Institucional" passa a apresentar expressamente o item do Planejamento Institucional vinculado à entrega
+- Relatório de Entregas: a coluna "Cadeia de Valor" passa a apresentar expressamente o processo da Cadeia de Valor vinculado à entrega
+- Relatório de Entregas: quando uma entrega possui mais de um vínculo de Planejamento Institucional e/ou de Cadeia de Valor, os vínculos adicionais são apresentados em linhas subsequentes, mantendo a identificação da entrega em cada linha
+- Relatório de Entregas: a quantidade de linhas de uma entrega corresponde à maior quantidade de vínculos entre Planejamento Institucional e Cadeia de Valor; em cada linha é apresentado o vínculo correspondente de cada coluna e, quando uma coluna tem menos vínculos que a outra, a célula exibe "Idem", indicando a manutenção do vínculo já apresentado
+
+### Corrigido
+- Relatório de Entregas: colunas "Participantes envolvidos" e "Planos de Trabalho vinculados" deixam de contabilizar Planos de Trabalho cancelados
+- Relatório de Entregas: adicionados ícones informativos nas colunas "Participantes envolvidos" e "Planos de Trabalho vinculados" explicando o critério de contagem (uma única vez por entrega)
+- Relatório de Entregas: ao abrir os relatórios de Agentes Públicos e de Planos de Trabalho pelos hiperlinks das colunas, a unidade raiz é selecionada automaticamente com a opção "Unidades Subordinadas" marcada, exibindo todos os registros vinculados à entrega
+- Relatório de Entregas: corrigida a base de unidade considerada para a entrega, evitando metadados obsoletos ao reabrir a navegação entre relatórios
+
 ## 3.2.0 02/10/2026
 
 ### Adicionado

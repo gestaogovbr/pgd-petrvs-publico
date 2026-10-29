@@ -2,29 +2,45 @@ import { Injectable } from '@angular/core';
 
 export type MessageState = 'success' | 'danger' | 'warning' | 'info';
 
+export interface MessageOptions {
+  /** When true, `message` is treated as HTML and rendered in the message-body slot. */
+  html?: boolean;
+}
+
 type PopoverElement = HTMLElement & {
   showPopover?: () => void;
   hidePopover?: () => void;
 };
 
 const AUTO_REMOVE_MS = 6000;
+const AUTO_REMOVE_HTML_MS = 10000;
 const CONTAINER_ID = 'messageContainer';
 
 @Injectable({ providedIn: 'root' })
 export class MessageService {
   private container: HTMLElement | null = null;
 
-  show(message: string, state: MessageState, title?: string) {
+  show(message: string, state: MessageState, title?: string, options?: MessageOptions) {
     const container = this.prepararContainer();
-    const el = this.criarMensagem(message, state, title);
+    const el = options?.html
+      ? this.criarMensagemHtml(message, state, title)
+      : this.criarMensagem(message, state, title);
     container.appendChild(el);
-    this.agendarRemocao(el);
+    this.agendarRemocao(el, options?.html ? AUTO_REMOVE_HTML_MS : AUTO_REMOVE_MS);
   }
 
-  success(message: string, title?: string) { this.show(message, 'success', title); }
-  error(message: string, title?: string) { this.show(message, 'danger', title); }
-  warning(message: string, title?: string) { this.show(message, 'warning', title); }
-  info(message: string, title?: string) { this.show(message, 'info', title); }
+  success(message: string, title?: string, options?: MessageOptions) {
+    this.show(message, 'success', title, options);
+  }
+  error(message: string, title?: string, options?: MessageOptions) {
+    this.show(message, 'danger', title, options);
+  }
+  warning(message: string, title?: string, options?: MessageOptions) {
+    this.show(message, 'warning', title, options);
+  }
+  info(message: string, title?: string, options?: MessageOptions) {
+    this.show(message, 'info', title, options);
+  }
 
   /**
    * Cria o `<br-message>` via API do DOM (setAttribute), sem interpolar HTML.
@@ -42,11 +58,30 @@ export class MessageService {
   }
 
   /**
+   * Cria o `<br-message>` com HTML no slot `message-body` (ex.: links de download
+   * de relatórios gerados). O atributo `message` fica com um espaço não vazio para
+   * preservar o layout padrão do componente; o conteúdo do slot substitui o texto.
+   *
+   * O HTML aqui é intencional e vem de templates controlados pela própria
+   * aplicação — não passe conteúdo de usuário/servidor por este caminho.
+   */
+  private criarMensagemHtml(messageHtml: string, state: MessageState, title?: string): HTMLElement {
+    const el = this.criarMensagem(' ', state, title);
+
+    const body = document.createElement('span');
+    body.slot = 'message-body';
+    body.innerHTML = messageHtml;
+    el.appendChild(body);
+
+    return el;
+  }
+
+  /**
    * Remove o toast quando o usuário fecha manualmente ou após o tempo limite,
    * cancelando o timer no fechamento manual para não deixar callback pendente.
    */
-  private agendarRemocao(el: HTMLElement): void {
-    const timer = setTimeout(() => el.remove(), AUTO_REMOVE_MS);
+  private agendarRemocao(el: HTMLElement, timeoutMs: number = AUTO_REMOVE_MS): void {
+    const timer = setTimeout(() => el.remove(), timeoutMs);
     el.addEventListener('brDidClose', () => {
       clearTimeout(timer);
       el.remove();
