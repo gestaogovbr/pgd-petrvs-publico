@@ -21,8 +21,8 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
   const respostaEntrega: PlanoEntregaEntregaResponse = {
     id: 'entrega-1',
     plano_entrega_id: 'plano-1',
-    descricao_entrega: 'Relatório elaborado',
-    descricao: 'Descrição existente',
+    descricao: 'Relatório elaborado',
+    descricao_entrega: 'Descrição existente',
     data_inicio: '2026-01-01',
     data_fim: '2026-06-30',
     iniciar_automaticamente: false,
@@ -40,8 +40,8 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
   function preencherFormValido(): void {
     component.form.patchValue({
-      descricao_entrega: 'Relatório elaborado',
-      descricao: 'Elaboração do relatório trimestral',
+      descricao: 'Relatório elaborado',
+      descricao_entrega: 'Elaboração do relatório trimestral',
       data_inicio: new Date(2026, 0, 1),
       data_fim: new Date(2026, 5, 30),
       iniciar_automaticamente: false,
@@ -118,36 +118,36 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
   // ── RN05: Nome da Entrega ───────────────────────────────────────────
   describe('RN05 - Nome da Entrega', () => {
     it('é obrigatório', () => {
-      component.form.controls.descricao_entrega.setValue('');
-      expect(component.form.controls.descricao_entrega.hasError('required')).toBeTrue();
+      component.form.controls.descricao.setValue('');
+      expect(component.form.controls.descricao.hasError('required')).toBeTrue();
     });
 
     it('aceita 200 caracteres', () => {
-      component.form.controls.descricao_entrega.setValue('a'.repeat(200));
-      expect(component.form.controls.descricao_entrega.valid).toBeTrue();
+      component.form.controls.descricao.setValue('a'.repeat(200));
+      expect(component.form.controls.descricao.valid).toBeTrue();
     });
 
     it('rejeita 201 caracteres', () => {
-      component.form.controls.descricao_entrega.setValue('a'.repeat(201));
-      expect(component.form.controls.descricao_entrega.hasError('maxlength')).toBeTrue();
+      component.form.controls.descricao.setValue('a'.repeat(201));
+      expect(component.form.controls.descricao.hasError('maxlength')).toBeTrue();
     });
   });
 
   // ── RN07: Descrição da Entrega ──────────────────────────────────────
   describe('RN07 - Descrição da Entrega', () => {
     it('é obrigatória', () => {
-      component.form.controls.descricao.setValue('');
-      expect(component.form.controls.descricao.hasError('required')).toBeTrue();
+      component.form.controls.descricao_entrega.setValue('');
+      expect(component.form.controls.descricao_entrega.hasError('required')).toBeTrue();
     });
 
     it('aceita 500 caracteres', () => {
-      component.form.controls.descricao.setValue('a'.repeat(500));
-      expect(component.form.controls.descricao.valid).toBeTrue();
+      component.form.controls.descricao_entrega.setValue('a'.repeat(500));
+      expect(component.form.controls.descricao_entrega.valid).toBeTrue();
     });
 
     it('rejeita 501 caracteres', () => {
-      component.form.controls.descricao.setValue('a'.repeat(501));
-      expect(component.form.controls.descricao.hasError('maxlength')).toBeTrue();
+      component.form.controls.descricao_entrega.setValue('a'.repeat(501));
+      expect(component.form.controls.descricao_entrega.hasError('maxlength')).toBeTrue();
     });
   });
 
@@ -396,7 +396,7 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       abrirEmEdicao();
       tick(); // executa o setTimeout do constructor que preenche o formulário em modo edição
       expect(component.isEdicao).toBeTrue();
-      expect(component.form.controls.descricao_entrega.value).toBe('Relatório elaborado');
+      expect(component.form.controls.descricao.value).toBe('Relatório elaborado');
       expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
       expect(component.form.controls.meta_valor.value).toBe(20);
       expect(component.form.controls.progresso_inicio.value).toBe(5);
@@ -511,13 +511,13 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
   // ── RN06/RN08/RN11/RN14/RN18/RN24/RN26/RN30/RN46/RN48: tooltips ─────
   describe('RN06-RN48 - tooltips exatos', () => {
     it('RN06 - tooltip do Nome da Entrega', () => {
-      expect(component.tooltips.descricao_entrega).toBe(
+      expect(component.tooltips.descricao).toBe(
         'Informe o nome da entrega no formato OBJETO + VERBO NO PARTICÍPIO. Exemplo: Relatório elaborado.'
       );
     });
 
     it('RN08 - tooltip da Descrição da Entrega', () => {
-      expect(component.tooltips.descricao).toBe(
+      expect(component.tooltips.descricao_entrega).toBe(
         'Descreva de forma objetiva no que consiste a entrega, apresentando suas principais características e o resultado que será disponibilizado.'
       );
     });

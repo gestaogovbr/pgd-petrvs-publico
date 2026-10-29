@@ -85,8 +85,8 @@ export class EntregaDadosModalComponent {
   readonly demandanteNome = signal('');
 
   readonly form: FormGroup<EntregaFormControls> = this.fb.group({
-    descricao_entrega: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
-    descricao: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(500)]),
+    descricao: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
+    descricao_entrega: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(500)]),
     data_inicio: this.fb.control<Date | string | null>(null, [Validators.required]),
     data_fim: this.fb.control<Date | string | null>(null, [Validators.required]),
     iniciar_automaticamente: this.fb.nonNullable.control(true),
@@ -205,8 +205,8 @@ export class EntregaDadosModalComponent {
   }
 
   readonly tooltips = {
-    descricao_entrega: 'Informe o nome da entrega no formato OBJETO + VERBO NO PARTICÍPIO. Exemplo: Relatório elaborado.',
-    descricao: 'Descreva de forma objetiva no que consiste a entrega, apresentando suas principais características e o resultado que será disponibilizado.',
+    descricao: 'Informe o nome da entrega no formato OBJETO + VERBO NO PARTICÍPIO. Exemplo: Relatório elaborado.',
+    descricao_entrega: 'Descreva de forma objetiva no que consiste a entrega, apresentando suas principais características e o resultado que será disponibilizado.',
     data_inicio: 'Informe a data prevista para o início da Entrega.',
     data_fim: 'Informe a data prevista para o fim da Entrega.',
     iniciar_automaticamente: 'Habilite esta opção para que a Entrega seja iniciada automaticamente na data prevista.',

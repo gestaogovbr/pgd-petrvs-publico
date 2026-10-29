@@ -135,15 +135,15 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
 
         test('RN05 - aceita exatamente 200 caracteres', function () {
             $validado = validarRequest(payloadEntregaValido([
-                'descricao_entrega' => str_repeat('a', 200),
+                'descricao' => str_repeat('a', 200),
             ]));
 
-            expect($validado['descricao_entrega'])->toHaveLength(200);
+            expect($validado['descricao'])->toHaveLength(200);
         });
 
         test('RN05 - rejeita 201 caracteres', function () {
             validarRequest(payloadEntregaValido([
-                'descricao_entrega' => str_repeat('a', 201),
+                'descricao' => str_repeat('a', 201),
             ]));
         })->throws(ValidationException::class);
     });
@@ -154,24 +154,24 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
 
         test('RN07 - aceita exatamente 500 caracteres', function () {
             $validado = validarRequest(payloadEntregaValido([
-                'descricao' => str_repeat('a', 500),
+                'descricao_entrega' => str_repeat('a', 500),
             ]));
 
-            expect($validado['descricao'])->toHaveLength(500);
+            expect($validado['descricao_entrega'])->toHaveLength(500);
         });
 
         test('RN07 - rejeita 501 caracteres', function () {
             validarRequest(payloadEntregaValido([
-                'descricao' => str_repeat('a', 501),
+                'descricao_entrega' => str_repeat('a', 501),
             ]));
         })->throws(ValidationException::class);
 
         test('RN07 - aceita múltiplas linhas', function () {
             $validado = validarRequest(payloadEntregaValido([
-                'descricao' => "Linha 1\nLinha 2\nLinha 3",
+                'descricao_entrega' => "Linha 1\nLinha 2\nLinha 3",
             ]));
 
-            expect($validado['descricao'])->toContain("\n");
+            expect($validado['descricao_entrega'])->toContain("\n");
         });
     });
 

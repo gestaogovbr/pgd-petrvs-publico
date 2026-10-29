@@ -399,7 +399,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->get(['id', 'descricao_entrega', 'descricao'])
             ->map(static fn (PlanoEntregaEntrega $e): array => [
                 'id' => (string) $e->id,
-                'nome' => (string) ($e->descricao_entrega ?: $e->descricao),
+                'nome' => (string) ($e->descricao ?: $e->descricao_entrega),
             ])
             ->all();
     }
@@ -421,7 +421,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 ? trim(($entrega->unidade->sigla ? $entrega->unidade->sigla.' - ' : '').(string) $entrega->unidade->nome)
                 : '';
             $planoNome = (string) ($entrega->planoEntrega?->nome ?? '');
-            $entregaNome = (string) ($entrega->descricao_entrega ?: $entrega->descricao);
+            $entregaNome = (string) ($entrega->descricao ?: $entrega->descricao_entrega);
 
             $cadeia = array_values(array_filter(
                 [$unidadeNome, $planoNome, $entregaNome],

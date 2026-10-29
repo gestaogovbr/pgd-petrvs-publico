@@ -421,8 +421,8 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $entrega->id = 'entrega-1';
         $entrega->numero = 7;
         $entrega->plano_entrega_id = 'plano-1';
-        $entrega->descricao_entrega = 'Validação Cadastral';
-        $entrega->descricao = 'Detalhe';
+        $entrega->descricao_entrega = 'Detalhe';
+        $entrega->descricao = 'Validação Cadastral';
         $entrega->descricao_meta = 'Meta desc';
         $entrega->data_inicio = '2026-10-01';
         $entrega->data_fim = '2026-10-31';
@@ -599,7 +599,7 @@ describe('registrosExecucaoIndividuais (#2676 RN01-RN17)', function () {
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
         $entrega->numero = 7;
-        $entrega->descricao_entrega = 'Relatório elaborado';
+        $entrega->descricao = 'Relatório elaborado';
 
         $this->entregaRepository->shouldReceive('findByIdComRelacoes')->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
 

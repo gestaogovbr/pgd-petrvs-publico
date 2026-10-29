@@ -127,7 +127,9 @@ export interface PlanoEntregaHistoricoItem {
 
 export interface PlanoEntregaEntregaItem {
   id: string;
+  /** Título curto da entrega (coluna `descricao`; "Nome da Entrega" no cadastro). */
   nome: string;
+  /** Descrição longa da entrega (coluna `descricao_entrega`). */
   descricao: string | null;
   data_inicio: string | null;
   data_fim: string | null;
@@ -188,7 +190,9 @@ export interface EntregaDetalhe {
   numero: number;
   plano_entrega_id: string;
   plano_entrega_numero: number | null;
+  /** Título curto da entrega (coluna `descricao`; "Nome da Entrega" no cadastro). */
   nome: string;
+  /** Descrição longa da entrega (coluna `descricao_entrega`). */
   descricao: string | null;
   descricao_meta: string | null;
   data_inicio: string | null;

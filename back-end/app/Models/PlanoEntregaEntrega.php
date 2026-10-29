@@ -53,7 +53,7 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
     'data_inicio', /* datetime; NOT NULL; */ // Data inicial da entrega
     'data_fim', /* datetime; */ // Data final da entrega
     'iniciar_automaticamente', /* tinyint; NOT NULL; DEFAULT: 0; */ // Se a entrega deve ser iniciada automaticamente na data prevista
-    'descricao', /* varchar(256); NOT NULL; */ // Descrição da entrega
+    'descricao', /* varchar(256); NOT NULL; */ // Título (nome curto) da entrega
     'homologado', /* tinyint; NOT NULL; */ // Se a entrega foi ou não homologada
     'situacao', /* enum; NOT NULL; DEFAULT: 'INCLUIDA'; */ // #2499 RN01 - Situação principal no ciclo de vida
     'situacao_anterior_finalizacao', /* enum; NULL; */ // #2499 RN57/RN63-64 - Situação antes da finalização
@@ -73,7 +73,7 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
     'etiquetas', /* json; */ // Etiquetas da entrega
     'checklist', /* json; */ // Checklist da entrega
     'descricao_meta', /* longtext */ // Descrição da meta da entrega
-    'descricao_entrega', /* longtext */ // Descrição do título da entrega
+    'descricao_entrega', /* longtext */ // Descrição (texto longo) da entrega
     'repeticao_ativa', /* tinyint; NOT NULL; DEFAULT: 0; */ // Se a meta deve ser repetida periodicamente
     'repeticao_valor', /* int unsigned; NULL; */ // Valor numérico do intervalo de repetição
     'repeticao_unidade', /* varchar(10); NULL; */ // Unidade de medida: DIA, SEMANA, MES

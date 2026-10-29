@@ -29,8 +29,8 @@ function criarStoreValidator(
 function criarDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
 {
     $defaults = [
-        'descricao_entrega' => 'Relatório elaborado',
-        'descricao' => 'Elaboração do relatório trimestral',
+        'descricao' => 'Relatório elaborado',
+        'descricao_entrega' => 'Elaboração do relatório trimestral',
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
         'iniciar_automaticamente' => false,

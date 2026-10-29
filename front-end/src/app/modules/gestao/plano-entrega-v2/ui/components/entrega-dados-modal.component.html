@@ -20,29 +20,29 @@
     <!-- Nome da Entrega (RN05-06) -->
     <br-input
       label="Nome da Entrega *"
-      formControlName="descricao_entrega"
+      formControlName="descricao"
       placeholder="Ex.: Relatório elaborado"
       [maxlength]="200"
-      [attr.state]="getState('descricao_entrega')"
+      [attr.state]="getState('descricao')"
       class="mb-3">
       <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-        {{ getErro('descricao_entrega') }}
+        {{ getErro('descricao') }}
       </br-message>
     </br-input>
 
     <!-- Descrição da Entrega (RN07-08) -->
     <br-textarea
       label="Descrição da Entrega *"
-      formControlName="descricao"
+      formControlName="descricao_entrega"
       placeholder="Descreva de forma objetiva no que consiste a entrega"
       [maxlength]="500"
       [rows]="3"
       show-counter
-      [attr.state]="getState('descricao')"
+      [attr.state]="getState('descricao_entrega')"
       class="w-100 mb-3">
-      @if (getErro('descricao')) {
+      @if (getErro('descricao_entrega')) {
         <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-          {{ getErro('descricao') }}
+          {{ getErro('descricao_entrega') }}
         </br-message>
       }
     </br-textarea>

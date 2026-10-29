@@ -57,8 +57,8 @@ class PlanoEntregaEntregaRequestValidator
     private static function rules(): array
     {
         return [
-            'descricao_entrega' => ['required', 'string', 'max:200'],
-            'descricao' => ['required', 'string', 'max:500'],
+            'descricao' => ['required', 'string', 'max:200'],
+            'descricao_entrega' => ['required', 'string', 'max:500'],
             'data_inicio' => ['required', 'date'],
             'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
             'iniciar_automaticamente' => ['sometimes', 'boolean'],
@@ -78,10 +78,10 @@ class PlanoEntregaEntregaRequestValidator
     private static function messages(): array
     {
         return [
-            'descricao_entrega.required' => 'O nome da entrega é obrigatório.',
-            'descricao_entrega.max' => 'O nome da entrega não pode exceder 200 caracteres.',
-            'descricao.required' => 'A descrição da entrega é obrigatória.',
-            'descricao.max' => 'A descrição da entrega não pode exceder 500 caracteres.',
+            'descricao.required' => 'O nome da entrega é obrigatório.',
+            'descricao.max' => 'O nome da entrega não pode exceder 200 caracteres.',
+            'descricao_entrega.required' => 'A descrição da entrega é obrigatória.',
+            'descricao_entrega.max' => 'A descrição da entrega não pode exceder 500 caracteres.',
             'data_inicio.required' => 'A data de início previsto é obrigatória.',
             'data_fim.required' => 'A data de fim previsto é obrigatória.',
             'data_fim.after_or_equal' => 'A data de fim previsto deve ser igual ou posterior à data de início previsto.',

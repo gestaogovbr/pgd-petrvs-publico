@@ -318,8 +318,8 @@ class PlanoEntregaService
 
         return new EntregaLinhaResumoDTO(
             id: $linha['id'],
-            nome: $linha['descricao_entrega'] ?? '',
-            descricao: $linha['descricao'],
+            nome: $linha['descricao'] ?? '',
+            descricao: $linha['descricao_entrega'] ?? '',
             dataInicio: $linha['data_inicio'],
             dataFim: $linha['data_fim'],
             tipoMeta: $tipoIndicador,

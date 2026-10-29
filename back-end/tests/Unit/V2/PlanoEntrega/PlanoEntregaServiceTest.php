@@ -579,8 +579,8 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
         $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->with('pe-1')->andReturn([
             [
                 'id' => 'entrega-1',
-                'descricao_entrega' => 'Relatório elaborado',
-                'descricao' => 'Detalhe',
+                'descricao' => 'Relatório elaborado',
+                'descricao_entrega' => 'Detalhe',
                 'data_inicio' => '2026-01-01',
                 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 100],

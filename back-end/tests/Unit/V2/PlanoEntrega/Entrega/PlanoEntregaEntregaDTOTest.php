@@ -21,8 +21,8 @@ uses(TestCase::class);
 function dadosEntregaRequest(array $overrides = []): array
 {
     return array_merge([
-        'descricao_entrega' => 'Relatório elaborado',
-        'descricao' => 'Descrição da entrega',
+        'descricao' => 'Relatório elaborado',
+        'descricao_entrega' => 'Descrição da entrega',
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
         'iniciar_automaticamente' => false,
@@ -44,8 +44,8 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 
         expect($dto->planoEntregaId)->toBe('plano-1')
-            ->and($dto->descricaoEntrega)->toBe('Relatório elaborado')
-            ->and($dto->descricao)->toBe('Descrição da entrega')
+            ->and($dto->descricaoEntrega)->toBe('Descrição da entrega')
+            ->and($dto->descricao)->toBe('Relatório elaborado')
             ->and($dto->dataInicio)->toBe('2026-01-01')
             ->and($dto->dataFim)->toBe('2026-06-30')
             ->and($dto->metaValor)->toBe(20.0)
@@ -179,8 +179,8 @@ describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
 
         expect($dto->planoEntregaId)->toBe('plano-1')
             ->and($dto->entregaId)->toBe('entrega-1')
-            ->and($dto->descricaoEntrega)->toBe('Relatório elaborado')
-            ->and($dto->descricao)->toBe('Descrição da entrega')
+            ->and($dto->descricaoEntrega)->toBe('Descrição da entrega')
+            ->and($dto->descricao)->toBe('Relatório elaborado')
             ->and($dto->metaValor)->toBe(20.0)
             ->and($dto->demandanteId)->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
     });

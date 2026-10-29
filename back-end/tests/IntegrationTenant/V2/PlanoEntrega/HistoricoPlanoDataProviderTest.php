@@ -75,7 +75,7 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         // RN68: diff na Especificação da edição de Informações Gerais
         $this->assertSame('Nome: Plano X → Plano Y', $historico[1]['especificacao']);
         // RN68: diff na Especificação da edição de Dados da Entrega
-        $this->assertSame('Descrição: A → B', $historico[3]['especificacao']);
+        $this->assertSame('Nome da Entrega: A → B', $historico[3]['especificacao']);
         // RN69: sem diff aplicável
         $this->assertSame('Não se aplica', $historico[0]['especificacao']);
         $this->assertSame('Chefe Teste', $historico[0]['responsavel']);
@@ -90,7 +90,7 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
             $this->entrega->id,
             'created',
             [],
-            ['descricao_entrega' => 'teste', 'descricao' => 'x', 'meta' => ['quantitativo' => 1]]
+            ['descricao' => 'teste', 'descricao_entrega' => 'x', 'meta' => ['quantitativo' => 1]]
         );
 
         $historico = $this->provider->historico($this->plano);

@@ -192,7 +192,7 @@ class PlanoEntregaEntregaService
             'entrega' => [
                 'id' => $entrega->id,
                 'numero' => (int) $entrega->numero,
-                'nome' => $entrega->descricao_entrega ?? '',
+                'nome' => $entrega->descricao ?? '',
             ],
             'registros' => $registros,
             'participantes' => $participantes,

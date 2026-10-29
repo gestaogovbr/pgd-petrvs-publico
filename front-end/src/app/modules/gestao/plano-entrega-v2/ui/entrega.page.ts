@@ -153,8 +153,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return {
       id: e.id,
       plano_entrega_id: e.plano_entrega_id,
-      descricao_entrega: e.nome,
-      descricao: e.descricao ?? '',
+      descricao: e.nome,
+      descricao_entrega: e.descricao ?? '',
       data_inicio: e.data_inicio ?? '',
       data_fim: e.data_fim ?? '',
       iniciar_automaticamente: e.iniciar_automaticamente,
