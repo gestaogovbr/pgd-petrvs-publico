@@ -120,6 +120,7 @@ class PlanosVigentes
      * Alinhado ao indicador PARTICIPANTES do ResumoEquipe:
      *   - usuário com qualquer atribuição na unidade/escopo;
      *   - não pode ter perfil Consulta;
+     *   - Perfil Desenvolvedor entra quando participa do PGD;
      *   - deve ter indicação de participante no SIAPE (participa_pgd = 'sim');
      *   - TODO(#2476): desconsiderar participantes com marcação de dispensa de PT
      *     (a ser adicionada após o merge da branch #2476).
@@ -133,6 +134,7 @@ class PlanosVigentes
     private function agentesQuery(array $unidadesEscopo): \Illuminate\Database\Eloquent\Builder
     {
         return Usuario::query()
+            ->semPerfilDesenvolvedor()
             ->where('participa_pgd', self::PARTICIPA_PGD)
             ->whereHas('perfil', fn ($p) => $p->where('nivel', '!=', PerfilEnum::CONSULTA->value))
             ->whereHas('unidadesIntegrantes', function ($q) use ($unidadesEscopo) {

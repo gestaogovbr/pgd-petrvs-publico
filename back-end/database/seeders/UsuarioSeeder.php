@@ -190,18 +190,16 @@ class UsuarioSeeder extends Seeder
       try {
       
         $user = Usuario::where('cpf', $usuario['cpf'])->first() ?? new Usuario();
+        $matricula = $user->exists && filled($user->matricula)
+          ? $user->matricula
+          : str_pad((string) random_int(1000000, 9999999), 7, '0', STR_PAD_LEFT);
         $user->fill([
           'email' => $usuario['email'],
           'nome' => $usuario['nome'],
           'cpf' => $usuario['cpf'],
           'apelido' => $usuario['apelido'],
           'perfil_id' => $usuario['perfil_id'],
-          'matricula' => str_pad(
-            rand(1000000, 9999999),
-            7,
-            0,
-            STR_PAD_LEFT
-          ),
+          'matricula' => $matricula,
           'uf' => 'DF',
           'sexo' => $usuario['sexo'],
           'modalidade_pgd' => $usuario['modalidade_pgd'] ?? null,
@@ -210,20 +208,21 @@ class UsuarioSeeder extends Seeder
         ]);
         $user->save();
 
-        if(empty($user->lotacoes())){
-          # criar se não existir
-          if ($unidade_pai) {
-              $integrante = UnidadeIntegrante::firstOrCreate(
-              [
-                  'unidade_id' => $unidade_pai->id,
-                  'usuario_id' => $user->id
-              ]
-              );
+        if (!$user->lotacoes()->exists() && $unidade_pai) {
+          $integrante = UnidadeIntegrante::withTrashed()->firstOrCreate([
+            'unidade_id' => $unidade_pai->id,
+            'usuario_id' => $user->id,
+          ]);
+          if ($integrante->trashed()) {
+            $integrante->restore();
+          }
 
-              UnidadeIntegranteAtribuicao::firstOrCreate([
-              'atribuicao' => "LOTADO",
-              'unidade_integrante_id' => $integrante->id
-              ]);
+          $atribuicao = UnidadeIntegranteAtribuicao::withTrashed()->firstOrCreate([
+            'atribuicao' => 'LOTADO',
+            'unidade_integrante_id' => $integrante->id,
+          ]);
+          if ($atribuicao->trashed()) {
+            $atribuicao->restore();
           }
         }
       } catch (\Exception $e) {

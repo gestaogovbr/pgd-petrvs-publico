@@ -19,9 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use App\Services\UtilService;
 use App\Services\RawWhere;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\Facades\Auth;
 
 
 /**
@@ -205,6 +207,12 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
                   ->orWhere('matricula', 'like', $term);
             });
 
+        $viewer = Auth::user();
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem(
+            $query,
+            $viewer instanceof Usuario ? $viewer : null,
+        );
+
         if ($unidadeId !== null && $unidadeId !== '') {
             $query->whereHas('lotacao', function ($q) use ($unidadeId) {
                 $q->where('unidade_id', $unidadeId);
@@ -224,9 +232,9 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
 
         $term = '%' . $nomeMatricula . '%';
         $tabelaUsuarios = $this->model->getTable();
+        $viewer = Auth::user();
 
-        /** @var Collection<int, Usuario> */
-        return $this->query()
+        $query = $this->query()
             ->select(["{$tabelaUsuarios}.id", "{$tabelaUsuarios}.nome", "{$tabelaUsuarios}.nome_social", "{$tabelaUsuarios}.matricula", "{$tabelaUsuarios}.cpf", "{$tabelaUsuarios}.modalidade_pgd", "{$tabelaUsuarios}.participa_pgd"])
             ->where(function ($q) use ($term, $tabelaUsuarios) {
                 $q->where("{$tabelaUsuarios}.nome", 'like', $term)
@@ -235,7 +243,15 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             })
             ->where('participa_pgd', '=', 'sim')
             ->whereHas('perfil', fn ($q) => $q->where('nivel', '<', PerfilEnum::COLABORADOR->value))
-            ->whereHas('areasTrabalho', fn ($q) => $q->whereIn('unidade_id', $unidadesEscopoIds))
+            ->whereHas('areasTrabalho', fn ($q) => $q->whereIn('unidade_id', $unidadesEscopoIds));
+
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem(
+            $query,
+            $viewer instanceof Usuario ? $viewer : null,
+        );
+
+        /** @var Collection<int, Usuario> */
+        return $query
             ->with(['lotacao:id,usuario_id,unidade_id', 'lotacao.unidade:id,unidade_pai_id'])
             ->limit($limite)
             ->get();
@@ -532,6 +548,11 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
     ): LengthAwarePaginator
     {
         $query = $this->model->newQuery();
+        $viewer = Auth::user();
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem(
+            $query,
+            $viewer instanceof Usuario ? $viewer : null,
+        );
 
         if (empty($unidadeIds)) {
             $query->where('id', $usuarioId);
@@ -562,6 +583,7 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
     public function findIntegrantesPorUnidades(array $unidadeIds, array $atribuicoes): Collection
     {
         return $this->model->newQuery()
+            ->semPerfilDesenvolvedor()
             ->whereHas('unidadesIntegrantes', fn ($q) => $q
                 ->whereIn('unidade_id', $unidadeIds)
                 ->whereHas('atribuicoes', fn ($a) => $a->whereIn('atribuicao', $atribuicoes))

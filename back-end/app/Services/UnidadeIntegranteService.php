@@ -15,6 +15,7 @@ use App\Repository\UnidadeRepository;
 use App\Repository\UsuarioRepository;
 use App\Services\ServiceBase;
 use App\Services\Siape\Unidade\Integracao;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -49,6 +50,10 @@ class UnidadeIntegranteService extends ServiceBase
     foreach (($unidade ? $unidade->integrantes ?? [] : $usuario->unidadesIntegrantes ?? []) as $vinculo) {
 
       $unidadeOuUsuarioDoVinculo = $unidade ? $vinculo->usuario : $vinculo->unidade;
+
+      if ($unidade && !VisibilidadePerfilDesenvolvedor::podeVer(self::loggedUser()) && VisibilidadePerfilDesenvolvedor::deveOcultar($vinculo->usuario)) {
+        continue;
+      }
 
       if(empty($unidadeOuUsuarioDoVinculo)){
         Log::alert("Usuario ou unidade com vinculo inválido no banco de dados",[$vinculo]);

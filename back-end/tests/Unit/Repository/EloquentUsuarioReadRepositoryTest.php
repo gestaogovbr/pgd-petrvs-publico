@@ -214,6 +214,7 @@ test('findAgentesPublicosNoEscopoCadastrante aplica participa_pgd sim e filtros 
             return true;
         }))
         ->andReturnSelf();
+    $builder->shouldReceive('semPerfilDesenvolvedor')->once()->andReturnSelf();
     $builder->shouldReceive('whereHas')
         ->once()
         ->with('areasTrabalho', \Mockery::on(function ($callback) {

@@ -63,6 +63,7 @@ class ModalidadesPorUnidadeDataProvider
         $unidadeIds = $this->idsComTodasSubordinadas($unidade);
 
         $contagens = Usuario::query()
+            ->semPerfilDesenvolvedor()
             ->where('participa_pgd', ParticipaPgd::SIM->value)
             ->whereNull('usuarios.deleted_at')
             ->whereHas('unidadesIntegrantes', function ($q) use ($unidadeIds) {

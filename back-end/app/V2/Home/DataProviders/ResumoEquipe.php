@@ -8,6 +8,7 @@ use App\Enums\PerfilEnum;
 use App\Enums\StatusEnum;
 use App\Models\Usuario;
 use App\Repository\UnidadeRepository;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use App\Services\CalendarioService;
 use App\V2\Home\DTOs\HomeRequestDTO;
 use App\V2\Home\Traits\ResolveUnidades;
@@ -63,7 +64,8 @@ class ResumoEquipe
      * Indicadores de Agentes Públicos e Participantes.
      *
      * UNIVERSO: todos os usuários com qualquer relação (atribuição) na unidade.
-     * AGENTES PÚBLICOS (total): do universo, desconsidera usuários com perfil Consulta.
+     * AGENTES PÚBLICOS (total): do universo, desconsidera usuários com perfil Consulta
+     * e usuários com Perfil Desenvolvedor que não participam do PGD.
      * PARTICIPANTES (quantidade): dos agentes públicos, desconsidera:
      *   - usuários sem indicação de participante no SIAPE (participa_pgd != 'sim');
      *   - TODO(#2476): usuários com indicação de participante no SIAPE mas com
@@ -83,7 +85,7 @@ class ResumoEquipe
             )
             ->get();
 
-        $agentesPublicos = $universo->filter(fn ($u) => !$this->isPerfilConsulta($u));
+        $agentesPublicos = $universo->filter(fn ($u) => !$this->isPerfilConsulta($u) && !VisibilidadePerfilDesenvolvedor::deveOcultar($u));
 
         // TODO(#2476): também desconsiderar participantes com dispensa de PT
         // (marcação a ser adicionada após o merge da branch #2476).

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Services\ServiceBase;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use Illuminate\Support\Facades\DB;
 
 class IndicadoresGestaoService extends ServiceBase
@@ -93,6 +94,7 @@ class IndicadoresGestaoService extends ServiceBase
             FROM usuarios u
             inner join `lotacoes` on (`lotacoes`.`usuario_id` = `u`.`id`)
             where u.deleted_at is null
+            {$this->sqlExcluirDesenvolvedor()}
         TEXT;
 
         $rows = DB::select($sql, $params);
@@ -150,6 +152,11 @@ class IndicadoresGestaoService extends ServiceBase
         $rows = DB::select($sql, $params);
 
         return $rows[0];
+    }
+
+    private function sqlExcluirDesenvolvedor(): string
+    {
+        return VisibilidadePerfilDesenvolvedor::sqlExclusao('u');
     }
 
     public function applyFiltros($data, &$sql, &$params)

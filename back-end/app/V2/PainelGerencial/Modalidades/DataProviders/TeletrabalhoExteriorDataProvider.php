@@ -55,6 +55,7 @@ class TeletrabalhoExteriorDataProvider
     private function contarParticipantesPgd(): int
     {
         return Usuario::query()
+            ->semPerfilDesenvolvedor()
             ->where('participa_pgd', ParticipaPgd::SIM->value)
             ->whereNull('deleted_at')
             ->count();
@@ -63,6 +64,7 @@ class TeletrabalhoExteriorDataProvider
     private function contarParticipantesNaModalidade(string $modalidade): int
     {
         return Usuario::query()
+            ->semPerfilDesenvolvedor()
             ->where('modalidade_pgd', $modalidade)
             ->where('participa_pgd', ParticipaPgd::SIM->value)
             ->whereNull('deleted_at')
