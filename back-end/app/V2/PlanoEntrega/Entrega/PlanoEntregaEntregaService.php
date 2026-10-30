@@ -6,6 +6,7 @@ namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
+use App\Enums\EntregaSituacao;
 use App\Enums\TipoMeta;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
@@ -25,6 +26,7 @@ use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
 use App\V2\PlanoEntrega\PlanoEntregaStatusPolicy;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -65,12 +67,14 @@ class PlanoEntregaEntregaService
             $data = $dto->toModelArray();
             $data['entrega_id'] = $this->resolverEntregaCatalogoId($dto->tipoMeta);
 
-            // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
-
             $entrega = $this->planoEntregaEntregaRepository->create($data);
 
             // #2431 RN92: registra a Inclusão no histórico (responsável = usuário logado).
             StatusTemplate::incluida($entrega);
+
+            // RN19/RN20: com o toggle habilitado, se a data prevista de início já ocorreu
+            // (e o plano está Em execução), a Entrega é iniciada imediatamente após a criação.
+            $this->aplicarInicioAutomaticoImediato($dto->iniciarAutomaticamente, $entrega, $plano);
 
             // #2461 RN28-RN31: inclusão de Entrega em plano Em Execução gera ciência
             // para a chefia da unidade imediatamente superior.
@@ -100,8 +104,6 @@ class PlanoEntregaEntregaService
         $metaAlterada = $this->metaFoiAlterada($entrega, $dto);
 
         return DB::transaction(function () use ($entrega, $dto, $plano, $metaAlterada) {
-            // TODO: Lógica de "Iniciar Automaticamente" (RN19-21) — card de ciclo de vida
-
             $dados = $dto->toModelArray();
             $dados['entrega_id'] = $this->resolverEntregaCatalogoId($dto->tipoMeta);
 
@@ -118,6 +120,12 @@ class PlanoEntregaEntregaService
             if ($atualizada === null) {
                 throw new NotFoundException('Entrega não encontrada.');
             }
+
+            // RN36/RN37.B: se o toggle Iniciar Automaticamente for habilitado durante a
+            // edição de uma Entrega ainda não iniciada e a data prevista de início já
+            // tiver ocorrido, inicia imediatamente após o salvamento. Entregas já
+            // iniciadas não são afetadas (o guard de situação Incluída garante RN37.B).
+            $this->aplicarInicioAutomaticoImediato($dto->iniciarAutomaticamente, $atualizada, $plano);
 
             // #2461 RN28-RN31: alteração dos campos de meta (Tipo da Meta, Meta,
             // Progresso ao início e Descrição da Meta) em plano Em Execução gera ciência
@@ -280,6 +288,41 @@ class PlanoEntregaEntregaService
     private function planoEmExecucao(PlanoEntrega $plano): bool
     {
         return $this->statusPolicy->isEmExecucao((string) $plano->status);
+    }
+
+    /**
+     * RN19/RN20/RN36: dispara o início imediato da Entrega quando o toggle Iniciar
+     * Automaticamente está habilitado, a Entrega ainda está Incluída (RN37.B), a data
+     * prevista de início já ocorreu e o Plano de Entregas está Em execução. Caso a data
+     * prevista seja futura, nada ocorre aqui — o início será feito pelo disparo agendado
+     * (RN19/RN37) na data prevista. Usa o fluxo normal de transição (com histórico),
+     * pois há usuário autenticado no contexto da requisição.
+     */
+    private function aplicarInicioAutomaticoImediato(bool $iniciarAutomaticamente, PlanoEntregaEntrega $entrega, PlanoEntrega $plano): void
+    {
+        if (!$iniciarAutomaticamente) {
+            return;
+        }
+
+        if (!$this->planoEmExecucao($plano)) {
+            return;
+        }
+
+        if ($entrega->situacao !== EntregaSituacao::INCLUIDA) {
+            return;
+        }
+
+        if ($entrega->data_inicio === null) {
+            return;
+        }
+
+        $dataPrevista = Carbon::parse($entrega->data_inicio)->startOfDay();
+
+        if ($dataPrevista->greaterThan(Carbon::now()->startOfDay())) {
+            return;
+        }
+
+        StatusTemplate::iniciada($entrega);
     }
 
     /**

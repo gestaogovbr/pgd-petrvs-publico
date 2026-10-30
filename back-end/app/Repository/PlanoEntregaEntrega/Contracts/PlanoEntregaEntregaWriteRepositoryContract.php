@@ -48,4 +48,11 @@ interface PlanoEntregaEntregaWriteRepositoryContract
 
     /** Próximo número identificador sequencial da Entrega (gerado pelo banco). */
     public function proximoNumero(): int;
+
+    /**
+     * RN19/RN37 (opção sistema): inicia a Entrega (Incluída → Em andamento) sem
+     * registrar histórico de situação, definindo também o início efetivo (RN46).
+     * Usado pelo disparo agendado, que executa sem usuário autenticado.
+     */
+    public function iniciarPeloSistema(PlanoEntregaEntrega $entrega): void;
 }

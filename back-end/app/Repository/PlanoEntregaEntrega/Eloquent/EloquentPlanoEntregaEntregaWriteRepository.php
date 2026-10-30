@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
+use App\Enums\EntregaSituacao;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaObjetivo;
 use App\Models\PlanoEntregaEntregaProcesso;
@@ -78,5 +79,12 @@ class EloquentPlanoEntregaEntregaWriteRepository extends AbstractEloquentWriteRe
     public function deleteComDependencias(PlanoEntregaEntrega $entrega): void
     {
         $entrega->deleteCascade();
+    }
+
+    public function iniciarPeloSistema(PlanoEntregaEntrega $entrega): void
+    {
+        $entrega->setAttribute('situacao', EntregaSituacao::EM_ANDAMENTO->value);
+        $entrega->setAttribute('iniciada_em', now());
+        $entrega->save();
     }
 }

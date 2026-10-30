@@ -92,4 +92,13 @@ interface PlanoEntregaEntregaReadRepositoryContract
      * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\PlanoEntregaEntrega>
      */
     public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection;
+
+    /**
+     * RN19/RN37: Entregas elegíveis ao início automático na data de referência:
+     * toggle Iniciar Automaticamente habilitado, situação Incluída, data prevista de
+     * início já alcançada (data_inicio <= dataRef) e Plano de Entregas Em execução (ATIVO).
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\PlanoEntregaEntrega>
+     */
+    public function findElegiveisInicioAutomatico(string $dataRef): \Illuminate\Database\Eloquent\Collection;
 }

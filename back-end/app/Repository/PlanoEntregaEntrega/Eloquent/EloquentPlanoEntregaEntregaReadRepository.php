@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
+use App\Enums\EntregaSituacao;
+use App\Enums\PlanoEntregaStatus;
 use App\Enums\StatusEnum;
 use App\Models\PlanoEntregaEntrega;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
@@ -66,6 +68,18 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->where('plano_entrega_id', $planoEntregaId)
             ->with(['objetivos', 'processos'])
             ->orderBy('created_at')
+            ->get();
+    }
+
+    public function findElegiveisInicioAutomatico(string $dataRef): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->query()
+            ->where('iniciar_automaticamente', true)
+            ->where('situacao', EntregaSituacao::INCLUIDA->value)
+            ->whereDate('data_inicio', '<=', $dataRef)
+            ->whereHas('planoEntrega', function ($query): void {
+                $query->where('status', PlanoEntregaStatus::ATIVO->value);
+            })
             ->get();
     }
 

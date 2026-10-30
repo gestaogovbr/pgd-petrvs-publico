@@ -6,7 +6,6 @@ namespace App\Repository\PlanoTrabalhoEntrega\Eloquent;
 
 use App\Enums\StatusEnum;
 use App\Models\PlanoTrabalhoEntrega;
-use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoTrabalhoEntrega\Contracts\PlanoTrabalhoEntregaReadRepositoryContract;
 use App\V2\PlanoTrabalho\Entrega\DTOs\ResumoForcaTrabalhoDTO;

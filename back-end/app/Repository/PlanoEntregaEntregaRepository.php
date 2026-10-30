@@ -182,6 +182,15 @@ class PlanoEntregaEntregaRepository
     }
 
     /**
+     * RN19/RN37 (opção sistema): inicia a Entrega sem registrar histórico de situação,
+     * definindo o início efetivo (RN46). Usado pelo disparo agendado.
+     */
+    public function iniciarPeloSistema(PlanoEntregaEntrega $entrega): void
+    {
+        $this->writeRepository->iniciarPeloSistema($entrega);
+    }
+
+    /**
      * #2498 RN85/RN87: Entregas de um plano com vínculos carregados, para clonagem.
      *
      * @return \Illuminate\Database\Eloquent\Collection<int, PlanoEntregaEntrega>
@@ -189,5 +198,16 @@ class PlanoEntregaEntregaRepository
     public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection
     {
         return $this->readRepository->findAllByPlanoComVinculos($planoEntregaId);
+    }
+
+    /**
+     * RN19/RN37: Entregas elegíveis ao início automático na data de referência
+     * (toggle habilitado, Incluída, data prevista de início alcançada e plano ATIVO).
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, PlanoEntregaEntrega>
+     */
+    public function findElegiveisInicioAutomatico(string $dataRef): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->readRepository->findElegiveisInicioAutomatico($dataRef);
     }
 }
