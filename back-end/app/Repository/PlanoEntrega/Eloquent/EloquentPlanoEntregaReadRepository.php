@@ -7,6 +7,7 @@ namespace App\Repository\PlanoEntrega\Eloquent;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Enums\Atribuicao;
+use App\Enums\EntregaSituacao;
 use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
@@ -225,6 +226,13 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->select('id', 'plano_entrega_id', 'entrega_id', 'descricao', 'descricao_entrega')
             ->with(['entrega:id,nome'])
             ->get();
+    }
+
+    public function existeEntregaNaoFinalizada(string $planoEntregaId): bool
+    {
+        return PlanoEntregaEntrega::where('plano_entrega_id', $planoEntregaId)
+            ->where('situacao', '!=', EntregaSituacao::FINALIZADA->value)
+            ->exists();
     }
 
     /**

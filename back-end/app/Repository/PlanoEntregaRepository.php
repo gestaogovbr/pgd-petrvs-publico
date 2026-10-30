@@ -196,6 +196,14 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->findAllEntregasByPlanoId($planoEntregaId);
     }
 
+    /**
+     * #2461 RN49: indica se o plano possui ao menos uma Entrega ainda não Finalizada.
+     */
+    public function existeEntregaNaoFinalizada(string $planoEntregaId): bool
+    {
+        return $this->readRepository->existeEntregaNaoFinalizada($planoEntregaId);
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function resumoEntregasPorPlano(string $planoEntregaId): array
     {

@@ -71,6 +71,12 @@ interface PlanoEntregaReadRepositoryContract
 
     public function findAllEntregasByPlanoId(string $planoEntregaId): Collection;
 
+    /**
+     * #2461 RN49: indica se o plano possui ao menos uma Entrega que ainda NÃO está na
+     * situação Finalizada. Usado como guard do envio para avaliação.
+     */
+    public function existeEntregaNaoFinalizada(string $planoEntregaId): bool;
+
     /** @return array<int, array<string, mixed>> */
     public function resumoEntregasPorPlano(string $planoEntregaId): array;
 

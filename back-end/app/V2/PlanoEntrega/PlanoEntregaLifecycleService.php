@@ -202,8 +202,8 @@ class PlanoEntregaLifecycleService
     /**
      * RN47-RN51: envia o plano para avaliação (Em Execução → Aguardando Avaliação/CONCLUIDO).
      *
-     * TODO(#2461 RN49): exigir que todas as Entregas estejam na situação Finalizada
-     * quando o modelo de situação da Entrega estiver disponível.
+     * #2461 RN49: o envio exige que o plano possua ao menos uma Entrega e que todas as
+     * Entregas estejam na situação Finalizada.
      */
     public function enviarAvaliacao(string $planoEntregaId): PlanoEntrega
     {
@@ -216,6 +216,14 @@ class PlanoEntregaLifecycleService
 
         if (!$this->statusPolicy->isEmExecucao($plano->status)) {
             throw new ValidateException('O envio para avaliação só é permitido para planos Em Execução.');
+        }
+
+        if ($this->contarEntregas($plano->id) === 0) {
+            throw new ValidateException('O Plano de Entregas deve possuir ao menos uma Entrega para ser enviado para avaliação.');
+        }
+
+        if ($this->planoEntregaRepository->existeEntregaNaoFinalizada($plano->id)) {
+            throw new ValidateException('O envio para avaliação só é permitido quando todas as Entregas estiverem Finalizadas.');
         }
 
         return DB::transaction(function () use ($plano) {

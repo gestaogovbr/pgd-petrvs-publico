@@ -266,9 +266,12 @@ describe('editar', function () {
 
 describe('enviarAvaliacao / cancelarEnvioAvaliacao', function () {
 
-    test('envia para avaliação (CONCLUIDO) quando Em Execução', function () {
+    test('envia para avaliação (CONCLUIDO) quando Em Execução, com entregas e todas Finalizadas', function () {
         $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
         $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->planoRepo->shouldReceive('existeEntregaNaoFinalizada')->once()->with('pe-1')->andReturn(false);
         $this->statusService->shouldReceive('atualizaStatus')
             ->once()->with($plano, PlanoEntregaStatus::CONCLUIDO->value, Mockery::type('string'));
 
@@ -278,6 +281,29 @@ describe('enviarAvaliacao / cancelarEnvioAvaliacao', function () {
     test('rejeita envio para avaliação quando não está Em Execução', function () {
         $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
         $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldNotReceive('existeEntregaNaoFinalizada');
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->enviarAvaliacao('pe-1'))->toThrow(ValidateException::class);
+    });
+
+    test('#2461 RN49 - rejeita envio para avaliação quando não há entregas', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new \Illuminate\Database\Eloquent\Collection());
+        $this->planoRepo->shouldNotReceive('existeEntregaNaoFinalizada');
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->enviarAvaliacao('pe-1'))->toThrow(ValidateException::class);
+    });
+
+    test('#2461 RN49 - rejeita envio para avaliação quando há entrega não Finalizada', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::ATIVO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->planoRepo->shouldReceive('existeEntregaNaoFinalizada')->once()->with('pe-1')->andReturn(true);
         $this->statusService->shouldNotReceive('atualizaStatus');
 
         expect(fn () => $this->service->enviarAvaliacao('pe-1'))->toThrow(ValidateException::class);
