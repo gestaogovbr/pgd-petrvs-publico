@@ -815,13 +815,29 @@ br-select.select-danger::part(input-field) {
 }
 
 /*
- * br-datetime-picker não define display/width no :host (fica inline por
- * padrão), diferente da aparência esperada em formulários. Forçamos largura
- * total para manter consistência com br-input/br-textarea.
+ * Largura do br-datetime-picker em formulários (govbr-ds webcomponents 2.1.x).
+ * O input interno já é 100% até o :host, que é fixo em 304px. Definimos a
+ * largura pelas custom properties para não cascatear até o painel.
  */
 br-datetime-picker {
-  display: block;
-  width: 100%;
+  --br-datetime-picker-width: 100%;
+  --br-datetime-picker-date-width: 100%;
+  --br-datetime-picker-datetime-width: 100%;
+}
+
+/*
+ * Painel flutuante do calendário. O web component 2.1.x não posiciona o painel
+ * (fica no fluxo); ancoramos sobre o campo, como fazia o flatpickr do core
+ * legado. A largura fixa mantém as proporções nativas do calendário,
+ * independente da largura do campo.
+ */
+br-datetime-picker::part(panel) {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  width: 304px;
+  max-width: 304px;
+  z-index: var(--z-index-layer-2, 2000);
 }
 
 /* #2431 RN41: botão de remover etiqueta dentro do chip (br-tag).
