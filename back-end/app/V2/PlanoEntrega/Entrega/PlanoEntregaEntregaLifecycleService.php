@@ -122,19 +122,21 @@ class PlanoEntregaEntregaLifecycleService
 
     /**
      * RN66-RN72: exclui (soft delete) definitivamente a Entrega. Guard: situação
-     * Incluída (RN67) e ausência de contribuição em Plano de Trabalho não-cancelado
-     * (RN68/RN69). A exclusão remove a Entrega e as informações a ela diretamente
-     * vinculadas (RN71/RN72), preservando o histórico de situação.
+     * Incluída, Em andamento ou Pausada (RN67); para as situações Em andamento e
+     * Pausada, exige também a ausência de contribuição em Plano de Trabalho
+     * não-cancelado (RN68/RN69). A exclusão remove a Entrega e as informações a ela
+     * diretamente vinculadas (RN71/RN72), preservando o histórico de situação.
      */
     public function excluir(string $planoEntregaId, string $entregaId): void
     {
         $entrega = $this->autorizarECarregar($planoEntregaId, $entregaId, false);
 
-        if ($entrega->situacao !== EntregaSituacao::INCLUIDA) {
-            throw new ValidateException('A Entrega só pode ser excluída quando estiver na situação Incluída.');
+        if (!$this->situacaoPolicy->podeExcluir($entrega->situacao)) {
+            throw new ValidateException('A Entrega só pode ser excluída quando estiver na situação Incluída, Em andamento ou Pausada.');
         }
 
-        if ($this->planoTrabalhoEntregaRepository->possuiContribuicaoEmPlanoNaoCancelado($entrega->id)) {
+        if ($this->situacaoPolicy->exigeAusenciaContribuicaoParaExcluir($entrega->situacao)
+            && $this->planoTrabalhoEntregaRepository->possuiContribuicaoEmPlanoNaoCancelado($entrega->id)) {
             throw new ValidateException('A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.');
         }
 

@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { PlanoEntregaV2EntregaPage } from './entrega.page';
 import { PlanoEntregaApiClient, RegistroExecucaoItem } from '../infra/plano-entrega-api.client';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 
 /**
  * Testes do Bloco Execução na Tela da Entrega: integração do modal (RN35-36),
@@ -62,6 +63,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
         { provide: PlanoEntregaApiClient, useValue: apiSpy },
         { provide: BreadcrumbService, useValue: breadcrumbStub },
         { provide: Router, useValue: routerSpy },
+        { provide: VoltarNavegacaoService, useValue: { voltar: () => {} } },
         { provide: ActivatedRoute, useValue: { snapshot: { params: { peId: 'plano-1', entregaId: 'entrega-1' }, queryParams: {} } } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -143,15 +145,16 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
   });
 
   describe('Exclusão da Entrega (RN66-RN72)', () => {
-    it('podeExcluir só quando a Entrega está Incluída (RN67)', () => {
+    it('podeExcluir quando a Entrega está Incluída, Em andamento ou Pausada', () => {
       const page = criar();
-      page.entrega.set({ situacao: 'INCLUIDO' } as any);
-      expect(page.podeExcluir()).toBeTrue();
 
-      for (const situacao of ['EM_ANDAMENTO', 'PAUSADA', 'FINALIZADA']) {
+      for (const situacao of ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA']) {
         page.entrega.set({ situacao } as any);
-        expect(page.podeExcluir()).withContext(situacao).toBeFalse();
+        expect(page.podeExcluir()).withContext(situacao).toBeTrue();
       }
+
+      page.entrega.set({ situacao: 'FINALIZADA' } as any);
+      expect(page.podeExcluir()).toBeFalse();
     });
 
     it('abrirExcluir abre o modal e limpa erro', () => {

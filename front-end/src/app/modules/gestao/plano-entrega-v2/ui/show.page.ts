@@ -396,8 +396,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   entregaPodeFinalizar(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'EM_ANDAMENTO' || e.situacao === 'PAUSADA'; }
   entregaPodeCancelarFinalizacao(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'FINALIZADA'; }
 
-  /** RN66/RN67: Excluir disponível somente quando a Entrega está na situação Incluída. */
-  entregaPodeExcluir(e: PlanoEntregaEntregaItem): boolean { return e.situacao === 'INCLUIDO'; }
+  /**
+   * Excluir disponível quando a Entrega está Incluída, Em andamento ou Pausada.
+   * Para Em andamento e Pausada, o back-end ainda valida a ausência de contribuição
+   * em Plano de Trabalho e rejeita a exclusão quando houver.
+   */
+  entregaPodeExcluir(e: PlanoEntregaEntregaItem): boolean { return ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA'].includes(e.situacao); }
 
   toggleMenuEntrega(id: string): void {
     this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
@@ -551,7 +555,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
           this.carregar();
           this.carregarEntregas();
         },
-        error: (err) => this.erroEntrega.set(this.mensagemErro(err, 'Não foi possível excluir a Entrega. Verifique se ela está na situação Incluída e se não possui contribuições em Planos de Trabalho.')),
+        error: (err) => this.erroEntrega.set(this.mensagemErro(err, 'Não foi possível excluir a Entrega. Verifique se ela está na situação Incluída, Em andamento ou Pausada e se não possui contribuições em Planos de Trabalho.')),
       });
   }
 

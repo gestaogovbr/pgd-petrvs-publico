@@ -661,7 +661,7 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.acaoEntrega(planoEntregaId, entregaId, 'cancelar-finalizacao');
   }
 
-  /** RN66-RN72: exclui (soft delete) definitivamente a Entrega (somente situação Incluída). */
+  /** RN66-RN72: exclui (soft delete) definitivamente a Entrega (situação Incluída, Em andamento ou Pausada; nas duas últimas, sem contribuição em PT). */
   excluirEntrega(planoEntregaId: string, entregaId: string): Observable<void> {
     return this.http
       .delete<{ success: boolean }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}`))

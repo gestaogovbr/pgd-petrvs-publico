@@ -17,7 +17,7 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
   let apiSpy: jasmine.SpyObj<PlanoEntregaApiClient>;
 
   function entrega(over: Partial<PlanoEntregaEntregaItem> = {}): PlanoEntregaEntregaItem {
-    return { id: 'entrega-1', situacao: 'INCLUIDO' } as PlanoEntregaEntregaItem & typeof over;
+    return { id: 'entrega-1', situacao: 'INCLUIDO', ...over } as PlanoEntregaEntregaItem;
   }
 
   function criar(): PlanoEntregaV2ShowPage {
@@ -31,7 +31,10 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       'excluirEntrega',
       'getNotasAvaliacao',
     ]);
-    apiSpy.getById.and.returnValue(of({} as any));
+    apiSpy.getById.and.returnValue(of({
+      plano: { status: 'INCLUIDO' },
+      permissoes: { pode_gerir: false, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
+    } as any));
     apiSpy.listEntregas.and.returnValue(of([]));
     apiSpy.excluirEntrega.and.returnValue(of(void 0));
 
@@ -51,13 +54,14 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     });
   });
 
-  it('entregaPodeExcluir só quando a Entrega está Incluída (RN67)', () => {
+  it('entregaPodeExcluir quando a Entrega está Incluída, Em andamento ou Pausada', () => {
     const page = criar();
-    expect(page.entregaPodeExcluir(entrega({ situacao: 'INCLUIDO' }))).toBeTrue();
 
-    for (const situacao of ['EM_ANDAMENTO', 'PAUSADA', 'FINALIZADA']) {
-      expect(page.entregaPodeExcluir(entrega({ situacao }))).withContext(situacao).toBeFalse();
+    for (const situacao of ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA']) {
+      expect(page.entregaPodeExcluir(entrega({ situacao }))).withContext(situacao).toBeTrue();
     }
+
+    expect(page.entregaPodeExcluir(entrega({ situacao: 'FINALIZADA' }))).toBeFalse();
   });
 
   it('abrirExcluirEntrega define a entrega alvo, fecha o menu e limpa erro', () => {

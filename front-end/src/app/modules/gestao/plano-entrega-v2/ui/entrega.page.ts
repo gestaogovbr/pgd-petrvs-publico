@@ -134,8 +134,13 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly podeFinalizar = computed(() => ['EM_ANDAMENTO', 'PAUSADA'].includes(this.entrega()?.situacao ?? ''));
   readonly podeCancelarFinalizacao = computed(() => this.entrega()?.situacao === 'FINALIZADA');
 
-  /** RN66/RN67: Excluir disponível somente quando a Entrega está na situação Incluída. */
-  readonly podeExcluir = computed(() => this.entrega()?.situacao === 'INCLUIDO');
+  /**
+   * Excluir disponível quando a Entrega está Incluída, Em andamento ou Pausada.
+   * Para Em andamento e Pausada, o back-end ainda valida a ausência de contribuição
+   * em Plano de Trabalho (informação não disponível neste detalhe) e rejeita a
+   * exclusão quando houver — a mensagem de erro cobre esse caso.
+   */
+  readonly podeExcluir = computed(() => ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA'].includes(this.entrega()?.situacao ?? ''));
 
   readonly salvandoAcao = signal(false);
   readonly erroAcao = signal<string | null>(null);
@@ -634,7 +639,7 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
           this.excluirModalAberto.set(false);
           this.router.navigate(['/gestao/plano-entrega-v2/consultar', this.planoEntregaId]);
         },
-        error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível excluir a Entrega. Verifique se ela está na situação Incluída e se não possui contribuições em Planos de Trabalho.')),
+        error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível excluir a Entrega. Verifique se ela está na situação Incluída, Em andamento ou Pausada e se não possui contribuições em Planos de Trabalho.')),
       });
   }
 

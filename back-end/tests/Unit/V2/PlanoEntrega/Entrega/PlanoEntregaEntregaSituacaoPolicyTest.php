@@ -44,6 +44,20 @@ describe('PlanoEntregaEntregaSituacaoPolicy - guards (RN43-65)', function () {
         expect($this->policy->podeCancelarFinalizacao(EntregaSituacao::FINALIZADA))->toBeTrue()
             ->and($this->policy->podeCancelarFinalizacao(EntregaSituacao::EM_ANDAMENTO))->toBeFalse();
     });
+
+    test('excluir quando Incluída, Em andamento ou Pausada', function () {
+        expect($this->policy->podeExcluir(EntregaSituacao::INCLUIDA))->toBeTrue()
+            ->and($this->policy->podeExcluir(EntregaSituacao::EM_ANDAMENTO))->toBeTrue()
+            ->and($this->policy->podeExcluir(EntregaSituacao::PAUSADA))->toBeTrue()
+            ->and($this->policy->podeExcluir(EntregaSituacao::FINALIZADA))->toBeFalse();
+    });
+
+    test('exige ausência de contribuição para excluir apenas quando Em andamento ou Pausada', function () {
+        expect($this->policy->exigeAusenciaContribuicaoParaExcluir(EntregaSituacao::EM_ANDAMENTO))->toBeTrue()
+            ->and($this->policy->exigeAusenciaContribuicaoParaExcluir(EntregaSituacao::PAUSADA))->toBeTrue()
+            ->and($this->policy->exigeAusenciaContribuicaoParaExcluir(EntregaSituacao::INCLUIDA))->toBeFalse()
+            ->and($this->policy->exigeAusenciaContribuicaoParaExcluir(EntregaSituacao::FINALIZADA))->toBeFalse();
+    });
 });
 
 describe('PlanoEntregaEntregaSituacaoPolicy - situação complementar derivada (RN05-07)', function () {

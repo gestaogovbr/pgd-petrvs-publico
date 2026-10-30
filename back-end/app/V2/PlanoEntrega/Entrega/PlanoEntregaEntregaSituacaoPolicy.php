@@ -61,6 +61,32 @@ class PlanoEntregaEntregaSituacaoPolicy
     }
 
     /**
+     * A Entrega pode ser excluída quando estiver Incluída, Em andamento ou Pausada.
+     * Nos status Em andamento e Pausada, a ausência de contribuição em Plano de
+     * Trabalho é verificada à parte (ver exigeAusenciaContribuicao).
+     */
+    public function podeExcluir(EntregaSituacao $situacao): bool
+    {
+        return in_array($situacao, [
+            EntregaSituacao::INCLUIDA,
+            EntregaSituacao::EM_ANDAMENTO,
+            EntregaSituacao::PAUSADA,
+        ], true);
+    }
+
+    /**
+     * Indica se a exclusão exige ausência de contribuição vinculada em Plano de
+     * Trabalho. Aplica-se apenas às situações Em andamento e Pausada.
+     */
+    public function exigeAusenciaContribuicaoParaExcluir(EntregaSituacao $situacao): bool
+    {
+        return in_array($situacao, [
+            EntregaSituacao::EM_ANDAMENTO,
+            EntregaSituacao::PAUSADA,
+        ], true);
+    }
+
+    /**
      * #2499 RN02/RN05-RN07: situação complementar derivada das datas previstas.
      * Retorna null quando nenhuma condição complementar se aplica.
      */
