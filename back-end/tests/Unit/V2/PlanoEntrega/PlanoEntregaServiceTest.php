@@ -230,6 +230,8 @@ describe('PlanoEntregaService::show', function () {
 
         $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
             ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', false)->andReturn(true);
         $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
             ->once()->with('unidade-1', 'usuario-1')->andReturn(false);
 
@@ -248,6 +250,7 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['avaliacao']['nota'])->toBe('Adequado')
             ->and($result['avaliacao']['nota_descricao'])->toBe('Plano executado dentro do esperado')
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()
+            ->and($result['permissoes']['pode_tramitar'])->toBeTrue()
             ->and($result['permissoes']['pode_homologar_avaliar'])->toBeFalse()
             ->and($result['permissoes']['pode_cancelar_avaliacao'])->toBeFalse()
             ->and($result['dispensado_homologacao'])->toBeFalse()
@@ -282,6 +285,8 @@ describe('PlanoEntregaService::show', function () {
 
         $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
             ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', false)->andReturn(true);
         $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')
             ->once()->with('unidade-1', 'usuario-1')->andReturn(false);
 
@@ -292,6 +297,60 @@ describe('PlanoEntregaService::show', function () {
         $result = $this->service->show('pe-1');
 
         expect($result['dispensado_homologacao'])->toBeTrue();
+    });
+
+    test('delegado gere o plano mas não pode tramitar (RN37)', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+        Auth::shouldReceive('user')->andReturn($usuarioLogado);
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+        $this->planoEntregaRepository->shouldReceive('buscarIndicadores')->once()
+            ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(0, 0.0, 0.0, 0, 0, 0, 0));
+        $this->planoEntregaRepository->shouldReceive('buscarAvaliacao')->once()->andReturn(null);
+
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', true)->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', false)->andReturn(false);
+        $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')->once()->andReturn(false);
+        $this->unidadeRepository->shouldReceive('linhaAscendente')->once()->andReturn(['raiz', 'intermediaria', 'unidade-1']);
+
+        $result = $this->service->show('pe-1');
+
+        expect($result['permissoes']['pode_gerir'])->toBeTrue()
+            ->and($result['permissoes']['pode_tramitar'])->toBeFalse();
+    });
+
+    test('sem gestão não consulta a chefia sem delegado', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+        Auth::shouldReceive('user')->andReturn($usuarioLogado);
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+        $this->planoEntregaRepository->shouldReceive('buscarIndicadores')->once()
+            ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(0, 0.0, 0.0, 0, 0, 0, 0));
+        $this->planoEntregaRepository->shouldReceive('buscarAvaliacao')->once()->andReturn(null);
+
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+            ->once()->with('unidade-1', 'usuario-1', true)->andReturn(false);
+        $this->unidadeRepository->shouldNotReceive('isUsuarioGestorRecursivo')
+            ->with('unidade-1', 'usuario-1', false);
+        $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')->once()->andReturn(false);
+        $this->unidadeRepository->shouldReceive('linhaAscendente')->once()->andReturn(['raiz', 'intermediaria', 'unidade-1']);
+
+        $result = $this->service->show('pe-1');
+
+        expect($result['permissoes']['pode_gerir'])->toBeFalse()
+            ->and($result['permissoes']['pode_tramitar'])->toBeFalse();
     });
 
     test('historico é carregado sob demanda via provider', function () {

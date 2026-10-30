@@ -172,7 +172,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array<string, bool>, dispensado_homologacao: bool}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array{pode_gerir: bool, pode_tramitar: bool, pode_homologar_avaliar: bool, pode_cancelar_avaliacao: bool}, dispensado_homologacao: bool}
      */
     public function show(string $id): array
     {
@@ -186,15 +186,28 @@ class PlanoEntregaService
             'plano' => $plano,
             'indicadores' => $indicadores->toArray(),
             'avaliacao' => $avaliacao?->toArray(),
-            'permissoes' => [
-                'pode_gerir' => $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true),
-                'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
-                // #2498 RN63: cancelar avaliação é exclusivo do Administrador Master (capacidade MOD_PENT_CANC_AVAL).
-                'pode_cancelar_avaliacao' => AuthenticatedUsuario::logged()?->hasPermissionTo('MOD_PENT_CANC_AVAL') ?? false,
-            ],
+            'permissoes' => $this->permissoes($plano, $usuarioId),
             // #2498 RN34/RN35: informa ao front se o envio dispensa homologação (vai direto para execução),
             // para que a confirmação exiba a mensagem específica da RN35.
             'dispensado_homologacao' => $this->homologacaoPolicy->isDispensadoDeHomologacao($plano->unidade_id),
+        ];
+    }
+
+    /**
+     * @return array{pode_gerir: bool, pode_tramitar: bool, pode_homologar_avaliar: bool, pode_cancelar_avaliacao: bool}
+     */
+    private function permissoes(PlanoEntrega $plano, string $usuarioId): array
+    {
+        $podeGerir = $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, true);
+
+        return [
+            'pode_gerir' => $podeGerir,
+            // RN29/37/47/52: enviar/cancelar homologação e avaliação exigem chefia titular/substituta (sem delegado).
+            'pode_tramitar' => $podeGerir
+                && $this->unidadeRepository->isUsuarioGestorRecursivo($plano->unidade_id, $usuarioId, false),
+            'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
+            // #2498 RN63: cancelar avaliação é exclusivo do Administrador Master (capacidade MOD_PENT_CANC_AVAL).
+            'pode_cancelar_avaliacao' => AuthenticatedUsuario::logged()?->hasPermissionTo('MOD_PENT_CANC_AVAL') ?? false,
         ];
     }
 

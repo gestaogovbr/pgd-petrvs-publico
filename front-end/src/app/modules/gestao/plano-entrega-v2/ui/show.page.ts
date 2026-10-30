@@ -126,6 +126,11 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     return this.detalhe()?.permissoes.pode_gerir ?? false;
   }
 
+  /** RN29/37/47/52: tramitação exclusiva de chefia titular/substituta (delegado não). */
+  private podeTramitar(): boolean {
+    return this.detalhe()?.permissoes.pode_tramitar ?? false;
+  }
+
   private podeHomologarAvaliar(): boolean {
     return this.detalhe()?.permissoes.pode_homologar_avaliar ?? false;
   }
@@ -137,12 +142,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   podeEditar(): boolean { return PlanoEntregaAcoesPolicy.podeEditar(this.status(), this.podeGerir()); }
   podeExcluir(): boolean { return PlanoEntregaAcoesPolicy.podeExcluir(this.status(), this.podeGerir()); }
   podeIncluirEntrega(): boolean { return PlanoEntregaAcoesPolicy.podeIncluirEntrega(this.status(), this.podeGerir()); }
-  podeEnviarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarHomologacao(this.status(), this.podeGerir()); }
-  podeCancelarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarHomologacao(this.status(), this.podeGerir()); }
+  podeEnviarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarHomologacao(this.status(), this.podeTramitar()); }
+  podeCancelarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarHomologacao(this.status(), this.podeTramitar()); }
   podeHomologar(): boolean { return PlanoEntregaAcoesPolicy.podeHomologar(this.status(), this.podeHomologarAvaliar()); }
   podeAvaliar(): boolean { return PlanoEntregaAcoesPolicy.podeAvaliar(this.status(), this.podeHomologarAvaliar()); }
-  podeEnviarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarAvaliacao(this.status(), this.podeGerir()); }
-  podeCancelarEnvioAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarEnvioAvaliacao(this.status(), this.podeGerir()); }
+  podeEnviarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarAvaliacao(this.status(), this.podeTramitar()); }
+  podeCancelarEnvioAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarEnvioAvaliacao(this.status(), this.podeTramitar()); }
   podeCancelarAvaliacao(): boolean { return PlanoEntregaAcoesPolicy.podeCancelarAvaliacao(this.status(), this.podeCancelarAvaliacaoPerm()); }
   podeArquivar(): boolean { return PlanoEntregaAcoesPolicy.podeArquivar(this.status(), this.arquivado(), this.podeGerir()); }
   podeDesarquivar(): boolean { return PlanoEntregaAcoesPolicy.podeDesarquivar(this.arquivado(), this.podeGerir()); }

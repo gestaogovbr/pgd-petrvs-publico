@@ -33,7 +33,7 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     ]);
     apiSpy.getById.and.returnValue(of({
       plano: { status: 'INCLUIDO' },
-      permissoes: { pode_gerir: false, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
+      permissoes: { pode_gerir: false, pode_tramitar: false, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
     } as any));
     apiSpy.listEntregas.and.returnValue(of([]));
     apiSpy.excluirEntrega.and.returnValue(of(void 0));
@@ -114,5 +114,38 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     const page = criar();
     page.confirmarExcluirEntrega();
     expect(apiSpy.excluirEntrega).not.toHaveBeenCalled();
+  });
+
+  describe('Tramitação (RN29/37/47/52)', () => {
+    function carregarCom(status: string, podeGerir: boolean, podeTramitar: boolean): PlanoEntregaV2ShowPage {
+      apiSpy.getById.and.returnValue(of({
+        plano: { status },
+        permissoes: { pode_gerir: podeGerir, pode_tramitar: podeTramitar, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
+      } as any));
+      const page = criar();
+      page.ngOnInit();
+      return page;
+    }
+
+    it('delegado (pode_gerir sem pode_tramitar) não vê Enviar/Cancelar envio para homologação', () => {
+      expect(carregarCom('INCLUIDO', true, false).podeEnviarHomologacao()).toBeFalse();
+      expect(carregarCom('HOMOLOGANDO', true, false).podeCancelarHomologacao()).toBeFalse();
+    });
+
+    it('delegado não vê Enviar/Cancelar envio para avaliação', () => {
+      expect(carregarCom('ATIVO', true, false).podeEnviarAvaliacao()).toBeFalse();
+      expect(carregarCom('CONCLUIDO', true, false).podeCancelarEnvioAvaliacao()).toBeFalse();
+    });
+
+    it('delegado continua podendo editar', () => {
+      expect(carregarCom('INCLUIDO', true, false).podeEditar()).toBeTrue();
+    });
+
+    it('chefia titular/substituta vê as ações de tramitação', () => {
+      expect(carregarCom('INCLUIDO', true, true).podeEnviarHomologacao()).toBeTrue();
+      expect(carregarCom('HOMOLOGANDO', true, true).podeCancelarHomologacao()).toBeTrue();
+      expect(carregarCom('ATIVO', true, true).podeEnviarAvaliacao()).toBeTrue();
+      expect(carregarCom('CONCLUIDO', true, true).podeCancelarEnvioAvaliacao()).toBeTrue();
+    });
   });
 });

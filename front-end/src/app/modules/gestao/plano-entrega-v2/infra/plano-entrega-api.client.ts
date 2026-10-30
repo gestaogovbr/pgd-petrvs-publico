@@ -97,7 +97,8 @@ export interface PlanoEntregaDetalhe {
   };
   indicadores: PlanoEntregaIndicadores;
   avaliacao: PlanoEntregaAvaliacao | null;
-  permissoes: { pode_gerir: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean };
+  /** pode_tramitar: chefia titular/substituta (sem delegado) — enviar/cancelar homologação e avaliação (RN29/37/47/52). */
+  permissoes: { pode_gerir: boolean; pode_tramitar: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean };
   /** #2498 RN34/RN35: envio dispensa homologação (unidade imediatamente subordinada à unidade máxima). */
   dispensado_homologacao: boolean;
 }
