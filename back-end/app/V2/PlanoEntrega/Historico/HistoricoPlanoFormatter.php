@@ -7,6 +7,7 @@ namespace App\V2\PlanoEntrega\Historico;
 use App\Enums\EntregaSituacao;
 use App\Enums\PlanoEntregaStatus;
 use App\Models\Audit;
+use App\Models\Avaliacao;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaCiencia;
 use App\Models\PlanoEntregaEntrega;
@@ -40,6 +41,11 @@ class HistoricoPlanoFormatter
     private const ACAO_EDITAR_INFORMACOES_GERAIS = 'Editar Informações Gerais';
     private const ACAO_EDITAR_DADOS_ENTREGA = 'Editar Dados da Entrega';
     private const ACAO_INCLUIR_ENTREGA = 'Incluir Entrega';
+    private const ACAO_AVALIACAO = 'Avaliação';
+    private const ACAO_CANCELAMENTO_AVALIACAO = 'Cancelamento da Avaliação';
+    private const NAO_SE_APLICA = 'Não se aplica';
+    private const FORMATO_DATA_HORA = 'd/m/Y H:i';
+    private const MAX_DECODIFICACOES_NOTA = 2;
 
     /** Campos tratados como booleanos (Sim/Não) na coluna Especificação. */
     private const CAMPOS_BOOLEANOS = ['iniciar_automaticamente', 'repeticao_ativa'];
@@ -69,9 +75,10 @@ class HistoricoPlanoFormatter
      * Monta a linha do histórico a partir de um audit (e da ciência da edição, quando houver).
      * Retorna null quando o evento não corresponde a uma ação da RN67.
      *
+     * @param array<string, Avaliacao> $avaliacoesPorId avaliações do PE (inclusive canceladas), por id
      * @return array{acao: string, data_hora: ?string, responsavel: ?string, especificacao: string, ciencia?: ?string}|null
      */
-    public function linha(Audit $audit, ?PlanoEntregaCiencia $ciencia = null): ?array
+    public function linha(Audit $audit, ?PlanoEntregaCiencia $ciencia = null, array $avaliacoesPorId = []): ?array
     {
         $acao = $this->resolverAcao($audit);
         if ($acao === null) {
@@ -82,7 +89,7 @@ class HistoricoPlanoFormatter
             'acao' => $this->rotularAcao($audit, $acao),
             'data_hora' => $this->dataHora($audit),
             'responsavel' => $audit->user?->nome_exibicao,
-            'especificacao' => $this->especificacao($audit, $acao),
+            'especificacao' => $this->especificacao($audit, $acao, $avaliacoesPorId),
             'ciencia' => $ciencia !== null ? $this->textoCiencia($ciencia) : null,
         ];
     }
@@ -112,12 +119,16 @@ class HistoricoPlanoFormatter
 
         $novos = (array) ($audit->new_values ?? []);
 
-        // Homologação/Avaliação são inferidas pela transição de status.
+        // #2498 RN68: avaliação e cancelamento são inferidos pelo vínculo avaliacao_id do plano.
+        if (array_key_exists('avaliacao_id', $novos)) {
+            return empty($novos['avaliacao_id']) ? self::ACAO_CANCELAMENTO_AVALIACAO : self::ACAO_AVALIACAO;
+        }
+
+        // Homologação é inferida pela transição de status.
         if (array_key_exists('status', $novos)) {
             return match ($novos['status']) {
-                PlanoEntregaStatus::AVALIADO->value => 'Avaliação',
                 PlanoEntregaStatus::ATIVO->value => 'Homologação',
-                default => null, // demais transições (HOMOLOGANDO, CONCLUIDO, cancelamentos) fora da RN67
+                default => null, // demais transições ficam fora da RN67; AVALIADO é coberto por avaliacao_id
             };
         }
 
@@ -200,15 +211,130 @@ class HistoricoPlanoFormatter
 
     /**
      * #2461 RN68/RN69: coluna Especificação — diff dos campos da ação, ou "Não se aplica".
+     *
+     * @param array<string, Avaliacao> $avaliacoesPorId
      */
-    private function especificacao(Audit $audit, string $acao): string
+    private function especificacao(Audit $audit, string $acao, array $avaliacoesPorId): string
     {
         return match ($acao) {
             self::ACAO_EDITAR_INFORMACOES_GERAIS => $this->especificacaoDiff($audit, self::CAMPOS_INFORMACOES_GERAIS),
             self::ACAO_EDITAR_DADOS_ENTREGA => $this->especificacaoDiff($audit, self::CAMPOS_DADOS_ENTREGA),
             self::ACAO_INCLUIR_ENTREGA => $this->especificacaoDiff($audit, self::CAMPOS_DADOS_ENTREGA),
-            default => 'Não se aplica',
+            self::ACAO_AVALIACAO => $this->especificacaoAvaliacao($audit, $avaliacoesPorId),
+            self::ACAO_CANCELAMENTO_AVALIACAO => $this->especificacaoCancelamento($audit, $avaliacoesPorId),
+            default => self::NAO_SE_APLICA,
         };
+    }
+
+    /**
+     * @param array<string, Avaliacao> $avaliacoesPorId
+     */
+    private function especificacaoAvaliacao(Audit $audit, array $avaliacoesPorId): string
+    {
+        $avaliacao = $this->avaliacaoDoAudit((array) ($audit->new_values ?? []), $avaliacoesPorId);
+        if ($avaliacao === null) {
+            return self::NAO_SE_APLICA;
+        }
+
+        return $this->linhasEspecificacao([
+            'Nota' => $this->notaAvaliacao($avaliacao),
+            'Justificativa' => $this->textoLivre($avaliacao->justificativa),
+        ]);
+    }
+
+    /**
+     * #2498 RN68.II-III: exibe os valores da avaliação cancelada e o motivo do cancelamento.
+     *
+     * @param array<string, Avaliacao> $avaliacoesPorId
+     */
+    private function especificacaoCancelamento(Audit $audit, array $avaliacoesPorId): string
+    {
+        // No cancelamento o vínculo vai para null: a avaliação cancelada é o valor anterior.
+        $avaliacao = $this->avaliacaoDoAudit((array) ($audit->old_values ?? []), $avaliacoesPorId);
+        if ($avaliacao === null) {
+            return self::NAO_SE_APLICA;
+        }
+
+        return $this->linhasEspecificacao([
+            'Nota cancelada' => $this->notaAvaliacao($avaliacao),
+            'Avaliador' => $avaliacao->avaliador?->nome_exibicao,
+            'Data da avaliação' => $this->formatarDataHora($avaliacao->data_avaliacao),
+            'Justificativa da avaliação' => $this->textoLivre($avaliacao->justificativa),
+            'Motivo do cancelamento' => $this->textoLivre($avaliacao->justificativa_cancelamento),
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $valores old_values ou new_values do audit
+     * @param array<string, Avaliacao> $avaliacoesPorId
+     */
+    private function avaliacaoDoAudit(array $valores, array $avaliacoesPorId): ?Avaliacao
+    {
+        $id = $valores['avaliacao_id'] ?? null;
+        if (empty($id)) {
+            return null;
+        }
+
+        return $avaliacoesPorId[(string) $id] ?? null;
+    }
+
+    /**
+     * Monta as linhas "Rótulo: valor" omitindo valores vazios.
+     *
+     * @param array<string, ?string> $campos
+     */
+    private function linhasEspecificacao(array $campos): string
+    {
+        $partes = [];
+        foreach ($campos as $rotulo => $valor) {
+            if ($valor === null || $valor === '') {
+                continue;
+            }
+            $partes[] = sprintf('%s: %s', $rotulo, $valor);
+        }
+
+        return $partes === [] ? self::NAO_SE_APLICA : implode("\n", $partes);
+    }
+
+    /**
+     * A coluna nota é JSON e, conforme o fluxo de gravação, pode estar codificada
+     * duas vezes (ex.: "\"Adequado\""); decodifica até obter o texto simples.
+     */
+    private function notaAvaliacao(Avaliacao $avaliacao): ?string
+    {
+        $nota = $avaliacao->getRawOriginal('nota');
+        if ($nota === null) {
+            return null;
+        }
+
+        for ($i = 0; $i < self::MAX_DECODIFICACOES_NOTA && is_string($nota); $i++) {
+            $decodificada = json_decode($nota, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                break;
+            }
+            $nota = $decodificada;
+        }
+
+        return is_scalar($nota) ? (string) $nota : $this->formatarValor($nota);
+    }
+
+    /** Texto livre em uma única linha, pois a Especificação usa quebra de linha como separador. */
+    private function textoLivre(?string $texto): ?string
+    {
+        if ($texto === null) {
+            return null;
+        }
+
+        return trim((string) preg_replace('/\s*\R\s*/', ' ', $texto));
+    }
+
+    private function formatarDataHora(mixed $valor): ?string
+    {
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+
+        return Carbon::parse($valor)->format(self::FORMATO_DATA_HORA);
     }
 
     /**
@@ -234,7 +360,7 @@ class HistoricoPlanoFormatter
             $partes[] = sprintf('%s: %s → %s', $this->rotulo($campo), $de, $para);
         }
 
-        return $partes === [] ? 'Não se aplica' : implode("\n", $partes);
+        return $partes === [] ? self::NAO_SE_APLICA : implode("\n", $partes);
     }
 
     /**

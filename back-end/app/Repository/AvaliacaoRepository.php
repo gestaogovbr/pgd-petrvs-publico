@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Models\Avaliacao;
 use App\Repository\Avaliacao\Contracts\AvaliacaoReadRepositoryContract;
 use App\Repository\Avaliacao\Contracts\AvaliacaoWriteRepositoryContract;
+use Illuminate\Database\Eloquent\Collection;
 
 class AvaliacaoRepository
 {
@@ -43,5 +44,13 @@ class AvaliacaoRepository
     public function findMaisRecenteDaConsolidacao(string $consolidacaoId): ?Avaliacao
     {
         return $this->readRepository->findMaisRecenteDaConsolidacao($consolidacaoId);
+    }
+
+    /**
+     * @return Collection<int, Avaliacao>
+     */
+    public function findAllByPlanoEntrega(string $planoEntregaId): Collection
+    {
+        return $this->readRepository->findAllByPlanoEntrega($planoEntregaId);
     }
 }

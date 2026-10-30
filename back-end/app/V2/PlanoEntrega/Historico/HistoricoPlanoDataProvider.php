@@ -7,6 +7,7 @@ namespace App\V2\PlanoEntrega\Historico;
 use App\Models\Audit;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\Repository\AvaliacaoRepository;
 use App\Repository\PlanoEntregaCienciaRepository;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -14,14 +15,15 @@ use Illuminate\Database\Eloquent\Collection;
  * #2461 RN66-69: "log-lite" do bloco Histórico da Tela Específica do Plano de Entregas.
  *
  * Responsabilidade: AQUISIÇÃO DE DADOS (acesso à fonte) e orquestração.
- * Busca a auditoria (tabela audits, owen-it) do PE e de suas Entregas e as ciências
- * (repositório), e delega toda a interpretação/formatação em memória ao
+ * Busca a auditoria (tabela audits, owen-it) do PE e de suas Entregas, as ciências e as
+ * avaliações (repositórios), e delega toda a interpretação/formatação em memória ao
  * {@see HistoricoPlanoFormatter}.
  */
 class HistoricoPlanoDataProvider
 {
     public function __construct(
         private readonly PlanoEntregaCienciaRepository $cienciaRepository,
+        private readonly AvaliacaoRepository $avaliacaoRepository,
         private readonly HistoricoPlanoFormatter $formatter,
     ) {}
 
@@ -39,9 +41,14 @@ class HistoricoPlanoDataProvider
         // #2461 RN31: ciências indexadas por audit_id da edição que as originou.
         $cienciasPorAudit = $this->cienciaRepository->indexadasPorAudit($plano->id);
 
+        // #2498 RN68: avaliações (inclusive canceladas) para a Especificação de Avaliação/Cancelamento.
+        $avaliacoesPorId = $this->avaliacaoRepository->findAllByPlanoEntrega($plano->id)
+            ->keyBy(fn ($avaliacao) => (string) $avaliacao->id)
+            ->all();
+
         $linhas = [];
         foreach ($audits as $audit) {
-            $linha = $this->formatter->linha($audit, $cienciasPorAudit[$audit->id] ?? null);
+            $linha = $this->formatter->linha($audit, $cienciasPorAudit[$audit->id] ?? null, $avaliacoesPorId);
             if ($linha !== null) {
                 $linhas[] = $linha;
             }

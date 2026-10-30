@@ -3,12 +3,16 @@
 namespace Tests\IntegrationTenant\V2\PlanoEntrega;
 
 use App\Models\Audit;
+use App\Models\Avaliacao;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\Programa;
+use App\Models\TipoAvaliacao;
+use App\Models\TipoAvaliacaoNota;
 use App\Models\Unidade;
 use App\Models\Usuario;
 use App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider;
+use Illuminate\Support\Str;
 use Tests\DatabaseTenantTestCase;
 
 class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
@@ -165,14 +169,103 @@ class HistoricoPlanoDataProviderTest extends DatabaseTenantTestCase
         $this->assertSame([], $historico);
     }
 
-    public function test_avaliado_vira_avaliacao(): void
+    public function test_status_avaliado_isolado_nao_gera_linha_duplicada(): void
     {
+        // A linha "Avaliação" vem do vínculo avaliacao_id; a transição de status não duplica.
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['status' => 'CONCLUIDO'], ['status' => 'AVALIADO']);
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['status' => 'AVALIADO'], ['status' => 'CONCLUIDO']);
+
+        $this->assertSame([], $this->provider->historico($this->plano));
+    }
+
+    public function test_avaliacao_exibe_nota_e_justificativa(): void
+    {
+        // Nota com dupla codificação JSON, como gravada pelo fluxo V2.
+        $avaliacao = $this->criarAvaliacao(['nota' => '"Adequado"', 'justificativa' => "Entregas\nconcluídas."]);
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['avaliacao_id' => null], ['avaliacao_id' => $avaliacao->id]);
         $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['status' => 'CONCLUIDO'], ['status' => 'AVALIADO']);
 
         $historico = $this->provider->historico($this->plano);
 
         $this->assertCount(1, $historico);
         $this->assertSame('Avaliação', $historico[0]['acao']);
+        $this->assertSame('Chefe Teste', $historico[0]['responsavel']);
+        $this->assertSame("Nota: Adequado\nJustificativa: Entregas concluídas.", $historico[0]['especificacao']);
+    }
+
+    public function test_cancelamento_exibe_avaliacao_cancelada_e_motivo(): void
+    {
+        $avaliador = Usuario::factory()->create(['nome' => 'Chefe Superior']);
+        $avaliacao = $this->criarAvaliacao([
+            'avaliador_id' => $avaliador->id,
+            'data_avaliacao' => '2026-10-28 10:15:00',
+            'justificativa' => 'Bom trabalho.',
+            'cancelada_em' => '2026-10-29 17:00:00',
+            'cancelada_por_id' => $this->usuario->id,
+            'justificativa_cancelamento' => 'xpto',
+        ]);
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['avaliacao_id' => null], ['avaliacao_id' => $avaliacao->id]);
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['avaliacao_id' => $avaliacao->id], ['avaliacao_id' => null]);
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['status' => 'AVALIADO'], ['status' => 'CONCLUIDO']);
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertSame(['Avaliação', 'Cancelamento da Avaliação'], array_column($historico, 'acao'));
+        $this->assertSame('Chefe Teste', $historico[1]['responsavel']);
+        $this->assertSame(implode("\n", [
+            'Nota cancelada: Adequado',
+            'Avaliador: Chefe Superior',
+            'Data da avaliação: 28/10/2026 10:15',
+            'Justificativa da avaliação: Bom trabalho.',
+            'Motivo do cancelamento: xpto',
+        ]), $historico[1]['especificacao']);
+    }
+
+    public function test_avaliacao_nao_encontrada_exibe_nao_se_aplica(): void
+    {
+        $this->audit(PlanoEntrega::class, $this->plano->id, 'updated', ['avaliacao_id' => 'inexistente'], ['avaliacao_id' => null]);
+
+        $historico = $this->provider->historico($this->plano);
+
+        $this->assertSame('Cancelamento da Avaliação', $historico[0]['acao']);
+        $this->assertSame('Não se aplica', $historico[0]['especificacao']);
+    }
+
+    /**
+     * @param array<string, mixed> $attrs
+     */
+    private function criarAvaliacao(array $attrs = []): Avaliacao
+    {
+        $tipoAvaliacao = TipoAvaliacao::factory()->create();
+        $nota = new TipoAvaliacaoNota();
+        $nota->id = Str::uuid()->toString();
+        $nota->forceFill([
+            'tipo_avaliacao_id' => $tipoAvaliacao->id,
+            'sequencia' => 1,
+            'nota' => 'Adequado',
+            'descricao' => 'Adequado',
+            'pergunta' => '',
+            'aprova' => 1,
+            'justifica' => 0,
+            'icone' => 'fa-smile',
+            'cor' => '#1351b4',
+        ]);
+        $nota->saveQuietly();
+
+        $avaliacao = new Avaliacao();
+        $avaliacao->id = Str::uuid()->toString();
+        $avaliacao->forceFill(array_merge([
+            'nota' => 'Adequado',
+            'data_avaliacao' => '2026-10-28 10:00:00',
+            'justificativas' => [],
+            'avaliador_id' => $this->usuario->id,
+            'plano_entrega_id' => $this->plano->id,
+            'tipo_avaliacao_id' => $tipoAvaliacao->id,
+            'tipo_avaliacao_nota_id' => $nota->id,
+        ], $attrs));
+        $avaliacao->saveQuietly();
+
+        return $avaliacao;
     }
 
     public function test_ciencia_confirmada_vem_no_campo_ciencia_da_edicao(): void
