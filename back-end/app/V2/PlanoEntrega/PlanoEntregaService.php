@@ -249,7 +249,8 @@ class PlanoEntregaService
 
     /**
      * Enriquece um paginador de Planos de Entrega com os indicadores gerenciais do
-     * contrato de listagem (planos_trabalho_count, esforco_total, esforco_realizado).
+     * contrato de listagem (planos_trabalho_count, esforco_total, esforco_realizado
+     * e participantes da própria unidade / de outras unidades).
      * Reutilizável pelos endpoints de pendência para que
      * retornem o MESMO contrato da listagem (PlanoEntregaListItem).
      *
@@ -266,11 +267,16 @@ class PlanoEntregaService
         $planosTrabalhoMap = $this->planoEntregaRepository->planosTrabalhoCountPorPlanosEntrega($ids);
         $esforcoMap = $this->planoEntregaRepository->esforcoTotalPorPlanosEntrega($ids);
         $esforcoRealizadoMap = $this->planoEntregaRepository->esforcoRealizadoPorPlanosEntrega($ids);
+        $participantesMap = $this->planoEntregaRepository->participantesPorPlanosEntrega($ids);
 
         foreach ($result->items() as $plano) {
             $plano->planos_trabalho_count = $planosTrabalhoMap[$plano->id] ?? 0;
             $plano->esforco_total = $esforcoMap[$plano->id] ?? 0.0;
             $plano->esforco_realizado = $esforcoRealizadoMap[$plano->id] ?? 0.0;
+
+            $participantes = $participantesMap[$plano->id] ?? [];
+            $plano->participantes_da_unidade = $participantes['da_unidade'] ?? 0;
+            $plano->participantes_de_outras_unidades = $participantes['de_outras_unidades'] ?? 0;
         }
     }
 

@@ -8,8 +8,10 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
-import { UnidadeService } from 'src/app/services/unidade.service';
 import { MessageService } from 'src/app/v2/services/message.service';
+import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
+import { SelectOption, TODOS_SENTINEL } from 'src/app/v2/domain/select-option';
+import { SelectTodosSentinelDirective } from 'src/app/v2/domain/select-todos-sentinel.directive';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { mensagemAcao, TITULOS_ACAO } from '../application/plano-entrega-acoes.messages';
@@ -19,7 +21,7 @@ import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from
   selector: 'app-plano-entrega-v2-list-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, PaginationV2Component],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, PaginationV2Component, SelectTodosSentinelDirective],
   templateUrl: './list.page.html',
 })
 export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
@@ -59,6 +61,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   readonly filters: FormGroup<{
     data_inicio: FormControl<string | null>;
     data_fim: FormControl<string | null>;
+    unidade_id: FormControl<string>;
     subordinadas: FormControl<boolean>;
     vigentes: FormControl<boolean>;
     arquivados: FormControl<boolean>;
@@ -68,13 +71,17 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }> = this.fb.group({
     data_inicio: this.fb.control<string | null>(null),
     data_fim: this.fb.control<string | null>(null),
-    subordinadas: this.fb.nonNullable.control(true),
+    unidade_id: this.fb.nonNullable.control(TODOS_SENTINEL),
+    subordinadas: this.fb.nonNullable.control(false),
     vigentes: this.fb.nonNullable.control(false),
     arquivados: this.fb.nonNullable.control(false),
     nome: this.fb.nonNullable.control(''),
     numero: this.fb.nonNullable.control(''),
     status: this.fb.nonNullable.control(''),
   });
+
+  /** #2288: unidades do usuário para o filtro principal (vazio = todas). */
+  readonly unidadeOptions = signal<SelectOption[]>([]);
 
   readonly statusOptions = [
     { value: '', label: 'Todos' },
@@ -123,10 +130,9 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.isParticipante) {
-      this.filters.controls.subordinadas.setValue(false);
-      this.filters.controls.subordinadas.disable({ emitEvent: false });
-    }
+    // #2288: o filtro de Unidade é sempre exibido (inclui perfil Participante).
+    // Sem unidade selecionada a listagem abrange todas as unidades do usuário.
+    this.carregarUnidades();
 
     this.filters.controls.nome.valueChanges.pipe(
       debounceTime(400),
@@ -144,6 +150,35 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     this.origem.set(origem);
 
     this.load();
+  }
+
+  /**
+   * #2288: carrega as unidades do usuário para o filtro principal e publica as
+   * options DEPOIS de fixar o valor do control — o br-select descarta valores
+   * setados antes de as options existirem.
+   */
+  private carregarUnidades(): void {
+    this.filters.controls.unidade_id.setValue(TODOS_SENTINEL);
+
+    this.unidadeService.minhasUnidades(false).pipe(
+      takeUntil(this.destroy$),
+    ).subscribe({
+      next: (unidades) => this.unidadeOptions.set(this.montarUnidadeOptions(unidades)),
+      // Em erro, o filtro permanece apenas com "Todas" e a listagem segue sem restrição de unidade.
+      error: () => this.unidadeOptions.set([]),
+    });
+  }
+
+  private montarUnidadeOptions(unidades: UnidadeResumo[]): SelectOption[] {
+    const atual = this.filters.controls.unidade_id.value;
+    return [
+      { value: TODOS_SENTINEL, label: 'Todas', selected: atual === TODOS_SENTINEL },
+      ...unidades.map((u) => ({
+        value: u.id,
+        label: u.sigla ? `${u.sigla} - ${u.nome}` : u.nome,
+        selected: u.id === atual,
+      })),
+    ];
   }
 
   ngOnDestroy(): void {
@@ -196,7 +231,8 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     this.filters.reset({
       data_inicio: null,
       data_fim: null,
-      subordinadas: !this.isParticipante,
+      unidade_id: TODOS_SENTINEL,
+      subordinadas: false,
       vigentes: false,
       arquivados: false,
       nome: '',
@@ -336,8 +372,11 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     if (raw.vigentes) result['vigentes'] = true;
     if (raw.arquivados) result['arquivados'] = true;
 
-    if (!raw.subordinadas && !this.isParticipante) {
-      result['unidade_id'] = this.auth.unidade?.id;
+    // #2288: unidade explícita no filtro. Sem unidade ("Todas"), o back-end recebe
+    // `subordinadas` quando o toggle está ligado (todas + subordinadas) ou nada,
+    // caindo na RN03/RN04 (todas as unidades com atribuição do usuário).
+    if (raw.unidade_id && raw.unidade_id !== TODOS_SENTINEL) {
+      result['unidade_id'] = raw.unidade_id;
     }
 
     const nome = raw.nome.trim();

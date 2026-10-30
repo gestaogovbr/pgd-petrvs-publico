@@ -14,31 +14,45 @@
       <div class="card-content">
 
         <!-- BLOCO PRINCIPAL -->
-        <div class="row g-3 align-items-end mb-3">
+        <div class="row g-3 align-items-start mb-3">
 
           <div class="col-12 col-sm-6 col-md-3">
-            <div class="br-input w-100">
+            <div class="br-input w-100 mb-1">
               <label>Período: Início</label>
               <input type="date" formControlName="data_inicio" (change)="onConsultar()" />
             </div>
           </div>
 
           <div class="col-12 col-sm-6 col-md-3">
-            <div class="br-input w-100">
+            <div class="br-input w-100 mb-1">
               <label>Período: Fim</label>
               <input type="date" formControlName="data_fim" (change)="onConsultar()" />
             </div>
           </div>
 
+          <!-- #2288: filtro principal de Unidade (vazio = todas as unidades do usuário). -->
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="w-100">
+              <br-select
+                label="Unidade"
+                brTodosSentinel
+                formControlName="unidade_id"
+                [options]="unidadeOptions()"
+                (change)="onConsultar()"
+                class="w-100">
+              </br-select>
+            </div>
+          </div>
+
           <!-- TOGGLES -->
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-3">
             <div class="d-flex flex-wrap gap-3">
 
               @if (!isParticipante) {
                 <div class="br-switch icon small mr-3">
                   <input type="checkbox" id="subordinadas" formControlName="subordinadas"
                     (change)="onToggleChange('subordinadas', $any($event.target).checked)" />
-                  <label for="subordinadas">Subordinadas</label>
+                  <label for="subordinadas">Unidades subordinadas</label>
                 </div>
               }
 
@@ -153,6 +167,14 @@
               <th scope="col">Entregas</th>
               <th scope="col" style="white-space:nowrap">
                 <span style="display:inline-flex; align-items:center; gap:.25rem">
+                  Participantes
+                  <i class="fas fa-info-circle text-muted" style="cursor:help"
+                     title="Apresenta a quantidade de participantes da própria Unidade Executora e de outras unidades que possuam ou tenham possuído contribuição vinculada a qualquer Entrega deste Plano de Entregas. Cada participante é contabilizado uma única vez em cada grupo, independentemente da quantidade de Planos de Trabalho ou de Entregas em que contribua. A lotação do participante prevalece sobre a vinculação."
+                     aria-label="Informação sobre a coluna Participantes"></i>
+                </span>
+              </th>
+              <th scope="col" style="white-space:nowrap">
+                <span style="display:inline-flex; align-items:center; gap:.25rem">
                   Esforço Planejado
                   <i class="fas fa-info-circle text-muted" style="cursor:help"
                      title="Apresenta a soma do esforço planejado nos Planos de Trabalho destinado às contribuições vinculadas ao Plano de Entregas. O valor corresponde aos valores consolidados mais atuais para planos vigentes e à data de término para planos já concluídos."
@@ -194,6 +216,10 @@
                   <br /><small class="text-muted">{{ p.programa?.nome || '' }}</small>
                 </td>
                 <td data-th="Entregas" class="text-center">{{ p.entregas_count }}</td>
+                <td data-th="Participantes" style="white-space:nowrap">
+                  <span class="d-block">{{ p.participantes_da_unidade }} da própria unidade</span>
+                  <span class="d-block">{{ p.participantes_de_outras_unidades }} de outras unidades</span>
+                </td>
                 <td data-th="Esforço Planejado" class="text-center">{{ p.esforco_total | number:'1.1-1' }}h</td>
                 <td data-th="Esforço Realizado" class="text-center">{{ p.esforco_realizado | number:'1.1-1' }}h</td>
                 <td data-th="Planos de Trabalho" class="text-center">{{ p.planos_trabalho_count }}</td>

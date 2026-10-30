@@ -108,16 +108,16 @@ describe('EloquentPlanoEntregaReadRepository::participantesPorPlanosEntrega', fu
         $repository = new EloquentPlanoEntregaReadRepository($model);
 
         $fakeResults = collect([
-            (object) ['plano_entrega_id' => 'pe-1', 'propria_unidade' => '5', 'outras_unidades' => '2'],
+            (object) ['plano_entrega_id' => 'pe-1', 'da_unidade' => '5', 'de_outras_unidades' => '2'],
         ]);
 
         $builder = Mockery::mock();
         $builder->shouldReceive('join')->andReturnSelf();
-        $builder->shouldReceive('leftJoin')->andReturnSelf();
         $builder->shouldReceive('whereIn')->andReturnSelf();
         $builder->shouldReceive('whereNull')->andReturnSelf();
         $builder->shouldReceive('groupBy')->andReturnSelf();
         $builder->shouldReceive('select')->andReturnSelf();
+        $builder->shouldReceive('addBinding')->andReturnSelf();
         $builder->shouldReceive('get')->andReturn($fakeResults);
 
         DB::shouldReceive('table')
@@ -128,7 +128,7 @@ describe('EloquentPlanoEntregaReadRepository::participantesPorPlanosEntrega', fu
 
         $result = $repository->participantesPorPlanosEntrega(['pe-1']);
 
-        expect($result)->toBe(['pe-1' => ['propria_unidade' => 5, 'outras_unidades' => 2]]);
+        expect($result)->toBe(['pe-1' => ['da_unidade' => 5, 'de_outras_unidades' => 2]]);
     });
 
     test('usuario com LOTADO na unidade do PE conta como própria unidade mesmo contribuindo por outro PT', function () {
@@ -137,20 +137,20 @@ describe('EloquentPlanoEntregaReadRepository::participantesPorPlanosEntrega', fu
         $model = Mockery::mock(PlanoEntrega::class)->makePartial();
         $repository = new EloquentPlanoEntregaReadRepository($model);
 
-        // A query com LEFT JOIN + CASE WHEN uia.id IS NOT NULL garante que
-        // se o usuário tem LOTADO na unidade do PE, ele é contado como própria_unidade.
+        // A query com EXISTS + atribuição LOTADO garante que
+        // se o usuário tem LOTADO na unidade do PE, ele é contado como da_unidade.
         // O DISTINCT garante que mesmo com múltiplos PTs ele é contado uma só vez.
         $fakeResults = collect([
-            (object) ['plano_entrega_id' => 'pe-1', 'propria_unidade' => '1', 'outras_unidades' => '0'],
+            (object) ['plano_entrega_id' => 'pe-1', 'da_unidade' => '1', 'de_outras_unidades' => '0'],
         ]);
 
         $builder = Mockery::mock();
         $builder->shouldReceive('join')->andReturnSelf();
-        $builder->shouldReceive('leftJoin')->andReturnSelf();
         $builder->shouldReceive('whereIn')->andReturnSelf();
         $builder->shouldReceive('whereNull')->andReturnSelf();
         $builder->shouldReceive('groupBy')->andReturnSelf();
         $builder->shouldReceive('select')->andReturnSelf();
+        $builder->shouldReceive('addBinding')->andReturnSelf();
         $builder->shouldReceive('get')->andReturn($fakeResults);
 
         DB::shouldReceive('table')
@@ -162,8 +162,8 @@ describe('EloquentPlanoEntregaReadRepository::participantesPorPlanosEntrega', fu
         $result = $repository->participantesPorPlanosEntrega(['pe-1']);
 
         // Mesmo que o usuário tenha PTs em outra unidade, como ele TEM LOTADO na unidade do PE,
-        // ele é classificado como própria_unidade (e não duplicado em outras_unidades).
-        expect($result['pe-1']['propria_unidade'])->toBe(1)
-            ->and($result['pe-1']['outras_unidades'])->toBe(0);
+        // ele é classificado como da_unidade (e não duplicado em de_outras_unidades).
+        expect($result['pe-1']['da_unidade'])->toBe(1)
+            ->and($result['pe-1']['de_outras_unidades'])->toBe(0);
     });
 });

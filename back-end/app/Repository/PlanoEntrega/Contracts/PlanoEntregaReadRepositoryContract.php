@@ -89,10 +89,12 @@ interface PlanoEntregaReadRepositoryContract
     public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array;
 
     /**
-     * Conta participantes distintos por PE, separados entre própria unidade e outras.
+     * #2288 RN27-RN29: conta participantes distintos por PE, separados entre os da
+     * própria Unidade Executora e os de outras unidades. A lotação prevalece sobre
+     * a vinculação e cada participante é contado uma única vez em cada grupo.
      *
      * @param array<string> $planosEntregaIds
-     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     * @return array<string, array{da_unidade: int, de_outras_unidades: int}>
      */
     public function participantesPorPlanosEntrega(array $planosEntregaIds): array;
 

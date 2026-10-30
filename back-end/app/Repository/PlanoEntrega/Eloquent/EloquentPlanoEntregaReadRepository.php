@@ -6,6 +6,7 @@ namespace App\Repository\PlanoEntrega\Eloquent;
 
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\Enums\Atribuicao;
 use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
@@ -593,12 +594,20 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     }
 
     /**
-     * Conta participantes distintos por PE, separados entre própria unidade e outras.
-     * Própria unidade: usuário tem atribuição LOTADO na unidade do PE.
-     * Outras unidades: usuário NÃO tem atribuição LOTADO na unidade do PE.
+     * #2288 RN27-RN29: conta participantes distintos por PE, separados entre os da
+     * própria Unidade Executora e os de outras unidades.
+     *
+     * RN28: cada participante é contado UMA única vez em cada grupo, mesmo com
+     * vários PTs ou várias Entregas — garantido pelo EXISTS + DISTINCT.
+     *
+     * RN29: a lotação prevalece sobre a vinculação. O participante é considerado da
+     * própria unidade quando possui atribuição LOTADO na unidade executora do PE;
+     * caso contrário (inclusive quando contribui por PT de outra unidade) entra em
+     * outras unidades. As duas contagens são mutuamente exclusivas, logo um
+     * participante lotado na unidade do PE nunca é contado também em outras.
      *
      * @param array<string> $planosEntregaIds
-     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     * @return array<string, array{da_unidade: int, de_outras_unidades: int}>
      */
     public function participantesPorPlanosEntrega(array $planosEntregaIds): array
     {
@@ -606,20 +615,19 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             return [];
         }
 
+        $lotadoNaUnidade = 'EXISTS(SELECT 1 FROM unidades_integrantes ui
+            INNER JOIN unidades_integrantes_atribuicoes uia
+                ON uia.unidade_integrante_id = ui.id
+                AND uia.atribuicao = ?
+                AND uia.deleted_at IS NULL
+            WHERE ui.usuario_id = pt.usuario_id
+                AND ui.unidade_id = pe.unidade_id
+                AND ui.deleted_at IS NULL)';
+
         $results = DB::table('planos_entregas_entregas as pee')
             ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
             ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
             ->join('planos_entregas as pe', 'pe.id', '=', 'pee.plano_entrega_id')
-            ->leftJoin('unidades_integrantes as ui', function ($join) {
-                $join->on('ui.usuario_id', '=', 'pt.usuario_id')
-                    ->on('ui.unidade_id', '=', 'pe.unidade_id')
-                    ->whereNull('ui.deleted_at');
-            })
-            ->leftJoin('unidades_integrantes_atribuicoes as uia', function ($join) {
-                $join->on('uia.unidade_integrante_id', '=', 'ui.id')
-                    ->where('uia.atribuicao', '=', 'LOTADO')
-                    ->whereNull('uia.deleted_at');
-            })
             ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
             ->whereNull('pee.deleted_at')
             ->whereNull('pte.deleted_at')
@@ -627,16 +635,17 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->groupBy('pee.plano_entrega_id')
             ->select(
                 'pee.plano_entrega_id',
-                DB::raw('COUNT(DISTINCT CASE WHEN uia.id IS NOT NULL THEN pt.usuario_id END) as propria_unidade'),
-                DB::raw('COUNT(DISTINCT CASE WHEN uia.id IS NULL THEN pt.usuario_id END) as outras_unidades')
+                DB::raw("COUNT(DISTINCT CASE WHEN {$lotadoNaUnidade} THEN pt.usuario_id END) as da_unidade"),
+                DB::raw("COUNT(DISTINCT CASE WHEN NOT {$lotadoNaUnidade} THEN pt.usuario_id END) as de_outras_unidades")
             )
+            ->addBinding([Atribuicao::LOTADO->value, Atribuicao::LOTADO->value], 'select')
             ->get();
 
         $map = [];
         foreach ($results as $row) {
             $map[$row->plano_entrega_id] = [
-                'propria_unidade' => (int) $row->propria_unidade,
-                'outras_unidades' => (int) $row->outras_unidades,
+                'da_unidade' => (int) $row->da_unidade,
+                'de_outras_unidades' => (int) $row->de_outras_unidades,
             ];
         }
 

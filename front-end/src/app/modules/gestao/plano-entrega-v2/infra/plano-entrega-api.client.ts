@@ -19,6 +19,10 @@ export interface PlanoEntregaListItem {
   planos_trabalho_count: number;
   esforco_total: number;
   esforco_realizado: number;
+  /** #2288 RN27-RN29: participantes lotados na própria Unidade Executora do PE. */
+  participantes_da_unidade: number;
+  /** #2288 RN27-RN29: participantes de outras unidades com contribuição no PE. */
+  participantes_de_outras_unidades: number;
 }
 
 export interface PlanoEntregaPage {
