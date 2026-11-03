@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\V2\PainelGerencial\Adesao\DataProviders;
 
+use App\Enums\Atribuicao;
 use App\Models\Unidade;
 use App\Repository\UnidadeRepository;
 use App\Repository\UsuarioRepository;
@@ -19,7 +20,6 @@ class ParticipantesPGDDataProvider
     use ResolveHierarquiaPainel;
 
     private const SEGMENTOS = ['Participantes', 'Não Participantes'];
-    private const ATRIBUICOES_PARTICIPANTE = ['LOTADO', 'COLABORADOR'];
 
     public function __construct(
         private readonly UnidadeRepository $unidadeRepository,
@@ -117,7 +117,7 @@ class ParticipantesPGDDataProvider
     {
         $unidadeIds = $this->idsComTodasSubordinadas($unidade);
 
-        $usuarios = $this->usuarioRepository->findIntegrantesPorUnidades($unidadeIds, self::ATRIBUICOES_PARTICIPANTE);
+        $usuarios = $this->usuarioRepository->findIntegrantesPorUnidades($unidadeIds, Atribuicao::participante());
 
         $participantes = $usuarios->filter(fn ($u) => $u->participa_pgd === 'sim')->count();
         $naoParticipantes = $usuarios->count() - $participantes;

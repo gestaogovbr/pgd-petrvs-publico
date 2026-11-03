@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\V2\Home\DataProviders;
 
-use App\Enums\PerfilEnum;
 use App\Enums\StatusEnum;
-use App\Models\Usuario;
 use App\Repository\UnidadeRepository;
+use App\Repository\Usuario\Contracts\UsuarioReadRepositoryContract;
 use App\Services\CalendarioService;
 use App\V2\Home\DTOs\HomeRequestDTO;
 use App\V2\Home\Traits\ResolveUnidades;
@@ -19,11 +18,10 @@ class ResumoEquipe
     use ResolveUnidades;
     use SqlPlaceholders;
 
-    private const PARTICIPA_PGD = 'sim';
-
     public function __construct(
         private readonly UnidadeRepository $unidadeRepository,
         private readonly CalendarioService $calendarioService,
+        private readonly UsuarioReadRepositoryContract $usuarioRepository,
     ) {}
 
     protected function getUnidadeRepository(): UnidadeRepository
@@ -62,47 +60,31 @@ class ResumoEquipe
     /**
      * Indicadores de Agentes Públicos e Participantes.
      *
-     * UNIVERSO: todos os usuários com qualquer relação (atribuição) na unidade.
-     * AGENTES PÚBLICOS (total): do universo, desconsidera usuários com perfil Consulta.
-     * PARTICIPANTES (quantidade): dos agentes públicos, desconsidera:
-     *   - usuários sem indicação de participante no SIAPE (participa_pgd != 'sim');
-     *   - TODO(#2476): usuários com indicação de participante no SIAPE mas com
-     *     marcação de dispensa de PT. Essa marcação será adicionada após o merge
-     *     da branch #2476; enquanto isso, esses usuários ainda são contados como
-     *     participantes.
+     * UNIVERSO: agentes públicos lotados ou vinculados (LOTADO/COLABORADOR) nas
+     * unidades do escopo, desconsiderando usuários com perfil Consulta.
+     * PARTICIPANTES (quantidade): do universo, apenas quem tem indicação de
+     * participante no SIAPE (participa_pgd = 'sim').
+     *
+     * TODO(#2476): desconsiderar participantes com marcação de dispensa de PT
+     * (a ser adicionada após o merge da branch #2476).
      *
      * @return array{quantidade: int, total: int, percentual: float}
      */
     private function participantesPGD(array $unidadeIds): array
     {
-        $universo = Usuario::query()
-            ->with('perfil')
-            ->whereHas('unidadesIntegrantes', fn ($q) => $q
-                ->whereIn('unidade_id', $unidadeIds)
-                ->whereHas('atribuicoes')
-            )
-            ->get();
+        $total = $this->usuarioRepository->queryParticipantesPgdNasUnidades($unidadeIds, somenteParticipantes: false)->count();
 
-        $agentesPublicos = $universo->filter(fn ($u) => !$this->isPerfilConsulta($u));
+        if ($total === 0) {
+            return ['quantidade' => 0, 'total' => 0, 'percentual' => 0.0];
+        }
 
-        // TODO(#2476): também desconsiderar participantes com dispensa de PT
-        // (marcação a ser adicionada após o merge da branch #2476).
-        $participantes = $agentesPublicos
-            ->filter(fn ($u) => $u->participa_pgd === self::PARTICIPA_PGD)
-            ->count();
-
-        $total = $agentesPublicos->count();
+        $participantes = $this->usuarioRepository->queryParticipantesPgdNasUnidades($unidadeIds)->count();
 
         return [
             'quantidade' => $participantes,
             'total' => $total,
-            'percentual' => $total > 0 ? round(($participantes / $total) * 100, 1) : 0,
+            'percentual' => round(($participantes / $total) * 100, 1),
         ];
-    }
-
-    private function isPerfilConsulta(Usuario $usuario): bool
-    {
-        return $usuario->perfil?->nivel === PerfilEnum::CONSULTA->value;
     }
 
     private function capacidadeEquipe(array $unidadeIds): float

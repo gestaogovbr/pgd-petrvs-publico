@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\Usuario\Contracts;
 
 use App\Models\Usuario;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -28,6 +29,23 @@ interface UsuarioReadRepositoryContract
     public function findAllByNomeMatricula(string $nomeMatricula, ?string $unidadeId = null): Collection;
     public function findAgentesPublicosNoEscopoCadastrante(string $nomeMatricula, string $cadastranteId, int $limite = 50): Collection;
     public function agenteEstaLotadoOuVinculadoNaUnidade(string $agenteId, string $unidadeId): bool;
+
+    /**
+     * Builder base dos agentes públicos no escopo de unidades informado.
+     *
+     * Critérios: perfil diferente de Consulta e vínculo de lotação/vinculação
+     * (LOTADO ou COLABORADOR) ou lotação SIAPE na unidade do escopo. Quando
+     * `$somenteParticipantes` é true, restringe também a indicação de
+     * participante no SIAPE (`participa_pgd = 'sim'`).
+     *
+     * Retorna um builder novo a cada chamada, para que filtros adicionais
+     * (ex.: "possui plano de trabalho") não vazem entre as contagens.
+     *
+     * @param  list<string>  $unidadeIds
+     * @return Builder<Usuario>
+     */
+    public function queryParticipantesPgdNasUnidades(array $unidadeIds, bool $somenteParticipantes = true): Builder;
+
     public function findByEmail(string $email): ?Usuario;
     public function findAllByEmailWithoutGlobalScopes(string $email, ?string $ignoreId = null): Collection;
     public function findAllExternosPresentesNaIntegracao(): Collection;
