@@ -169,32 +169,24 @@
                 <span style="display:inline-flex; align-items:center; gap:.25rem">
                   Participantes
                   <i class="fas fa-info-circle text-muted" style="cursor:help"
-                     title="Apresenta a quantidade de participantes da própria Unidade Executora e de outras unidades que possuam ou tenham possuído contribuição vinculada a qualquer Entrega deste Plano de Entregas. Cada participante é contabilizado uma única vez em cada grupo, independentemente da quantidade de Planos de Trabalho ou de Entregas em que contribua. A lotação do participante prevalece sobre a vinculação."
+                     title="Apresenta a quantidade de participantes com Plano(s) de Trabalho vinculado(s) ao Plano de Entregas."
                      aria-label="Informação sobre a coluna Participantes"></i>
-                </span>
-              </th>
-              <th scope="col" style="white-space:nowrap">
-                <span style="display:inline-flex; align-items:center; gap:.25rem">
-                  Esforço Planejado
-                  <i class="fas fa-info-circle text-muted" style="cursor:help"
-                     title="Apresenta a soma do esforço planejado nos Planos de Trabalho destinado às contribuições vinculadas ao Plano de Entregas. O valor corresponde aos valores consolidados mais atuais para planos vigentes e à data de término para planos já concluídos."
-                     aria-label="Informação sobre a coluna Esforço Planejado"></i>
-                </span>
-              </th>
-              <th scope="col" style="white-space:nowrap">
-                <span style="display:inline-flex; align-items:center; gap:.25rem">
-                  Esforço Realizado
-                  <i class="fas fa-info-circle text-muted" style="cursor:help"
-                     title="Apresenta a soma do esforço realizado nos Planos de Trabalho destinado às contribuições vinculadas ao Plano de Entregas. O valor corresponde aos valores consolidados mais atuais para planos vigentes e à data de término para planos já concluídos."
-                     aria-label="Informação sobre a coluna Esforço Realizado"></i>
                 </span>
               </th>
               <th scope="col" style="white-space:nowrap">
                 <span style="display:inline-flex; align-items:center; gap:.25rem">
                   Planos de Trabalho
                   <i class="fas fa-info-circle text-muted" style="cursor:help"
-                     title="Apresenta a quantidade acumulada de Planos de Trabalho que possuem ou possuíram contribuição vinculada ao Plano de Entregas. O valor corresponde aos valores consolidados mais atuais para planos vigentes e à data de término para planos já concluídos."
+                     title="Apresenta a quantidade de Planos de Trabalho vinculados ao Plano de Entregas."
                      aria-label="Informação sobre a coluna Planos de Trabalho"></i>
+                </span>
+              </th>
+              <th scope="col" style="white-space:nowrap">
+                <span style="display:inline-flex; align-items:center; gap:.25rem">
+                  Esforço
+                  <i class="fas fa-info-circle text-muted" style="cursor:help"
+                     title="Apresenta todo o esforço planejado e realizado no âmbito do Plano de Entregas."
+                     aria-label="Informação sobre a coluna Esforço"></i>
                 </span>
               </th>
               <th scope="col" style="white-space:nowrap; width:1%">Status</th>
@@ -220,9 +212,11 @@
                   <span class="d-block">{{ p.participantes_da_unidade }} da própria unidade</span>
                   <span class="d-block">{{ p.participantes_de_outras_unidades }} de outras unidades</span>
                 </td>
-                <td data-th="Esforço Planejado" class="text-center">{{ p.esforco_total | number:'1.1-1' }}h</td>
-                <td data-th="Esforço Realizado" class="text-center">{{ p.esforco_realizado | number:'1.1-1' }}h</td>
                 <td data-th="Planos de Trabalho" class="text-center">{{ p.planos_trabalho_count }}</td>
+                <td data-th="Esforço" style="white-space:nowrap">
+                  <span class="d-block">Planejado: {{ p.esforco_total | number:'1.1-1' }}h</span>
+                  <span class="d-block">Realizado: {{ p.esforco_realizado | number:'1.1-1' }}h</span>
+                </td>
                 <td data-th="Status" style="white-space:nowrap">
                   <br-tag shape="rounded" density="small" [bgColor]="statusColor(p.status)" [label]="statusLabel(p.status)"></br-tag>
                   @if (p.data_arquivamento) {
