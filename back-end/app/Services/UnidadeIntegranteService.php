@@ -37,7 +37,7 @@ class UnidadeIntegranteService extends ServiceBase
   {
     $result = [];
     /** @var Unidade|null $unidade */
-    $unidade = empty($unidadeId) ? null : Unidade::find($unidadeId);
+    $unidade = empty($unidadeId) ? null : Unidade::with('integrantes.usuario.perfil')->find($unidadeId);
     /** @var Usuario|null $usuario */
     $usuario = empty($usuarioId) ? null : Usuario::find($usuarioId);
 
@@ -47,11 +47,14 @@ class UnidadeIntegranteService extends ServiceBase
     if (!empty($unidadeId) && empty($unidade)) throw new ServerException("ValidateIntegrante", "Unidade não encontrada no banco");
     if (!empty($usuarioId) && empty($usuario)) throw new ServerException("ValidateIntegrante", "Usuário não encontrado no banco");
 
+    $ocultaDesenvolvedor = $unidade !== null
+      && !VisibilidadePerfilDesenvolvedor::podeVer(self::loggedUser());
+
     foreach (($unidade ? $unidade->integrantes ?? [] : $usuario->unidadesIntegrantes ?? []) as $vinculo) {
 
       $unidadeOuUsuarioDoVinculo = $unidade ? $vinculo->usuario : $vinculo->unidade;
 
-      if ($unidade && !VisibilidadePerfilDesenvolvedor::podeVer(self::loggedUser()) && VisibilidadePerfilDesenvolvedor::deveOcultar($vinculo->usuario)) {
+      if ($ocultaDesenvolvedor && VisibilidadePerfilDesenvolvedor::deveOcultar($vinculo->usuario)) {
         continue;
       }
 
