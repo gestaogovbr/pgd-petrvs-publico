@@ -10,6 +10,7 @@ use App\Models\UnidadeIntegrante;
 use App\Models\UnidadeIntegranteAtribuicao;
 use Illuminate\Database\Seeder;
 use App\Services\NivelAcessoService;
+use Illuminate\Support\Facades\Log;
 class UsuarioSeeder extends Seeder
 {
   /**
@@ -226,6 +227,12 @@ class UsuarioSeeder extends Seeder
           }
         }
       } catch (\Exception $e) {
+        Log::error('Erro ao semear usuário desenvolvedor', [
+          'cpf' => $usuario['cpf'] ?? null,
+          'email' => $usuario['email'] ?? null,
+          'nome' => $usuario['nome'] ?? null,
+          'erro' => $e->getMessage(),
+        ]);
         continue;
       }
 
