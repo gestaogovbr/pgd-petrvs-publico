@@ -281,7 +281,7 @@ class UnidadeService extends ServiceBase
         }
 
         /** @phpstan-ignore-next-line */
-        $result = Unidade::with("lotados.usuario")
+        $result = Unidade::with("lotados.usuario.perfil")
             ->find($unidadeId)?->lotados
             ->map(fn($integrante) => $integrante->usuario)
             ->all() ?? [];
