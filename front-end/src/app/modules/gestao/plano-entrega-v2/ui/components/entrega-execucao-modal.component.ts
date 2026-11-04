@@ -103,16 +103,48 @@ export class EntregaExecucaoModalComponent implements OnInit {
   private readonly dataReferenciaValue = signal<Date | string | null>(null);
 
   /**
+   * Registro vizinho anterior: o de maior data de referência estritamente menor
+   * que a data informada. `null` quando não há anterior (usa-se o progresso inicial).
+   */
+  readonly registroAnterior = computed(() => this.registroAnteriorA(this.dataReferenciaValue()));
+
+  /**
+   * Registro vizinho seguinte: o de menor data de referência estritamente maior
+   * que a data informada. `null` quando não há seguinte (data igual/posterior ao
+   * último registro).
+   */
+  readonly registroSeguinte = computed(() => this.registroSeguinteA(this.dataReferenciaValue()));
+
+  /**
    * "Valor anterior": valor do último registro com data de referência anterior à
    * data informada; na ausência de anterior, o progresso inicial da Entrega.
    * Somente leitura — serve de referência ao lado do Valor Atingido.
    */
   readonly valorAnterior = computed(() => {
-    const data = this.dataReferenciaValue();
-    const anterior = this.registroAnteriorA(data);
+    const anterior = this.registroAnterior();
     if (anterior) return anterior.valor_atingido;
     return this.entrega().progresso_inicio ?? 0;
   });
+
+  /**
+   * "Valor seguinte": valor do registro imediatamente posterior à data informada,
+   * ou `null` quando não existe (limite superior do Valor Atingido).
+   */
+  readonly valorSeguinte = computed<number | null>(() => this.registroSeguinte()?.valor_atingido ?? null);
+
+  /**
+   * Data que rotula o "Valor anterior": a data de referência do registro vizinho
+   * anterior ou, quando não há anterior, a data de início da Entrega (o valor
+   * exibido é o progresso inicial). `null` quando a Entrega não tem data de início.
+   */
+  readonly dataValorAnterior = computed<string | null>(() => {
+    const anterior = this.registroAnterior();
+    if (anterior) return anterior.data_referencia;
+    return this.entrega().data_inicio;
+  });
+
+  /** Data que rotula o "Valor seguinte": a data do registro vizinho seguinte. */
+  readonly dataValorSeguinte = computed<string | null>(() => this.registroSeguinte()?.data_referencia ?? null);
 
   constructor() {
     // Mantém o signal da data sincronizado com o control, recalculando o "Valor anterior".
@@ -174,6 +206,25 @@ export class EntregaExecucaoModalComponent implements OnInit {
     return anterior;
   }
 
+  /**
+   * Registro com a menor data de referência estritamente posterior à data
+   * informada. Retorna null quando a data é igual ou posterior ao último registro.
+   */
+  private registroSeguinteA(data: Date | string | null): RegistroExecucaoItem | null {
+    const limite = this.paraDia(data);
+    if (limite === null) return null;
+
+    let seguinte: RegistroExecucaoItem | null = null;
+    for (const registro of this.registros()) {
+      const ref = this.paraDia(registro.data_referencia);
+      if (ref === null || ref <= limite) continue;
+      if (seguinte === null || this.paraDia(seguinte.data_referencia)! > ref) {
+        seguinte = registro;
+      }
+    }
+    return seguinte;
+  }
+
   /** Converte uma data (Date/string 'YYYY-MM-DD...') para o timestamp do início do dia. */
   private paraDia(valor: Date | string | null): number | null {
     if (!valor) return null;
@@ -191,6 +242,7 @@ export class EntregaExecucaoModalComponent implements OnInit {
     if (this.salvando()) return true;
     if (this.erroDataDuplicada()) return true;
     if (this.erroValorMenorQueAnterior()) return true;
+    if (this.erroValorMaiorQueSeguinte()) return true;
     if (this.erroValorIgualSemDetalhamento()) return true;
     return !this.temAlteracaoInclusao();
   }
@@ -223,6 +275,22 @@ export class EntregaExecucaoModalComponent implements OnInit {
   erroValorMenorQueAnterior(): boolean {
     if (this.entrega().repeticao_ativa) return false;
     return this.valorEfetivo() < this.valorAnterior();
+  }
+
+  /**
+   * Meta cumulativa (repeticao_ativa = false): o Valor Atingido não pode ultrapassar
+   * o "Valor seguinte" (registro imediatamente posterior por data) — o registro não
+   * pode ficar acima do valor já registrado depois dele. A regra só se aplica quando
+   * existe Valor seguinte; na Repetição da Meta o valor é livre (sem validação).
+   *
+   * Valor igual ao seguinte é permitido, desde que informado o Detalhamento
+   * (RN14/RN31). Valor Atingido vazio vale como igual ao Valor anterior.
+   */
+  erroValorMaiorQueSeguinte(): boolean {
+    if (this.entrega().repeticao_ativa) return false;
+    const seguinte = this.valorSeguinte();
+    if (seguinte === null) return false;
+    return this.valorEfetivo() > seguinte;
   }
 
   /**
@@ -396,6 +464,9 @@ export class EntregaExecucaoModalComponent implements OnInit {
     }
     if (this.erroValorMenorQueAnterior()) {
       return 'O Valor Atingido deve ser maior ou igual ao Valor anterior.';
+    }
+    if (this.erroValorMaiorQueSeguinte()) {
+      return 'O Valor Atingido deve ser menor ou igual ao Valor seguinte.';
     }
     return '';
   }

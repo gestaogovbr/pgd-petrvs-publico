@@ -49,14 +49,16 @@
           </div>
 
           <div class="row">
-            <div class="col-12 col-md-6 mb-3">
-              <label class="br-field-label">Valor anterior</label>
+            <div [class]="registroSeguinte() ? 'col-12 col-md-4 mb-3' : 'col-12 col-md-6 mb-3'">
+              <label class="br-field-label">
+                Valor anterior @if (dataValorAnterior()) { ({{ dataValorAnterior() | date:'dd/MM/yyyy' }}) }
+              </label>
               <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
                 {{ valorAnterior() | metaValor:entrega().tipo_meta }}
               </p>
             </div>
 
-            <div class="col-12 col-md-6 mb-3">
+            <div [class]="registroSeguinte() ? 'col-12 col-md-4 mb-3' : 'col-12 col-md-6 mb-3'">
               <br-input
                 label="Valor Atingido"
                 formControlName="valor_atingido"
@@ -70,6 +72,18 @@
                 </br-message>
               </br-input>
             </div>
+
+            <!-- Limite superior: só existe quando há registro posterior à data informada. -->
+            @if (registroSeguinte()) {
+              <div class="col-12 col-md-4 mb-3">
+                <label class="br-field-label">
+                  Valor seguinte @if (dataValorSeguinte()) { ({{ dataValorSeguinte() | date:'dd/MM/yyyy' }}) }
+                </label>
+                <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
+                  {{ valorSeguinte() | metaValor:entrega().tipo_meta }}
+                </p>
+              </div>
+            }
           </div>
 
           <br-textarea
