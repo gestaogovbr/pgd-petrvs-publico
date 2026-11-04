@@ -13,13 +13,6 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="mb-0">Plano de Entregas #{{ d.plano.numero }}</h2>
       <div class="d-flex align-items-center gap-2 me-0 flex-wrap">
-        <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
-        @if (podeEditar()) {
-          <br-button emphasis="secondary" density="small" (click)="editar()"><i class="fas fa-pen mr-1"></i>Editar</br-button>
-        }
-        @if (podeEditar()) {
-          <br-button emphasis="secondary" density="small" (click)="abrirContribuicoes()"><i class="fas fa-table mr-1"></i>Definir Contribuições</br-button>
-        }
         @if (podeClonar()) {
           <br-button emphasis="secondary" density="small" (click)="clonar()"><i class="fas fa-clone mr-1"></i>Clonar</br-button>
         }
@@ -53,60 +46,93 @@
 
     <!-- BLOCO: INFORMAÇÕES GERAIS -->
     <div class="br-card mb-3">
-      <div class="card-header text-weight-semi-bold text-up-02 p-2x bg-gray-10">
-        Informações Gerais
+      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10">
+        <span class="text-weight-semi-bold text-up-02">Informações Gerais</span>
+        @if (podeEditar()) {
+          <br-button emphasis="primary" density="small" (click)="editar()">
+            <i class="fas fa-pen mr-1"></i> Editar Dados
+          </br-button>
+        }
       </div>
       <div class="card-content">
         <div class="row">
           <div class="col-md-6 mb-3">
-            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Plano de Entregas</span>
-            <span>{{ d.plano.nome }}</span>
+            <p class="mb-1 text-weight-semi-bold text-up-01">Plano de Entregas</p>
+            <p class="mb-0">{{ d.plano.nome || '-' }}</p>
           </div>
           <div class="col-md-3 mb-3">
-            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Unidade / Regramento</span>
-            <span>{{ d.plano.unidade?.sigla || '-' }}</span>
-            <br /><small class="text-muted">{{ d.plano.programa?.nome || '' }}</small>
+            <p class="mb-1 text-weight-semi-bold text-up-01">Unidade</p>
+            <p class="mb-0">{{ d.plano.unidade?.sigla || '-' }}</p>
           </div>
           <div class="col-md-3 mb-3">
-            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Vigência</span>
-            <span>{{ d.plano.data_inicio | date:'dd/MM/yyyy' }} - {{ d.plano.data_fim | date:'dd/MM/yyyy' }}</span>
+            <p class="mb-1 text-weight-semi-bold text-up-01">Regramento de Instituição PGD</p>
+            <p class="mb-0">{{ d.plano.programa?.nome || '-' }}</p>
+          </div>
+        </div>
+        <div class="row mt-2">
+          <div class="col-md-3 mb-3">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Início</p>
+            <p class="mb-0">{{ (d.plano.data_inicio | date:'dd/MM/yyyy') || '-' }}</p>
+          </div>
+          <div class="col-md-3 mb-3">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Final</p>
+            <p class="mb-0">{{ (d.plano.data_fim | date:'dd/MM/yyyy') || '-' }}</p>
+          </div>
+          <div class="col-md-3 mb-3">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Status</p>
+            <p class="mb-0">
+              <br-tag shape="rounded" density="small" [bgColor]="statusColor(d.plano.status)" [label]="statusLabel(d.plano.status)"></br-tag>
+            </p>
           </div>
         </div>
       </div>
     </div>
 
     <!-- BLOCO: INDICADORES -->
-    <div class="br-card mb-3">
-      <div class="card-header text-weight-semi-bold text-up-02 p-2x bg-gray-10">
-        Indicadores
+    <div class="row text-center mb-3">
+      <div class="col-12 col-sm-6 col-md-3 mb-3 mb-md-0">
+        <br-card class="h-100">
+          <div slot="header">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Quantidade de Entregas</p>
+          </div>
+          <div slot="content" class="h-100 d-flex flex-column align-items-center justify-content-center">
+            <p class="mb-0">{{ d.indicadores.quantidade_entregas }}</p>
+          </div>
+        </br-card>
       </div>
-      <div class="card-content">
-        <div class="row text-center">
-          <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.quantidade_entregas }}</span>
-            <small class="text-muted">Quantidade de Entregas</small>
+      <div class="col-12 col-sm-6 col-md-3 mb-3 mb-md-0">
+        <br-card class="h-100">
+          <div slot="header">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Vinculação das Entregas</p>
           </div>
-          <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.esforco_planejado | number:'1.1-1' }}h</span>
-            <small class="text-muted">Esforço Planejado</small>
+          <div slot="content" class="h-100 d-flex flex-column align-items-center justify-content-center">
+            <p class="mb-0">Planejamento Institucional {{ d.indicadores.entregas_vinculadas_planejamento }}</p>
+            <p class="mb-0">Cadeia de Valor {{ d.indicadores.entregas_vinculadas_cadeia_valor }}</p>
+            <p class="mb-0">Outras entregas {{ d.indicadores.entregas_vinculadas_outras }}</p>
+            <p class="mb-0">Sem vinculação {{ d.indicadores.entregas_sem_vinculacao }}</p>
           </div>
-          <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.esforco_realizado | number:'1.1-1' }}h</span>
-            <small class="text-muted">Esforço Realizado</small>
+        </br-card>
+      </div>
+      <div class="col-12 col-sm-6 col-md-3 mb-3 mb-md-0">
+        <br-card class="h-100">
+          <div slot="header">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Esforço</p>
           </div>
-          <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.quantidade_planos_trabalho_vinculados }}</span>
-            <small class="text-muted">Planos de Trabalho Vinculados</small>
+          <div slot="content" class="h-100 d-flex flex-column align-items-center justify-content-center">
+            <p class="mb-0">Planejado {{ d.indicadores.esforco_planejado | number:'1.1-1' }}h</p>
+            <p class="mb-0">Realizado {{ d.indicadores.esforco_realizado | number:'1.1-1' }}h</p>
           </div>
-          <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.entregas_vinculadas_planejamento }}</span>
-            <small class="text-muted">Entregas vinculadas ao Planejamento Institucional</small>
+        </br-card>
+      </div>
+      <div class="col-12 col-sm-6 col-md-3">
+        <br-card class="h-100">
+          <div slot="header">
+            <p class="mb-1 text-weight-semi-bold text-up-01">Planos de Trabalho vinculados</p>
           </div>
-          <div class="col-6 col-md mb-3">
-            <span class="d-block text-up-02 text-weight-semi-bold">{{ d.indicadores.entregas_vinculadas_cadeia_valor }}</span>
-            <small class="text-muted">Entregas vinculadas à Cadeia de Valor</small>
+          <div slot="content" class="h-100 d-flex flex-column align-items-center justify-content-center">
+            <p class="mb-0">{{ d.indicadores.quantidade_planos_trabalho_vinculados }}</p>
           </div>
-        </div>
+        </br-card>
       </div>
     </div>
 
@@ -186,11 +212,18 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10">
         <span class="text-weight-semi-bold text-up-02">Entregas do Plano</span>
-        @if (podeIncluirEntrega()) {
-          <br-button emphasis="primary" density="small" (click)="abrirModalNovaEntrega()">
-            <i class="fas fa-plus mr-1"></i> Incluir Entrega
-          </br-button>
-        }
+        <div class="d-flex align-items-center gap-2 mr-0">
+          @if (podeEditar()) {
+            <br-button emphasis="secondary" density="small" (click)="abrirContribuicoes()">
+              <i class="fas fa-table mr-1"></i> Definir Contribuições
+            </br-button>
+          }
+          @if (podeIncluirEntrega()) {
+            <br-button emphasis="primary" density="small" (click)="abrirModalNovaEntrega()">
+              <i class="fas fa-plus mr-1"></i> Incluir Entrega
+            </br-button>
+          }
+        </div>
       </div>
       <div class="card-content">
         @if (entregas().length === 0) {
@@ -205,7 +238,7 @@
                 <thead>
                   <tr>
                     <th scope="col">Entrega</th>
-                    <th scope="col">Período</th>
+                    <th scope="col">Execução prevista para</th>
                     <th scope="col">Esforço</th>
                     <th scope="col">Progresso da Meta</th>
                     <th scope="col">Participantes</th>
@@ -250,13 +283,13 @@
                           </div>
                         </div>
                       </td>
-                      <td data-th="Período" style="white-space:nowrap">
-                        {{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}<br>
-                        <small class="text-muted">a {{ (e.data_fim | date:'dd/MM/yyyy') || '-' }}</small>
+                      <td data-th="Execução prevista para" style="white-space:nowrap">
+                        <span class="d-block">{{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}</span>
+                        <span class="d-block">{{ (e.data_fim | date:'dd/MM/yyyy') || '-' }}</span>
                       </td>
                       <td data-th="Esforço" style="white-space:nowrap">
-                        {{ e.esforco_planejado | number:'1.0-1' }} h
-                        <small class="d-block text-muted">Real.: {{ e.esforco_realizado | number:'1.0-1' }} h</small>
+                        <span class="d-block">Planejado: {{ e.esforco_planejado | number:'1.1-1' }}h</span>
+                        <span class="d-block">Realizado: {{ e.esforco_realizado | number:'1.1-1' }}h</span>
                       </td>
                       <td data-th="Progresso da Meta">
                         @let preenchimento = preenchimentoBarra(e);
@@ -326,96 +359,6 @@
       </div>
     </div>
 
-    <!-- BLOCO: HISTÓRICO (RN66-69) — carregado sob demanda -->
-    <div class="br-card mb-3">
-      <button type="button" class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center w-100"
-        style="background: none; border: none; cursor: pointer;"
-        [attr.aria-expanded]="historicoAberto()" (click)="toggleBlocoHistorico()">
-        <span class="text-weight-semi-bold text-up-02">Histórico</span>
-        <span class="d-inline-block" style="transition: transform 0.2s;"
-          [style.transform]="historicoAberto() ? 'rotate(180deg)' : 'rotate(0deg)'">
-          <i class="fas fa-chevron-down" aria-hidden="true"></i>
-        </span>
-      </button>
-      @if (historicoAberto()) {
-      <div class="card-content">
-        @if (historicoCarregando()) {
-          <div class="d-flex justify-content-center p-3">
-            <div class="br-loading" role="progressbar" aria-label="carregando histórico"></div>
-          </div>
-        } @else if (historicoErro()) {
-          <br-message state="danger" [showIcon]="true">{{ historicoErro() }}</br-message>
-        } @else if (historico().length === 0) {
-          <p class="text-muted mb-0">Nenhum registro no histórico.</p>
-        } @else {
-          <div class="br-table">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Ação</th>
-                    <th scope="col">Data, Hora e Responsável</th>
-                    <th scope="col">Especificação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (h of historico(); track $index) {
-                    <tr>
-                      <td data-th="Ação">
-                        {{ h.acao }}
-                        @if (h.ciencia) {
-                          <small class="d-block text-muted" style="font-size: 0.7rem; line-height: 1.3;">
-                            <i class="fas fa-level-up-alt fa-rotate-90 mr-1" aria-hidden="true" style="font-size: 0.6rem;"></i>{{ h.ciencia }}
-                          </small>
-                        }
-                      </td>
-                      <td data-th="Data, Hora e Responsável">
-                        {{ (h.data_hora | date:'dd/MM/yyyy HH:mm') || '-' }}
-                        @if (h.responsavel) { <small class="d-block text-muted">{{ h.responsavel }}</small> }
-                      </td>
-                      <td data-th="Especificação">
-                        @if (especificacaoEhLonga(h.especificacao)) {
-                          <div class="d-flex align-items-start gap-1">
-                            <div class="flex-fill"
-                              [style.max-height]="historicoEstaExpandido($index) ? 'none' : '4em'"
-                              style="overflow: hidden; font-family: monospace;"
-                              [style.-webkit-mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 70%, transparent)'"
-                              [style.mask-image]="historicoEstaExpandido($index) ? 'none' : 'linear-gradient(to bottom, #000 70%, transparent)'">
-                              @for (l of linhasEspecificacao(h.especificacao); track $index) {
-                                <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
-                              }
-                            </div>
-                            <button type="button" class="btn-toggle-hist flex-shrink-0"
-                              style="background: none; border: none; cursor: pointer; color: #1351b4; padding: 2px 6px;"
-                              [title]="historicoEstaExpandido($index) ? 'Ocultar' : 'Mostrar tudo'"
-                              [attr.aria-label]="historicoEstaExpandido($index) ? 'Ocultar especificação' : 'Mostrar especificação completa'"
-                              [attr.aria-expanded]="historicoEstaExpandido($index)"
-                              (click)="toggleHistorico($index)">
-                              <span class="d-inline-block"
-                                style="transition: transform 0.2s;"
-                                [style.transform]="historicoEstaExpandido($index) ? 'rotate(180deg)' : 'rotate(0deg)'">
-                                <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                              </span>
-                            </button>
-                          </div>
-                        } @else {
-                          <div style="font-family: monospace;">
-                            @for (l of linhasEspecificacao(h.especificacao); track $index) {
-                              <div>@if (l.rotulo) {<span class="text-weight-semi-bold">{{ l.rotulo }}:&nbsp;</span>}{{ l.valor }}</div>
-                            }
-                          </div>
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        }
-      </div>
-      }
-    </div>
   }
 </div>
 

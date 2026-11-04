@@ -148,4 +148,71 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       expect(carregarCom('CONCLUIDO', true, true).podeCancelarEnvioAvaliacao()).toBeTrue();
     });
   });
+
+  describe('Tela específica v2 (refatoração visual)', () => {
+    function carregarDetalhe(): PlanoEntregaV2ShowPage {
+      apiSpy.getById.and.returnValue(of({
+        plano: {
+          numero: 7,
+          nome: 'PE Teste',
+          status: 'ATIVO',
+          data_inicio: '2026-01-01',
+          data_fim: '2026-12-31',
+          unidade: { id: 'u-1', nome: 'Unidade', sigla: 'UND' },
+          programa: { id: 'p-1', nome: 'PGD' },
+        },
+        indicadores: {
+          quantidade_entregas: 4,
+          esforco_planejado: 10.5,
+          esforco_realizado: 3.0,
+          quantidade_planos_trabalho_vinculados: 2,
+          quantidade_participantes: 3,
+          entregas_vinculadas_planejamento: 1,
+          entregas_vinculadas_cadeia_valor: 1,
+          entregas_vinculadas_outras: 1,
+          entregas_sem_vinculacao: 1,
+        },
+        permissoes: { pode_gerir: true, pode_tramitar: true, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
+      } as any));
+      const page = criar();
+      page.ngOnInit();
+      return page;
+    }
+
+    it('exibe o detalhe e os indicadores de vinculação (incluindo Outras/Sem vinculação)', () => {
+      const page = carregarDetalhe();
+      const indicadores = page.detalhe()!.indicadores;
+
+      expect(indicadores.quantidade_entregas).toBe(4);
+      expect(indicadores.entregas_vinculadas_planejamento).toBe(1);
+      expect(indicadores.entregas_vinculadas_cadeia_valor).toBe(1);
+      expect(indicadores.entregas_vinculadas_outras).toBe(1);
+      expect(indicadores.entregas_sem_vinculacao).toBe(1);
+    });
+
+    it('statusLabel/statusColor mantêm os rótulos usados na tag de status', () => {
+      const page = carregarDetalhe();
+
+      expect(page.statusLabel('ATIVO')).toBe('Em Execução');
+      expect(page.statusLabel('INCLUIDO')).toBe('Rascunho');
+      expect(page.statusColor('ATIVO')).toBeTruthy();
+    });
+
+    it('abrirContribuicoes abre o modal do bloco Entregas do Plano', () => {
+      const page = carregarDetalhe();
+
+      page.abrirContribuicoes();
+
+      expect(page.contribuicoesModalAberto()).toBeTrue();
+    });
+
+    it('editar navega para a tela de edição do PE', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = carregarDetalhe();
+
+      page.editar();
+
+      expect(router.navigate).toHaveBeenCalledWith(['gestao', 'plano-entrega-v2', 'editar', 'plano-1']);
+    });
+  });
 });

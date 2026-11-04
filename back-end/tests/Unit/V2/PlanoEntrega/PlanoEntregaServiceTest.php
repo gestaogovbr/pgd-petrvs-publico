@@ -199,6 +199,8 @@ describe('PlanoEntregaService::show', function () {
             quantidadeParticipantes: 7,
             entregasVinculadasPlanejamento: 2,
             entregasVinculadasCadeiaValor: 1,
+            entregasVinculadasOutras: 1,
+            entregasSemVinculacao: 0,
         );
 
         $this->authorizationValidator
@@ -247,6 +249,8 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['indicadores']['esforco_planejado'])->toBe(40.0)
             ->and($result['indicadores']['esforco_realizado'])->toBe(25.5)
             ->and($result['indicadores']['quantidade_planos_trabalho_vinculados'])->toBe(4)
+            ->and($result['indicadores']['entregas_vinculadas_outras'])->toBe(1)
+            ->and($result['indicadores']['entregas_sem_vinculacao'])->toBe(0)
             ->and($result['avaliacao']['nota'])->toBe('Adequado')
             ->and($result['avaliacao']['nota_descricao'])->toBe('Plano executado dentro do esperado')
             ->and($result['permissoes']['pode_gerir'])->toBeTrue()

@@ -20,6 +20,10 @@ use Illuminate\Support\Carbon;
  * classifica a ação (RN67), rotula, monta a coluna Especificação como diff
  * "campo: anterior → atual" (RN68) e formata valores (datas, booleanos, meta). Não
  * acessa repositório/fonte de dados — apenas transforma o que recebe em memória.
+ *
+     * @deprecated Bloco Histórico removido da Tela Específica do PE v2 (endpoint removido
+     *             em routes/api_tenant/v2/plano-entrega.php). Sem consumidor no front-end;
+     *             mantido temporariamente para eventual reuso.
  */
 class HistoricoPlanoFormatter
 {

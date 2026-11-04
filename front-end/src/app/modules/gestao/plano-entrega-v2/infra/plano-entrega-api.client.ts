@@ -87,6 +87,10 @@ export interface PlanoEntregaIndicadores {
   quantidade_participantes: number;
   entregas_vinculadas_planejamento: number;
   entregas_vinculadas_cadeia_valor: number;
+  /** Entregas vinculadas a outra Entrega (superior ou subordinada). Não é mutuamente exclusivo dos demais vínculos. */
+  entregas_vinculadas_outras: number;
+  /** Entregas sem nenhum vínculo (objetivo, processo, superior ou subordinada). */
+  entregas_sem_vinculacao: number;
 }
 
 export interface PlanoEntregaDetalhe {
@@ -119,15 +123,6 @@ export interface PlanoEntregaNotaAvaliacao {
   icone: string | null;
   justifica: boolean;
   aprova: boolean;
-}
-
-export interface PlanoEntregaHistoricoItem {
-  acao: string;
-  data_hora: string | null;
-  responsavel: string | null;
-  especificacao: string;
-  /** #2461 RN31: texto da ciência da edição (subtexto na coluna Ação); null se não houver. */
-  ciencia?: string | null;
 }
 
 export interface PlanoEntregaEntregaItem {
@@ -496,12 +491,6 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaDetalhe }>(this.resourceUrl(`/${id}`))
       .pipe(map(r => r.data));
-  }
-
-  getHistorico(id: string): Observable<PlanoEntregaHistoricoItem[]> {
-    return this.http
-      .get<{ success: boolean; data: PlanoEntregaHistoricoItem[] }>(this.resourceUrl(`/${id}/historico`))
-      .pipe(map(r => r.data ?? []));
   }
 
   // --- #2461 Contribuições dos Participantes ---

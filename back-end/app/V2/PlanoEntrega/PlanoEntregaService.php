@@ -229,6 +229,10 @@ class PlanoEntregaService
      * suas Entregas. Carregado sob demanda (endpoint dedicado) para não onerar o
      * show com a consulta à tabela audits, que pode ser volumosa.
      *
+     * @deprecated Bloco Histórico removido da Tela Específica do PE v2 (endpoint removido
+     *             em routes/api_tenant/v2/plano-entrega.php). Sem consumidor no front-end;
+     *             mantido temporariamente para eventual reuso.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function historico(string $id): array

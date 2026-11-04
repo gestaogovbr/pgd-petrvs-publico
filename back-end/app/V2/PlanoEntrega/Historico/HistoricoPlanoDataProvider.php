@@ -18,6 +18,10 @@ use Illuminate\Database\Eloquent\Collection;
  * Busca a auditoria (tabela audits, owen-it) do PE e de suas Entregas, as ciências e as
  * avaliações (repositórios), e delega toda a interpretação/formatação em memória ao
  * {@see HistoricoPlanoFormatter}.
+ *
+     * @deprecated Bloco Histórico removido da Tela Específica do PE v2 (endpoint removido
+     *             em routes/api_tenant/v2/plano-entrega.php). Sem consumidor no front-end;
+     *             mantido temporariamente para eventual reuso.
  */
 class HistoricoPlanoDataProvider
 {
@@ -28,6 +32,10 @@ class HistoricoPlanoDataProvider
     ) {}
 
     /**
+     * @deprecated Bloco Histórico removido da Tela Específica do PE v2 (endpoint removido
+     *             em routes/api_tenant/v2/plano-entrega.php). Sem consumidor no front-end;
+     *             mantido temporariamente para eventual reuso.
+     *
      * @return array<int, array{acao: string, data_hora: ?string, responsavel: ?string, especificacao: string, ciencia?: ?string}>
      */
     public function historico(PlanoEntrega $plano): array

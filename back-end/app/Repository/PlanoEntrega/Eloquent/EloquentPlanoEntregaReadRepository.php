@@ -386,6 +386,46 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->distinct()
             ->count('pee.id');
 
+        // "Outras entregas": vínculo com outra Entrega — é filha de uma Entrega superior
+        // (entrega_pai_id preenchido) ou é pai de alguma Entrega subordinada. Não é
+        // mutuamente exclusivo com Planejamento Institucional/Cadeia de Valor.
+        $vinculadasOutras = DB::table('planos_entregas_entregas as pee')
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->where(function ($query) {
+                $query->whereNotNull('pee.entrega_pai_id')
+                    ->orWhereExists(function ($sub) {
+                        $sub->selectRaw('1')
+                            ->from('planos_entregas_entregas as filhas')
+                            ->whereColumn('filhas.entrega_pai_id', 'pee.id')
+                            ->whereNull('filhas.deleted_at');
+                    });
+            })
+            ->distinct()
+            ->count('pee.id');
+
+        // "Sem vinculação": sem objetivo, sem processo, sem Entrega superior e sem subordinadas.
+        $semVinculacao = DB::table('planos_entregas_entregas as pee')
+            ->leftJoin('planos_entregas_entregas_objetivos as peeo', function ($join) {
+                $join->on('peeo.entrega_id', '=', 'pee.id')->whereNull('peeo.deleted_at');
+            })
+            ->leftJoin('planos_entregas_entregas_processos as peep', function ($join) {
+                $join->on('peep.entrega_id', '=', 'pee.id')->whereNull('peep.deleted_at');
+            })
+            ->where('pee.plano_entrega_id', $planoEntregaId)
+            ->whereNull('pee.deleted_at')
+            ->whereNull('pee.entrega_pai_id')
+            ->whereNull('peeo.id')
+            ->whereNull('peep.id')
+            ->whereNotExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('planos_entregas_entregas as filhas')
+                    ->whereColumn('filhas.entrega_pai_id', 'pee.id')
+                    ->whereNull('filhas.deleted_at');
+            })
+            ->distinct()
+            ->count('pee.id');
+
         return new PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: (int) ($entregas->total ?? 0),
             esforcoPlanejado: round((float) ($esforcos->esforco_planejado ?? 0), 1),
@@ -394,6 +434,8 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             quantidadeParticipantes: $participantes,
             entregasVinculadasPlanejamento: $vinculadasPlanejamento,
             entregasVinculadasCadeiaValor: $vinculadasCadeiaValor,
+            entregasVinculadasOutras: $vinculadasOutras,
+            entregasSemVinculacao: $semVinculacao,
         );
     }
 

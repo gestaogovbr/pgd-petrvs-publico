@@ -1,0 +1,16 @@
+/*
+ * Mini-cards de Indicadores da Tela Específica do PE v2.
+ *
+ * O `br-card` é um custom element com Shadow DOM. O `h-100` no host não basta:
+ * a altura real do visual do card vive na `part="wrapper"` dentro do shadow root,
+ * que não é alcançada por estilos comuns. `::part(wrapper)` atravessa o shadow
+ * boundary e faz o card preencher a coluna, igualando a altura ao maior card.
+ */
+br-card::part(wrapper) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+br-card::part(content) {
+  flex-grow: 1;
+}

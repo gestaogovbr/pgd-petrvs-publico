@@ -14,6 +14,8 @@ class PlanoEntregaIndicadoresDTO
         public readonly int $quantidadeParticipantes,
         public readonly int $entregasVinculadasPlanejamento,
         public readonly int $entregasVinculadasCadeiaValor,
+        public readonly int $entregasVinculadasOutras = 0,
+        public readonly int $entregasSemVinculacao = 0,
     ) {}
 
     public static function vazio(): self
@@ -26,6 +28,8 @@ class PlanoEntregaIndicadoresDTO
             quantidadeParticipantes: 0,
             entregasVinculadasPlanejamento: 0,
             entregasVinculadasCadeiaValor: 0,
+            entregasVinculadasOutras: 0,
+            entregasSemVinculacao: 0,
         );
     }
 
@@ -40,6 +44,8 @@ class PlanoEntregaIndicadoresDTO
             'quantidade_participantes' => $this->quantidadeParticipantes,
             'entregas_vinculadas_planejamento' => $this->entregasVinculadasPlanejamento,
             'entregas_vinculadas_cadeia_valor' => $this->entregasVinculadasCadeiaValor,
+            'entregas_vinculadas_outras' => $this->entregasVinculadasOutras,
+            'entregas_sem_vinculacao' => $this->entregasSemVinculacao,
         ];
     }
 }

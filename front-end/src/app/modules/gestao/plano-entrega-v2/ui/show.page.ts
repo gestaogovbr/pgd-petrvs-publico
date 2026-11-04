@@ -8,7 +8,7 @@ import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.ser
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { ContribuicoesModalComponent } from './components/contribuicoes-modal.component';
 import { MetaValorPipe } from './meta-valor.pipe';
-import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaHistoricoItem, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-acoes.messages';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
@@ -19,6 +19,7 @@ import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/i
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe],
   templateUrl: './show.page.html',
+  styleUrls: ['./show.page.scss'],
 })
 export class PlanoEntregaV2ShowPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -66,16 +67,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly salvandoAvaliacao = signal(false);
   readonly erroAvaliacao = signal<string | null>(null);
   readonly confirmandoAvaliacao = signal(false);
-
-  /** Índices das linhas do Histórico com a Especificação expandida (RN66/RN68). */
-  readonly historicoExpandido = signal<Set<number>>(new Set());
-
-  /** Bloco Histórico é carregado sob demanda (audits é volumoso): estado do bloco. */
-  readonly historicoAberto = signal(false);
-  readonly historicoCarregado = signal(false);
-  readonly historicoCarregando = signal(false);
-  readonly historicoErro = signal<string | null>(null);
-  readonly historico = signal<PlanoEntregaHistoricoItem[]>([]);
 
   private readonly statusLabels: Record<string, string> = {
     INCLUIDO: 'Rascunho',
@@ -431,65 +422,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   private aplicarMarcacao(entregaId: string, marcada: boolean): void {
     this.entregas.update(lista =>
       lista.map(item => item.id === entregaId ? { ...item, acompanhamento_especial: marcada } : item));
-  }
-
-  historicoEstaExpandido(index: number): boolean {
-    return this.historicoExpandido().has(index);
-  }
-
-  /** Abre/fecha o bloco Histórico; na primeira abertura, busca os dados (lazy). */
-  toggleBlocoHistorico(): void {
-    const abrindo = !this.historicoAberto();
-    this.historicoAberto.set(abrindo);
-
-    if (abrindo && !this.historicoCarregado() && !this.historicoCarregando()) {
-      this.carregarHistorico();
-    }
-  }
-
-  private carregarHistorico(): void {
-    this.historicoCarregando.set(true);
-    this.historicoErro.set(null);
-    this.api.getHistorico(this.planoEntregaId)
-      .pipe(finalize(() => this.historicoCarregando.set(false)))
-      .subscribe({
-        next: itens => {
-          this.historico.set(itens);
-          this.historicoCarregado.set(true);
-        },
-        error: () => this.historicoErro.set('Não foi possível carregar o histórico.'),
-      });
-  }
-
-  toggleHistorico(index: number): void {
-    const atual = new Set(this.historicoExpandido());
-    atual.has(index) ? atual.delete(index) : atual.add(index);
-    this.historicoExpandido.set(atual);
-  }
-
-  /**
-   * Quebra a Especificação em linhas com rótulo (campo) e valor, para destacar o
-   * campo em negrito. Cada linha tem o formato "Campo: anterior -> atual".
-   */
-  linhasEspecificacao(texto: string): { rotulo: string; valor: string }[] {
-    if (!texto) {
-      return [];
-    }
-    return texto.split('\n').map(linha => {
-      const sep = linha.indexOf(': ');
-      if (sep === -1) {
-        return { rotulo: '', valor: linha };
-      }
-      return { rotulo: linha.slice(0, sep), valor: linha.slice(sep + 2) };
-    });
-  }
-
-  /** Colapsável apenas quando a especificação tem 3 ou mais linhas (RN68 com vários campos). */
-  especificacaoEhLonga(texto: string): boolean {
-    if (!texto) {
-      return false;
-    }
-    return this.linhasEspecificacao(texto).length >= 3;
   }
 
   editarEntrega(e: PlanoEntregaEntregaItem): void {
