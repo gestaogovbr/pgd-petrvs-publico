@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { PlanoEntregaApiClient, PlanoEntregaEntregaPayload, PlanoEntregaEntregaResponse, RepeticaoUnidade, TipoMeta } from '../../infra/plano-entrega-api.client';
 import { UnidadeSelectComponent, UnidadeSelectEvent } from 'src/app/v2/components/unidade-select/unidade-select.component';
+import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
 import { CalculoRepeticao, RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
 import { finalize } from 'rxjs';
 
@@ -49,7 +50,7 @@ function umaCasaDecimal(control: AbstractControl): ValidationErrors | null {
   selector: 'app-entrega-dados-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, UnidadeSelectComponent],
+  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, UnidadeSelectComponent, BrInfoTooltipComponent],
   templateUrl: './entrega-dados-modal.component.html',
   styleUrl: './entrega-dados-modal.component.scss',
 })

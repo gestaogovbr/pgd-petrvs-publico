@@ -27,18 +27,16 @@
           </div>
 
           <div class="col-6 col-md-4 mb-3">
-            <label class="br-field-label" for="filtro-periodo-inicio" [title]="tooltipPeriodo">
-              Período do Plano de Trabalho — Início
-              <i class="fas fa-circle-info text-down-02 ml-1" aria-hidden="true"></i>
+            <label class="br-field-label" for="filtro-periodo-inicio">
+              <span class="info-com-tooltip">Período do Plano de Trabalho — Início<br-info-tooltip [texto]="tooltipPeriodo"></br-info-tooltip></span>
             </label>
             <input id="filtro-periodo-inicio" type="date" class="w-100 p-2"
               [value]="periodoInicio()" (change)="onPeriodoInicio($any($event.target).value)">
           </div>
 
           <div class="col-6 col-md-4 mb-3">
-            <label class="br-field-label" for="filtro-periodo-fim" [title]="tooltipPeriodo">
-              Período do Plano de Trabalho — Fim
-              <i class="fas fa-circle-info text-down-02 ml-1" aria-hidden="true"></i>
+            <label class="br-field-label" for="filtro-periodo-fim">
+              <span class="info-com-tooltip">Período do Plano de Trabalho — Fim<br-info-tooltip [texto]="tooltipPeriodo"></br-info-tooltip></span>
             </label>
             <input id="filtro-periodo-fim" type="date" class="w-100 p-2"
               [value]="periodoFim()" (change)="onPeriodoFim($any($event.target).value)">
@@ -79,8 +77,8 @@
                 {{ (r.periodo_inicio | date:'dd/MM/yyyy') || '-' }} - {{ (r.periodo_fim | date:'dd/MM/yyyy') || '-' }}
               </span>
               <span class="text-divider">|</span>
-              <span [title]="tooltipEsforcoPlanejado">
-                <strong>Esforço Planejado:</strong>
+              <span class="info-com-tooltip">
+                <strong>Esforço Planejado</strong><br-info-tooltip [texto]="tooltipEsforcoPlanejado"></br-info-tooltip>:
                 @if (r.esforco_planejado !== null) {
                   {{ r.esforco_planejado | number:'1.1-1' }} h
                 } @else {
@@ -88,8 +86,9 @@
                 }
               </span>
               <span class="text-divider">|</span>
-              <span [title]="tooltipEsforcoRealizado">
-                <strong>Esforço Realizado:</strong> {{ r.esforco_realizado | number:'1.1-1' }} h
+              <span class="info-com-tooltip">
+                <strong>Esforço Realizado</strong><br-info-tooltip [texto]="tooltipEsforcoRealizado"></br-info-tooltip>:
+                {{ r.esforco_realizado | number:'1.1-1' }} h
               </span>
             </div>
 

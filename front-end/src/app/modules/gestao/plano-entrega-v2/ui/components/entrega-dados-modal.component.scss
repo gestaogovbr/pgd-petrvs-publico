@@ -1,9 +1,5 @@
-// Largura máxima do conteúdo do tooltip (br-tooltip não expõe prop de largura).
-.tooltip-conteudo {
-  max-width: 300px;
-}
-
-// Alinhamento do texto e ícone dentro do br-switch
+// Alinhamento do texto e ícone dentro do br-switch.
+// A largura do conteúdo do tooltip vive no SCSS do br-info-tooltip.
 .switch-label {
   display: inline-flex;
   align-items: center;
@@ -13,18 +9,12 @@
   line-height: var(--font-line-height-medium);
 }
 
-.switch-label br-tooltip,
-.switch-label br-tooltip > [slot="trigger"],
-.switch-label .switch-info-icon {
+// O gatilho (br-tooltip interno do wrapper) precisa se alinhar ao rótulo do switch.
+.switch-label br-info-tooltip,
+.switch-label br-info-tooltip br-tooltip {
   display: inline-flex;
   align-items: center;
   line-height: 1;
-}
-
-.switch-info-icon {
-  color: var(--info, #1351b4);
-  cursor: help;
-  font-size: 16px;
 }
 
 // Layout da seção Meta / Descrição / Toggle repetir.

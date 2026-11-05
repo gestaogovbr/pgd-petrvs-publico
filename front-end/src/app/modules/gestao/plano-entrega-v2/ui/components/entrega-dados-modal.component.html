@@ -103,12 +103,7 @@
         (change)="onToggleIniciarAutomaticamente($any($event.target).checked)">
         <span class="switch-label">
           Iniciar Automaticamente
-          <br-tooltip density="small">
-            <div class="tooltip-conteudo" slot="content">{{ tooltips.iniciar_automaticamente }}</div>
-            <br-icon slot="trigger" class="switch-info-icon">
-              <i class="fas fa-info-circle"></i>
-            </br-icon>
-          </br-tooltip>
+          <br-info-tooltip [texto]="tooltips.iniciar_automaticamente"></br-info-tooltip>
         </span>
       </br-switch>
     </div>
@@ -122,10 +117,7 @@
       <div class="campo-tipo-meta">
         <label class="br-field-label d-flex align-items-center">
           Tipo de meta *
-          <br-tooltip density="small">
-            <div class="tooltip-conteudo" slot="content">{{ tooltips.tipo_meta }}</div>
-            <br-icon slot="trigger" class="switch-info-icon"><i class="fas fa-info-circle"></i></br-icon>
-          </br-tooltip>
+          <br-info-tooltip [texto]="tooltips.tipo_meta"></br-info-tooltip>
         </label>
         <br-select
           formControlName="tipo_meta"
@@ -137,10 +129,7 @@
       <div class="campo-meta">
         <label for="meta_valor" class="br-field-label d-flex align-items-center">
           Meta *
-          <br-tooltip density="small">
-            <div class="tooltip-conteudo" slot="content">{{ tooltips.meta_valor }}</div>
-            <br-icon slot="trigger" class="switch-info-icon"><i class="fas fa-info-circle"></i></br-icon>
-          </br-tooltip>
+          <br-info-tooltip [texto]="tooltips.meta_valor"></br-info-tooltip>
         </label>
         <br-input
           customId="meta_valor"
@@ -163,10 +152,7 @@
       <div class="campo-progresso-inicio">
         <label for="progresso_inicio" class="br-field-label d-flex align-items-center">
           Progresso ao início deste plano *
-          <br-tooltip density="small">
-            <div class="tooltip-conteudo" slot="content">{{ tooltips.progresso_inicio }}</div>
-            <br-icon slot="trigger" class="switch-info-icon"><i class="fas fa-info-circle"></i></br-icon>
-          </br-tooltip>
+          <br-info-tooltip [texto]="tooltips.progresso_inicio"></br-info-tooltip>
         </label>
         <br-input
           customId="progresso_inicio"
@@ -210,12 +196,7 @@
           (change)="onToggleRepeticao($any($event.target).checked)">
           <span class="switch-label">
             Repetir Periodicamente
-            <br-tooltip density="small">
-              <div class="tooltip-conteudo" slot="content">{{ tooltips.repeticao_ativa }}</div>
-              <br-icon slot="trigger" class="switch-info-icon">
-                <i class="fas fa-info-circle"></i>
-              </br-icon>
-            </br-tooltip>
+            <br-info-tooltip [texto]="tooltips.repeticao_ativa"></br-info-tooltip>
           </span>
         </br-switch>
       </div>

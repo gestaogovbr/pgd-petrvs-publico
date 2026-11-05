@@ -6,6 +6,7 @@ import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angul
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
+import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
 import { MessageService } from 'src/app/v2/services/message.service';
@@ -21,7 +22,7 @@ import { debounceTime, distinctUntilChanged, finalize, Subject, takeUntil } from
   selector: 'app-plano-entrega-v2-list-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, PaginationV2Component, SelectTodosSentinelDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, BrInfoTooltipComponent, PaginationV2Component, SelectTodosSentinelDirective],
   templateUrl: './list.page.html',
 })
 export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {

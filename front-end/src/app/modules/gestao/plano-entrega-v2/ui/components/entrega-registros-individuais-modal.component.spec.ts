@@ -200,4 +200,30 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
     component.fechar();
     expect(spy).toHaveBeenCalled();
   });
+
+  // O template passa estes getters ao br-info-tooltip; devem seguir espelhando
+  // as constantes TOOLTIP_*.
+  describe('tooltips informativos (br-info-tooltip)', () => {
+    it('expõe as constantes TOOLTIP_* com os valores esperados', () => {
+      expect(EntregaRegistrosIndividuaisModalComponent.TOOLTIP_PERIODO).toBe(
+        'Filtre os Registros de Execução Individuais de acordo com o período de vigência do respectivo Plano de Trabalho.'
+      );
+      expect(EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_PLANEJADO).toBe(
+        'Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano.'
+      );
+      expect(EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_REALIZADO).toContain(
+        'Apresenta o percentual de contribuição atribuído para a Entrega na execução do Plano de Trabalho'
+      );
+    });
+
+    it('os campos de tooltip do componente espelham as constantes (sem duplicar strings)', () => {
+      expect(component.tooltipPeriodo).toBe(EntregaRegistrosIndividuaisModalComponent.TOOLTIP_PERIODO);
+      expect(component.tooltipEsforcoPlanejado).toBe(
+        EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_PLANEJADO
+      );
+      expect(component.tooltipEsforcoRealizado).toBe(
+        EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_REALIZADO
+      );
+    });
+  });
 });

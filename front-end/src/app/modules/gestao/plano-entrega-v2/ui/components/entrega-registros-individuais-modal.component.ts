@@ -11,6 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
+import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
 import { finalize } from 'rxjs';
 import {
   EntregaDetalhe,
@@ -31,7 +32,7 @@ import {
   selector: 'app-entrega-registros-individuais-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BrInfoTooltipComponent],
   templateUrl: './entrega-registros-individuais-modal.component.html',
   styleUrl: './entrega-registros-individuais-modal.component.scss',
 })
