@@ -18,9 +18,12 @@ class AguardandoMinhaAvaliacaoDataProvider
         StatusEnum::AVALIADO,
     ];
 
-    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null): LengthAwarePaginator
+    /**
+     * @param string[] $unidadesIds Unidade da sessão. Vazio mantém a busca global usada pela home.
+     */
+    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null, array $unidadesIds = []): LengthAwarePaginator
     {
-        $query = $this->baseQuery($usuarioId)
+        $query = $this->baseQuery($usuarioId, $unidadesIds)
             ->withCount(['consolidacoes as aguardando_avaliacao' => function ($q) {
                 $q->where('planos_trabalhos_consolidacoes.status', StatusEnum::CONCLUIDO->value)
                     ->whereDoesntHave('avaliacoes');
@@ -64,13 +67,19 @@ class AguardandoMinhaAvaliacaoDataProvider
         return $this->baseQuery($usuarioId)->count();
     }
 
-    /** @return string[] */
-    public function ids(string $usuarioId): array
+    /**
+     * @param string[] $unidadesIds
+     * @return string[]
+     */
+    public function ids(string $usuarioId, array $unidadesIds = []): array
     {
-        return $this->baseQuery($usuarioId)->pluck('id')->all();
+        return $this->baseQuery($usuarioId, $unidadesIds)->pluck('id')->all();
     }
 
-    private function baseQuery(string $usuarioId): \Illuminate\Database\Eloquent\Builder
+    /**
+     * @param string[] $unidadesIds
+     */
+    private function baseQuery(string $usuarioId, array $unidadesIds = []): \Illuminate\Database\Eloquent\Builder
     {
         $gerenciadas = $this->resolverGerenciadas($usuarioId);
         $unidadesAvaliaveis = $this->resolverUnidadesAvaliaveis($gerenciadas);
@@ -87,7 +96,8 @@ class AguardandoMinhaAvaliacaoDataProvider
             ->whereNotExists(function ($sub) use ($usuarioId) {
                 $this->subqueryChefeSubstitutoNaoAssinaGestorTitular($sub, $usuarioId);
             })
-            ->whereIn('unidade_id', $unidadesAvaliaveis);
+            ->whereIn('unidade_id', $unidadesAvaliaveis)
+            ->when($unidadesIds !== [], fn ($q) => $q->whereIn('unidade_id', $unidadesIds));
     }
 
     /**

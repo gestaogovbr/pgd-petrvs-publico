@@ -121,4 +121,16 @@ describe('MinhasPendenciasDataProvider', function () {
             ->and($ids)->toContain($registro->id)
             ->and($ids)->not->toContain($assinatura->id);
     });
+
+    test('restringe as pendências à unidade da sessão', function () {
+        $outra = Unidade::factory()->create();
+        $naSessao = planoComRegistroAtrasado($this->participante->id, $this->unidade->id);
+        $fora = planoComRegistroAtrasado($this->participante->id, $outra->id);
+
+        $ids = $this->provider->ids($this->participante->id, [$this->unidade->id]);
+
+        expect($ids)->toContain($naSessao->id)
+            ->and($ids)->not->toContain($fora->id)
+            ->and($this->provider->ids($this->participante->id))->toContain($naSessao->id, $fora->id);
+    });
 });

@@ -23,27 +23,31 @@ class MinhasPendenciasDataProvider
     ) {}
 
     /**
+     * @param string[] $unidadesIds Unidade da sessão. Vazio mantém a busca global usada pela home.
      * @return string[]
      */
-    public function ids(string $usuarioId): array
+    public function ids(string $usuarioId, array $unidadesIds = []): array
     {
-        $ids = $this->registroExecucao->ids($usuarioId);
+        $ids = $this->registroExecucao->ids($usuarioId, $unidadesIds);
 
         if ($this->unidadeRepository->getUnidadesGerenciadas($usuarioId)->isNotEmpty()) {
             $ids = array_merge(
                 $ids,
-                $this->assinatura->ids($usuarioId),
-                $this->avaliacao->ids($usuarioId),
+                $this->assinatura->ids($usuarioId, $unidadesIds),
+                $this->avaliacao->ids($usuarioId, $unidadesIds),
             );
         }
 
         return array_values(array_unique($ids));
     }
 
-    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null): LengthAwarePaginator
+    /**
+     * @param string[] $unidadesIds
+     */
+    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null, array $unidadesIds = []): LengthAwarePaginator
     {
         $query = PlanoTrabalho::query()
-            ->whereIn('id', $this->ids($usuarioId))
+            ->whereIn('id', $this->ids($usuarioId, $unidadesIds))
             ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
 
         $dir = $orderDir === 'desc' ? 'desc' : 'asc';

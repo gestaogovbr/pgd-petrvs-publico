@@ -8,6 +8,7 @@ import { LexicalService } from 'src/app/services/lexical.service';
 import { LookupService } from 'src/app/services/lookup.service';
 import { NavigateService } from 'src/app/services/navigate.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import { chaveFiltrosPlanoTrabalho } from 'src/app/modules/gestao/plano-trabalho-v2/application/plano-trabalho-filtros-sessao.service';
 
 @Component({
     selector: 'app-home-gestao-pendencias',
@@ -73,9 +74,7 @@ export class HomeGestaoPendenciasComponent extends PageBase {
   public trackById(_: number, item: any) { return item?.id; }
 
   public abrirPlanosTrabalho(numero: string) {
-    const userId = this.auth.usuario?.id;
-    const filterKey = userId ? `plano-trabalho-v2:filters:${userId}` : 'plano-trabalho-v2:filters';
-    this.filterStorage.save(filterKey, { numero, meus_planos: false, vigentes: false, advanced: true, subordinadas: true   });
+    this.filterStorage.save(chaveFiltrosPlanoTrabalho(this.auth.usuario?.id), { numero, meus_planos: false, vigentes: false, advanced: true, subordinadas: true });
     const rota = this.go.navigate({ route: ['gestao', 'plano-trabalho-v2'] });
     rota.then(success => {
       if (success) this.fecharModal();

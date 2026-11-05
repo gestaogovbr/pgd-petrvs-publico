@@ -5,6 +5,7 @@ import { HomeApiClient, PendenciasUsuario } from '../../infra/home-api.client';
 import { HOME_ERRO_RECUPERAR_DADOS } from '../../home.constants';
 import { AuthService } from 'src/app/services/auth.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import { chaveFiltrosPlanoTrabalho } from 'src/app/modules/gestao/plano-trabalho-v2/application/plano-trabalho-filtros-sessao.service';
 import { NavigateService } from 'src/app/services/navigate.service';
 
 @Component({
@@ -108,8 +109,6 @@ export class PendenciasUsuarioComponent implements OnInit {
 
 
   private salvarFiltrosPT(filtros: Record<string, unknown>): void {
-    const userId = this.auth.usuario?.id;
-    const key = userId ? `plano-trabalho-v2:filters:${userId}` : 'plano-trabalho-v2:filters';
-    this.filterStorage.save(key, filtros);
+    this.filterStorage.save(chaveFiltrosPlanoTrabalho(this.auth.usuario?.id), filtros);
   }
 }

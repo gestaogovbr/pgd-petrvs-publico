@@ -18,6 +18,7 @@ import { ArquivarPlanoUseCase } from '../application/arquivar-plano.usecase';
 import { PlanoApiClient } from '../infra/plano-api.client';
 import { AssinarPlanoUseCase } from '../application/assinar-plano.usecase';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import { chaveFiltrosPlanoTrabalho } from '../application/plano-trabalho-filtros-sessao.service';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
@@ -64,11 +65,8 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
 
   readonly statusGroups = PlanoTrabalhoStatusGroups;
 
-  private readonly FILTER_KEY_PREFIX = 'plano-trabalho-v2:filters';
-
   private get filterStorageKey(): string {
-    const userId = this.auth.usuario?.id;
-    return userId ? `${this.FILTER_KEY_PREFIX}:${userId}` : this.FILTER_KEY_PREFIX;
+    return chaveFiltrosPlanoTrabalho(this.auth.usuario?.id);
   }
 
   readonly advanced = signal(false);
@@ -316,11 +314,11 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     if (raw.meus_planos) result['usuario_id'] = this.auth.usuario?.id;
     if (raw.minha_equipe) {
       result['minha_equipe'] = true;
-    } else {
-      if (raw.incluir_subordinadas) result['incluir_subordinadas'] = true;
-      const unidadeId = raw.unidade_id || this.auth.unidade?.id;
-      if (unidadeId) result['unidade_id'] = unidadeId;
+    } else if (raw.incluir_subordinadas) {
+      result['incluir_subordinadas'] = true;
     }
+    const unidadeId = raw.unidade_id || this.auth.unidade?.id;
+    if (unidadeId) result['unidade_id'] = unidadeId;
 
     const numero = String(raw.numero ?? '').trim();
     if (numero.length) result['numero'] = numero;

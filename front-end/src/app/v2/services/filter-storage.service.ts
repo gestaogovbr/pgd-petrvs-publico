@@ -23,4 +23,17 @@ export class FilterStorageService {
   clear(key: string): void {
     localStorage.removeItem(key);
   }
+
+  clearByPrefix(prefix: string): void {
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key === prefix || key?.startsWith(prefix + ':')) keys.push(key);
+      }
+      keys.forEach(key => localStorage.removeItem(key));
+    } catch {
+      // localStorage indisponível — ignorar silenciosamente
+    }
+  }
 }

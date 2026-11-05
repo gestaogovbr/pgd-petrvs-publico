@@ -19,9 +19,12 @@ class AguardandoMinhaAssinaturaDataProvider
         private readonly DocumentoAssinaturaRepository $documentoAssinaturaRepository,
     ) {}
 
-    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null): LengthAwarePaginator
+    /**
+     * @param string[] $unidadesIds Unidade da sessão. Vazio mantém a busca global usada pela home.
+     */
+    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null, array $unidadesIds = []): LengthAwarePaginator
     {
-        $query = $this->criterio($usuarioId)
+        $query = $this->criterio($usuarioId, $unidadesIds)
             ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
 
         $dir = $orderDir === 'desc' ? 'desc' : 'asc';
@@ -43,18 +46,24 @@ class AguardandoMinhaAssinaturaDataProvider
         return $this->criterio($usuarioId)->count();
     }
 
-    /** @return string[] */
-    public function ids(string $usuarioId): array
+    /**
+     * @param string[] $unidadesIds
+     * @return string[]
+     */
+    public function ids(string $usuarioId, array $unidadesIds = []): array
     {
-        return $this->criterio($usuarioId)->pluck('id')->all();
+        return $this->criterio($usuarioId, $unidadesIds)->pluck('id')->all();
     }
 
-    /** @return \Illuminate\Database\Eloquent\Builder<\App\Models\PlanoTrabalho> */
-    private function criterio(string $usuarioId): \Illuminate\Database\Eloquent\Builder
+    /**
+     * @param string[] $unidadesIds
+     * @return \Illuminate\Database\Eloquent\Builder<\App\Models\PlanoTrabalho>
+     */
+    private function criterio(string $usuarioId, array $unidadesIds = []): \Illuminate\Database\Eloquent\Builder
     {
         $gerenciadas = $this->resolverGerenciadas($usuarioId);
 
-        return PlanoTrabalho::query()
+        $query = PlanoTrabalho::query()
             ->where('status', StatusEnum::AGUARDANDO_ASSINATURA->value)
             ->whereNotNull('documento_id')
             ->whereNotExists(function ($sub) use ($usuarioId) {
@@ -78,6 +87,12 @@ class AguardandoMinhaAssinaturaDataProvider
                     });
                 }
             });
+
+        if ($unidadesIds !== []) {
+            $query->whereIn('unidade_id', $unidadesIds);
+        }
+
+        return $query;
     }
 
     /** @return string[] */

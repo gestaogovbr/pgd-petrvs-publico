@@ -19,6 +19,7 @@ import { SiapeBlacklistServidorDaoService } from './dao/siape-blacklist-servidor
 import { SiapeBlacklistServidor } from './models/siape-blacklist-servidor.model';
 import { IntegranteService } from './services/integrante.service';
 import { Contexto, IAppComponent, MenuContexto, MenuSchema, MenuItem, PetrvsModule, Schema } from './app-types';
+import { PlanoTrabalhoFiltrosSessaoService } from './modules/gestao/plano-trabalho-v2/application/plano-trabalho-filtros-sessao.service';
 
 export { Contexto, MenuContexto, MenuSchema, MenuItem, PetrvsModule, Schema };
 
@@ -121,6 +122,7 @@ export class AppComponent implements IAppComponent {
       .subscribe((event: any) => {
         (window as any).clarity?.('set', 'page', event.urlAfterRedirects);
       });
+    injector.get(PlanoTrabalhoFiltrosSessaoService);
   }
 
   public setMenuVars() {
