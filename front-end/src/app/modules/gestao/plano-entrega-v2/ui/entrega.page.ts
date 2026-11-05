@@ -13,10 +13,18 @@ import { EntregaExecucaoModalComponent } from './components/entrega-execucao-mod
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
 import { EntregaRegistrosIndividuaisModalComponent } from './components/entrega-registros-individuais-modal.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, TipoVinculo, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
 import { Md5 } from 'ts-md5/dist/md5';
 import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
 import type { Page } from 'src/app/v2/domain/pagination';
+
+/** #2495: metadados de exibição dos vínculos (mesmos ícones/rótulos da modal de vínculos). */
+const TIPOS_VINCULO: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
+  { tipo: 'PLANEJAMENTO', rotulo: 'Planejamento Institucional', icone: '🎯' },
+  { tipo: 'CADEIA_VALOR', rotulo: 'Cadeia de Valor', icone: '🟩' },
+  { tipo: 'ENTREGA_SUPERIOR', rotulo: 'Entrega de Unidade Superior', icone: '⬆' },
+  { tipo: 'ENTREGA_SUBORDINADA', rotulo: 'Entrega de Unidade Subordinada', icone: '⬇' },
+];
 
 @Component({
   selector: 'app-plano-entrega-v2-entrega-page',
@@ -52,6 +60,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly vinculosModalAberto = signal(false);
   /** #2495 RN02/RN03: total de vínculos cadastrados (controla o rótulo do botão). */
   readonly totalVinculos = signal(0);
+  /** #2495: resumo dos vínculos cadastrados por tipo (somente tipos com vínculos). */
+  readonly vinculosPorTipo = signal<{ icone: string; rotulo: string; total: number }[]>([]);
   readonly rotuloBotaoVinculos = computed(() =>
     this.totalVinculos() === 0 ? 'Incluir Vínculos' : 'Gerenciar Vínculos',
   );
@@ -82,12 +92,13 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly pontoFocalSelecionadoNome = signal<string>('');
   readonly salvandoPontoFocal = signal(false);
   readonly erroPontoFocal = signal<string | null>(null);
+  /** Alterna o modo de edição do Ponto Focal (seletor só aparece ao Editar). */
+  readonly editandoPontoFocal = signal(false);
 
   /** #2431 RN41 — gestão das etiquetas da entrega (bloco Organização). */
   readonly etiquetasDisponiveis = signal<EntregaEtiqueta[]>([]);
   /** Etiquetas selecionadas (staging local até Salvar Etiquetas). */
   readonly etiquetasSelecionadas = signal<EntregaEtiqueta[]>([]);
-  readonly novaEtiquetaTexto = signal<string>('');
   readonly salvandoEtiquetas = signal(false);
   readonly erroEtiquetas = signal<string | null>(null);
   /** RN41: alterna o modo de edição das etiquetas (controles só aparecem ao Editar). */
@@ -266,6 +277,21 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.pontoFocalSelecionadoNome.set('');
   }
 
+  /** RN39/RN40: entra no modo de edição do Ponto Focal (exibe o agente-publico-select). */
+  editarPontoFocal(): void {
+    this.erroPontoFocal.set(null);
+    this.editandoPontoFocal.set(true);
+  }
+
+  /** Cancela a edição, restaurando o Ponto Focal aplicado na entrega. */
+  cancelarEdicaoPontoFocal(): void {
+    const e = this.entrega();
+    this.pontoFocalSelecionado.set(e?.ponto_focal_id ?? '');
+    this.pontoFocalSelecionadoNome.set(e?.ponto_focal_nome ?? '');
+    this.erroPontoFocal.set(null);
+    this.editandoPontoFocal.set(false);
+  }
+
   /** #2431 RN39/RN40 - salva o Ponto Focal via endpoint dedicado e recarrega a entrega. */
   salvarPontoFocal(): void {
     if (this.salvandoPontoFocal()) return;
@@ -276,7 +302,10 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.api.definirPontoFocal(this.planoEntregaId, this.entregaId, id)
       .pipe(finalize(() => this.salvandoPontoFocal.set(false)))
       .subscribe({
-        next: () => this.carregar(),
+        next: () => {
+          this.editandoPontoFocal.set(false);
+          this.carregar();
+        },
         error: () => this.erroPontoFocal.set('Não foi possível salvar o Ponto Focal. Verifique se o servidor está lotado, vinculado ou é delegado da unidade.'),
       });
   }
@@ -341,29 +370,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     }
   }
 
-  /** Cria (staging) uma nova etiqueta a partir do texto digitado (RN41 — criação). */
-  criarEtiqueta(): void {
-    const texto = this.novaEtiquetaTexto().trim();
-    if (!texto) return;
-
-    const key = this.gerarKeyEtiqueta(texto);
-    if (this.etiquetasSelecionadas().some(e => e.key === key)) {
-      this.novaEtiquetaTexto.set('');
-      return;
-    }
-
-    const nova: EntregaEtiqueta = { key, value: texto, color: '#686868', icon: undefined };
-    this.etiquetasSelecionadas.update(lista => [...lista, nova]);
-    // Também passa a figurar entre as disponíveis desta sessão.
-    this.etiquetasDisponiveis.update(lista => lista.some(e => e.key === key) ? lista : [...lista, nova]);
-    this.novaEtiquetaTexto.set('');
-  }
-
-  onNovaEtiquetaInput(event: Event): void {
-    const target = event.target as HTMLInputElement | null;
-    this.novaEtiquetaTexto.set(target?.value ?? '');
-  }
-
   removerEtiqueta(key: string): void {
     this.etiquetasSelecionadas.update(lista => lista.filter(e => e.key !== key));
   }
@@ -371,13 +377,11 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   /** RN41: entra no modo de edição das etiquetas (exibe os controles). */
   editarEtiquetas(): void {
     this.erroEtiquetas.set(null);
-    this.novaEtiquetaTexto.set('');
     this.editandoEtiquetas.set(true);
   }
 
   /** Cancela a edição, descartando as alterações não salvas (recarrega as aplicadas). */
   cancelarEdicaoEtiquetas(): void {
-    this.novaEtiquetaTexto.set('');
     this.editandoEtiquetas.set(false);
     this.erroEtiquetas.set(null);
     this.carregarEtiquetas();
@@ -394,7 +398,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       .subscribe({
         next: () => {
           this.editandoEtiquetas.set(false);
-          this.novaEtiquetaTexto.set('');
           this.carregar();
           this.carregarEtiquetas();
         },
@@ -694,10 +697,17 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   /** #2495 RN02/RN03: carrega a contagem de vínculos para definir o rótulo do botão. */
   private carregarVinculos(): void {
     this.api.getVinculos(this.planoEntregaId, this.entregaId).subscribe({
-      next: v => this.totalVinculos.set(
-        v.PLANEJAMENTO.length + v.CADEIA_VALOR.length + v.ENTREGA_SUPERIOR.length + v.ENTREGA_SUBORDINADA.length,
-      ),
-      error: () => this.totalVinculos.set(0),
+      next: v => {
+        const resumo = TIPOS_VINCULO
+          .map(t => ({ icone: t.icone, rotulo: t.rotulo, total: v[t.tipo].length }))
+          .filter(t => t.total > 0);
+        this.vinculosPorTipo.set(resumo);
+        this.totalVinculos.set(resumo.reduce((soma, t) => soma + t.total, 0));
+      },
+      error: () => {
+        this.vinculosPorTipo.set([]);
+        this.totalVinculos.set(0);
+      },
     });
   }
 
