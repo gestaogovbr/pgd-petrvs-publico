@@ -13,6 +13,7 @@ import { EntregaExecucaoModalComponent } from './components/entrega-execucao-mod
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
 import { EntregaRegistrosIndividuaisModalComponent } from './components/entrega-registros-individuais-modal.component';
+import { CollapseChevronComponent } from './components/collapse-chevron.component';
 import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, TipoVinculo, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
 import { Md5 } from 'ts-md5/dist/md5';
 import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
@@ -30,7 +31,7 @@ const TIPOS_VINCULO: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, EntregaRegistrosIndividuaisModalComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, EntregaRegistrosIndividuaisModalComponent, CollapseChevronComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -51,6 +52,12 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   readonly dadosExpandido = signal(true);
   readonly organizacaoExpandido = signal(false);
+  /** Bloco Vínculos: seção recolhível própria (fora do bloco Organização). */
+  readonly vinculosExpandido = signal(true);
+  /** Blocos Execução, Contribuições Individuais e Histórico: recolhíveis a partir do cabeçalho. */
+  readonly execucaoExpandido = signal(true);
+  readonly contribuicoesExpandido = signal(true);
+  readonly historicoExpandido = signal(true);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
   /** #2676 RN89: controla a Modal Consolidação dos Registros de Execução Individuais. */
@@ -261,6 +268,22 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   toggleOrganizacao(): void {
     const abrindo = !this.organizacaoExpandido();
     this.organizacaoExpandido.set(abrindo);
+  }
+
+  toggleVinculos(): void {
+    this.vinculosExpandido.set(!this.vinculosExpandido());
+  }
+
+  toggleExecucao(): void {
+    this.execucaoExpandido.set(!this.execucaoExpandido());
+  }
+
+  toggleContribuicoes(): void {
+    this.contribuicoesExpandido.set(!this.contribuicoesExpandido());
+  }
+
+  toggleHistorico(): void {
+    this.historicoExpandido.set(!this.historicoExpandido());
   }
 
   /** searchFn do agente-publico-select: página de elegíveis a Ponto Focal (nome + paginação). */

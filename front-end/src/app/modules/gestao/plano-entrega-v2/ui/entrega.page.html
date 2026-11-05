@@ -12,8 +12,7 @@
     <!-- Cabeçalho -->
     <div class="row align-items-center mb-4">
       <div class="col-12 col-md-7">
-        <h2 class="mb-0 pb-2">Entrega #{{ e.numero }}</h2>
-        <p>{{ e.nome }}</p>
+        <h2 class="mb-0">Entrega #{{ e.numero }}</h2>
       </div>
       <div class="col-12 col-md-5 mt-2 mt-md-0">
         <div class="d-flex align-items-center gap-2 flex-wrap justify-content-start justify-content-md-end">
@@ -83,6 +82,10 @@
         </div>
 
         <div class="row gx-4 mt-3">
+          <div class="col-12 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Nome da Entrega</span>
+            <span>{{ e.nome }}</span>
+          </div>
           <div class="col-md-3 mb-3">
             <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Execução prevista</span>
             <span>{{ e.data_inicio | date:'dd/MM/yyyy' }} - {{ e.data_fim | date:'dd/MM/yyyy' }}</span>
@@ -151,12 +154,10 @@
 
     <!-- BLOCO: DADOS DA ENTREGA (RN31-RN36) -->
     <div class="br-card mb-3">
-      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleDados()">
+      <div class="card-header d-flex align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleDados()">
         <span class="text-weight-semi-bold text-up-02">Dados da Entrega</span>
-        <span class="d-inline-block" style="transition: transform 0.2s;"
-          [style.transform]="dadosExpandido() ? 'rotate(180deg)' : 'rotate(0deg)'">
-          <i class="fas fa-chevron-down" aria-hidden="true"></i>
-        </span>
+        <br-button class="ms-auto" density="small" (click)="$event.stopPropagation(); editarDados()">Editar Dados</br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="dadosExpandido()" />
       </div>
       @if (dadosExpandido()) {
         <div class="card-content">
@@ -200,9 +201,6 @@
               </div>
             }
           </div>
-          <br-button emphasis="secondary" (click)="editarDados()">
-            <i class="fas fa-pen mr-1"></i> Editar Dados
-          </br-button>
         </div>
       }
     </div>
@@ -211,10 +209,7 @@
     <div class="br-card mb-3">
       <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleOrganizacao()">
         <span class="text-weight-semi-bold text-up-02">Organização da Entrega</span>
-        <span class="d-inline-block" style="transition: transform 0.2s;"
-          [style.transform]="organizacaoExpandido() ? 'rotate(180deg)' : 'rotate(0deg)'">
-          <i class="fas fa-chevron-down" aria-hidden="true"></i>
-        </span>
+        <app-collapse-chevron [expanded]="organizacaoExpandido()" />
       </div>
       @if (organizacaoExpandido()) {
         <div class="card-content">
@@ -321,33 +316,6 @@
             }
           </div>
 
-          <!-- #2495 RN01-04: Vínculos da Entrega -->
-          <hr class="my-3">
-          <div class="d-flex justify-content-between align-items-center">
-            <div>
-              <span class="text-weight-semi-bold">Vínculos</span>
-              @if (totalVinculos() === 0) {
-                <small class="d-block text-muted">Sem vínculo cadastrado.</small>
-              } @else {
-                <div class="d-flex flex-column">
-                  @for (v of vinculosPorTipo(); track v.rotulo) {
-                    <small class="text-muted">{{ v.icone }} {{ v.rotulo }}: {{ v.total }}</small>
-                  }
-                  <small class="text-muted text-weight-semi-bold">{{ totalVinculos() }} vínculo(s) cadastrado(s).</small>
-                </div>
-              }
-            </div>
-            <!-- RN02/RN03: rótulo dinâmico; RN04: habilitado apenas para quem pode gerir -->
-            <br-button
-              emphasis="secondary"
-              density="small"
-              [disabled]="!e.permissoes.pode_gerir"
-              (click)="abrirVinculos()">
-              <i class="fas fa-link mr-1"></i>
-              {{ rotuloBotaoVinculos() }}
-            </br-button>
-          </div>
-
           <!-- #2431 RN42-44: Etapas da Entrega (to-do list) -->
           <hr class="my-3">
           <div class="etapas-gestao">
@@ -452,20 +420,47 @@
       }
     </div>
 
+    <!-- BLOCO: VÍNCULOS DA ENTREGA (#2495) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10 d-flex align-items-center" style="cursor:pointer" (click)="toggleVinculos()">
+        <span class="text-weight-semi-bold text-up-02">Vínculos</span>
+        <!-- RN02/RN03: rótulo dinâmico; RN04: habilitado apenas para quem pode gerir -->
+        <br-button class="ms-auto" density="small" [disabled]="!e.permissoes.pode_gerir" (click)="$event.stopPropagation(); abrirVinculos()">
+          {{ rotuloBotaoVinculos() }}
+        </br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="vinculosExpandido()" />
+      </div>
+      @if (vinculosExpandido()) {
+      <div class="card-content">
+        @if (totalVinculos() === 0) {
+          <small class="d-block text-muted">Sem vínculo cadastrado.</small>
+        } @else {
+          <div class="d-flex flex-column">
+            @for (v of vinculosPorTipo(); track v.rotulo) {
+              <small class="text-muted">{{ v.icone }} {{ v.rotulo }}: {{ v.total }}</small>
+            }
+            <small class="text-muted text-weight-semi-bold">{{ totalVinculos() }} vínculo(s) cadastrado(s).</small>
+          </div>
+        }
+      </div>
+      }
+    </div>
+
     <!-- BLOCO: EXECUÇÃO (RN48-RN74) — Registros de Execução (#2514) -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center">
+      <div class="card-header p-2x bg-gray-10 d-flex align-items-center" style="cursor:pointer" (click)="toggleExecucao()">
         <span class="text-weight-semi-bold text-up-02">Execução</span>
         <!-- RN69-RN74: rótulo por existência de registros; habilitado só Em andamento -->
         <br-button
-          emphasis="primary"
+          class="ms-auto"
           density="small"
           [disabled]="!botaoExecucaoHabilitado()"
-          (click)="abrirExecucao()">
-          <i class="fas fa-list-check mr-1"></i>
+          (click)="$event.stopPropagation(); abrirExecucao()">
           {{ rotuloBotaoExecucao() }}
         </br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="execucaoExpandido()" />
       </div>
+      @if (execucaoExpandido()) {
       <div class="card-content">
         @if (registros().length === 0) {
           <!-- RN68: sem Registros de Execução, o bloco apresenta apenas a mensagem padrão -->
@@ -483,6 +478,7 @@
                   <tr>
                     <th scope="col">Data, Hora e Responsável</th>
                     <th scope="col">Detalhamento da Execução</th>
+                    <th scope="col">Valor Atingido</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -499,6 +495,13 @@
                           <span class="text-muted">Sem informação</span>
                         }
                       </td>
+                      <td data-th="Valor Atingido">
+                        @if (r.valor_atingido) {
+                          {{ r.valor_atingido }} %
+                        } @else {
+                          <span class="text-muted">Sem informação</span>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -507,13 +510,20 @@
           </div>
         }
       </div>
+      }
     </div>
 
     <!-- BLOCO: CONTRIBUIÇÕES INDIVIDUAIS (RN75-RN89) -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10">
+      <div class="card-header p-2x bg-gray-10 d-flex align-items-center" style="cursor:pointer" (click)="toggleContribuicoes()">
         <span class="text-weight-semi-bold text-up-02">Contribuições Individuais</span>
+        <!-- RN88/RN89: abre a Modal Consolidação dos Registros de Execução Individuais -->
+        <br-button class="ms-auto" density="small" (click)="$event.stopPropagation(); abrirRegistrosIndividuais()">
+          Ver Registros de Execução Individuais
+        </br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="contribuicoesExpandido()" />
       </div>
+      @if (contribuicoesExpandido()) {
       <div class="card-content">
         @if (e.contribuicoes.length === 0) {
           <p class="text-muted mb-0">Sem Plano de Trabalho vinculado.</p>
@@ -551,21 +561,17 @@
             </div>
           </div>
         }
-        <!-- RN88/RN89: rodapé do bloco — abre a Modal Consolidação dos Registros de Execução Individuais -->
-        <div class="d-flex justify-content-end mt-3">
-          <br-button emphasis="secondary" density="small" (click)="abrirRegistrosIndividuais()">
-            <i class="fas fa-list-ul mr-1" aria-hidden="true"></i>
-            Ver Registros de Execução Individuais
-          </br-button>
-        </div>
       </div>
+      }
     </div>
 
     <!-- BLOCO: HISTÓRICO (RN90-RN95) -->
     <div class="br-card mb-3">
-      <div class="card-header p-2x bg-gray-10">
+      <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center" style="cursor:pointer" (click)="toggleHistorico()">
         <span class="text-weight-semi-bold text-up-02">Histórico</span>
+        <app-collapse-chevron [expanded]="historicoExpandido()" />
       </div>
+      @if (historicoExpandido()) {
       <div class="card-content">
         @if (e.historico.length === 0) {
           <p class="text-muted mb-0">Nenhum registro no histórico.</p>
@@ -597,6 +603,7 @@
           </div>
         }
       </div>
+      }
     </div>
 
     @if (modalAberto()) {

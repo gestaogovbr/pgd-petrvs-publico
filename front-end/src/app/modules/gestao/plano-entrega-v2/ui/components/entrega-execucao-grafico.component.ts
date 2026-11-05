@@ -21,10 +21,8 @@ import {
   Legend,
 } from 'chart.js';
 import annotationPlugin, { AnnotationOptions } from 'chartjs-plugin-annotation';
-import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { EntregaDetalhe, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta } from '../../infra/plano-entrega-api.client';
 import { RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
-import { MetaValorPipe } from '../meta-valor.pipe';
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Legend, annotationPlugin);
 
@@ -74,7 +72,7 @@ const HIT_TOLERANCE_PX = 8;
   selector: 'app-entrega-execucao-grafico',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, BaseChartDirective, WebcomponentsAngularModule, MetaValorPipe],
+  imports: [CommonModule, BaseChartDirective],
   templateUrl: './entrega-execucao-grafico.component.html',
   styleUrl: './entrega-execucao-grafico.component.scss',
 })

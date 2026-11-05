@@ -1,20 +1,22 @@
 <div class="execucao-grafico">
   <!-- Toggle de visualização (RN52): Todos os registros / Agrupar por mês -->
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-    <h3 class="text-up-01 mb-0">Evolução da Execução da Meta</h3>
-    <div class="btn-group-visualizacao d-flex gap-1" role="group" aria-label="Visualização do gráfico">
-      <br-button
-        density="small"
-        [emphasis]="modo() === 'TODOS' ? 'primary' : 'secondary'"
-        (click)="definirModo('TODOS')">
-        Todos os registros
-      </br-button>
-      <br-button
-        density="small"
-        [emphasis]="modo() === 'MENSAL' ? 'primary' : 'secondary'"
-        (click)="definirModo('MENSAL')">
-        Agrupar por mês
-      </br-button>
+    <h3 class="text-up-01 mb-0">Execução da Meta</h3>
+    <div class="br-tab small" aria-label="Visualização do gráfico">
+      <nav class="tab-nav">
+        <ul>
+          <li class="tab-item" [class.active]="modo() === 'TODOS'">
+            <button type="button" role="tab" [attr.aria-selected]="modo() === 'TODOS'" (click)="definirModo('TODOS')">
+              Todos os registros
+            </button>
+          </li>
+          <li class="tab-item" [class.active]="modo() === 'MENSAL'">
+            <button type="button" role="tab" [attr.aria-selected]="modo() === 'MENSAL'" (click)="definirModo('MENSAL')">
+              Agrupar por mês
+            </button>
+          </li>
+        </ul>
+      </nav>
     </div>
   </div>
 
