@@ -210,7 +210,7 @@ export class EntregaDadosModalComponent {
     descricao_entrega: 'Descreva de forma objetiva no que consiste a entrega, apresentando suas principais características e o resultado que será disponibilizado.',
     data_inicio: 'Informe a data prevista para o início da Entrega.',
     data_fim: 'Informe a data prevista para o fim da Entrega.',
-    iniciar_automaticamente: 'Habilite esta opção para que a Entrega seja iniciada automaticamente na data prevista.',
+    iniciar_automaticamente: 'Desabilite esta opção para que a entrega não seja iniciada automaticamente na data prevista.',
     tipo_meta: 'Selecione se a meta será expressa em Quantidade ou em Percentual.',
     meta_valor: 'Informe o valor da meta que deverá ser alcançado ao final deste Plano de Entregas.',
     progresso_inicio: 'Registre o progresso acumulado ao longo do(s) plano(s) de entregas anterior(es)',
