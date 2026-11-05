@@ -39,7 +39,8 @@ import { MessageService } from 'src/app/v2/services/message.service';
     PaginationV2Component,
     SelectTodosSentinelDirective,
   ],
-  templateUrl: './list.page.html'
+  templateUrl: './list.page.html',
+  styleUrl: './list.page.scss',
 })
 export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
   readonly facade = inject(PlanoTrabalhoListFacade);
@@ -112,6 +113,7 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     periodo_fim: FormControl<string | null>;
     incluir_subordinadas: FormControl<boolean>;
     vigentes: FormControl<boolean>;
+    minhas_pendencias: FormControl<boolean>;
     incluir_arquivados: FormControl<boolean>;
     meus_planos: FormControl<boolean>;
     minha_equipe: FormControl<boolean>;
@@ -129,6 +131,7 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     periodo_fim: this.fb.control<string | null>(null),
     incluir_subordinadas: this.fb.nonNullable.control(true),
     vigentes: this.fb.nonNullable.control(false),
+    minhas_pendencias: this.fb.nonNullable.control(false),
     incluir_arquivados: this.fb.nonNullable.control(false),
     meus_planos: this.fb.nonNullable.control(false),
     minha_equipe: this.fb.nonNullable.control(false),
@@ -205,7 +208,11 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
       periodo_fim: null,
       incluir_subordinadas: !this.isParticipante && !this.isChefia,
       vigentes: false,
+      minhas_pendencias: false,
       incluir_arquivados: false,
+      aguardando_minha_avaliacao: false,
+      aguardando_minha_assinatura: false,
+      registro_execucao_atraso: false,
       meus_planos: this.isParticipante,
       minha_equipe: this.isChefia,
       numero: '',
@@ -231,23 +238,26 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     const meusPlanos = this.filters.controls.meus_planos;
     const subordinadas = this.filters.controls.incluir_subordinadas;
     const minhaEquipe = this.filters.controls.minha_equipe;
+    const minhasPendencias = this.filters.controls.minhas_pendencias;
 
     this.subscriptions.push(
       this.filterChange$.pipe(debounceTime(400)).subscribe(() => this.applyFiltersAndLoad(true)),
-      arquivados.valueChanges.subscribe(checked => {
-        if (checked) vigentes.setValue(false, { emitEvent: false });
-        this.onFilterChange();
-      }),
-      vigentes.valueChanges.subscribe(checked => {
-        if (checked) arquivados.setValue(false, { emitEvent: false });
-        this.onFilterChange();
-      }),
+      arquivados.valueChanges.subscribe(() => this.onFilterChange()),
+      vigentes.valueChanges.subscribe(() => this.onFilterChange()),
       meusPlanos.valueChanges.subscribe(checked => {
         if (checked) subordinadas.setValue(false, { emitEvent: false });
         this.onFilterChange();
       }),
       subordinadas.valueChanges.subscribe(checked => {
         if (checked) meusPlanos.setValue(false, { emitEvent: false });
+        this.onFilterChange();
+      }),
+      minhasPendencias.valueChanges.subscribe(checked => {
+        if (!checked) {
+          this.filters.controls.aguardando_minha_assinatura.setValue(false, { emitEvent: false });
+          this.filters.controls.aguardando_minha_avaliacao.setValue(false, { emitEvent: false });
+          this.filters.controls.registro_execucao_atraso.setValue(false, { emitEvent: false });
+        }
         this.onFilterChange();
       }),
       minhaEquipe.valueChanges.subscribe(checked => {
@@ -272,7 +282,7 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
 
   private saveFilters() {
     const raw = this.filters.getRawValue();
-    const { unidade_id, aguardando_minha_avaliacao, aguardando_minha_assinatura, ...persistable } = raw;
+    const { unidade_id, ...persistable } = raw;
     this.filterStorage.save(this.filterStorageKey, { ...persistable, advanced: this.advanced() });
   }
 
@@ -281,6 +291,9 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     if (!parsed) return false;
     this.filters.patchValue(parsed, { emitEvent: false });
     if (parsed['advanced']) this.advanced.set(true);
+    if (parsed['aguardando_minha_assinatura'] || parsed['aguardando_minha_avaliacao'] || parsed['registro_execucao_atraso']) {
+      this.filters.controls.minhas_pendencias.setValue(true, { emitEvent: false });
+    }
     return true;
   }
 
@@ -298,17 +311,15 @@ export class PlanoTrabalhoV2ListPage implements OnInit, OnDestroy {
     if (raw.periodo_inicio?.length) result['data_inicio'] = raw.periodo_inicio;
     if (raw.periodo_fim?.length) result['data_fim'] = raw.periodo_fim;
     if (raw.vigentes) result['vigentes'] = true;
+    if (raw.minhas_pendencias) result['minhas_pendencias'] = true;
     if (raw.incluir_arquivados) result['arquivados'] = true;
     if (raw.meus_planos) result['usuario_id'] = this.auth.usuario?.id;
     if (raw.minha_equipe) {
       result['minha_equipe'] = true;
     } else {
       if (raw.incluir_subordinadas) result['incluir_subordinadas'] = true;
-      if (raw.unidade_id) {
-        result['unidade_id'] = raw.unidade_id;
-      } else if (!raw.incluir_subordinadas) {
-        result['unidade_id'] = this.auth.unidade?.id;
-      }
+      const unidadeId = raw.unidade_id || this.auth.unidade?.id;
+      if (unidadeId) result['unidade_id'] = unidadeId;
     }
 
     const numero = String(raw.numero ?? '').trim();

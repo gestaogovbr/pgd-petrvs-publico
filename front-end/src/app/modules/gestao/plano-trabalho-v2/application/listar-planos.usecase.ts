@@ -17,6 +17,9 @@ export class ListarPlanos {
     if (params.filters?.['registro_execucao_atraso']) {
       return this.api.queryAguardandoMeuRegistroExecucao(params.page, params.pageSize, params.orderBy, params.orderDir);
     }
+    if (params.filters?.['minhas_pendencias']) {
+      return this.api.queryMinhasPendencias(params.page, params.pageSize, params.orderBy, params.orderDir);
+    }
     return this.api.query(params);
   }
 }

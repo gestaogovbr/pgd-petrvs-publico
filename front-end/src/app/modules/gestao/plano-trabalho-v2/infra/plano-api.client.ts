@@ -39,6 +39,12 @@ export class PlanoApiClient extends TenantV2ResourceApiBase {
       .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
   }
 
+  queryMinhasPendencias(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
+    return this.http
+      .get<unknown>(this.resourceUrl('/minhas-pendencias'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
+      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+  }
+
   private ordenacaoParams(page: number, size: number, orderBy?: string, orderDir?: 'asc' | 'desc'): Record<string, string> {
     const params: Record<string, string> = { page: String(page), size: String(size) };
     if (orderBy) params['order_by'] = orderBy;

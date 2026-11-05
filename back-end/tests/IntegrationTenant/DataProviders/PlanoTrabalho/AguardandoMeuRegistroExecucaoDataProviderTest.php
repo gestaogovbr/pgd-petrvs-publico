@@ -78,6 +78,23 @@ describe('AguardandoMeuRegistroExecucaoDataProvider', function () {
         expect($this->provider->count($this->usuario->id))->toBe(0);
     });
 
+    test('buscar devolve uma linha por consolidação em atraso do mesmo plano', function () {
+        $plano = ptComConsolidacaoAtrasada($this->usuario->id, $this->unidade->id);
+        PlanoTrabalhoConsolidacao::factory()->create([
+            'plano_trabalho_id' => $plano->id,
+            'status' => \App\Enums\StatusEnum::INCLUIDO->value,
+            'data_inicio' => now()->subDays(50)->toDateString(),
+            'data_fim' => now()->subDays(40)->toDateString(),
+        ]);
+
+        $page = $this->provider->buscar($this->usuario->id);
+
+        expect($this->provider->count($this->usuario->id))->toBe(2)
+            ->and($page->total())->toBe(2)
+            ->and(collect($page->items())->pluck('id')->unique()->values()->all())->toBe([$plano->id])
+            ->and(collect($page->items())->pluck('linha_id')->unique())->toHaveCount(2);
+    });
+
     test('buscar retorna o PT correto', function () {
         $plano = ptComConsolidacaoAtrasada($this->usuario->id, $this->unidade->id);
 

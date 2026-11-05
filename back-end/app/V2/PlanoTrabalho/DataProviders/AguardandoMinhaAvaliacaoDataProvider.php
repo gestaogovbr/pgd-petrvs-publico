@@ -64,6 +64,12 @@ class AguardandoMinhaAvaliacaoDataProvider
         return $this->baseQuery($usuarioId)->count();
     }
 
+    /** @return string[] */
+    public function ids(string $usuarioId): array
+    {
+        return $this->baseQuery($usuarioId)->pluck('id')->all();
+    }
+
     private function baseQuery(string $usuarioId): \Illuminate\Database\Eloquent\Builder
     {
         $gerenciadas = $this->resolverGerenciadas($usuarioId);

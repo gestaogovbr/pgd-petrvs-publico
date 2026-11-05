@@ -426,6 +426,19 @@ final class EloquentPlanoTrabalhoConsolidacaoReadRepository extends AbstractEloq
     }
 
     /**
+     * @param string[] $unidadesIds
+     * @return string[]
+     */
+    public function idsPlanosComConsolidacoesAtrasadas(string $usuarioId, array $unidadesIds): array
+    {
+        return $this->baseConsolidacoesAtrasadasQuery($usuarioId, $unidadesIds)
+            ->select('plano_trabalho_id')
+            ->distinct()
+            ->pluck('plano_trabalho_id')
+            ->all();
+    }
+
+    /**
      * Retorna, paginados, os Planos de Trabalho que possuem consolidações (registros de
      * execução) em atraso — mesmo critério de countConsolidacoesAtrasadas, garantindo
      * consistência entre o contador e a listagem.
@@ -441,10 +454,7 @@ final class EloquentPlanoTrabalhoConsolidacaoReadRepository extends AbstractEloq
         ?string $orderBy = null,
         ?string $orderDir = null
     ): \Illuminate\Contracts\Pagination\LengthAwarePaginator {
-        $planoIds = $this->baseConsolidacoesAtrasadasQuery($usuarioId, $unidadesIds)
-            ->select('plano_trabalho_id')
-            ->distinct()
-            ->pluck('plano_trabalho_id');
+        $planoIds = $this->idsPlanosComConsolidacoesAtrasadas($usuarioId, $unidadesIds);
 
         $query = \App\Models\PlanoTrabalho::query()
             ->whereIn('id', $planoIds)

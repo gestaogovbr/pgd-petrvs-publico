@@ -62,7 +62,7 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaAssinaturasPT(): void {
-    this.salvarFiltrosPT({ aguardando_minha_assinatura: true, meus_planos: false });
+    this.salvarFiltrosPT({ minhas_pendencias: true, aguardando_minha_assinatura: true, meus_planos: false });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
@@ -82,12 +82,12 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaRegistrosExecucaoPT(): void {
-    this.salvarFiltrosPT({ registro_execucao_atraso: true, meus_planos: true });
+    this.salvarFiltrosPT({ minhas_pendencias: true, registro_execucao_atraso: true, meus_planos: true });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
   irParaAvaliacoesPT(): void {
-    this.salvarFiltrosPT({ aguardando_minha_avaliacao: true, meus_planos: false });
+    this.salvarFiltrosPT({ minhas_pendencias: true, aguardando_minha_avaliacao: true, meus_planos: false });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 

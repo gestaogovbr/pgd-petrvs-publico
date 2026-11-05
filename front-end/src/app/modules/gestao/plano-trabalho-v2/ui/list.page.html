@@ -12,9 +12,9 @@
       <div class="card-content">
 
         <!-- BLOCO PRINCIPAL -->
-        <div class="row g-3 align-items-end mb-3">
+        <div class="row g-3 align-items-center mb-3">
 
-          <div class="col-12 col-sm-6 col-md-3">
+          <div class="col-12 col-md-2">
             <div class="br-input w-100">
               <label>Período: Início</label>
               <input type="date"
@@ -23,7 +23,7 @@
             </div>
           </div>
 
-          <div class="col-12 col-sm-6 col-md-3">
+          <div class="col-12 col-md-2">
             <div class="br-input w-100">
               <label>Período: Fim</label>
               <input type="date"
@@ -33,11 +33,11 @@
           </div>
 
           <!-- CHECKS -->
-          <div class="col-12 col-md-6">
-            <div class="d-flex flex-wrap gap-3">
+          <div class="col-12 col-md-8">
+            <div class="d-flex flex-nowrap align-items-center filtros-interruptores">
 
               @if (isChefia) {
-              <div class="br-switch icon small mr-3">
+              <div class="br-switch icon small">
                 <input type="checkbox"
                       id="minha_equipe"
                       formControlName="minha_equipe"
@@ -47,7 +47,7 @@
               }
 
               @if (!isParticipante) {
-              <div class="br-switch icon small mr-3">
+              <div class="br-switch icon small">
                 <input type="checkbox"
                       id="incluir_subordinadas"
                       formControlName="incluir_subordinadas"
@@ -56,7 +56,7 @@
               </div>
               }
 
-              <div class="br-switch icon small mr-3">
+              <div class="br-switch icon small">
                 <input type="checkbox"
                       id="vigentes"
                       formControlName="vigentes"
@@ -64,12 +64,12 @@
                 <label for="vigentes">Plano do dia</label>
               </div>
 
-              <div class="br-switch icon small mr-3">
+              <div class="br-switch icon small">
                 <input type="checkbox"
-                      id="incluir_arquivados"
-                      formControlName="incluir_arquivados"
+                      id="minhas_pendencias"
+                      formControlName="minhas_pendencias"
                       (change)="onFilterChange()" />
-                <label for="incluir_arquivados">Arquivados</label>
+                <label for="minhas_pendencias">Minhas Pendências</label>
               </div>
 
               @if (!isParticipante) {
@@ -92,10 +92,11 @@
 
           <div class="row g-3 mt-2">
 
-            <div class="col-12 col-sm-4 col-md-2">
-              <div class="br-input w-100">
-                <label>#ID</label>
-                <input type="text"
+            <div class="filtro-numero">
+              <div class="br-input">
+                <label for="filtro-numero">#ID</label>
+                <input id="filtro-numero"
+                      type="text"
                       formControlName="numero"
                       (input)="onFilterChange()" />
               </div>
@@ -138,6 +139,16 @@
                 [options]="statusOptions"
                 class="w-100">
               </br-select>
+            </div>
+
+            <div class="col-12 col-md-auto align-self-end">
+              <div class="br-switch icon small">
+                <input type="checkbox"
+                      id="incluir_arquivados"
+                      formControlName="incluir_arquivados"
+                      (change)="onFilterChange()" />
+                <label for="incluir_arquivados">Mostrar Arquivados</label>
+              </div>
             </div>
 
           </div>

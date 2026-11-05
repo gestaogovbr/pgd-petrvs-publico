@@ -98,6 +98,15 @@ class PlanoTrabalhoConsolidacaoRepository
 
     /**
      * @param string[] $unidadesIds
+     * @return string[]
+     */
+    public function idsPlanosComConsolidacoesAtrasadas(string $usuarioId, array $unidadesIds): array
+    {
+        return $this->readRepository->idsPlanosComConsolidacoesAtrasadas($usuarioId, $unidadesIds);
+    }
+
+    /**
+     * @param string[] $unidadesIds
      * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator<\App\Models\PlanoTrabalho>
      */
     public function buscarPlanosComConsolidacoesAtrasadas(string $usuarioId, array $unidadesIds, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null): \Illuminate\Contracts\Pagination\LengthAwarePaginator

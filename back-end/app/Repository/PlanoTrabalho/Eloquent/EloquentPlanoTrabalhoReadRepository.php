@@ -311,9 +311,7 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
             }
         }
 
-        if ($filtro->arquivados) {
-            $query->whereNotNull('data_arquivamento');
-        } else {
+        if (!$filtro->arquivados) {
             $query->whereNull('data_arquivamento');
         }
 

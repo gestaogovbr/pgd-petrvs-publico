@@ -21,9 +21,40 @@ class AguardandoMinhaAssinaturaDataProvider
 
     public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null): LengthAwarePaginator
     {
+        $query = $this->criterio($usuarioId)
+            ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
+
+        $dir = $orderDir === 'desc' ? 'desc' : 'asc';
+        if ($orderBy === 'numero') {
+            $query->orderBy('numero', $dir);
+        } elseif ($orderBy === 'usuario_nome') {
+            $query->join('usuarios', 'usuarios.id', '=', 'planos_trabalhos.usuario_id')
+                ->orderBy('usuarios.nome', $dir)
+                ->select('planos_trabalhos.*');
+        } else {
+            $query->orderByDesc('updated_at');
+        }
+
+        return $query->paginate(perPage: $perPage, page: $page);
+    }
+
+    public function count(string $usuarioId): int
+    {
+        return $this->criterio($usuarioId)->count();
+    }
+
+    /** @return string[] */
+    public function ids(string $usuarioId): array
+    {
+        return $this->criterio($usuarioId)->pluck('id')->all();
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Builder<\App\Models\PlanoTrabalho> */
+    private function criterio(string $usuarioId): \Illuminate\Database\Eloquent\Builder
+    {
         $gerenciadas = $this->resolverGerenciadas($usuarioId);
 
-        $query = PlanoTrabalho::query()
+        return PlanoTrabalho::query()
             ->where('status', StatusEnum::AGUARDANDO_ASSINATURA->value)
             ->whereNotNull('documento_id')
             ->whereNotExists(function ($sub) use ($usuarioId) {
@@ -46,50 +77,7 @@ class AguardandoMinhaAssinaturaDataProvider
                             });
                     });
                 }
-            })
-            ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
-
-        $dir = $orderDir === 'desc' ? 'desc' : 'asc';
-        if ($orderBy === 'numero') {
-            $query->orderBy('numero', $dir);
-        } elseif ($orderBy === 'usuario_nome') {
-            $query->join('usuarios', 'usuarios.id', '=', 'planos_trabalhos.usuario_id')
-                ->orderBy('usuarios.nome', $dir)
-                ->select('planos_trabalhos.*');
-        } else {
-            $query->orderByDesc('updated_at');
-        }
-
-        return $query->paginate(perPage: $perPage, page: $page);
-    }
-
-    public function count(string $usuarioId): int
-    {
-        $gerenciadas = $this->resolverGerenciadas($usuarioId);
-
-        return PlanoTrabalho::query()
-            ->where('status', StatusEnum::AGUARDANDO_ASSINATURA->value)
-            ->whereNotNull('documento_id')
-            ->whereNotExists(function ($sub) use ($usuarioId) {
-                $this->documentoAssinaturaRepository->subqueryUsuarioJaAssinou($sub, $usuarioId);
-            })
-            ->where(function ($q) use ($usuarioId, $gerenciadas) {
-                $q->where('usuario_id', $usuarioId);
-
-                if (!empty($gerenciadas)) {
-                    $q->orWhere(function ($outros) use ($usuarioId, $gerenciadas) {
-                        $outros->where('usuario_id', '!=', $usuarioId)
-                            ->whereIn('unidade_id', $gerenciadas)
-                            ->whereNotExists(function ($sub) use ($usuarioId) {
-                                $this->subqueryChefeSubstitutoNaoAssinaGestorTitular($sub, $usuarioId);
-                            })
-                            ->whereNotExists(function ($sub) {
-                                $this->subqueryChefiJaAssinou($sub);
-                            });
-                    });
-                }
-            })
-            ->count();
+            });
     }
 
     /** @return string[] */

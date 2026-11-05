@@ -467,7 +467,7 @@ describe('PlanoTrabalhoRepository::buscarPlanosListagem', function () {
         expect($result->total())->toBe(1);
     });
 
-    test('retorna apenas planos arquivados quando arquivados=true', function () {
+    test('inclui planos arquivados e não arquivados quando arquivados=true', function () {
         PlanoTrabalho::factory()->create([
             'usuario_id' => $this->usuario->id,
             'unidade_id' => $this->unidade->id,
@@ -483,7 +483,7 @@ describe('PlanoTrabalhoRepository::buscarPlanosListagem', function () {
         $filtro = PlanoTrabalhoIndexDTO::fromArray(['usuario_id' => $this->usuario->id, 'arquivados' => true]);
         $result = $this->repository->buscarPlanosListagem($filtro);
 
-        expect($result->total())->toBe(1);
+        expect($result->total())->toBe(2);
     });
 
     test('exclui planos arquivados quando arquivados=false', function () {
