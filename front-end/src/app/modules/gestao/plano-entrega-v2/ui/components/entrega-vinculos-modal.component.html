@@ -13,11 +13,11 @@
     @if (carregando()) {
       <div class="carregando"><br-loading size="medium"></br-loading></div>
     } @else {
-      <div class="vinculos-colunas">
+      <div class="vinculos-linhas">
 
-        <!-- Coluna esquerda: Incluir Vínculo (RN06-I / RN07) -->
-        <section class="coluna coluna-incluir">
-          <h3 class="coluna-titulo">Incluir Vínculo</h3>
+        <!-- Linha superior: Incluir Vínculo (RN06-I / RN07) -->
+        <section class="linha linha-incluir">
+          <h3 class="linha-titulo">Incluir Vínculo</h3>
 
           <!-- RN16: Tipo de Vínculo -->
           <div class="tipo-vinculo">
@@ -87,9 +87,9 @@
           }
         </section>
 
-        <!-- Coluna direita: Vínculos Cadastrados (RN06-II / RN08 / RN45-51) -->
-        <section class="coluna coluna-cadastrados">
-          <h3 class="coluna-titulo">Vínculos Cadastrados</h3>
+        <!-- Linha inferior: Vínculos Cadastrados (RN06-II / RN08 / RN45-51) -->
+        <section class="linha linha-cadastrados">
+          <h3 class="linha-titulo">Vínculos Cadastrados</h3>
 
           @for (t of tipos; track t.tipo) {
             <div class="secao">

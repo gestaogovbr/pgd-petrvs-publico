@@ -12,28 +12,19 @@ br-modal::part(container) {
   padding: 2rem 0;
 }
 
-.vinculos-colunas {
+.vinculos-linhas {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
-@media (min-width: 992px) {
-  .vinculos-colunas {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
-    align-items: start;
-  }
-}
-
-.coluna {
+.linha {
   border: 1px solid var(--gray-20, #dadada);
   border-radius: 8px;
   padding: 1rem;
 }
 
-.coluna-titulo {
+.linha-titulo {
   font-size: var(--font-size-scale-up-01, 1rem);
   font-weight: var(--font-weight-semi-bold, 600);
   margin: 0 0 1rem;
