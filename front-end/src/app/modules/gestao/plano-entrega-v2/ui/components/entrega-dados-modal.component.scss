@@ -46,6 +46,21 @@
   .repetir-toggle-campo { grid-area: toggle; }
 }
 
+// Tooltip posicionado logo após o rótulo, para componentes que renderizam o
+// label internamente (br-input, unidade-select) e não expõem slot para o tooltip.
+// O wrapper cria o contexto de posicionamento; o gatilho é deslocado até logo
+// depois do texto do rótulo.
+.campo-com-tooltip {
+  position: relative;
+
+  .tooltip-do-campo {
+    position: absolute;
+    top: var(--tooltip-top, auto);
+    left: var(--tooltip-left, 6.5em);
+    z-index: 1;
+  }
+}
+
 // Corpo do modal com scroll interno quando o conteúdo excede a altura da viewport.
 // Header e footer (slots do br-modal) permanecem fixos.
 br-modal::part(container) {

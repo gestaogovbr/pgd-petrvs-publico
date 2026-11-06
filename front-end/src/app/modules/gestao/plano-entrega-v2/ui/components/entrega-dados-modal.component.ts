@@ -220,6 +220,17 @@ export class EntregaDadosModalComponent {
     destinatario: 'Informe a pessoa, unidade, órgão ou público ao qual a Entrega se destina.',
   };
 
+  /**
+   * Deslocamento (top/left) do tooltip sobre o rótulo dos campos que renderizam
+   * o label internamente (Demandante, Destinatário). Ajuste por campo conforme o
+   * comprimento do rótulo. Consumido via custom properties CSS
+   * (`--tooltip-top`/`--tooltip-left`) definidas em `.campo-com-tooltip`.
+   */
+  readonly posicaoTooltip = {
+    demandante: { top: 'auto', left: '6.75em' },
+    destinatario: { top: 'auto', left: '6.25em' },
+  };
+
   get isEdicao(): boolean {
     return this.entrega() !== null;
   }

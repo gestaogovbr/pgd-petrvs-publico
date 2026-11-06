@@ -48,7 +48,12 @@
     </br-textarea>
 
     <!-- Demandante (RN44-46) -->
-    <div class="mb-3">
+    <div class="mb-3 campo-com-tooltip">
+      <br-info-tooltip
+        class="tooltip-do-campo"
+        [style.--tooltip-top]="posicaoTooltip.demandante.top"
+        [style.--tooltip-left]="posicaoTooltip.demandante.left"
+        [texto]="tooltips.demandante"></br-info-tooltip>
       <unidade-select
         label="Demandante *"
         formControlName="demandante_id"
@@ -67,11 +72,15 @@
     <!-- Início previsto + Fim previsto (lado a lado) (RN09-15) -->
     <div class="row mb-3">
       <div class="col-12 col-md-6">
-        <label for="data_inicio" class="br-field-label">Início previsto para *</label>
+        <label for="data_inicio" class="br-field-label">
+          Início previsto para *
+          <br-info-tooltip [texto]="tooltips.data_inicio"></br-info-tooltip>
+        </label>
         <br-datetime-picker
           customId="data_inicio"
           mode="date"
           formControlName="data_inicio"
+          [placeholder]="'dd/mm/yyyy'"
           [attr.state]="getState('data_inicio')">
           @if (getErro('data_inicio')) {
             <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
@@ -81,11 +90,15 @@
         </br-datetime-picker>
       </div>
       <div class="col-12 col-md-6">
-        <label for="data_fim" class="br-field-label">Fim previsto para *</label>
+        <label for="data_fim" class="br-field-label">
+          Fim previsto para *
+          <br-info-tooltip [texto]="tooltips.data_fim"></br-info-tooltip>
+        </label>
         <br-datetime-picker
           customId="data_fim"
           mode="date"
           formControlName="data_fim"
+          [placeholder]="'dd/mm/yyyy'"
           [attr.state]="getState('data_fim')">
           @if (getErro('data_fim')) {
             <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
@@ -128,7 +141,7 @@
 
       <div class="campo-meta">
         <label for="meta_valor" class="br-field-label d-flex align-items-center">
-          Meta *
+          Meta ao final deste plano *
           <br-info-tooltip [texto]="tooltips.meta_valor"></br-info-tooltip>
         </label>
         <br-input
@@ -173,9 +186,14 @@
       </div>
 
       <div class="descricao-meta-campo">
+        <label for="descricao_meta" class="br-field-label d-flex align-items-center">
+          Descrição da Meta *
+          <br-info-tooltip [texto]="tooltips.descricao_meta"></br-info-tooltip>
+        </label>
         <br-textarea
-          label="Descrição da Meta *"
+          customId="descricao_meta"
           formControlName="descricao_meta"
+          aria-label="Descrição da Meta"
           placeholder="Descreva o que representa a meta e como o valor deverá ser interpretado"
           [maxlength]="200"
           [rows]="3"
@@ -245,17 +263,24 @@
     }
 
     <!-- Destinatário (RN47-48) -->
-    <br-input
-      label="Destinatário *"
-      formControlName="destinatario"
-      placeholder="Ex.: Diretoria de Gestão de Pessoas"
-      [maxlength]="100"
-      [attr.state]="getState('destinatario')"
-      class="mb-3">
-      <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-        {{ getErro('destinatario') }}
-      </br-message>
-    </br-input>
+    <div class="campo-com-tooltip">
+      <br-info-tooltip
+        class="tooltip-do-campo"
+        [style.--tooltip-top]="posicaoTooltip.destinatario.top"
+        [style.--tooltip-left]="posicaoTooltip.destinatario.left"
+        [texto]="tooltips.destinatario"></br-info-tooltip>
+      <br-input
+        label="Destinatário *"
+        formControlName="destinatario"
+        placeholder="Ex.: Diretoria de Gestão de Pessoas"
+        [maxlength]="100"
+        [attr.state]="getState('destinatario')"
+        class="mb-3">
+        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+          {{ getErro('destinatario') }}
+        </br-message>
+      </br-input>
+    </div>
 
   </form>
 
