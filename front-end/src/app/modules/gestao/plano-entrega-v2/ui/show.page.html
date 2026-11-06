@@ -317,9 +317,7 @@
                       <td data-th="Participantes">
                         <div class="d-flex align-items-center flex-wrap gap-1">
                           @for (p of e.participantes; track p.nome) {
-                            <span class="d-inline-flex align-items-center justify-content-center"
-                              style="width:28px; height:28px; border-radius:50%; background:#1351b4; color:#fff; font-size:11px;"
-                              [title]="p.nome">{{ iniciais(p.nome) }}</span>
+                            <avatar-iniciais [nome]="p.nome" />
                           }
                           @if (e.participantes.length === 0) { <small class="text-muted">-</small> }
                         </div>

@@ -18,6 +18,7 @@ import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntrega
 import { Md5 } from 'ts-md5/dist/md5';
 import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
 import type { Page } from 'src/app/v2/domain/pagination';
+import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
 
 /** #2495: metadados de exibição dos vínculos (mesmos ícones/rótulos da modal de vínculos). */
 const TIPOS_VINCULO: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
@@ -31,7 +32,7 @@ const TIPOS_VINCULO: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
   selector: 'app-plano-entrega-v2-entrega-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, EntregaRegistrosIndividuaisModalComponent, CollapseChevronComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, EntregaExecucaoModalComponent, EntregaExecucaoGraficoComponent, EntregaVinculosModalComponent, EntregaRegistrosIndividuaisModalComponent, CollapseChevronComponent, AgentePublicoSelectComponent, PaginatedSelectComponent, MetaValorPipe, AvatarIniciaisComponent],
   templateUrl: './entrega.page.html',
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
@@ -239,12 +240,6 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     const par = unidades[unidade];
     const texto = par ? (plural ? par[1] : par[0]) : unidade.toLowerCase();
     return `A cada ${valor} ${texto}`;
-  }
-
-  iniciais(nome: string): string {
-    const partes = nome.trim().split(/\s+/);
-    if (partes.length === 1) return partes[0].substring(0, 2).toUpperCase();
-    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
   }
 
   /**

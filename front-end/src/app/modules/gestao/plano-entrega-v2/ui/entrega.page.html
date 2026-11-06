@@ -127,9 +127,7 @@
             <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Participantes</span>
             <div class="d-flex flex-wrap gap-1">
               @for (p of e.participantes; track p.usuario_id) {
-                <span class="d-inline-flex align-items-center justify-content-center"
-                  style="width:28px; height:28px; border-radius:50%; background:#1351b4; color:#fff; font-size:11px;" 
-                  [title]="p.nome + ' — PT #' + p.plano_trabalho_numero">{{ iniciais(p.nome) }}</span>
+                <avatar-iniciais [nome]="p.nome" [titulo]="p.nome + ' — PT #' + p.plano_trabalho_numero" />
               } @empty {
                 <small class="text-muted">Sem participantes</small>
               }

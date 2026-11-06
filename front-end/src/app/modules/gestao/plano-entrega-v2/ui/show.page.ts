@@ -11,13 +11,14 @@ import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-acoes.messages';
+import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
 @Component({
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent],
   templateUrl: './show.page.html',
   styleUrls: ['./show.page.scss'],
 })
@@ -370,12 +371,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   // --- #2461 RN43-50 Tabela de Entregas ---
-
-  iniciais(nome: string): string {
-    const p = (nome || '').trim().split(/\s+/);
-    if (p.length === 1) return p[0].substring(0, 2).toUpperCase();
-    return (p[0][0] + p[p.length - 1][0]).toUpperCase();
-  }
 
   situacaoColor(situacao: string): string {
     switch (situacao) {

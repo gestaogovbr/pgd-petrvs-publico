@@ -17,6 +17,7 @@ import {
   ContribuicaoMatrizParticipante,
   PlanoEntregaApiClient,
 } from '../../infra/plano-entrega-api.client';
+import { AvatarIniciaisComponent } from './avatar-iniciais.component';
 
 /**
  * #2461: Modal "Definir Contribuições dos Participantes".
@@ -30,7 +31,7 @@ import {
   selector: 'app-contribuicoes-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, WebcomponentsAngularModule],
+  imports: [CommonModule, WebcomponentsAngularModule, AvatarIniciaisComponent],
   templateUrl: './contribuicoes-modal.component.html',
   styleUrl: './contribuicoes-modal.component.scss',
 })

@@ -32,7 +32,7 @@
             </br-table-header-cell>
             @for (p of participantes(); track p.id) {
               <br-table-header-cell column-width="content" horizontal-alignment="center" overflow="truncate">
-                {{ p.nome }}
+                <avatar-iniciais [nome]="p.nome" />
               </br-table-header-cell>
             }
           </br-table-header>
