@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  OnInit,
   output,
   signal,
   viewChild,
@@ -16,6 +17,7 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { PlanoEntregaApiClient, PlanoEntregaEntregaPayload, PlanoEntregaEntregaResponse, RepeticaoUnidade, TipoMeta } from '../../infra/plano-entrega-api.client';
 import { UnidadeSelectComponent, UnidadeSelectEvent } from 'src/app/v2/components/unidade-select/unidade-select.component';
 import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
+import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
 import { CalculoRepeticao, RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
 import { finalize } from 'rxjs';
 
@@ -50,11 +52,18 @@ function umaCasaDecimal(control: AbstractControl): ValidationErrors | null {
   selector: 'app-entrega-dados-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, UnidadeSelectComponent, BrInfoTooltipComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    WebcomponentsAngularModule,
+    UnidadeSelectComponent,
+    BrInfoTooltipComponent,
+    BrDatetimePickerDisplayFixDirective,
+  ],
   templateUrl: './entrega-dados-modal.component.html',
   styleUrl: './entrega-dados-modal.component.scss',
 })
-export class EntregaDadosModalComponent {
+export class EntregaDadosModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -289,12 +298,29 @@ export class EntregaDadosModalComponent {
     this.form.statusChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.cdr.markForCheck());
+  }
 
-    // O componente é criado sob demanda pelo pai (`@if`), já no estado visível.
-    // O preenchimento é adiado para o próximo ciclo, garantindo que o
-    // br-datetime-picker já esteja inicializado antes de receber o valor (Date),
-    // senão a data não renderiza.
-    setTimeout(() => this.preencherCamposEdicao());
+  /**
+   * Preenche o formulário na abertura (apenas no modo edição). Roda em ngOnInit
+   * (não no constructor) porque depende do input `entrega()`, ainda indefinido
+   * na construção.
+   *
+   * O preenchimento é SÍNCRONO: escreve o `value` dos pickers (via CVA) antes de
+   * o shadow DOM montar, e a exibição do texto é garantida pela
+   * BrDatetimePickerDisplayFixDirective, cujo `afterNextRender` roda depois do
+   * ngOnInit (quando o valor já está no control). Preencher num setTimeout
+   * quebraria isso: rodaria DEPOIS do afterNextRender da diretiva, reescrevendo
+   * o `value` quando a correção já passou.
+   *
+   * No modo cadastro não há preenchimento: o componente é recriado a cada
+   * abertura (`@if` do pai), então o form já nasce com os defaults do
+   * `fb.group`. O `resetarFormulario` (com reset nativo) fica reservado ao
+   * descartar/voltar, quando o `formRef` já está disponível.
+   */
+  ngOnInit(): void {
+    if (this.entrega()) {
+      this.preencherCamposEdicao();
+    }
   }
 
   /** Handler de seleção de demandante via unidade-select (atualiza exibição; valor/touched são geridos pelo formControlName) */
@@ -394,12 +420,7 @@ export class EntregaDadosModalComponent {
 
   private preencherCamposEdicao(): void {
     const entrega = this.entrega();
-
-    if (!entrega) {
-      // Modo cadastro: garante formulário limpo ao (re)abrir
-      this.resetarFormulario();
-      return;
-    }
+    if (!entrega) return;
 
     this.form.patchValue({
       descricao_entrega: entrega.descricao_entrega ?? '',

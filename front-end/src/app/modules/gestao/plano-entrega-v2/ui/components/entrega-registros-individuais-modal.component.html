@@ -13,41 +13,68 @@
   <div class="registros-individuais-body">
 
     <!-- Filtros (RN06-RN11): Período do PT + Participante, combináveis -->
-    <div class="br-card mb-3">
+    <!--
+      <form> nativo + [formGroup]: os CVAs do WebcomponentsAngularModule fazem a
+      ponte dos três campos (br-select → SelectValueAccessor; br-datetime-picker →
+      TextValueAccessor). O <form> nativo serve ao `reset()` do "Limpar filtros",
+      que dispara o `formResetCallback` dos web components (form-associated) e é o
+      único caminho que esvazia a exibição no shadow DOM dos pickers.
+      O texto do valor inicial dos pickers é renderizado pela
+      BrDatetimePickerDisplayFixDirective (seletor global `br-datetime-picker`),
+      que corrige o bug de inicialização do componente.
+    -->
+    <form class="br-card mb-3" [formGroup]="form" #formRef>
       <div class="card-content">
         <div class="row">
           <div class="col-12 col-md-4 mb-3">
-            <label class="br-field-label" for="filtro-participante">Participante</label>
-            <select id="filtro-participante" class="w-100 p-2" [value]="participanteId()" (change)="onParticipante($event)">
-              <option value="">Todos</option>
-              @for (p of participantes(); track p.usuario_id) {
-                <option [value]="p.usuario_id">{{ p.nome }}</option>
+            <!-- Forma recomendada pela doc do govbr-ds (2.6): opções como
+                 <br-select-option> no slot, com `selected` derivado do control
+                 (o br-select exibe a seleção pela option marcada). O valor é
+                 lido pelo CVA no evento nativo `change`. -->
+            <br-select
+              customId="filtro-participante"
+              label="Participante"
+              formControlName="participante_id"
+              class="w-100">
+              @for (opt of participanteOptions; track opt.value) {
+                <br-select-option
+                  [value]="opt.value"
+                  [label]="opt.label"
+                  [selected]="opt.selected ?? false">
+                </br-select-option>
               }
-            </select>
+            </br-select>
           </div>
 
           <div class="col-6 col-md-4 mb-3">
             <label class="br-field-label" for="filtro-periodo-inicio">
               <span class="info-com-tooltip">Período do Plano de Trabalho — Início<br-info-tooltip [texto]="tooltipPeriodo"></br-info-tooltip></span>
             </label>
-            <input id="filtro-periodo-inicio" type="date" class="w-100 p-2"
-              [value]="periodoInicio()" (change)="onPeriodoInicio($any($event.target).value)">
+            <br-datetime-picker
+              customId="filtro-periodo-inicio"
+              mode="date"
+              formControlName="periodo_inicio">
+            </br-datetime-picker>
           </div>
 
           <div class="col-6 col-md-4 mb-3">
             <label class="br-field-label" for="filtro-periodo-fim">
               <span class="info-com-tooltip">Período do Plano de Trabalho — Fim<br-info-tooltip [texto]="tooltipPeriodo"></br-info-tooltip></span>
             </label>
-            <input id="filtro-periodo-fim" type="date" class="w-100 p-2"
-              [value]="periodoFim()" (change)="onPeriodoFim($any($event.target).value)">
+            <br-datetime-picker
+              customId="filtro-periodo-fim"
+              mode="date"
+              formControlName="periodo_fim">
+            </br-datetime-picker>
           </div>
         </div>
 
-        <div class="d-flex justify-content-end">
+        <div class="d-flex justify-content-end gap-2">
           <br-button density="small" emphasis="secondary" (click)="limparFiltros()">Limpar filtros</br-button>
+          <br-button density="small" emphasis="primary" (click)="filtrar()">Filtrar</br-button>
         </div>
       </div>
-    </div>
+    </form>
 
     @if (carregando()) {
       <div class="d-flex justify-content-center p-4">
@@ -66,7 +93,7 @@
               <span class="text-weight-semi-bold text-up-01">{{ r.participante }}</span>
               <span class="text-divider">|</span>
               <span><strong>PT:</strong>
-                <a [routerLink]="['/gestao/plano-trabalho-v2/consultar', r.plano_trabalho_id]">#{{ r.plano_trabalho_numero }}</a>
+                <a [routerLink]="['/gestao/plano-trabalho-v2/consultar', r.plano_trabalho_id]" (click)="onPtLinkClick()">#{{ r.plano_trabalho_numero }}</a>
               </span>
               <span class="text-divider">|</span>
               <span><strong>Período do PT:</strong>

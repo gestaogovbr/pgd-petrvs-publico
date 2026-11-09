@@ -814,16 +814,6 @@ br-select.select-danger::part(input-field) {
   border-width: 2px;
 }
 
-/*
- * Largura do br-datetime-picker em formulários (govbr-ds webcomponents 2.1.x).
- * O input interno já é 100% até o :host, que é fixo em 304px. Definimos a
- * largura pelas custom properties para não cascatear até o painel.
- */
-br-datetime-picker {
-  --br-datetime-picker-width: 100%;
-  --br-datetime-picker-date-width: 100%;
-  --br-datetime-picker-datetime-width: 100%;
-}
 
 /*
  * Painel flutuante do calendário. O web component 2.1.x não posiciona o painel

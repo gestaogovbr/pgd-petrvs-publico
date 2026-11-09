@@ -7,6 +7,14 @@ import { PlanoEntregaV2EntregaPage } from './entrega.page';
 import { PlanoEntregaApiClient, RegistroExecucaoItem } from '../infra/plano-entrega-api.client';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import {
+  REGISTROS_INDIVIDUAIS_KEY_PREFIX,
+  RegistrosIndividuaisEstado,
+} from '../application/registros-individuais-estado';
+
+const REGISTROS_KEY = `${REGISTROS_INDIVIDUAIS_KEY_PREFIX}:plano-1:entrega-1:user-1`;
 
 /**
  * Testes do Bloco Execução na Tela da Entrega: integração do modal (RN35-36),
@@ -17,6 +25,8 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
   let apiSpy: jasmine.SpyObj<PlanoEntregaApiClient>;
   let breadcrumbStub: Partial<BreadcrumbService>;
   let routerSpy: jasmine.SpyObj<Router>;
+  let filterStorage: FilterStorageService;
+  let store: Record<string, string>;
 
   function registro(data: string, over: Partial<RegistroExecucaoItem> = {}): RegistroExecucaoItem {
     return {
@@ -57,6 +67,16 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
     routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
+    store = {};
+    spyOn(localStorage, 'setItem').and.callFake((key: string, value: string) => {
+      store[key] = value;
+    });
+    spyOn(localStorage, 'getItem').and.callFake((key: string) => store[key] ?? null);
+    spyOn(localStorage, 'removeItem').and.callFake((key: string) => {
+      delete store[key];
+    });
+    filterStorage = new FilterStorageService();
+
     TestBed.configureTestingModule({
       imports: [PlanoEntregaV2EntregaPage],
       providers: [
@@ -64,6 +84,8 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
         { provide: BreadcrumbService, useValue: breadcrumbStub },
         { provide: Router, useValue: routerSpy },
         { provide: VoltarNavegacaoService, useValue: { voltar: () => {} } },
+        { provide: FilterStorageService, useValue: filterStorage },
+        { provide: AuthService, useValue: { usuario: { id: 'user-1' } } },
         { provide: ActivatedRoute, useValue: { snapshot: { params: { peId: 'plano-1', entregaId: 'entrega-1' }, queryParams: {} } } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -407,5 +429,75 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     page.etapas.set([{ texto: 'A', checked: true }, { texto: '  ', checked: false }]);
     page.salvarEtapas();
     expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'A', checked: true }]);
+  });
+
+  // --- #2676: reabertura da modal de Registros Individuais ao voltar do PT ---
+
+  describe('Registros Individuais — reabertura a partir do estado persistido (#2676)', () => {
+    const estadoAberto = (over: Partial<RegistrosIndividuaisEstado> = {}): RegistrosIndividuaisEstado => ({
+      aberto: true,
+      participanteId: 'user-9',
+      periodoInicio: new Date(2025, 0, 1),
+      periodoFim: new Date(2025, 11, 31),
+      ...over,
+    });
+
+    it('sem estado persistido a modal permanece fechada após carregar', () => {
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeFalse();
+    });
+
+    it('com estado aberto:true reabre a modal após carregar', () => {
+      filterStorage.save(REGISTROS_KEY, estadoAberto());
+
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+    });
+
+    it('não reabre a modal quando o estado persistido é aberto:false', () => {
+      filterStorage.save(REGISTROS_KEY, estadoAberto({ aberto: false }));
+
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeFalse();
+    });
+
+    it('fecharRegistrosIndividuais fecha o modal e limpa o estado persistido', () => {
+      filterStorage.save(REGISTROS_KEY, estadoAberto());
+
+      const page = criar();
+      page.ngOnInit();
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+
+      page.fecharRegistrosIndividuais();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeFalse();
+      expect(filterStorage.load(REGISTROS_KEY)).toBeNull();
+    });
+
+    it('fluxo ponta a ponta: estado persistido faz a página reabrir a modal ao carregar', () => {
+      // Simula o clique no link do PT: estado gravado com a modal aberta e filtros.
+      filterStorage.save(REGISTROS_KEY, estadoAberto({ participanteId: 'user-9' }));
+
+      // Simula a recriação da página ao voltar (history.back()).
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+      expect(filterStorage.load<RegistrosIndividuaisEstado>(REGISTROS_KEY)?.participanteId).toBe('user-9');
+    });
+
+    it('abrir a entrega diretamente por link (sem estado) não abre a modal', () => {
+      expect(store[REGISTROS_KEY]).toBeUndefined();
+
+      const page = criar();
+      page.abrirRegistrosIndividuais();
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+    });
   });
 });

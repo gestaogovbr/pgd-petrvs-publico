@@ -20,6 +20,7 @@ import {
   RegistroExecucaoItem,
 } from '../../infra/plano-entrega-api.client';
 import { MetaValorPipe } from '../meta-valor.pipe';
+import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
 
 interface InclusaoFormControls {
   valor_atingido: FormControl<string>;
@@ -38,7 +39,13 @@ interface InclusaoFormControls {
   selector: 'app-entrega-execucao-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, WebcomponentsAngularModule, MetaValorPipe],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    WebcomponentsAngularModule,
+    MetaValorPipe,
+    BrDatetimePickerDisplayFixDirective,
+  ],
   templateUrl: './entrega-execucao-modal.component.html',
   styleUrl: './entrega-execucao-modal.component.scss',
 })

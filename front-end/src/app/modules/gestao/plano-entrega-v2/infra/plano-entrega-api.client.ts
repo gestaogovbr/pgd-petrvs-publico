@@ -284,11 +284,32 @@ export interface RegistrosExecucaoIndividuaisResponse {
   participantes: { usuario_id: string; nome: string }[];
 }
 
-/** Filtros opcionais e combináveis da modal (RN06-RN11). */
+/**
+ * Filtros opcionais e combináveis da modal (RN06-RN11).
+ *
+ * Os períodos são `Date` (o valor canônico dos `br-datetime-picker`); a
+ * conversão para o `YYYY-MM-DD` esperado pela query string do back-end é feita
+ * aqui, em {@link PlanoEntregaApiClient.listRegistrosExecucaoIndividuais}.
+ */
 export interface RegistrosExecucaoIndividuaisFiltros {
   participante_id?: string | null;
-  periodo_inicio?: string | null;
-  periodo_fim?: string | null;
+  periodo_inicio?: Date | null;
+  periodo_fim?: Date | null;
+}
+
+/**
+ * Formata uma `Date` como `YYYY-MM-DD` no fuso local (dia civil), formato aceito
+ * pelo back-end na query string.
+ *
+ * Evita `toISOString().split('T')[0]`, que converte para UTC: em fusos negativos
+ * como `America/Sao_Paulo`, uma data com hora tardia recuaria para o dia anterior
+ * (ou avançaria, em fusos positivos), deslocando o filtro em um dia.
+ */
+function formatarDataLocal(data: Date): string {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
 }
 
 export interface PlanoEntregaEntregaPayload {
@@ -559,10 +580,13 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
     filtros: RegistrosExecucaoIndividuaisFiltros = {},
   ): Observable<RegistrosExecucaoIndividuaisResponse> {
     // Params planos (o back-end lê participante_id/periodo_inicio/periodo_fim do request).
+    // As datas entram como `Date` e são formatadas para `YYYY-MM-DD` no fuso local
+    // (o back-end compara por dia civil); evita o recuo/avanço de dia que o
+    // `toISOString()` (UTC) provocaria em fusos negativos.
     const params: Record<string, string> = {};
     if (filtros.participante_id) params['participante_id'] = filtros.participante_id;
-    if (filtros.periodo_inicio) params['periodo_inicio'] = filtros.periodo_inicio;
-    if (filtros.periodo_fim) params['periodo_fim'] = filtros.periodo_fim;
+    if (filtros.periodo_inicio) params['periodo_inicio'] = formatarDataLocal(filtros.periodo_inicio);
+    if (filtros.periodo_fim) params['periodo_fim'] = formatarDataLocal(filtros.periodo_fim);
 
     return this.http
       .get<{ success: boolean; data: RegistrosExecucaoIndividuaisResponse }>(

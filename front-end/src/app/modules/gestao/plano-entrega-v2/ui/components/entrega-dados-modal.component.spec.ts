@@ -532,7 +532,7 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
 
     it('RN18 - tooltip do Iniciar Automaticamente', () => {
       expect(component.tooltips.iniciar_automaticamente).toBe(
-        'Habilite esta opção para que a Entrega seja iniciada automaticamente na data prevista.'
+        'Desabilite esta opção para que a entrega não seja iniciada automaticamente na data prevista.'
       );
     });
 

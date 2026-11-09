@@ -32,7 +32,8 @@
             <label for="data_referencia" class="br-field-label">Registro referente a... *</label>
             <!-- O componente é criado sob demanda pelo pai (`@if`), então o
                  br-datetime-picker é sempre recriado a cada abertura e lê o valor
-                 atual na inicialização. -->
+                 atual na inicialização. A exibição do texto inicial é garantida
+                 pela BrDatetimePickerDisplayFixDirective (seletor global). -->
             <br-datetime-picker
               customId="data_referencia"
               mode="date"

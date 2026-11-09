@@ -6,6 +6,13 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import {
+  carregarRegistrosIndividuaisEstado,
+  limparRegistrosIndividuaisEstado,
+  registrosIndividuaisStorageKey,
+} from '../application/registros-individuais-estado';
 import { AgentePublicoSelectComponent, AgentePublicoSelectEvent } from 'src/app/modules/gestao/ocorrencia-v2/ui/components/agente-publico-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
@@ -41,6 +48,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly router = inject(Router);
   private readonly voltarNav = inject(VoltarNavegacaoService);
+  private readonly auth = inject(AuthService);
+  private readonly filterStorage = inject(FilterStorageService);
 
   readonly planoEntregaId: string = this.route.snapshot.params['peId'] ?? this.route.snapshot.params['id'] ?? '';
   readonly entregaId: string = this.route.snapshot.params['entregaId'] ?? '';
@@ -596,8 +605,30 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.registrosIndividuaisModalAberto.set(true);
   }
 
+  /**
+   * #2676: fechamento explícito limpa o estado persistido — a modal só é
+   * reaberta automaticamente se o usuário havia saído dela pelo hiperlink do PT.
+   */
   fecharRegistrosIndividuais(): void {
+    limparRegistrosIndividuaisEstado(this.filterStorage, this.registrosIndividuaisStorageKey);
     this.registrosIndividuaisModalAberto.set(false);
+  }
+
+  /** Chave escopada por usuário + Plano de Entregas + Entrega (mesma do modal). */
+  private get registrosIndividuaisStorageKey(): string {
+    return registrosIndividuaisStorageKey(this.auth.usuario?.id, this.planoEntregaId, this.entregaId);
+  }
+
+  /**
+   * #2676: se o usuário saiu da modal pelo hiperlink do PT, o estado persistido
+   * traz `aberto: true` — ao voltar (`history.back()`), a página é recriada e a
+   * modal é reaberta aqui, com os filtros restaurados pelo próprio componente.
+   */
+  private reabrirRegistrosIndividuaisSePersistido(): void {
+    const estado = carregarRegistrosIndividuaisEstado(this.filterStorage, this.registrosIndividuaisStorageKey);
+    if (estado?.aberto) {
+      this.registrosIndividuaisModalAberto.set(true);
+    }
   }
 
   // --- #2499 Ações do ciclo de vida da entrega ---
@@ -699,6 +730,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
             this.abrirEdicaoAoCarregar = false;
             this.modalAberto.set(true);
           }
+          // #2676: reabre a modal de Registros Individuais ao voltar do PT.
+          this.reabrirRegistrosIndividuaisSePersistido();
         },
         error: () => this.erro.set('Não foi possível carregar a entrega.'),
       });
