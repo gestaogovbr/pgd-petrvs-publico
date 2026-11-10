@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   LOCALE_ID,
   OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { CommonModule, formatNumber } from '@angular/common';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
@@ -18,6 +21,14 @@ import {
   PlanoEntregaApiClient,
 } from '../../infra/plano-entrega-api.client';
 import { AvatarIniciaisComponent } from './avatar-iniciais.component';
+
+/**
+ * O label do br-table-header-cell fica no shadow DOM sem `part` e com
+ * justify-content fixo em flex-start (ignora horizontal-alignment), então o
+ * centro só é alcançável adotando uma folha no shadowRoot de cada célula.
+ * Seletor composto para vencer a regra nativa caso o Stencil a adote depois.
+ */
+const CSS_CABECALHO_CENTRALIZADO = '.br-table-header-cell .br-table-header-cell-label { justify-content: center; }';
 
 /**
  * #2461: Modal "Definir Contribuições dos Participantes".
@@ -75,6 +86,33 @@ export class ContribuicoesModalComponent implements OnInit {
   readonly matrizVazia = computed(() =>
     this.entregas().length === 0 || this.participantes().length === 0
   );
+
+  /**
+   * Entregas + linha de total. Usado em visible-rows e heightRows: a br-table
+   * renderiza e exibe todas as linhas (sem virtualização nem scroll interno); o
+   * limite de altura e o scroll ficam no wrapper (ver SCSS).
+   */
+  readonly linhasTabela = computed(() => this.entregas().length + 1);
+
+  private readonly tabelaWrapper = viewChild<ElementRef<HTMLElement>>('tabelaWrapper');
+
+  private estiloCabecalho: CSSStyleSheet | null = null;
+
+  constructor() {
+    // As células de cabeçalho hidratam (ganham shadowRoot) depois de o wrapper
+    // entrar no DOM; a hidratação altera o tamanho da br-table, o que dispara o
+    // ResizeObserver e permite centralizar os cabeçalhos dos participantes.
+    effect(onCleanup => {
+      const wrapper = this.tabelaWrapper()?.nativeElement;
+      const tabela = wrapper?.querySelector('br-table');
+      if (!wrapper || !tabela) {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.centralizarCabecalhos(wrapper));
+      observer.observe(tabela);
+      onCleanup(() => observer.disconnect());
+    });
+  }
 
   /**
    * O componente é criado sob demanda pelo pai (`@if`), então carrega a matriz
@@ -150,6 +188,30 @@ export class ContribuicoesModalComponent implements OnInit {
 
   private fechar(): void {
     this.modalClosed.emit();
+  }
+
+  /**
+   * Adota a folha de centralização no shadowRoot das células de cabeçalho dos
+   * participantes (avatar-iniciais), marcadas com `.cabecalho-participante`.
+   * A coluna "Entrega" mantém o alinhamento nativo. Idempotente.
+   */
+  private centralizarCabecalhos(wrapper: HTMLElement): void {
+    const folha = this.obterEstiloCabecalho();
+    wrapper.querySelectorAll('br-table-header-cell.cabecalho-participante').forEach(celula => {
+      const raiz = celula.shadowRoot;
+      if (!raiz || raiz.adoptedStyleSheets.includes(folha)) {
+        return;
+      }
+      raiz.adoptedStyleSheets = [...raiz.adoptedStyleSheets, folha];
+    });
+  }
+
+  private obterEstiloCabecalho(): CSSStyleSheet {
+    if (!this.estiloCabecalho) {
+      this.estiloCabecalho = new CSSStyleSheet();
+      this.estiloCabecalho.replaceSync(CSS_CABECALHO_CENTRALIZADO);
+    }
+    return this.estiloCabecalho;
   }
 
   private carregar(): void {

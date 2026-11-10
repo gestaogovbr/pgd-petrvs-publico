@@ -1,88 +1,43 @@
-// Modal em flex column para fixar header/footer e deixar o scroll apenas na
-// tabela (o br-modal não oferece "corpo fixo + conteúdo rolável" nativamente).
+// Altura máxima da área da tabela; acima disso o wrapper rola.
+$tabela-max-height: 60vh;
+
 br-modal.contribuicoes-modal-principal::part(container) {
-  display: flex;
-  flex-direction: column;
   max-height: 90vh;
   width: 95vw;
   max-width: 95vw;
 }
 
-br-modal.contribuicoes-modal-principal::part(body) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.contribuicoes-modal-body {
-  display: contents;
-}
-
-// Mensagens (aviso/erro) não rolam; a tabela ocupa o espaço restante e rola.
-.contribuicoes-modal-body > br-message {
-  flex: 0 0 auto;
-}
-
+// A br-table exibe todas as linhas ([heightRows] = total); o wrapper limita a
+// altura e rola (vertical e horizontal) quando o conteúdo ultrapassa o limite.
 .contribuicoes-tabela-wrapper {
-  flex: 1 1 auto;
-  min-height: 0;
+  max-height: $tabela-max-height;
   overflow: auto;
 }
 
-// O sticky das células precisa ancorar no wrapper externo: propaga a altura
-// até o grid interno e neutraliza o overflow-x que o br-table aplica no
-// container (que criaria um segundo contêiner de scroll e quebraria o sticky).
-.contribuicoes-tabela,
-.contribuicoes-tabela::part(container),
-.contribuicoes-tabela::part(content) {
-  height: 100%;
+// O .br-table-scroll interno tem overflow: auto + overscroll-behavior: contain, o
+// que o torna contêiner de scroll mesmo sem excedente vertical e bloqueia o
+// encadeamento do wheel para o wrapper e o .br-modal-body. Como a tabela já exibe
+// todas as linhas, o eixo vertical é liberado para os ancestrais (mesmo ajuste da
+// listagem de agentes públicos). O horizontal continua na própria tabela.
+.contribuicoes-tabela::part(scroll-container) {
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
 }
 
-.contribuicoes-tabela::part(container) {
-  overflow: visible;
+// A br-table mede a 1ª linha e a replica; garante altura uniforme com o input.
+.contribuicoes-tabela br-table-cell {
+  min-height: 3rem;
 }
 
-// Sticky: header no topo, primeira coluna à esquerda e a interseção acima de
-// ambos. Fundo opaco para não deixar o conteúdo rolar por baixo.
-.contribuicoes-tabela br-table-header-cell::part(cell) {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--gray-2, #f8f8f8);
-}
-
-.contribuicoes-tabela .col-entrega::part(cell) {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--gray-2, #f8f8f8);
-}
-
-.contribuicoes-tabela br-table-header-cell.col-entrega::part(cell) {
-  z-index: 3;
-}
-
-// Linha de totais em destaque (primeira coluna também fixa à esquerda).
-.contribuicoes-tabela .linha-total br-table-cell::part(cell) {
-  font-weight: bold;
-  background: var(--gray-2, #f1f1f1);
-}
-
-.contribuicoes-tabela .linha-total .col-entrega::part(cell) {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-}
-
-// Input de percentual na célula: layout (flex/gap) e a cor do "%" vêm de
-// classes utilitárias no template. Aqui só a largura do campo e o alinhamento
-// à direita do valor digitado (o text-align precisa alcançar o input interno
-// via ::part, fora do alcance das classes utilitárias).
+// Input de percentual na célula: largura do campo e alinhamento à direita.
 .celula-input br-input {
   width: 72px;
 }
 
 .celula-input br-input::part(input) {
   text-align: right;
+}
+
+.br-table-header-cell-label {
+  justify-content: center !important;
 }

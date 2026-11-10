@@ -13,34 +13,47 @@
       <br-message state="danger" [showIcon]="true" class="mb-3">{{ msg }}</br-message>
     }
 
-    @if (matrizVazia() && !carregando()) {
+    @if (carregando()) {
+      <div class="d-flex justify-content-center p-4">
+        <br-loading></br-loading>
+      </div>
+    } @else if (matrizVazia()) {
       <br-message state="warning" [showIcon]="true">
         Não há entregas ou participantes disponíveis para definir contribuições nesta unidade.
       </br-message>
     } @else {
-      <div class="contribuicoes-tabela-wrapper">
+      <!-- Wrapper com altura máxima definida: a tabela exibe todas as linhas e o excedente rola aqui. -->
+      <div #tabelaWrapper class="contribuicoes-tabela-wrapper">
+        <!--
+          A br-table 2.6+ só captura as linhas no componentDidLoad: o host precisa ser
+          criado depois que entregas/participantes já estão carregados (por isso o @else
+          do carregando e não o [loading] da tabela, que montaria o host vazio).
+        -->
         <br-table
           class="contribuicoes-tabela"
-          density="small"
-          has-row-divider
-          has-column-divider
-          [loading]="carregando()">
-
+          aria-label="Contribuições dos participantes por entrega"
+          density="medium"
+          [visibleRows]="linhasTabela()"
+          [heightRows]="linhasTabela()"
+          overflow="wrap"
+          [rowDivider]="true"
+          [columnDivider]="true"
+          [verticalAlignment]="'center'">
           <br-table-header slot="header">
-            <br-table-header-cell class="col-entrega" column-width="auto" horizontal-alignment="start">
-              Entrega
-            </br-table-header-cell>
-            @for (p of participantes(); track p.id) {
-              <br-table-header-cell column-width="content" horizontal-alignment="center" overflow="truncate">
-                <avatar-iniciais [nome]="p.nome" />
-              </br-table-header-cell>
-            }
+            <br-table-row>
+              <br-table-header-cell column-width="250px">Entrega</br-table-header-cell>
+              @for (p of participantes(); track p.id) {
+                <br-table-header-cell class="cabecalho-participante" column-width="125px" horizontal-alignment="center">
+                  <avatar-iniciais [nome]="p.nome" />
+                </br-table-header-cell>
+              }
+            </br-table-row>
           </br-table-header>
 
           <br-table-body slot="body">
             @for (e of entregas(); track e.id) {
               <br-table-row>
-                <br-table-cell class="col-entrega" horizontal-alignment="start">{{ e.descricao }}</br-table-cell>
+                <br-table-cell class="w-100">{{ e.descricao }}</br-table-cell>
                 @for (p of participantes(); track p.id) {
                   <br-table-cell horizontal-alignment="center">
                     <div class="celula-input d-inline-flex align-items-center gap-1">
@@ -60,9 +73,9 @@
 
             <!-- RN06/RN07: somatório por participante em destaque ao final da coluna -->
             <br-table-row class="linha-total">
-              <br-table-cell class="col-entrega" horizontal-alignment="start">Total</br-table-cell>
+              <br-table-cell overflow="wrap"><strong>Total</strong></br-table-cell>
               @for (p of participantes(); track p.id) {
-                <br-table-cell horizontal-alignment="center">{{ totalParticipanteLabel(p.id) }}</br-table-cell>
+                <br-table-cell horizontal-alignment="center"><strong>{{ totalParticipanteLabel(p.id) }}</strong></br-table-cell>
               }
             </br-table-row>
           </br-table-body>
