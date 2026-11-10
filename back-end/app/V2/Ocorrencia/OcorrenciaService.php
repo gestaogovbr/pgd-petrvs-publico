@@ -14,8 +14,10 @@ use App\Repository\UsuarioRepository;
 use App\V2\Ocorrencia\DTOs\OcorrenciaIndexDTO;
 use App\V2\Ocorrencia\DTOs\OcorrenciaImpactoDTO;
 use App\V2\Ocorrencia\DTOs\OcorrenciaOperacaoDTO;
+use App\V2\Ocorrencia\DTOs\OcorrenciaPeriodoExistenteDTO;
 use App\V2\Ocorrencia\DTOs\OcorrenciaStoreDTO;
 use App\V2\Ocorrencia\Validators\OcorrenciaStoreValidator;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +75,26 @@ class OcorrenciaService
             $this->consolidacaoRepository->deleteAfastamentoVinculos($afastamento->id);
             $this->afastamentoRepository->destroy($afastamento->id);
         });
+    }
+
+    /**
+     * RN01: ocorrência do agente que já possui alguma data dentro do período informado na criação.
+     */
+    public function periodoExistente(string $usuarioId, string $dataInicio, string $dataFim): ?OcorrenciaPeriodoExistenteDTO
+    {
+        $this->validator->validarAutorizacao($usuarioId, Auth::id());
+
+        $afastamento = $this->afastamentoRepository->findPrimeiraComDataNoPeriodo(
+            $usuarioId,
+            Carbon::parse($dataInicio)->startOfDay(),
+            Carbon::parse($dataFim)->endOfDay(),
+        );
+
+        if ($afastamento === null) {
+            return null;
+        }
+
+        return OcorrenciaPeriodoExistenteDTO::fromAfastamento($afastamento);
     }
 
     public function impactoConsolidacoes(OcorrenciaOperacaoDTO $dto): OcorrenciaImpactoDTO

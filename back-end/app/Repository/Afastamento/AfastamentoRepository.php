@@ -9,6 +9,7 @@ use App\Models\Afastamento;
 use App\Repository\Afastamento\Contracts\AfastamentoReadRepositoryContract;
 use App\Repository\Afastamento\Contracts\AfastamentoWriteRepositoryContract;
 use App\V2\Ocorrencia\DTOs\OcorrenciaIndexDTO;
+use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -71,6 +72,11 @@ class AfastamentoRepository
     public function findAfastamentosNoPeriodo(string $usuarioId, CarbonPeriod $vigencia): Collection
     {
         return $this->readRepository->findAfastamentosNoPeriodo($usuarioId, $vigencia);
+    }
+
+    public function findPrimeiraComDataNoPeriodo(string $usuarioId, CarbonInterface $inicio, CarbonInterface $fim): ?Afastamento
+    {
+        return $this->readRepository->findPrimeiraComDataNoPeriodo($usuarioId, $inicio, $fim);
     }
 
     public function buscarOcorrenciasListagem(OcorrenciaIndexDTO $dto): LengthAwarePaginator

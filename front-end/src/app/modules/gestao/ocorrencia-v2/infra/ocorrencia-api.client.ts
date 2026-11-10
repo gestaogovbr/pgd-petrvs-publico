@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
-import { ImpactoConsolidacoes, Ocorrencia, TipoMotivoAfastamento } from '../domain/types';
+import { ImpactoConsolidacoes, Ocorrencia, OcorrenciaPeriodoExistente, TipoMotivoAfastamento } from '../domain/types';
 import { TenantV2ResourceApiBase } from 'src/app/v2/infra/tenant-v2-resource-api.base';
 import type { Page } from 'src/app/v2/domain/pagination';
 
@@ -46,6 +46,16 @@ export class OcorrenciaApiClient extends TenantV2ResourceApiBase {
   tipos(): Observable<TipoMotivoAfastamento[]> {
     return this.http.get<any>(`${this.gb.servidorURL}/api/v2/tipos-motivos-afastamentos`)
       .pipe(map(r => r?.data ?? []));
+  }
+
+  periodoExistente(params: {
+    usuario_id: string;
+    data_inicio: string;
+    data_fim: string;
+  }): Observable<OcorrenciaPeriodoExistente | null> {
+    const httpParams = new HttpParams({ fromObject: params });
+    return this.http.get<any>(this.resourceUrl('/periodo-existente'), { params: httpParams })
+      .pipe(map(r => r?.data ?? null));
   }
 
   impactoConsolidacoes(params: {

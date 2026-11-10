@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Afastamento;
+use App\Models\TipoMotivoAfastamento;
 use App\Repository\Afastamento\AfastamentoRepository;
 use App\Repository\PlanoTrabalhoConsolidacaoRepository;
 use App\Repository\PlanoTrabalhoRepository;
@@ -11,6 +12,7 @@ use App\V2\Ocorrencia\DTOs\OcorrenciaOperacaoDTO;
 use App\V2\Ocorrencia\OcorrenciaImpactoPolicy;
 use App\V2\Ocorrencia\OcorrenciaService;
 use App\V2\Ocorrencia\Validators\OcorrenciaStoreValidator;
+use Carbon\CarbonInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 
@@ -66,6 +68,56 @@ describe('getGerenciadasComSubordinadasIds (via agentes)', function () {
             ->andReturn($paginator);
 
         expect($this->service->agentes())->toBe($paginator);
+    });
+});
+
+describe('periodoExistente', function () {
+
+    test('retorna null quando nenhuma ocorrência do agente cai no período', function () {
+        $this->validator->shouldReceive('validarAutorizacao')
+            ->once()->with('user-1', 'user-logado');
+
+        $this->afastamentoRepo->shouldReceive('findPrimeiraComDataNoPeriodo')
+            ->once()
+            ->withArgs(function (string $usuarioId, CarbonInterface $inicio, CarbonInterface $fim) {
+                return $usuarioId === 'user-1'
+                    && $inicio->toDateTimeString() === '2026-03-01 00:00:00'
+                    && $fim->toDateTimeString() === '2026-03-10 23:59:59';
+            })
+            ->andReturn(null);
+
+        expect($this->service->periodoExistente('user-1', '2026-03-01', '2026-03-10'))->toBeNull();
+    });
+
+    test('retorna motivo e período da ocorrência que já possui data no intervalo', function () {
+        $tipo = Mockery::mock(TipoMotivoAfastamento::class)->makePartial();
+        $tipo->shouldReceive('getAttribute')->with('nome')->andReturn('Férias');
+
+        $afastamento = Mockery::mock(Afastamento::class)->makePartial();
+        $afastamento->shouldReceive('getAttribute')->andReturnUsing(function (string $key) use ($tipo) {
+            return match ($key) {
+                'id' => 'af-1',
+                'data_inicio' => '2026-02-20 00:00:00',
+                'data_fim' => '2026-03-04 00:00:00',
+                'tipoMotivoAfastamento' => $tipo,
+                default => null,
+            };
+        });
+
+        $this->validator->shouldReceive('validarAutorizacao')->once();
+        $this->afastamentoRepo->shouldReceive('findPrimeiraComDataNoPeriodo')
+            ->once()
+            ->andReturn($afastamento);
+
+        $result = $this->service->periodoExistente('user-1', '2026-03-01', '2026-03-10');
+
+        expect($result)->not->toBeNull()
+            ->and($result->toArray())->toBe([
+                'id' => 'af-1',
+                'motivo' => 'Férias',
+                'data_inicio' => '2026-02-20',
+                'data_fim' => '2026-03-04',
+            ]);
     });
 });
 

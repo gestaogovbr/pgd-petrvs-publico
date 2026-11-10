@@ -59,6 +59,19 @@ class OcorrenciaRequestValidator
         ]);
     }
 
+    public static function periodoExistente(Request $request): array
+    {
+        return $request->validate([
+            'usuario_id' => ['required', 'uuid'],
+            'data_inicio' => ['required', 'date'],
+            'data_fim' => ['required', 'date', new AfterOrEqualField('data_inicio', 'A data de fim deve ser igual ou posterior à data de início.')],
+        ], [
+            'usuario_id.required' => 'O ID do usuário é obrigatório.',
+            'data_inicio.required' => 'A data de início é obrigatória.',
+            'data_fim.required' => 'A data de fim é obrigatória.',
+        ]);
+    }
+
     public static function impactoConsolidacoes(Request $request): array
     {
         return $request->validate([

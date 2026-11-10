@@ -6,7 +6,7 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { OcorrenciaApiClient, AgenteOption } from '../infra/ocorrencia-api.client';
 import { AuthService } from 'src/app/services/auth.service';
-import { TipoMotivoAfastamento } from '../domain/types';
+import { OcorrenciaPeriodoExistente, TipoMotivoAfastamento } from '../domain/types';
 import { MessageService } from 'src/app/v2/services/message.service';
 import { forkJoin, Observable } from 'rxjs';
 import { AgentePublicoSearchFn, AgentePublicoSelectComponent } from './components/agente-publico-select.component';
@@ -31,6 +31,7 @@ export class OcorrenciaV2FormPage implements OnInit {
   /** Indica se há mais de um agente disponível (exibe o seletor). */
   readonly permiteSelecionarAgente = signal(false);
   readonly salvando = signal(false);
+  readonly verificando = signal(false);
   readonly carregando = signal(false);
 
   readonly tiposOptions = computed(() => this.tipos().map(t => ({ value: t.id, label: t.nome })));
@@ -84,16 +85,60 @@ export class OcorrenciaV2FormPage implements OnInit {
   }
 
   readonly modal = signal<{ titulo: string; mensagem: string } | null>(null);
+  readonly conflitoPeriodo = signal<OcorrenciaPeriodoExistente | null>(null);
   private pendingPayload: any = null;
 
   salvar(): void {
-    if (this.fg.invalid) return;
+    if (this.fg.invalid || this.salvando() || this.verificando()) return;
 
     const payload = {
       ...this.fg.getRawValue(),
       horas: this.fg.controls.horas.value ? Number(this.fg.controls.horas.value) : null,
     };
 
+    this.verificando.set(true);
+    this.api.periodoExistente({
+      usuario_id: payload.usuario_id,
+      data_inicio: payload.data_inicio,
+      data_fim: payload.data_fim,
+    }).subscribe({
+      next: (conflito) => {
+        this.verificando.set(false);
+        if (conflito) {
+          this.pendingPayload = payload;
+          this.conflitoPeriodo.set(conflito);
+          return;
+        }
+
+        this.abrirConfirmacaoDeImpacto(payload, false);
+      },
+      error: (e) => {
+        this.verificando.set(false);
+        this.message.error(e.error?.error || 'Não foi possível verificar ocorrências já registradas no período. Tente novamente.');
+      },
+    });
+  }
+
+  prosseguirCadastro(): void {
+    const payload = this.pendingPayload;
+    this.conflitoPeriodo.set(null);
+    if (payload) {
+      this.abrirConfirmacaoDeImpacto(payload, true);
+    }
+  }
+
+  fecharConflito(): void {
+    this.conflitoPeriodo.set(null);
+    this.pendingPayload = null;
+  }
+
+  formatarData(data: string): string {
+    const [ano, mes, dia] = data.substring(0, 10).split('-');
+    if (!ano || !mes || !dia) return data;
+    return `${dia}/${mes}/${ano}`;
+  }
+
+  private abrirConfirmacaoDeImpacto(payload: any, jaConfirmouProsseguir: boolean): void {
     this.api.impactoConsolidacoes({
       usuario_id: payload.usuario_id,
       data_inicio: payload.data_inicio,
@@ -108,6 +153,12 @@ export class OcorrenciaV2FormPage implements OnInit {
             titulo: 'Confirmar Inclusão',
             mensagem: 'Esta ocorrência poderá resultar na dispensa de registro de execução e avaliação de um ou mais períodos avaliativos de plano de trabalho. <u><strong>Esta ocorrência não poderá ser editada, somente excluída</strong></u>. Deseja confirmar?'
           });
+          return;
+        }
+
+        if (jaConfirmouProsseguir) {
+          this.pendingPayload = null;
+          this.executarSalvamento(payload);
           return;
         }
 

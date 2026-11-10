@@ -28,6 +28,10 @@ beforeEach(function () {
         Route::middleware(['api'])->get('/api/__tests/v2/ocorrencia', [OcorrenciaController::class, 'index'])
             ->name('__tests.v2.ocorrencia.index');
     }
+    if (!Route::has('__tests.v2.ocorrencia.periodo-existente')) {
+        Route::middleware(['api'])->get('/api/__tests/v2/ocorrencia/periodo-existente', [OcorrenciaController::class, 'periodoExistente'])
+            ->name('__tests.v2.ocorrencia.periodo-existente');
+    }
 
     $this->usuario = Usuario::factory()->create();
     $this->actingAs($this->usuario);
@@ -307,5 +311,132 @@ describe('Hierarquia: gestor opera sobre usuários de unidades subordinadas', fu
         ]);
 
         $response->assertStatus(403);
+    });
+});
+
+describe('GET /api/v2/ocorrencia/periodo-existente', function () {
+
+    test('retorna null quando o agente não tem ocorrência no período', function () {
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-03-01',
+            'data_fim' => '2025-03-10',
+        ]))->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data', null);
+    });
+
+    test('alerta quando alguma data da ocorrência existente cai no período informado', function () {
+        Afastamento::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-02-20',
+            'data_fim' => '2025-03-04',
+            'observacoes' => 'Já registrada',
+        ]);
+
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-03-01',
+            'data_fim' => '2025-03-10',
+        ]))->assertStatus(200)
+            ->assertJsonPath('data.motivo', 'Licença Médica')
+            ->assertJsonPath('data.data_inicio', '2025-02-20')
+            ->assertJsonPath('data.data_fim', '2025-03-04');
+    });
+
+    test('considera o dia em comum na borda do período', function () {
+        Afastamento::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-01-01',
+            'data_fim' => '2025-01-10',
+        ]);
+
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-01-10',
+            'data_fim' => '2025-01-20',
+        ]))->assertStatus(200)
+            ->assertJsonPath('data.data_fim', '2025-01-10');
+    });
+
+    test('ignora ocorrência totalmente fora do período e ocorrência de outro agente', function () {
+        Afastamento::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-01-01',
+            'data_fim' => '2025-01-09',
+        ]);
+
+        $outro = Usuario::factory()->create();
+        Afastamento::factory()->create([
+            'usuario_id' => $outro->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-01-10',
+            'data_fim' => '2025-01-15',
+        ]);
+
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-01-10',
+            'data_fim' => '2025-01-20',
+        ]))->assertJsonPath('data', null);
+    });
+
+    test('ignora ocorrência excluída', function () {
+        $afastamento = Afastamento::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-04-01',
+            'data_fim' => '2025-04-05',
+        ]);
+        $afastamento->delete();
+
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-04-01',
+            'data_fim' => '2025-04-10',
+        ]))->assertJsonPath('data', null);
+    });
+
+    test('retorna a ocorrência de início mais antigo quando há mais de uma no período', function () {
+        Afastamento::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-05-08',
+            'data_fim' => '2025-05-12',
+        ]);
+        Afastamento::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'tipo_motivo_afastamento_id' => $this->tipoMotivo->id,
+            'data_inicio' => '2025-05-02',
+            'data_fim' => '2025-05-04',
+        ]);
+
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-05-01',
+            'data_fim' => '2025-05-31',
+        ]))->assertJsonPath('data.data_inicio', '2025-05-02')
+            ->assertJsonPath('data.data_fim', '2025-05-04');
+    });
+
+    test('retorna 422 quando o período é inválido', function () {
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $this->usuario->id,
+            'data_inicio' => '2025-06-10',
+            'data_fim' => '2025-06-01',
+        ]))->assertStatus(422);
+    });
+
+    test('retorna 403 ao consultar ocorrência de agente sem vínculo', function () {
+        $outro = Usuario::factory()->create();
+
+        $this->getJson('/api/__tests/v2/ocorrencia/periodo-existente?' . http_build_query([
+            'usuario_id' => $outro->id,
+            'data_inicio' => '2025-06-01',
+            'data_fim' => '2025-06-10',
+        ]))->assertStatus(403);
     });
 });
