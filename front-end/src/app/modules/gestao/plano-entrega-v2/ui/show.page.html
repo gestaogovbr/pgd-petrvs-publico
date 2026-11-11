@@ -232,127 +232,137 @@
           @if (erroEntrega()) {
             <br-message state="danger" class="mb-2" [showIcon]="true">{{ erroEntrega() }}</br-message>
           }
-          <div class="br-table">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Entrega</th>
-                    <th scope="col">Execução prevista para</th>
-                    <th scope="col">Esforço</th>
-                    <th scope="col">Progresso da Meta</th>
-                    <th scope="col">Participantes</th>
-                    <th scope="col">Situação</th>
-                    <th scope="col" class="text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (e of entregas(); track e.id) {
-                    <tr>
-                      <td data-th="Entrega">
-                        <div class="d-flex align-items-start gap-2">
-                          <button type="button"
-                            class="btn-acompanhamento flex-shrink-0"
-                            style="background:none; border:none; cursor:pointer; padding:0; line-height:1;"
-                            [attr.aria-pressed]="e.acompanhamento_especial"
-                            [attr.aria-label]="e.acompanhamento_especial ? 'Remover do Acompanhamento Especial' : 'Adicionar ao Acompanhamento Especial'"
-                            title="Selecione a Entrega que você gostaria de acompanhar na Tela de Acompanhamento Especial. O Acompanhamento Especial é individual e as Entregas marcadas por você não são visualizadas pelos demais usuários"
-                            (click)="toggleAcompanhamentoEspecial(e)">
-                            <svg viewBox="0 0 24 24" width="22.5" height="22.5" aria-hidden="true"
-                              style="pointer-events:none; display:block;"
-                              [attr.fill]="e.acompanhamento_especial ? '#e6a70a' : 'none'"
-                              [attr.stroke]="e.acompanhamento_especial ? 'none' : '#c0c0c0'"
-                              stroke-width="1.5" stroke-linejoin="round">
-                              <path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.9l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.5z" />
-                            </svg>
-                          </button>
-                          <div>
-                            <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
-                              {{ e.nome || '-' }}
-                            </a>
-                            <div class="d-flex align-items-center gap-1 mt-1">
-                              @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
-                              @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
-                              @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
-                              @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
-                              @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
-                            </div>
-                            @if (e.ponto_focal_nome) {
-                              <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
-                            }
-                          </div>
-                        </div>
-                      </td>
-                      <td data-th="Execução prevista para" style="white-space:nowrap">
-                        <span class="d-block">{{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}</span>
-                        <span class="d-block">{{ (e.data_fim | date:'dd/MM/yyyy') || '-' }}</span>
-                      </td>
-                      <td data-th="Esforço" style="white-space:nowrap">
-                        <span class="d-block">Planejado: {{ e.esforco_planejado | number:'1.1-1' }}h</span>
-                        <span class="d-block">Realizado: {{ e.esforco_realizado | number:'1.1-1' }}h</span>
-                      </td>
-                      <td data-th="Progresso da Meta">
-                        @let preenchimento = preenchimentoBarra(e);
-                        <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento. -->
-                        <div class="position-relative" style="height: 1rem;">
-                          @if (e.valor_atingido > e.progresso_inicio) {
-                            <small class="text-weight-semi-bold position-absolute"
-                              [style.left.%]="preenchimento"
-                              style="transform: translateX(-50%); color:#1351b4; bottom:0;">
-                              {{ e.valor_atingido | metaValor:e.tipo_meta }}
-                            </small>
-                          }
-                        </div>
-                        <div style="height:8px; background:#e6e6e6; border-radius:4px; overflow:hidden; min-width:90px;">
-                          <div [style.width.%]="preenchimento"
-                            [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
-                            style="height:100%; background:#1351b4;"></div>
-                        </div>
-                        <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
-                        <div class="d-flex justify-content-between mt-1">
-                          <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
-                          <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
-                        </div>
-                      </td>
-                      <td data-th="Participantes">
-                        <div class="d-flex align-items-center flex-wrap gap-1">
-                          @for (p of e.participantes; track p.nome) {
-                            <avatar-iniciais [nome]="p.nome" />
-                          }
-                          @if (e.participantes.length === 0) { <small class="text-muted">-</small> }
-                        </div>
-                      </td>
-                      <td data-th="Situação" style="white-space:nowrap">
-                        <br-tag shape="rounded" density="small" [bgColor]="situacaoColor(e.situacao)">{{ e.situacao_label }}</br-tag>
-                        @if (e.situacao_complementar) {
-                          <small class="d-block text-danger">{{ e.situacao_complementar }}</small>
-                        }
-                      </td>
-                      <td data-th="Ações" class="text-right position-relative" style="white-space:nowrap">
-                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="br-button circle small" title="Consultar Entrega">
-                          <i class="fas fa-search" aria-hidden="true"></i>
+          <br-table
+            sort-strategy="local"
+            sort-mode="single"
+            density="small"
+            has-row-hover
+            has-row-divider
+            overflow="wrap"
+            cell-actions-limit="2"
+            [visibleRows]="entregas().length"
+            [heightRows]="entregas().length"
+            (brTableActionClick)="onAcaoLinha($event)">
+
+            <br-table-header slot="header">
+              <br-table-row>
+                <br-table-header-cell column-width="fill" horizontal-alignment="start" [sortable]="true">Entrega</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start" [sortable]="true">Execução prevista para</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">Esforço</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">Progresso da Meta</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">Participantes</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">Situação</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="end">Ações</br-table-header-cell>
+              </br-table-row>
+            </br-table-header>
+
+            <br-table-body slot="body">
+              @for (e of entregas(); track e.id) {
+                <br-table-row [attr.data-entrega-id]="e.id">
+                  <br-table-cell horizontal-alignment="start" [sortValue]="sortValueNome(e)">
+                    <div class="d-flex align-items-start gap-2">
+                      <button type="button"
+                        class="btn-acompanhamento flex-shrink-0"
+                        [attr.aria-pressed]="e.acompanhamento_especial"
+                        [attr.aria-label]="e.acompanhamento_especial ? 'Remover do Acompanhamento Especial' : 'Adicionar ao Acompanhamento Especial'"
+                        title="Selecione a Entrega que você gostaria de acompanhar na Tela de Acompanhamento Especial. O Acompanhamento Especial é individual e as Entregas marcadas por você não são visualizadas pelos demais usuários"
+                        (click)="toggleAcompanhamentoEspecial(e)">
+                        <svg viewBox="0 0 24 24" width="22.5" height="22.5" aria-hidden="true"
+                          [attr.fill]="e.acompanhamento_especial ? '#e6a70a' : 'none'"
+                          [attr.stroke]="e.acompanhamento_especial ? 'none' : '#c0c0c0'"
+                          stroke-width="1.5" stroke-linejoin="round">
+                          <path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.9l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.5z" />
+                        </svg>
+                      </button>
+                      <div>
+                        <a [routerLink]="['/gestao/plano-entrega-v2/consultar', planoEntregaId, 'entrega', e.id]" class="text-weight-semi-bold">
+                          {{ e.nome || '-' }}
                         </a>
-                        <button type="button" class="br-button circle small" title="Mais ações" (click)="toggleMenuEntrega(e.id)">
-                          <i class="fas fa-ellipsis-v" aria-hidden="true"></i>
-                        </button>
-                        @if (menuEntregaAberto() === e.id) {
-                          <div class="br-list" style="position:absolute; right:0; z-index:20; min-width:200px; box-shadow:0 2px 8px rgba(0,0,0,.2); background:#fff;">
-                            <button type="button" class="br-item" (click)="editarEntrega(e)"><i class="fas fa-pen mr-2"></i>Editar</button>
-                            @if (entregaPodeIniciar(e)) { <button type="button" class="br-item" (click)="iniciarEntrega(e)"><i class="fas fa-play mr-2"></i>Iniciar</button> }
-                            @if (entregaPodePausar(e)) { <button type="button" class="br-item" (click)="abrirPausarEntrega(e)"><i class="fas fa-pause mr-2"></i>Pausar</button> }
-                            @if (entregaPodeContinuar(e)) { <button type="button" class="br-item" (click)="continuarEntrega(e)"><i class="fas fa-play mr-2"></i>Continuar</button> }
-                            @if (entregaPodeFinalizar(e)) { <button type="button" class="br-item" (click)="finalizarEntrega(e)"><i class="fas fa-flag-checkered mr-2"></i>Finalizar</button> }
-                            @if (entregaPodeCancelarFinalizacao(e)) { <button type="button" class="br-item" (click)="cancelarFinalizacaoEntrega(e)"><i class="fas fa-undo mr-2"></i>Cancelar finalização</button> }
-                            @if (entregaPodeExcluir(e)) { <button type="button" class="br-item text-danger" (click)="abrirExcluirEntrega(e)"><i class="fas fa-trash mr-2"></i>Excluir</button> }
-                          </div>
+                        <div class="d-flex align-items-center gap-1 mt-1">
+                          @if (e.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
+                          @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
+                          @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
+                          @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
+                          @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                        </div>
+                        @if (e.ponto_focal_nome) {
+                          <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
                         }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
+                      </div>
+                    </div>
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start" overflow="truncate" [sortValue]="sortValueData(e)">
+                    <span class="d-block">{{ (e.data_inicio | date:'dd/MM/yyyy') || '-' }}</span>
+                    <span class="d-block">{{ (e.data_fim | date:'dd/MM/yyyy') || '-' }}</span>
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start" overflow="truncate">
+                    <span class="d-block">Planejado: {{ e.esforco_planejado | number:'1.1-1' }}h</span>
+                    <span class="d-block">Realizado: {{ e.esforco_realizado | number:'1.1-1' }}h</span>
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    @let preenchimento = preenchimentoBarra(e);
+                    <div class="barra-meta">
+                      <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento. -->
+                      <div class="barra-valor">
+                        @if (e.valor_atingido > e.progresso_inicio) {
+                          <small class="text-weight-semi-bold" [style.left.%]="preenchimento">
+                            {{ e.valor_atingido | metaValor:e.tipo_meta }}
+                          </small>
+                        }
+                      </div>
+                      <div class="barra-progresso"
+                        [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)">
+                        <div class="barra-progresso-preenchimento" [style.width.%]="preenchimento"></div>
+                      </div>
+                      <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
+                      <div class="d-flex justify-content-between mt-1">
+                        <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
+                        <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
+                      </div>
+                    </div>
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    <div class="d-flex align-items-center flex-wrap gap-1">
+                      @for (p of e.participantes; track p.nome) {
+                        <avatar-iniciais [nome]="p.nome" />
+                      }
+                      @if (e.participantes.length === 0) { <small class="text-muted">-</small> }
+                    </div>
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start" overflow="truncate">
+                    <br-tag shape="rounded" density="small" [bgColor]="situacaoColor(e.situacao)">{{ e.situacao_label }}</br-tag>
+                    @if (e.situacao_complementar) {
+                      <small class="d-block text-danger">{{ e.situacao_complementar }}</small>
+                    }
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="end" class="celula-acoes">
+                    <br-table-action
+                      icon-name="fa-solid:pen"
+                      label="Editar">
+                    </br-table-action>
+                    @if (entregaPodeIniciar(e)) {
+                      <br-table-action icon-name="fa-solid:play" label="Iniciar"></br-table-action>
+                    }
+                    @if (entregaPodePausar(e)) {
+                      <br-table-action icon-name="fa-solid:pause" label="Pausar"></br-table-action>
+                    }
+                    @if (entregaPodeContinuar(e)) {
+                      <br-table-action icon-name="fa-solid:play" label="Continuar"></br-table-action>
+                    }
+                    @if (entregaPodeFinalizar(e)) {
+                      <br-table-action icon-name="fa-solid:flag-checkered" label="Finalizar"></br-table-action>
+                    }
+                    @if (entregaPodeCancelarFinalizacao(e)) {
+                      <br-table-action icon-name="fa-solid:rotate-left" label="Cancelar finalização"></br-table-action>
+                    }
+                    @if (entregaPodeExcluir(e)) {
+                      <br-table-action icon-name="fa-solid:trash" label="Excluir"></br-table-action>
+                    }
+                  </br-table-cell>
+                </br-table-row>
+              }
+            </br-table-body>
+          </br-table>
         }
       </div>
     </div>

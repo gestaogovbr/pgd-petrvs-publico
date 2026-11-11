@@ -188,6 +188,46 @@ describe('GET /api/v2/plano-entrega/{id}/entrega (happy path)', function () {
         $response->assertStatus(200);
         expect($response->json('data'))->toBeEmpty();
     });
+
+    // ── ordem padrão (Tela Específica v2) ──────────────────────────────
+
+    test('ordena as entregas por nome e desempata pela data de início', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogo = \App\Models\Entrega::factory()->create(['unidade_id' => $this->unidade->id]);
+
+        $criar = function (string $nome, string $inicio) use ($catalogo): PlanoEntregaEntrega {
+            return PlanoEntregaEntrega::factory()->create([
+                'plano_entrega_id' => $this->plano->id,
+                'entrega_id' => $catalogo->id,
+                'unidade_id' => $this->unidade->id,
+                'descricao' => $nome,
+                'data_inicio' => $inicio,
+            ]);
+        };
+
+        // Criadas fora de ordem alfabética e com datas distintas que exercitam o
+        // desempate entre as duas entregas de mesmo nome.
+        $criar('Zeladoria predial', '2026-01-10');
+        $criar('Análise de dados', '2026-06-01');
+        $criar('Análise de dados', '2026-02-01');
+        $criar('Boas práticas', '2026-03-15');
+
+        $entregas = collect($this->getJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega')
+            ->json('data'));
+
+        expect($entregas->pluck('nome')->all())->toBe([
+            'Análise de dados',
+            'Análise de dados',
+            'Boas práticas',
+            'Zeladoria predial',
+        ]);
+
+        // Empate por nome resolvido pela data de início (a mais antiga primeiro).
+        expect($entregas->where('nome', 'Análise de dados')->pluck('data_inicio')
+            ->map(fn ($data) => substr((string) $data, 0, 10))->values()->all())
+            ->toBe(['2026-02-01', '2026-06-01']);
+    });
 });
 
 // ── store/update: tipo de meta e progresso ao início (RN22-RN24E) ──────
@@ -318,10 +358,10 @@ describe('DELETE /api/v2/plano-entrega/{id}/entrega/{entregaId}', function () {
         $this->assertSoftDeleted('planos_entregas_entregas', ['id' => $entrega->id]);
     });
 
-    test('RN67 - rejeita (422) excluir entrega que não está Incluída', function () {
+    test('RN67 - rejeita (422) excluir entrega Finalizada', function () {
         $this->actingAs($this->usuario, 'web');
         $entrega = criarEntregaIncluida($this->plano, $this->unidade);
-        $entrega->update(['situacao' => EntregaSituacao::EM_ANDAMENTO->value]);
+        $entrega->update(['situacao' => EntregaSituacao::FINALIZADA->value]);
 
         $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
 
@@ -329,9 +369,24 @@ describe('DELETE /api/v2/plano-entrega/{id}/entrega/{entregaId}', function () {
         $this->assertDatabaseHas('planos_entregas_entregas', ['id' => $entrega->id, 'deleted_at' => null]);
     });
 
-    test('RN68 - rejeita (422) excluir entrega com contribuição em PT não-cancelado', function () {
+    test('RN67 - exclui entrega Em andamento ou Pausada sem contribuições', function (string $situacao) {
         $this->actingAs($this->usuario, 'web');
         $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+        $entrega->update(['situacao' => $situacao]);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+        $this->assertSoftDeleted('planos_entregas_entregas', ['id' => $entrega->id]);
+    })->with([
+        'Em andamento' => EntregaSituacao::EM_ANDAMENTO->value,
+        'Pausada' => EntregaSituacao::PAUSADA->value,
+    ]);
+
+    test('RN68 - rejeita (422) excluir entrega Em andamento ou Pausada com contribuição em PT não-cancelado', function (string $situacao) {
+        $this->actingAs($this->usuario, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+        $entrega->update(['situacao' => $situacao]);
 
         $pt = PlanoTrabalho::factory()->ativo()->create();
         PlanoTrabalhoEntrega::factory()->create([
@@ -343,11 +398,31 @@ describe('DELETE /api/v2/plano-entrega/{id}/entrega/{entregaId}', function () {
 
         $response->assertStatus(422);
         $this->assertDatabaseHas('planos_entregas_entregas', ['id' => $entrega->id, 'deleted_at' => null]);
-    });
+    })->with([
+        'Em andamento' => EntregaSituacao::EM_ANDAMENTO->value,
+        'Pausada' => EntregaSituacao::PAUSADA->value,
+    ]);
 
-    test('RN69 - exclui entrega cuja contribuição está apenas em PT cancelado', function () {
+    test('RN68 - exclui entrega Incluída mesmo com contribuição em PT não-cancelado (a restrição só vale para Em andamento e Pausada)', function () {
         $this->actingAs($this->usuario, 'web');
         $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+
+        $pt = PlanoTrabalho::factory()->ativo()->create();
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->deleteJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id);
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+        $this->assertSoftDeleted('planos_entregas_entregas', ['id' => $entrega->id]);
+    });
+
+    test('RN69 - exclui entrega Em andamento cuja contribuição está apenas em PT cancelado', function () {
+        $this->actingAs($this->usuario, 'web');
+        $entrega = criarEntregaIncluida($this->plano, $this->unidade);
+        $entrega->update(['situacao' => EntregaSituacao::EM_ANDAMENTO->value]);
 
         $pt = PlanoTrabalho::factory()->create(['status' => 'CANCELADO']);
         PlanoTrabalhoEntrega::factory()->create([

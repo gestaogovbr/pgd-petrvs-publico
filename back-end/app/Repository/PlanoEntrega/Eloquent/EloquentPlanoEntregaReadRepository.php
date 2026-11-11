@@ -241,6 +241,9 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
      * vinculados, flags de vínculo (planejamento/cadeia de valor/superior/subordinada),
      * ponto focal e situação. Uma linha por entrega (esforços via subquery correlacionada).
      *
+     * A ordem de retorno é a ordem padrão da tabela na Tela Específica: por nome
+     * (`pee.descricao`) e, como desempate, pela data de início.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function resumoEntregasPorPlano(string $planoEntregaId): array
@@ -250,6 +253,10 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->leftJoin('entregas as cat', 'cat.id', '=', 'pee.entrega_id')
             ->where('pee.plano_entrega_id', $planoEntregaId)
             ->whereNull('pee.deleted_at')
+            // Tela Específica v2: a ordem padrão é por nome (descricao); a data de
+            // início é apenas desempate. A collation utf8mb4_unicode_ci torna a
+            // comparação insensível a caixa e a acentos.
+            ->orderBy('pee.descricao')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
                 pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')

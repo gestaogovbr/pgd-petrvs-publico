@@ -1,12 +1,11 @@
 import { Injectable } from '@angular/core';
 import { PlanoTrabalhoDaoService } from 'src/app/dao/plano-trabalho-dao.service';
 import { TemplateDaoService } from 'src/app/dao/template-dao.service';
-import { NotificacoesConfig } from 'src/app/models/notificacao.model';
+import { Notificar, NotificacoesConfig } from 'src/app/models/notificacao.model';
 import { Template, TemplateEspecie } from 'src/app/models/template.model';
 import { AuthService } from 'src/app/services/auth.service';
 import { DialogService } from 'src/app/services/dialog.service';
 import { FullRoute } from 'src/app/services/navigate.service';
-import { Notificar } from '../notificacoes/notificacoes-config/notificacoes-config.component';
 import { DaoBaseService } from 'src/app/dao/dao-base.service';
 import { Base, IIndexable } from 'src/app/models/base.model';
 import { LookupItem } from 'src/app/services/lookup.service';

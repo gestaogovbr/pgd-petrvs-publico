@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { BrTableCustomEvent, TableActionClickDetail } from '@govbr-ds/webcomponents';
 import { of, throwError } from 'rxjs';
 
 import { PlanoEntregaV2ShowPage } from './show.page';
@@ -30,6 +31,11 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       'listEntregas',
       'excluirEntrega',
       'getNotasAvaliacao',
+      'iniciarEntrega',
+      'continuarEntrega',
+      'finalizarEntrega',
+      'cancelarFinalizacaoEntrega',
+      'pausarEntrega',
     ]);
     apiSpy.getById.and.returnValue(of({
       plano: { status: 'INCLUIDO' },
@@ -37,6 +43,11 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     } as any));
     apiSpy.listEntregas.and.returnValue(of([]));
     apiSpy.excluirEntrega.and.returnValue(of(void 0));
+    apiSpy.iniciarEntrega.and.returnValue(of(void 0));
+    apiSpy.continuarEntrega.and.returnValue(of(void 0));
+    apiSpy.finalizarEntrega.and.returnValue(of(void 0));
+    apiSpy.cancelarFinalizacaoEntrega.and.returnValue(of(void 0));
+    apiSpy.pausarEntrega.and.returnValue(of(void 0));
 
     const acompanhamentoSpy = jasmine.createSpyObj<AcompanhamentoEspecialApiClient>('AcompanhamentoEspecialApiClient', ['marcacoes', 'marcar', 'desmarcar']);
     acompanhamentoSpy.marcacoes.and.returnValue(of([]));
@@ -64,15 +75,13 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     expect(page.entregaPodeExcluir(entrega({ situacao: 'FINALIZADA' }))).toBeFalse();
   });
 
-  it('abrirExcluirEntrega define a entrega alvo, fecha o menu e limpa erro', () => {
+  it('abrirExcluirEntrega define a entrega alvo e limpa erro', () => {
     const page = criar();
-    page.menuEntregaAberto.set('entrega-1');
     page.erroEntrega.set('erro antigo');
 
     page.abrirExcluirEntrega(entrega({ id: 'entrega-1' }));
 
     expect(page.excluirEntregaId()).toBe('entrega-1');
-    expect(page.menuEntregaAberto()).toBeNull();
     expect(page.erroEntrega()).toBeNull();
   });
 
@@ -213,6 +222,163 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       page.editar();
 
       expect(router.navigate).toHaveBeenCalledWith(['gestao', 'plano-entrega-v2', 'editar', 'plano-1']);
+    });
+  });
+
+  describe('Ordenação da tabela de Entregas (br-table)', () => {
+    it('sortValueNome normaliza caixa e acentos para coincidir com a collation do back', () => {
+      const page = criar();
+
+      expect(page.sortValueNome(entrega({ nome: 'Análise de Dados' })))
+        .toBe(page.sortValueNome(entrega({ nome: 'analise de dados' })));
+      expect(page.sortValueNome(entrega({ nome: 'Árduo' })))
+        .toBe(page.sortValueNome(entrega({ nome: 'arduo' })));
+    });
+
+    it('sortValueNome coloca nome ausente no fim da ordem crescente', () => {
+      const page = criar();
+
+      const vazio = page.sortValueNome(entrega({ nome: '' }));
+      const nomeado = page.sortValueNome(entrega({ nome: 'Zebra' }));
+
+      expect(vazio > nomeado).toBeTrue();
+    });
+
+    it('sortValueData converte a data ISO em timestamp e ordena cronologicamente', () => {
+      const page = criar();
+
+      const antes = page.sortValueData(entrega({ data_inicio: '2026-01-10' }));
+      const depois = page.sortValueData(entrega({ data_inicio: '2026-06-01' }));
+
+      expect(antes).toBeLessThan(depois);
+      expect(antes).toBe(new Date('2026-01-10').getTime());
+    });
+
+    it('sortValueData mantém entregas sem data no mesmo extremo', () => {
+      const page = criar();
+
+      const semData = page.sortValueData(entrega({ data_inicio: null }));
+      const comData = page.sortValueData(entrega({ data_inicio: '2026-06-01' }));
+
+      expect(semData).toBe(page.sortValueData(entrega({ data_inicio: null })));
+      expect(semData).toBeGreaterThan(comData);
+    });
+  });
+
+  describe('Ações da linha (brTableActionClick)', () => {
+    /**
+     * Monta um br-table com o cabeçalho (que também usa br-table-row) e as linhas
+     * de dados na ordem exibida. Reproduz o DOM real: o rowIndex do evento conta
+     * apenas as linhas do corpo.
+     */
+    function montarTabela(ids: string[]): HTMLElement {
+      const tabela = document.createElement('br-table');
+
+      const header = document.createElement('br-table-header');
+      header.appendChild(document.createElement('br-table-row'));
+      tabela.appendChild(header);
+
+      const body = document.createElement('br-table-body');
+      ids.forEach(id => {
+        const row = document.createElement('br-table-row');
+        row.setAttribute('data-entrega-id', id);
+        body.appendChild(row);
+      });
+      tabela.appendChild(body);
+
+      document.body.appendChild(tabela);
+      return tabela;
+    }
+
+    function evento(tabela: HTMLElement, label: string, rowIndex: number): BrTableCustomEvent<TableActionClickDetail> {
+      const origem = document.createElement('br-table-action');
+      tabela.querySelectorAll('br-table-body br-table-row')[rowIndex]?.appendChild(origem);
+      const ev = new CustomEvent<TableActionClickDetail>('brTableActionClick', {
+        detail: { type: 'row', label, rowIndex },
+      });
+      Object.defineProperty(ev, 'composedPath', { value: () => [origem] });
+      return ev as BrTableCustomEvent<TableActionClickDetail>;
+    }
+
+    afterEach(() => {
+      document.querySelectorAll('br-table').forEach(t => t.remove());
+    });
+
+    it('resolve a entrega pelo data-entrega-id da linha exibida, e não pela ordem original', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criar();
+      page.entregas.set([entrega({ id: 'a' }), entrega({ id: 'b' })]);
+
+      // A tabela exibe a ordem invertida (usuário ordenou por nome desc).
+      const tabela = montarTabela(['b', 'a']);
+      page.onAcaoLinha(evento(tabela, 'Editar', 1));
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['gestao', 'plano-entrega-v2', 'consultar', 'plano-1', 'entrega', 'a'],
+        { queryParams: { editar: 1 } },
+      );
+    });
+
+    it('não sofre off-by-one: a primeira linha de dados age na primeira entrega', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criar();
+      page.entregas.set([entrega({ id: 'a' }), entrega({ id: 'b' }), entrega({ id: 'c' })]);
+
+      const tabela = montarTabela(['a', 'b', 'c']);
+
+      // rowIndex 0 = primeira linha do corpo (o header não conta).
+      page.onAcaoLinha(evento(tabela, 'Editar', 0));
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['gestao', 'plano-entrega-v2', 'consultar', 'plano-1', 'entrega', 'a'],
+        { queryParams: { editar: 1 } },
+      );
+    });
+
+    it('cada linha do corpo resolve a sua própria entrega', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criar();
+      page.entregas.set([entrega({ id: 'a' }), entrega({ id: 'b' }), entrega({ id: 'c' })]);
+
+      const tabela = montarTabela(['a', 'b', 'c']);
+      page.onAcaoLinha(evento(tabela, 'Editar', 2));
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['gestao', 'plano-entrega-v2', 'consultar', 'plano-1', 'entrega', 'c'],
+        { queryParams: { editar: 1 } },
+      );
+    });
+
+    it('despacha Iniciar para a entrega da linha clicada', () => {
+      const page = criar();
+      page.entregas.set([entrega({ id: 'a' }), entrega({ id: 'b', situacao: 'INCLUIDO' })]);
+
+      const tabela = montarTabela(['b', 'a']);
+      page.onAcaoLinha(evento(tabela, 'Iniciar', 0));
+
+      expect(apiSpy.iniciarEntrega).toHaveBeenCalledWith('plano-1', 'b');
+    });
+
+    it('Excluir abre o modal da entrega da linha clicada', () => {
+      const page = criar();
+      page.entregas.set([entrega({ id: 'a' }), entrega({ id: 'b' })]);
+
+      const tabela = montarTabela(['b', 'a']);
+      page.onAcaoLinha(evento(tabela, 'Excluir', 0));
+
+      expect(page.excluirEntregaId()).toBe('b');
+    });
+
+    it('ignora label desconhecido e rowIndex sem linha correspondente', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criar();
+      page.entregas.set([entrega({ id: 'a' })]);
+
+      const tabela = montarTabela(['a']);
+      page.onAcaoLinha(evento(tabela, 'Inexistente', 0));
+      page.onAcaoLinha(evento(tabela, 'Editar', 5));
+
+      expect(router.navigate).not.toHaveBeenCalled();
     });
   });
 });

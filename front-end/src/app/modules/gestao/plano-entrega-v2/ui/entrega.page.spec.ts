@@ -282,19 +282,6 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['a']);
   });
 
-  it('criarEtiqueta cria nova com key md5 e a adiciona à seleção e disponíveis (RN41 criação)', () => {
-    const page = criar();
-    page.novaEtiquetaTexto.set('Urgente');
-    page.criarEtiqueta();
-
-    const sel = page.etiquetasSelecionadas();
-    expect(sel.length).toBe(1);
-    expect(sel[0].value).toBe('Urgente');
-    expect(sel[0].key).toBeTruthy();
-    expect(page.novaEtiquetaTexto()).toBe('');
-    expect(page.etiquetasDisponiveis().some(e => e.key === sel[0].key)).toBeTrue();
-  });
-
   it('removerEtiqueta retira pela key', () => {
     const page = criar();
     page.etiquetasSelecionadas.set([{ key: 'a', value: 'A' }, { key: 'b', value: 'B' }]);

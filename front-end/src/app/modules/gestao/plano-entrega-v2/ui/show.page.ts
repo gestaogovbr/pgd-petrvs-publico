@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
+import { BrTableCustomEvent, TableActionClickDetail } from '@govbr-ds/webcomponents';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
@@ -51,7 +52,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly justificativaCancelamento = signal('');
 
   /** #2461 RN47-50 - ações por entrega */
-  readonly menuEntregaAberto = signal<string | null>(null);
   readonly processandoEntrega = signal(false);
   readonly erroEntrega = signal<string | null>(null);
   readonly pausarEntregaId = signal<string | null>(null);
@@ -153,6 +153,32 @@ export class PlanoEntregaV2ShowPage implements OnInit {
     if (intervalo <= 0) return 0;
     const avanco = e.valor_atingido - e.progresso_inicio;
     return Math.min(Math.max((avanco / intervalo) * 100, 0), 100);
+  }
+
+  // --- Ordenação (br-table, sort-strategy="local") ---
+
+  /** Sentinelas de ordenação para valores ausentes: sempre no fim da ordem asc. */
+  private static readonly SORT_VAZIO_TEXTO = '\uffff';
+  private static readonly SORT_VAZIO_DATA = Number.MAX_SAFE_INTEGER;
+
+  /**
+   * Valor de ordenação da coluna "Entrega": nome normalizado para minúsculas, sem
+   * acentos, para coincidir com a collation do back-end (utf8mb4_unicode_ci, que é
+   * insensível a caixa e a acentos na comparação).
+   */
+  sortValueNome(e: PlanoEntregaEntregaItem): string {
+    const nome = (e.nome ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    return nome || PlanoEntregaV2ShowPage.SORT_VAZIO_TEXTO;
+  }
+
+  /**
+   * Valor de ordenação da coluna "Execução prevista para": timestamp numérico da data
+   * de início (o texto dd/MM/yyyy ordenaria como string). Entregas sem data vão
+   * sempre para o mesmo extremo da ordem crescente.
+   */
+  sortValueData(e: PlanoEntregaEntregaItem): number {
+    const timestamp = e.data_inicio ? new Date(e.data_inicio).getTime() : NaN;
+    return Number.isFinite(timestamp) ? timestamp : PlanoEntregaV2ShowPage.SORT_VAZIO_DATA;
   }
 
   /** Paleta/ícones de fallback quando a nota não traz cor/ícone (espelha a avaliação do PT). */
@@ -394,8 +420,47 @@ export class PlanoEntregaV2ShowPage implements OnInit {
    */
   entregaPodeExcluir(e: PlanoEntregaEntregaItem): boolean { return ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA'].includes(e.situacao); }
 
-  toggleMenuEntrega(id: string): void {
-    this.menuEntregaAberto.set(this.menuEntregaAberto() === id ? null : id);
+  /**
+   * Ação disparada por `br-table-action` (clique direto ou item do menu automático
+   * de ações excedentes). A entrega é resolvida pelo atributo `data-entrega-id` da
+   * linha do DOM em `rowIndex`, e não pela posição na signal `entregas()`: depois de
+   * o usuário ordenar a tabela, o índice da linha exibida não corresponde mais à
+   * ordem original devolvida pelo back-end.
+   */
+  onAcaoLinha(event: BrTableCustomEvent<TableActionClickDetail>): void {
+    const entrega = this.entregaDaLinha(event);
+    if (!entrega) return;
+
+    switch (event.detail?.label) {
+      case 'Editar': this.editarEntrega(entrega); break;
+      case 'Iniciar': this.iniciarEntrega(entrega); break;
+      case 'Pausar': this.abrirPausarEntrega(entrega); break;
+      case 'Continuar': this.continuarEntrega(entrega); break;
+      case 'Finalizar': this.finalizarEntrega(entrega); break;
+      case 'Cancelar finalização': this.cancelarFinalizacaoEntrega(entrega); break;
+      case 'Excluir': this.abrirExcluirEntrega(entrega); break;
+      default: break;
+    }
+  }
+
+  /** Resolve a entrega da linha exibida em `rowIndex` pelo `data-entrega-id`. */
+  private entregaDaLinha(event: BrTableCustomEvent<TableActionClickDetail>): PlanoEntregaEntregaItem | undefined {
+    const rowIndex = event.detail?.rowIndex;
+    if (rowIndex === undefined || rowIndex < 0) return undefined;
+
+    // O evento é composto (atravessa o shadow DOM); o caminho traz a ação de origem.
+    const origem = (event.composedPath?.()[0] ?? event.target) as Element | null;
+    const tabela = origem?.closest?.('br-table') ?? null;
+    if (!tabela) return undefined;
+
+    // `rowIndex` conta apenas as linhas do corpo: as linhas do cabeçalho (e as
+    // colunas geradas de seleção/expansão) não entram na conta. Filtrar pelo
+    // `br-table-body` mantém o índice alinhado com o que o componente informa.
+    const linhas = tabela.querySelectorAll('br-table-body br-table-row');
+    const id = linhas[rowIndex]?.getAttribute('data-entrega-id');
+    if (!id) return undefined;
+
+    return this.entregas().find(e => e.id === id);
   }
 
   /** #2513 RN45/RN46: marca/desmarca a Entrega para Acompanhamento Especial (individual). */
@@ -420,7 +485,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   editarEntrega(e: PlanoEntregaEntregaItem): void {
-    this.menuEntregaAberto.set(null);
     this.router.navigate(['gestao', 'plano-entrega-v2', 'consultar', this.planoEntregaId, 'entrega', e.id], { queryParams: { editar: 1 } });
   }
 
@@ -441,7 +505,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   abrirPausarEntrega(e: PlanoEntregaEntregaItem): void {
-    this.menuEntregaAberto.set(null);
     this.justificativaPausa.set('');
     this.pausarEntregaId.set(e.id);
   }
@@ -465,7 +528,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   // --- RN66-RN72 Exclusão da Entrega ---
 
   abrirExcluirEntrega(e: PlanoEntregaEntregaItem): void {
-    this.menuEntregaAberto.set(null);
     this.erroEntrega.set(null);
     this.excluirEntregaId.set(e.id);
   }
@@ -493,7 +555,6 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   private executarAcaoEntrega(obs: import('rxjs').Observable<void>): void {
     if (this.processandoEntrega()) return;
-    this.menuEntregaAberto.set(null);
     this.processandoEntrega.set(true);
     this.erroEntrega.set(null);
     obs.pipe(finalize(() => this.processandoEntrega.set(false))).subscribe({
