@@ -1,4 +1,4 @@
-import { Component, Inject, Injector, ViewChild, TemplateRef } from '@angular/core';
+import { signal, Component, Inject, Injector, ViewChild, TemplateRef } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup } from '@angular/forms';
 import { EditableFormComponent } from 'src/app/components/editable-form/editable-form.component';
 import { ToolbarButton } from 'src/app/components/toolbar/toolbar-types';
@@ -9,6 +9,7 @@ import { Usuario } from 'src/app/models/usuario.model';
 import { NavigateResult } from 'src/app/services/navigate.service';
 import { PageFormBase } from '../../base/page-form-base';
 import { firstValueFrom } from 'rxjs';
+import { acompanharEsperaSiape, MENSAGEM_ESPERA_SIAPE, MENSAGEM_FALHA_SIAPE } from '../consulta-cpf-siape-feedback';
 import { IntegranteConsolidado } from 'src/app/models/unidade-integrante.model';
 import { DialogService } from 'src/app/services/dialog.service';
 import { UnidadeIntegranteDaoService } from 'src/app/dao/unidade-integrante-dao.service';
@@ -22,6 +23,8 @@ import { UnidadeIntegranteDaoService } from 'src/app/dao/unidade-integrante-dao.
 export class ConsultaCpfSiapeResultComponent extends PageFormBase<Usuario, UsuarioDaoService> {
   @ViewChild(EditableFormComponent, { static: false }) public editableForm?: EditableFormComponent
   @ViewChild('resumoTpl') resumoTpl?: TemplateRef<any>;
+  readonly aguardandoSiape = signal(false);
+  readonly mensagemEsperaSiape = MENSAGEM_ESPERA_SIAPE;
   public usuarios: Usuario[] = [];
   public integranteDao: UnidadeIntegranteDaoService;
   public erros: string = '';
@@ -41,7 +44,7 @@ export class ConsultaCpfSiapeResultComponent extends PageFormBase<Usuario, Usuar
       icon: "bi bi-download",
       color: "btn-outline-secondary",
       onClick: async() => {
-        let error: any = undefined;
+        if (this.loading) return;
         this.loading = true;
         try {
           const response = await firstValueFrom(this.dao!.exportarCPFSIAPE(this.cpf as string));
@@ -90,17 +93,19 @@ export class ConsultaCpfSiapeResultComponent extends PageFormBase<Usuario, Usuar
       icon: "bi bi-gear",
       color: "btn-success",
       onClick: async() => {
-        let error: any = undefined;
+        if (this.loading) return;
         let confirm = await this.dialog.confirm("ATENÇÃO", "CONFIRMA A SINCRONIZAÇÃO DO USUÁRIO?");
-        if (confirm) {
+        if (confirm && !this.loading) {
           this.loading = true;
           this.log = 'Processando...';
           try {
             this.dao!.sincronizarSIAPE(this.cpf as string)
+              .pipe(acompanharEsperaSiape(visivel => this.aguardandoSiape.set(visivel)))
               .subscribe(
                 async result => {
                   this.loading = false;
                   this.ultimoRelatorioCargaId = result?.relatorio_carga_id ?? result?.relatorio_carga?.id ?? this.ultimoRelatorioCargaId;
+                  this.log = result?.log ?? '';
                   if (result?.success) {
                     await this.loadUsuario();
                     if(result.resumo) {
@@ -108,12 +113,11 @@ export class ConsultaCpfSiapeResultComponent extends PageFormBase<Usuario, Usuar
                     } else {
                         await this.dialog.alert("Sucesso", result.message);
                     }
-                    this.log = result.log;
                   } else {
                     if (result?.resumo?.length > 0) {
                         await this.mostrarResumo(result.resumo, "Erro ao processar CPF ", this.ultimoRelatorioCargaId);
                     } else {
-                        await this.dialog.alert("Erro", result?.message || "Erro desconhecido ao processar CPF");
+                        await this.dialog.alert("Erro", result?.message || MENSAGEM_FALHA_SIAPE);
                     }
                   }
                 },
@@ -124,9 +128,9 @@ export class ConsultaCpfSiapeResultComponent extends PageFormBase<Usuario, Usuar
                   if (result?.resumo?.length > 0) {
                       this.mostrarResumo(result.resumo, "Erro ao processar CPF", this.ultimoRelatorioCargaId);
                   } else {
-                      this.dialog.alert("Erro", (result?.message ?? error.message ?? "Erro desconhecido ao processar CPF"));
+                      this.dialog.alert("Erro", result?.message || MENSAGEM_FALHA_SIAPE);
                   }
-                  this.log = result?.log ?? error.message;
+                  this.log = result?.log ?? '';
                 }
             )
           } catch (error: any) {

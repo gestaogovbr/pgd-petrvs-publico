@@ -1,6 +1,7 @@
-import { Component, Injector, ViewChild, ViewRef } from '@angular/core';
+import { signal, Component, Injector, ViewChild, ViewRef } from '@angular/core';
 import { AbstractControl, FormGroup } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { acompanharEsperaSiape, MENSAGEM_ESPERA_SIAPE, MENSAGEM_FALHA_SIAPE } from '../consulta-cpf-siape-feedback';
 import { EditableFormComponent } from 'src/app/components/editable-form/editable-form.component';
 import { UsuarioDaoService } from 'src/app/dao/usuario-dao.service';
 import { IIndexable } from 'src/app/models/base.model';
@@ -18,6 +19,8 @@ import { IntegranteConsolidado } from 'src/app/models/unidade-integrante.model';
 })
 export class ConsultaCpfSiapeFormComponent extends PageFormBase<Usuario, UsuarioDaoService> {
   @ViewChild(EditableFormComponent, { static: false }) public editableForm?: EditableFormComponent
+  readonly aguardandoSiape = signal(false);
+  readonly mensagemEsperaSiape = MENSAGEM_ESPERA_SIAPE;
   public usuarios: Usuario[] = [];
   public integranteDao: UnidadeIntegranteDaoService;
   
@@ -56,7 +59,7 @@ export class ConsultaCpfSiapeFormComponent extends PageFormBase<Usuario, Usuario
   }
 
   public async onClickCPF() {
-    if (this.form.valid) {
+    if (this.form.valid && !this.loading) {
       this.loading = true;
       this.clearErros();
       try {
@@ -73,7 +76,9 @@ export class ConsultaCpfSiapeFormComponent extends PageFormBase<Usuario, Usuario
           resultado.integrantes.filter(integrante => integrante.atribuicoes?.length > 0)
         );
 
-        const result = await firstValueFrom(this.dao!.consultarSIAPE(cpf));
+        const result = await firstValueFrom(this.dao!.consultarSIAPE(cpf).pipe(
+          acompanharEsperaSiape(visivel => this.aguardandoSiape.set(visivel))
+        ));
         const status = Number(result?.status);
         const hasResponseStatus = Number.isInteger(status);
         const isSuccessStatus = !hasResponseStatus || [200, 201].includes(status);
@@ -99,10 +104,9 @@ export class ConsultaCpfSiapeFormComponent extends PageFormBase<Usuario, Usuario
           return;
         }
 
-        this.error("Erro ao consultar CPF: " + this.getSiapeErrorMessage(result));
+        this.error("Erro ao consultar CPF no SIAPE: " + this.getSiapeErrorMessage(result));
       } catch (error: any) {
-        console.log(error);
-        this.error("Erro ao consultar CPF: " + this.getSiapeErrorMessage(error));
+        this.error("Erro ao consultar CPF no SIAPE: " + this.getSiapeErrorMessage(error));
       } finally {
         this.loading = false;
         this.detectChangesIfActive();
@@ -134,7 +138,7 @@ export class ConsultaCpfSiapeFormComponent extends PageFormBase<Usuario, Usuario
       return `Falha na consulta (status ${status}).`;
     }
 
-    return 'Falha na consulta.';
+    return MENSAGEM_FALHA_SIAPE;
   }
 
   ngOnInit() {

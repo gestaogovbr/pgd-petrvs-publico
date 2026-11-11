@@ -104,7 +104,7 @@ trait DadosExternosSiape
             }
         } catch (\Throwable $e) {
             SiapeLog::error('Erro ao buscar dados funcionais do servidor no SIAPE - CPF: ' . $cpf . ' - ' . $e->getMessage());
-            throw new \Exception('Houve uma falha na comunicação com o SIAPE ao processar este CPF. Por favor, tente novamente mais tarde.');
+            throw new \Exception('Houve uma falha na comunicação com o SIAPE ao processar este CPF. Por favor, tente novamente mais tarde.', 0, $e);
         }
 
         try {
