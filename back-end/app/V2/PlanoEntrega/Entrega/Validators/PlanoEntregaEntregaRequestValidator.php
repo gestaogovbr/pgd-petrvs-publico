@@ -6,6 +6,7 @@ namespace App\V2\PlanoEntrega\Entrega\Validators;
 
 use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
+use App\Rules\AfterOrEqualField;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -53,14 +54,19 @@ class PlanoEntregaEntregaRequestValidator
         ]);
     }
 
-    /** @return array<string, array<int, mixed>> */
-    private static function rules(): array
+    /**
+     * Regras do cadastro da Entrega. Públicas para reuso na validação de
+     * integridade dos dados já persistidos (ex.: envio para homologação).
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function rules(): array
     {
         return [
             'descricao' => ['required', 'string', 'max:200'],
             'descricao_entrega' => ['required', 'string', 'max:500'],
             'data_inicio' => ['required', 'date'],
-            'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
+            'data_fim' => ['required', 'date', new AfterOrEqualField('data_inicio', 'A data de fim previsto deve ser igual ou posterior à data de início previsto.')],
             'iniciar_automaticamente' => ['sometimes', 'boolean'],
             'tipo_meta' => ['required', 'string', Rule::in(array_column(TipoMeta::cases(), 'value'))],
             'meta_valor' => ['required', 'numeric', 'gt:0', 'decimal:0,1'],
@@ -75,7 +81,7 @@ class PlanoEntregaEntregaRequestValidator
     }
 
     /** @return array<string, string> */
-    private static function messages(): array
+    public static function messages(): array
     {
         return [
             'descricao.required' => 'O nome da entrega é obrigatório.',
@@ -84,7 +90,6 @@ class PlanoEntregaEntregaRequestValidator
             'descricao_entrega.max' => 'A descrição da entrega não pode exceder 500 caracteres.',
             'data_inicio.required' => 'A data de início previsto é obrigatória.',
             'data_fim.required' => 'A data de fim previsto é obrigatória.',
-            'data_fim.after_or_equal' => 'A data de fim previsto deve ser igual ou posterior à data de início previsto.',
             'tipo_meta.required' => 'O tipo de meta é obrigatório.',
             'tipo_meta.in' => 'O tipo de meta deve ser Quantidade ou Percentual.',
             'meta_valor.required' => 'O valor da meta é obrigatório.',

@@ -197,6 +197,15 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     }
 
     /**
+     * Todas as Entregas de um plano com o registro completo, para checagem de
+     * integridade do cadastro (ex.: envio para homologação).
+     */
+    public function findAllEntregasCompletasByPlanoId(string $planoEntregaId): Collection
+    {
+        return $this->readRepository->findAllEntregasCompletasByPlanoId($planoEntregaId);
+    }
+
+    /**
      * #2461 RN49: indica se o plano possui ao menos uma Entrega ainda não Finalizada.
      */
     public function existeEntregaNaoFinalizada(string $planoEntregaId): bool

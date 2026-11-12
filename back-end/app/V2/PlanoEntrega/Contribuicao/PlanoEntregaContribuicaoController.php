@@ -6,6 +6,7 @@ namespace App\V2\PlanoEntrega\Contribuicao;
 
 use App\Exceptions\Contracts\IBaseException;
 use App\Http\Controllers\Controller;
+use App\Rules\AfterOrEqualField;
 use App\V2\PlanoEntrega\Contribuicao\DTOs\ContribuicaoStoreDTO;
 use App\V2\PlanoEntrega\Contribuicao\Validators\PlanoEntregaContribuicaoRequestValidator;
 use Illuminate\Http\JsonResponse;
@@ -63,7 +64,7 @@ class PlanoEntregaContribuicaoController extends Controller
                 'usuario_id' => ['required', 'uuid'],
                 'unidade_id' => ['required', 'uuid'],
                 'data_inicio' => ['required', 'date'],
-                'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
+                'data_fim' => ['required', 'date', new AfterOrEqualField('data_inicio', 'A data de fim deve ser igual ou posterior à data de início.')],
             ]);
 
             $contribuicoes = $this->service->disponiveisParaParticipante(

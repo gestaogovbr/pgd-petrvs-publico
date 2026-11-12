@@ -72,6 +72,13 @@ interface PlanoEntregaReadRepositoryContract
     public function findAllEntregasByPlanoId(string $planoEntregaId): Collection;
 
     /**
+     * Todas as Entregas de um plano com o registro completo (não apenas os campos
+     * de navegação), para checagem de integridade do cadastro antes do envio para
+     * homologação.
+     */
+    public function findAllEntregasCompletasByPlanoId(string $planoEntregaId): Collection;
+
+    /**
      * #2461 RN49: indica se o plano possui ao menos uma Entrega que ainda NÃO está na
      * situação Finalizada. Usado como guard do envio para avaliação.
      */

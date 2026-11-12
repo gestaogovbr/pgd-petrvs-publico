@@ -65,6 +65,9 @@ class PlanoEntregaLifecycleService
      * RN29-RN36: envia para homologação. Quando a unidade executora é imediatamente
      * subordinada à unidade máxima do órgão, o plano é dispensado de homologação e
      * passa direto para Em execução (ATIVO).
+     *
+     * RN29: exige ao menos uma Entrega e que todas possuam os dados obrigatórios do
+     * cadastro (validados em PlanoEntregaUpdateValidator::validarEntregasParaHomologacao).
      */
     public function enviarHomologacao(string $planoEntregaId): PlanoEntrega
     {
@@ -82,6 +85,8 @@ class PlanoEntregaLifecycleService
         if ($this->contarEntregas($plano->id) === 0) {
             throw new ValidateException('O Plano de Entregas deve possuir ao menos uma Entrega para ser enviado para homologação.');
         }
+
+        $this->updateValidator->validarEntregasParaHomologacao($plano->id);
 
         $dispensado = $this->homologacaoPolicy->isDispensadoDeHomologacao($plano->unidade_id);
 

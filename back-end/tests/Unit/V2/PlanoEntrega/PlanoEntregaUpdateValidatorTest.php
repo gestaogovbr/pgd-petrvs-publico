@@ -2,6 +2,7 @@
 
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
+use App\Models\PlanoEntregaEntrega;
 use App\Models\Programa;
 use App\Models\Unidade;
 use App\Repository\PlanoEntregaRepository;
@@ -9,6 +10,7 @@ use App\Repository\ProgramaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaUpdateValidator;
+use Illuminate\Database\Eloquent\Collection;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -55,6 +57,30 @@ function mocksUpdate(): array
         Mockery::mock(UnidadeRepository::class),
         Mockery::mock(ProgramaRepository::class),
     ];
+}
+
+function entregaCompletaUpdate(array $overrides = []): PlanoEntregaEntrega
+{
+    $entrega = new PlanoEntregaEntrega();
+    $entrega->descricao = 'Entrega 1';
+    $entrega->descricao_entrega = 'Descrição da entrega.';
+    $entrega->data_inicio = '2026-01-01';
+    $entrega->data_fim = '2026-06-30';
+    $entrega->iniciar_automaticamente = false;
+    $entrega->meta = ['quantitativo' => 20];
+    $entrega->progresso_inicio = ['quantitativo' => 0];
+    $entrega->descricao_meta = 'Descrição da meta.';
+    $entrega->repeticao_ativa = false;
+    $entrega->repeticao_valor = null;
+    $entrega->repeticao_unidade = null;
+    $entrega->unidade_id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    $entrega->destinatario = 'Diretoria de Gestão de Pessoas';
+
+    foreach ($overrides as $campo => $valor) {
+        $entrega->{$campo} = $valor;
+    }
+
+    return $entrega;
 }
 
 describe('PlanoEntregaUpdateValidator', function () {
@@ -141,5 +167,56 @@ describe('PlanoEntregaUpdateValidator', function () {
 
         expect(fn () => $validator->validar(updateDTO(), planoStatus('ATIVO')))
             ->toThrow(ValidateException::class, 'As datas das Entregas devem estar compreendidas na vigência do Plano de Entregas.');
+    });
+});
+
+describe('PlanoEntregaUpdateValidator::validarEntregasParaHomologacao', function () {
+
+    test('passa quando todas as entregas possuem os dados obrigatórios do cadastro', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $peRepo->shouldReceive('findAllEntregasCompletasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new Collection([entregaCompletaUpdate()]));
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        $validator->validarEntregasParaHomologacao('pe-1');
+        expect(true)->toBeTrue();
+    });
+
+    test('rejeita quando alguma entrega não possui destinatário', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $peRepo->shouldReceive('findAllEntregasCompletasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new Collection([entregaCompletaUpdate(['destinatario' => null])]));
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
+            ->toThrow(ValidateException::class, 'está incompleta');
+    });
+
+    test('rejeita quando a meta da entrega não foi informada', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $peRepo->shouldReceive('findAllEntregasCompletasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new Collection([entregaCompletaUpdate(['meta' => []])]));
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
+            ->toThrow(ValidateException::class, 'está incompleta');
+    });
+
+    test('rejeita quando a repetição está ativa sem valor/unidade', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $peRepo->shouldReceive('findAllEntregasCompletasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new Collection([entregaCompletaUpdate([
+                'repeticao_ativa' => true,
+                'repeticao_valor' => null,
+                'repeticao_unidade' => null,
+            ])]));
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
+            ->toThrow(ValidateException::class, 'está incompleta');
     });
 });

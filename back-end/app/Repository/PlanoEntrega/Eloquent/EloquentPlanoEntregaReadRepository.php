@@ -228,6 +228,18 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->get();
     }
 
+    /**
+     * Todas as Entregas de um plano com os campos necessários à checagem de
+     * integridade do cadastro (envio para homologação). Carrega o registro
+     * completo, já que a validação cobre meta, datas, demandante e repetição.
+     */
+    public function findAllEntregasCompletasByPlanoId(string $planoEntregaId): Collection
+    {
+        return PlanoEntregaEntrega::where('plano_entrega_id', $planoEntregaId)
+            ->orderBy('numero')
+            ->get();
+    }
+
     public function existeEntregaNaoFinalizada(string $planoEntregaId): bool
     {
         return PlanoEntregaEntrega::where('plano_entrega_id', $planoEntregaId)

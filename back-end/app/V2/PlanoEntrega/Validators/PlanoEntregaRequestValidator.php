@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Validators;
 
+use App\Rules\AfterOrEqualField;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -16,7 +17,7 @@ class PlanoEntregaRequestValidator
             'unidade_id' => ['required', 'uuid'],
             'programa_id' => ['required', 'uuid'],
             'data_inicio' => ['required', 'date'],
-            'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
+            'data_fim' => ['required', 'date', new AfterOrEqualField('data_inicio', 'A data de fim deve ser igual ou posterior à data de início.')],
             'planejamento_id' => ['nullable', 'uuid'],
             'cadeia_valor_id' => ['nullable', 'uuid'],
             // #2498 RN81-90: id do PE de origem quando a criação for uma clonagem.
@@ -30,7 +31,6 @@ class PlanoEntregaRequestValidator
             'programa_id.uuid' => 'O valor informado para o regramento é inválido.',
             'data_inicio.required' => 'A data de início é obrigatória.',
             'data_fim.required' => 'A data de fim é obrigatória.',
-            'data_fim.after_or_equal' => 'A data de fim deve ser igual ou posterior à data de início.',
         ]);
     }
 
@@ -42,7 +42,7 @@ class PlanoEntregaRequestValidator
             'unidade_id' => ['required', 'uuid'],
             'programa_id' => ['required', 'uuid'],
             'data_inicio' => ['required', 'date'],
-            'data_fim' => ['required', 'date', 'after_or_equal:data_inicio'],
+            'data_fim' => ['required', 'date', new AfterOrEqualField('data_inicio', 'A data de fim deve ser igual ou posterior à data de início.')],
             'planejamento_id' => ['nullable', 'uuid'],
             'cadeia_valor_id' => ['nullable', 'uuid'],
         ], [
@@ -54,7 +54,6 @@ class PlanoEntregaRequestValidator
             'programa_id.uuid' => 'O valor informado para o regramento é inválido.',
             'data_inicio.required' => 'A data de início é obrigatória.',
             'data_fim.required' => 'A data de fim é obrigatória.',
-            'data_fim.after_or_equal' => 'A data de fim deve ser igual ou posterior à data de início.',
         ]);
     }
 
