@@ -36,6 +36,7 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       'finalizarEntrega',
       'cancelarFinalizacaoEntrega',
       'pausarEntrega',
+      'enviarHomologacao',
     ]);
     apiSpy.getById.and.returnValue(of({
       plano: { status: 'INCLUIDO' },
@@ -48,6 +49,7 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     apiSpy.finalizarEntrega.and.returnValue(of(void 0));
     apiSpy.cancelarFinalizacaoEntrega.and.returnValue(of(void 0));
     apiSpy.pausarEntrega.and.returnValue(of(void 0));
+    apiSpy.enviarHomologacao.and.returnValue(of(void 0));
 
     const acompanhamentoSpy = jasmine.createSpyObj<AcompanhamentoEspecialApiClient>('AcompanhamentoEspecialApiClient', ['marcacoes', 'marcar', 'desmarcar']);
     acompanhamentoSpy.marcacoes.and.returnValue(of([]));
@@ -379,6 +381,64 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       page.onAcaoLinha(evento(tabela, 'Editar', 5));
 
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Erros de ação agrupados por Entrega (envio para homologação)', () => {
+    it('agrupa os erros por Entrega a partir do payload estruturado do back-end', () => {
+      const page = criar();
+      page.entregas.set([entrega({ id: 'e1', nome: 'Entrega A' }), entrega({ id: 'e2', nome: 'Entrega B' })]);
+      page.solicitarAcao('enviar-homologacao');
+      apiSpy.enviarHomologacao.and.returnValue(throwError(() => ({
+        error: {
+          error: 'Existem Entregas incompletas.',
+          errors: {
+            e1: ['A data de fim previsto é obrigatória.', 'A descrição da meta é obrigatória.'],
+            e2: ['O progresso ao início deste plano é obrigatório.'],
+          },
+        },
+      })));
+
+      page.confirmarAcao();
+
+      expect(page.erroAcao()).toBe('Existem Entregas incompletas.');
+      expect(page.erroAcaoGrupos()).toEqual([
+        { titulo: 'A Entrega "Entrega A" está incompleta:', itens: ['A data de fim previsto é obrigatória.', 'A descrição da meta é obrigatória.'] },
+        { titulo: 'A Entrega "Entrega B" está incompleta:', itens: ['O progresso ao início deste plano é obrigatório.'] },
+      ]);
+    });
+
+    it('usa o id quando a Entrega não está na listagem carregada', () => {
+      const page = criar();
+      page.entregas.set([]);
+      page.solicitarAcao('enviar-homologacao');
+      apiSpy.enviarHomologacao.and.returnValue(throwError(() => ({
+        error: { error: 'Existem Entregas incompletas.', errors: { 'entrega-x': ['A data de fim previsto é obrigatória.'] } },
+      })));
+
+      page.confirmarAcao();
+
+      expect(page.erroAcaoGrupos()).toEqual([
+        { titulo: 'A Entrega "entrega-x" está incompleta:', itens: ['A data de fim previsto é obrigatória.'] },
+      ]);
+    });
+
+    it('mantém apenas a mensagem quando não há erros estruturados', () => {
+      const page = criar();
+      page.solicitarAcao('enviar-homologacao');
+      apiSpy.enviarHomologacao.and.returnValue(throwError(() => ({ error: { error: 'Ação não permitida.' } })));
+
+      page.confirmarAcao();
+
+      expect(page.erroAcao()).toBe('Ação não permitida.');
+      expect(page.erroAcaoGrupos()).toEqual([]);
+    });
+
+    it('limpa os grupos ao abrir uma nova ação', () => {
+      const page = criar();
+      page.erroAcaoGrupos.set([{ titulo: 'A Entrega "X" está incompleta:', itens: ['erro'] }]);
+      page.solicitarAcao('homologar');
+      expect(page.erroAcaoGrupos()).toEqual([]);
     });
   });
 });

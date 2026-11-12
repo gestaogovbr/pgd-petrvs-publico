@@ -76,3 +76,12 @@ br-card::part(content) {
   height: 100%;
   background: #1351b4;
 }
+
+/*
+ * Lista de erros agrupados por Entrega no modal de ação (envio para homologação).
+ * O par `p` + `ul` mantém a indentação dos itens sob o título do grupo.
+ */
+.erro-acao-lista {
+  padding-left: 1.25rem;
+  margin: 0;
+}

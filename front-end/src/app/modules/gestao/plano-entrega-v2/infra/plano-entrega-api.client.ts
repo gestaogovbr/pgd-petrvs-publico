@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { TenantV2ResourceApiBase } from 'src/app/v2/infra/tenant-v2-resource-api.base';
 import { normalizeQueryParams } from 'src/app/v2/infra/normalize-query-params';
+import { SKIP_ERROR_MESSAGE } from 'src/app/v2/http/tokens';
 import { Page } from 'src/app/v2/domain/pagination';
 
 export interface PlanoEntregaListItem {
@@ -684,14 +686,19 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
   // --- Ações de ciclo de vida ---
 
-  private acao(id: string, acao: string): Observable<void> {
+  private acao(id: string, acao: string, context?: HttpContext): Observable<void> {
     return this.http
-      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/${acao}`), {})
+      .patch<{ success: boolean }>(this.resourceUrl(`/${id}/${acao}`), {}, context ? { context } : {})
       .pipe(map(() => void 0));
   }
 
+  /**
+   * RN29: o erro de integridade das Entregas é exibido no modal de confirmação
+   * (`erroAcao`), então a requisição é marcada para não gerar o toast global de
+   * erro — evitando a mensagem duplicada.
+   */
   enviarHomologacao(id: string): Observable<void> {
-    return this.acao(id, 'enviar-homologacao');
+    return this.acao(id, 'enviar-homologacao', new HttpContext().set(SKIP_ERROR_MESSAGE, true));
   }
 
   cancelarHomologacao(id: string): Observable<void> {

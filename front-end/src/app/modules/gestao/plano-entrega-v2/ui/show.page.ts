@@ -15,6 +15,12 @@ import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-aco
 import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
+/** Grupo de erros exibido no modal de ação: um título (ex.: a Entrega) e seus itens. */
+interface ErroAcaoGrupo {
+  titulo: string | null;
+  itens: string[];
+}
+
 @Component({
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
@@ -47,6 +53,13 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly acaoPendente = signal<PlanoEntregaAcao | null>(null);
   readonly processandoAcao = signal(false);
   readonly erroAcao = signal<string | null>(null);
+
+  /**
+   * #2498: erros de integridade agrupados por Entrega, derivados do payload
+   * estruturado `{"errors": { <id da Entrega>: [<mensagens>] }}` do back-end.
+   * Renderizados como lista `<li>` no modal, sem parsing de string.
+   */
+  readonly erroAcaoGrupos = signal<ErroAcaoGrupo[]>([]);
 
   /** #2498 RN66: justificativa obrigatória no cancelamento da avaliação (ação cancelar-avaliacao). */
   readonly justificativaCancelamento = signal('');
@@ -318,6 +331,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   solicitarAcao(acao: PlanoEntregaAcao): void {
     this.erroAcao.set(null);
+    this.erroAcaoGrupos.set([]);
     this.justificativaCancelamento.set('');
     this.acaoPendente.set(acao);
   }
@@ -353,11 +367,13 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
     if (this.acaoExigeJustificativa() && !this.justificativaCancelamento().trim()) {
       this.erroAcao.set('A justificativa é obrigatória para cancelar a avaliação.');
+      this.erroAcaoGrupos.set([]);
       return;
     }
 
     this.processandoAcao.set(true);
     this.erroAcao.set(null);
+    this.erroAcaoGrupos.set([]);
 
     const chamada = this.chamadaAcao(acao);
     chamada.pipe(finalize(() => this.processandoAcao.set(false))).subscribe({
@@ -371,7 +387,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
         this.carregar();
         this.carregarEntregas();
       },
-      error: (err) => this.erroAcao.set(this.mensagemErro(err, 'Não foi possível concluir a ação. Verifique se você tem permissão e se o plano atende aos requisitos.')),
+      error: (err) => this.aplicarErroAcao(err, 'Não foi possível concluir a ação. Verifique se você tem permissão e se o plano atende aos requisitos.'),
     });
   }
 
@@ -388,6 +404,30 @@ export class PlanoEntregaV2ShowPage implements OnInit {
       case 'arquivar': return this.api.arquivar(id);
       default: return this.api.desarquivar(id);
     }
+  }
+
+  /**
+   * Aplica a mensagem de erro da ação e, quando o back-end devolve o payload
+   * estruturado `{"errors": { <id da Entrega>: [<mensagens>] }}`, converte-o em
+   * grupos rotulados com o nome da Entrega para renderizar como lista no modal.
+   */
+  private aplicarErroAcao(err: unknown, fallback: string): void {
+    const payload = (err as { error?: { error?: string; message?: string; errors?: Record<string, string[]> } })?.error;
+    const mensagem = payload?.error ?? payload?.message ?? fallback;
+    const errors = payload?.errors ?? {};
+
+    this.erroAcao.set(mensagem);
+    this.erroAcaoGrupos.set(
+      Object.entries(errors).map(([entregaId, itens]) => ({
+        titulo: `${this.nomeEntrega(entregaId)}:`,
+        itens: Array.isArray(itens) ? itens : [],
+      })),
+    );
+  }
+
+  /** Nome da Entrega pelo id (a chave dos erros estruturados do back-end); usa o id quando não localizada. */
+  private nomeEntrega(entregaId: string): string {
+    return this.entregas().find((entrega) => entrega.id === entregaId)?.nome ?? entregaId;
   }
 
   /** Extrai a mensagem específica retornada pelo backend ({ error } | { message }); usa o fallback quando ausente. */

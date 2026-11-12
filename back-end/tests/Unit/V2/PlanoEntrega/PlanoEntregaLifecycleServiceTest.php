@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PlanoEntregaStatus;
+use App\Exceptions\DomainValidationException;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
 use App\Repository\PlanoEntregaRepository;
@@ -93,10 +94,10 @@ describe('enviarHomologacao', function () {
         $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
             ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
         $this->updateValidator->shouldReceive('validarEntregasParaHomologacao')->once()->with('pe-1')
-            ->andThrow(new ValidateException('A Entrega "X" está incompleta: O destinatário é obrigatório.'));
+            ->andThrow(new DomainValidationException('Existem Entregas incompletas.', ['entrega-1' => ['O destinatário é obrigatório.']]));
         $this->statusService->shouldNotReceive('atualizaStatus');
 
-        expect(fn () => $this->service->enviarHomologacao('pe-1'))->toThrow(ValidateException::class);
+        expect(fn () => $this->service->enviarHomologacao('pe-1'))->toThrow(DomainValidationException::class);
     });
 
     test('rejeita quando não está em Rascunho', function () {

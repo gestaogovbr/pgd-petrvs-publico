@@ -3,6 +3,7 @@
 namespace App\V2\PlanoEntrega;
 
 use App\Exceptions\Contracts\IBaseException;
+use App\Exceptions\DomainValidationException;
 use App\Http\Controllers\Controller;
 use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoStoreDTO;
 use App\V2\PlanoEntrega\Avaliacao\DTOs\PlanoEntregaAvaliacaoCancelamentoDTO;
@@ -323,6 +324,11 @@ class PlanoEntregaController extends Controller
             $data = $acao();
 
             return response()->json(['success' => true, 'data' => $data]);
+        } catch (DomainValidationException $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'errors' => $e->getErrors(),
+            ], $e->getCode());
         } catch (IBaseException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getCode());
         } catch (Throwable $e) {

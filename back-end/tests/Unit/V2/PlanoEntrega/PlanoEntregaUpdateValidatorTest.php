@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\DomainValidationException;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
@@ -62,6 +63,7 @@ function mocksUpdate(): array
 function entregaCompletaUpdate(array $overrides = []): PlanoEntregaEntrega
 {
     $entrega = new PlanoEntregaEntrega();
+    $entrega->id = 'entrega-1';
     $entrega->descricao = 'Entrega 1';
     $entrega->descricao_entrega = 'Descrição da entrega.';
     $entrega->data_inicio = '2026-01-01';
@@ -191,7 +193,7 @@ describe('PlanoEntregaUpdateValidator::validarEntregasParaHomologacao', function
         $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
-            ->toThrow(ValidateException::class, 'está incompleta');
+            ->toThrow(DomainValidationException::class, 'Existem Entregas incompletas.');
     });
 
     test('rejeita quando a meta da entrega não foi informada', function () {
@@ -202,7 +204,7 @@ describe('PlanoEntregaUpdateValidator::validarEntregasParaHomologacao', function
         $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
-            ->toThrow(ValidateException::class, 'está incompleta');
+            ->toThrow(DomainValidationException::class, 'Existem Entregas incompletas.');
     });
 
     test('rejeita quando a repetição está ativa sem valor/unidade', function () {
@@ -217,6 +219,32 @@ describe('PlanoEntregaUpdateValidator::validarEntregasParaHomologacao', function
         $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
-            ->toThrow(ValidateException::class, 'está incompleta');
+            ->toThrow(DomainValidationException::class, 'Existem Entregas incompletas.');
+    });
+
+    test('agrega os erros estruturados por id de entrega numa única exceção', function () {
+        [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
+        $peRepo->shouldReceive('findAllEntregasCompletasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new Collection([
+                entregaCompletaUpdate(['id' => 'entrega-a', 'destinatario' => null]),
+                entregaCompletaUpdate(['id' => 'entrega-b', 'meta' => []]),
+            ]));
+
+        $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
+
+        $excecao = null;
+
+        try {
+            $validator->validarEntregasParaHomologacao('pe-1');
+        } catch (DomainValidationException $e) {
+            $excecao = $e;
+        }
+
+        expect($excecao)->toBeInstanceOf(DomainValidationException::class)
+            ->and($excecao->getMessage())->toBe('Existem Entregas incompletas.')
+            ->and($excecao->getErrors())->toBe([
+                'entrega-a' => ['O destinatário é obrigatório.'],
+                'entrega-b' => ['O valor da meta é obrigatório.'],
+            ]);
     });
 });

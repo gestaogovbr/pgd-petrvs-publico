@@ -402,7 +402,21 @@
           </div>
         }
         @if (erroAcao()) {
-          <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAcao() }}</br-message>
+          <br-message state="danger" [showIcon]="true" class="mt-2">
+            <p class="mb-3">{{ erroAcao() }}</p>
+            @for (grupo of erroAcaoGrupos(); track $index) {
+              @if (grupo.titulo) {
+                <p class="mb-1"><strong>{{ grupo.titulo }}</strong></p>
+              }
+              @if (grupo.itens.length) {
+                <ul class="erro-acao-lista mb-1">
+                  @for (item of grupo.itens; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              }
+            }
+          </br-message>
         }
       </div>
       <div class="card-footer d-flex justify-content-end gap-2 p-3">

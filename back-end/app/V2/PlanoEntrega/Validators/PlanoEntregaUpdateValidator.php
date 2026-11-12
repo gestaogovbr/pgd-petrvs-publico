@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\V2\PlanoEntrega\Validators;
 
 use App\Enums\PlanoEntregaStatus;
+use App\Exceptions\DomainValidationException;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
@@ -50,17 +51,35 @@ class PlanoEntregaUpdateValidator
      * plano possuem os dados obrigatórios do cadastro. Reutiliza as mesmas regras
      * do formulário (PlanoEntregaEntregaRequestValidator::store), garantindo que a
      * integridade exigida no cadastro seja verificada sobre os dados persistidos.
+     *
+     * Agrega os erros de todas as Entregas numa única exceção estruturada
+     * (`id da Entrega => mensagens`), em vez de interromper na primeira falha.
      */
     public function validarEntregasParaHomologacao(string $planoEntregaId): void
     {
         $entregas = $this->planoEntregaRepository->findAllEntregasCompletasByPlanoId($planoEntregaId);
 
+        $erros = [];
+
         foreach ($entregas as $entrega) {
-            $this->validarEntregaCompleta($entrega);
+            $mensagens = $this->mensagensDeErroDaEntrega($entrega);
+
+            if ($mensagens !== []) {
+                $erros[(string) $entrega->getKey()] = $mensagens;
+            }
+        }
+
+        if ($erros !== []) {
+            throw new DomainValidationException('Existem Entregas incompletas.', $erros);
         }
     }
 
-    private function validarEntregaCompleta(PlanoEntregaEntrega $entrega): void
+    /**
+     * Mensagens de integridade de uma Entrega (vazia quando está completa).
+     *
+     * @return list<string>
+     */
+    private function mensagensDeErroDaEntrega(PlanoEntregaEntrega $entrega): array
     {
         $validator = Validator::make(
             PlanoEntregaEntregaStoreDTO::dadosParaValidacao($entrega),
@@ -68,13 +87,7 @@ class PlanoEntregaUpdateValidator
             PlanoEntregaEntregaRequestValidator::messages(),
         );
 
-        if ($validator->fails()) {
-            throw new ValidateException(sprintf(
-                'A Entrega "%s" está incompleta: %s',
-                (string) ($entrega->descricao ?? ''),
-                (string) $validator->errors()->first(),
-            ));
-        }
+        return array_values($validator->errors()->all());
     }
 
     /** RN16: edição apenas em Rascunho ou Em execução. */
