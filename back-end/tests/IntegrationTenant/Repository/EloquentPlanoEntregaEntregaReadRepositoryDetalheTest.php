@@ -148,21 +148,22 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         $this->assertSame('Ana Silva', $participantes[0]['nome']);
     }
 
-    public function testContribuicoesIndividuaisRetornaUltimoPTPorParticipante(): void
+    public function testContribuicoesIndividuaisRetornaTodosOsPTsPactuadosDoParticipante(): void
     {
         $entrega = PlanoEntregaEntrega::factory()->create();
         $usuario = Usuario::factory()->create(['nome' => 'Bruno Costa']);
 
-        // PT antigo
-        $this->vincularPT($entrega, [
+        // PT antigo — RN75: não é mais ocultado pelo "último PT por participante".
+        $ptAntigo = $this->vincularPT($entrega, [
             'usuario_id' => $usuario->id,
             'carga_horaria' => 8.00,
             'data_inicio' => '2026-01-05',
             'data_fim' => '2026-03-31',
+            'status' => 'CONCLUIDO',
         ], forcaTrabalho: 50, esforcoExecutado: 25);
 
-        // PT mais recente — deve ser o retornado. Vigência de uma semana útil
-        // (seg 01/06 a sex 05/06 de 2026 = 5 dias úteis) para cálculo determinístico.
+        // PT mais recente. Vigência de uma semana útil (seg 01/06 a sex 05/06 de 2026
+        // = 5 dias úteis) para cálculo determinístico.
         $ptRecente = $this->vincularPT($entrega, [
             'usuario_id' => $usuario->id,
             'carga_horaria' => 10.00,
@@ -190,14 +191,59 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
 
         $contribuicoes = $this->repository->contribuicoesIndividuais($entrega->id);
 
-        $this->assertCount(1, $contribuicoes);
-        $this->assertSame('ATIVO', $contribuicoes[0]['status']);
-        $this->assertSame('2026-06-01', substr((string) $contribuicoes[0]['data_inicio'], 0, 10));
+        // RN75: ambos os PTs do participante aparecem; RN75-A: data inicial crescente.
+        $this->assertCount(2, $contribuicoes);
+        $this->assertSame($ptAntigo->id, $contribuicoes[0]['plano_trabalho_id']);
+        $this->assertSame('2026-01-05', substr((string) $contribuicoes[0]['data_inicio'], 0, 10));
+        $this->assertSame('CONCLUIDO', $contribuicoes[0]['status']);
+
+        $this->assertSame($ptRecente->id, $contribuicoes[1]['plano_trabalho_id']);
+        $this->assertSame('2026-06-01', substr((string) $contribuicoes[1]['data_inicio'], 0, 10));
+        $this->assertSame('ATIVO', $contribuicoes[1]['status']);
         // Canônico: 5 dias úteis, CHD 10.
         // Planejado = 10 × 5 × (100/100) = 50.
-        $this->assertEqualsWithDelta(50.0, $contribuicoes[0]['esforco_planejado'], 0.001);
+        $this->assertEqualsWithDelta(50.0, $contribuicoes[1]['esforco_planejado'], 0.001);
         // Realizado = 10 × (40/100 × 5) = 20 (PA CONCLUIDO registrado).
-        $this->assertEqualsWithDelta(20.0, $contribuicoes[0]['esforco_realizado'], 0.001);
+        $this->assertEqualsWithDelta(20.0, $contribuicoes[1]['esforco_realizado'], 0.001);
+    }
+
+    public function testContribuicoesIndividuaisOrdenaPorNomeDoAgenteEPorDataInicialDoPT(): void
+    {
+        $entrega = PlanoEntregaEntrega::factory()->create();
+
+        $ana = Usuario::factory()->create(['nome' => 'Ana Silva']);
+        $bruno = Usuario::factory()->create(['nome' => 'Bruno Costa']);
+
+        // Inseridos fora da ordem esperada, para provar a ordenação da query.
+        $this->vincularPT($entrega, [
+            'usuario_id' => $bruno->id,
+            'data_inicio' => '2026-02-01',
+            'data_fim' => '2026-02-28',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        $this->vincularPT($entrega, [
+            'usuario_id' => $ana->id,
+            'data_inicio' => '2026-02-01',
+            'data_fim' => '2026-02-28',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        $this->vincularPT($entrega, [
+            'usuario_id' => $ana->id,
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-01-31',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        $contribuicoes = $this->repository->contribuicoesIndividuais($entrega->id);
+
+        $this->assertCount(3, $contribuicoes);
+        // RN75-A: alfabética por nome; dentro do mesmo nome, data inicial crescente.
+        $this->assertSame(
+            ['Ana Silva', 'Ana Silva', 'Bruno Costa'],
+            array_column($contribuicoes, 'participante'),
+        );
+        $this->assertSame('2026-01-01', substr((string) $contribuicoes[0]['data_inicio'], 0, 10));
+        $this->assertSame('2026-02-01', substr((string) $contribuicoes[1]['data_inicio'], 0, 10));
+        $this->assertSame('2026-02-01', substr((string) $contribuicoes[2]['data_inicio'], 0, 10));
     }
 
     public function testContribuicoesIndividuaisIgnoraPTCancelado(): void
@@ -205,7 +251,7 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         $entrega = PlanoEntregaEntrega::factory()->create();
         $usuario = Usuario::factory()->create(['nome' => 'Carla Dias']);
 
-        // PT não cancelado (mais antigo) — deve ser o retornado.
+        // PT não cancelado (mais antigo) — deve ser retornado.
         $this->vincularPT($entrega, [
             'usuario_id' => $usuario->id,
             'carga_horaria' => 8.00,

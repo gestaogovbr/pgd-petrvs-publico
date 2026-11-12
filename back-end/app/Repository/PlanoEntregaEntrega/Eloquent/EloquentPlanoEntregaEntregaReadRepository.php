@@ -187,9 +187,14 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     }
 
     /**
-     * Contribuições individuais: último PT NÃO cancelado de cada participante vinculado
-     * à entrega. Esforço planejado e realizado seguem a fórmula canônica do PGD
-     * (ponderada por dias úteis e CHD), via {@see EsforcoPlanoTrabalhoSqlSupport}:
+     * Contribuições individuais (RN75): todos os Planos de Trabalho NÃO cancelados
+     * pactuados que possuam contribuição vinculada à entrega — um registro (linha)
+     * por PT. RN75-A: as linhas vêm ordenadas pela ordem alfabética do nome do
+     * agente público (A→Z) e, dentro do mesmo nome, pela ordem cronológica da data
+     * inicial de vigência do PT.
+     *
+     * Esforço planejado e realizado seguem a fórmula canônica do PGD (ponderada por
+     * dias úteis e CHD), via {@see EsforcoPlanoTrabalhoSqlSupport}:
      *   planejado = CHD × dias úteis do PT × (forca_trabalho / 100)
      *   realizado = CHD × Σ_PA ( (esforco_executado / 100) × dias úteis do PA ),
      *               considerando apenas períodos avaliativos CONCLUIDO/AVALIADO registrados.
@@ -216,28 +221,33 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 un.sigla AS unidade_sigla,
                 ROUND(({$chd}) * {$diasPeriodo} * (pte.forca_trabalho / 100.0), 1) AS esforco_planejado,
                 ROUND({$esforcoExecutadoHoras}, 1) AS esforco_realizado
-            FROM planos_trabalhos_entregas pte
-            INNER JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id AND pt.deleted_at IS NULL
+            FROM (
+                SELECT
+                    pte_inner.id,
+                    pte_inner.plano_trabalho_id,
+                    pte_inner.forca_trabalho
+                FROM planos_trabalhos_entregas pte_inner
+                INNER JOIN planos_trabalhos pt_inner
+                    ON pt_inner.id = pte_inner.plano_trabalho_id AND pt_inner.deleted_at IS NULL
+                WHERE pte_inner.plano_entrega_entrega_id = ?
+                  AND pte_inner.deleted_at IS NULL
+                  AND pt_inner.status <> ?
+                  AND pte_inner.id = (
+                    SELECT pte2.id FROM planos_trabalhos_entregas pte2
+                    WHERE pte2.plano_trabalho_id = pte_inner.plano_trabalho_id
+                      AND pte2.plano_entrega_entrega_id = ?
+                      AND pte2.deleted_at IS NULL
+                    ORDER BY pte2.created_at DESC, pte2.id DESC
+                    LIMIT 1
+                  )
+            ) pte
+            INNER JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
             INNER JOIN usuarios u ON u.id = pt.usuario_id
             INNER JOIN unidades un ON un.id = pt.unidade_id
             {$esforcoExecutadoJoin}
-            WHERE pte.plano_entrega_entrega_id = ?
-              AND pte.deleted_at IS NULL
-              AND pt.status <> ?
-              AND pt.id = (
-                SELECT pt2.id FROM planos_trabalhos pt2
-                JOIN planos_trabalhos_entregas pte2 ON pte2.plano_trabalho_id = pt2.id
-                WHERE pt2.usuario_id = pt.usuario_id
-                  AND pte2.plano_entrega_entrega_id = ?
-                  AND pt2.deleted_at IS NULL
-                  AND pte2.deleted_at IS NULL
-                  AND pt2.status <> ?
-                ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
-                LIMIT 1
-              )
-            ORDER BY u.nome
+            ORDER BY u.nome ASC, pt.data_inicio ASC, pt.created_at ASC
             SQL,
-            [$entregaId, $cancelado, $entregaId, $cancelado],
+            [$entregaId, $cancelado, $entregaId],
         );
 
         return array_map(static fn ($r) => [
