@@ -101,8 +101,13 @@ export class EntregaExecucaoModalComponent implements OnInit {
     detalhamento: this.fb.nonNullable.control('', [Validators.maxLength(1000)]),
   });
 
-  /** RN04/RN51: inclusão e edição só quando pode gerir e a Entrega não está Finalizada. */
-  readonly podeGerir = computed(() => this.entrega().permissoes?.pode_gerir ?? false);
+  /**
+   * RN04/RN51: inclusão e edição só quando pode gerir os Registros de Execução e a
+   * Entrega não está Finalizada. Usa `pode_gerir_registro_execucao` (RN01-04) porque
+   * a gestão dos registros também contempla o Ponto Focal, diferentemente do ciclo
+   * de vida da Entrega (`pode_gerir`).
+   */
+  readonly podeGerir = computed(() => this.entrega().permissoes?.pode_gerir_registro_execucao ?? false);
   readonly finalizada = computed(() => this.entrega().situacao === 'FINALIZADA');
   readonly controlesHabilitados = computed(() => this.podeGerir() && !this.finalizada());
 

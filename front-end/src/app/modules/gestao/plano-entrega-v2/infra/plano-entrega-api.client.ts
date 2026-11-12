@@ -223,7 +223,7 @@ export interface EntregaDetalhe {
   participantes: EntregaParticipante[];
   contribuicoes: EntregaContribuicao[];
   historico: { acao: string; data_hora: string | null; responsavel: string | null; justificativa: string }[];
-  permissoes: { pode_gerir: boolean };
+  permissoes: { pode_gerir: boolean; pode_gerir_registro_execucao: boolean };
 }
 
 export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';

@@ -163,7 +163,24 @@ class PlanoEntregaEntregaService
 
         $podeGerir = $this->authorizationValidator->autorizarCicloVidaBool($plano, (string) Auth::id());
 
-        return EntregaDetalheDTO::fromEntrega($entrega, $resumo, $participantes, $contribuicoes, $situacaoComplementar, $historico, $podeGerir);
+        // RN01-04: a gestão dos Registros de Execução também contempla o Ponto Focal,
+        // por isso é exposta separadamente do ciclo de vida (pode_gerir).
+        $podeGerirRegistroExecucao = $this->authorizationValidator->podeGerirRegistroExecucao(
+            $plano,
+            $entrega,
+            (string) Auth::id(),
+        );
+
+        return EntregaDetalheDTO::fromEntrega(
+            $entrega,
+            $resumo,
+            $participantes,
+            $contribuicoes,
+            $situacaoComplementar,
+            $historico,
+            $podeGerir,
+            $podeGerirRegistroExecucao,
+        );
     }
 
     /**

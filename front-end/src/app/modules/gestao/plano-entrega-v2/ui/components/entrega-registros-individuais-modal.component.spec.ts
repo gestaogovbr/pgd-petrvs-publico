@@ -77,7 +77,7 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
       participantes: [],
       contribuicoes: [],
       historico: [],
-      permissoes: { pode_gerir: true },
+      permissoes: { pode_gerir: true, pode_gerir_registro_execucao: true },
       ...overrides,
     };
   }

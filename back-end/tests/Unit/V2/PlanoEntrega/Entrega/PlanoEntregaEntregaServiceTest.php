@@ -470,6 +470,8 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
 
         $this->authorizationValidator->shouldReceive('autorizarCicloVidaBool')
             ->once()->with($planoDetalhe, 'usuario-1')->andReturn(true);
+        $this->authorizationValidator->shouldReceive('podeGerirRegistroExecucao')
+            ->once()->with($planoDetalhe, $entrega, 'usuario-1')->andReturn(true);
 
         $dto = $this->service->detalhe('plano-1', 'entrega-1');
         $arr = $dto->toArray();
@@ -484,7 +486,8 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->and($arr['esforco_realizado_percentual'])->toBe(25.0)
             ->and($arr['vinculo_planejamento'])->toBeTrue()
             ->and($arr['vinculo_cadeia_valor'])->toBeFalse()
-            ->and($arr['permissoes']['pode_gerir'])->toBeTrue();
+            ->and($arr['permissoes']['pode_gerir'])->toBeTrue()
+            ->and($arr['permissoes']['pode_gerir_registro_execucao'])->toBeTrue();
 
         // #2431 RN90-95: Incluir (registrado no store) + transições, em ordem
         expect($arr['historico'])->toHaveCount(3)

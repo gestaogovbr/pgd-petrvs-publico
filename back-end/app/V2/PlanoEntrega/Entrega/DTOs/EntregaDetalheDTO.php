@@ -49,6 +49,7 @@ class EntregaDetalheDTO
         public readonly array $contribuicoes,
         public readonly array $historico,
         public readonly bool $podeGerir = false,
+        public readonly bool $podeGerirRegistroExecucao = false,
     ) {}
 
     /**
@@ -66,6 +67,7 @@ class EntregaDetalheDTO
         ?string $situacaoComplementar = null,
         array $historico = [],
         bool $podeGerir = false,
+        bool $podeGerirRegistroExecucao = false,
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
@@ -116,6 +118,7 @@ class EntregaDetalheDTO
             contribuicoes: $contribuicoes,
             historico: $historico,
             podeGerir: $podeGerir,
+            podeGerirRegistroExecucao: $podeGerirRegistroExecucao,
         );
     }
 
@@ -164,6 +167,9 @@ class EntregaDetalheDTO
             'historico' => $this->historico,
             'permissoes' => [
                 'pode_gerir' => $this->podeGerir,
+                // RN01-04: gestão dos Registros de Execução inclui o Ponto Focal,
+                // diferente da gestão do ciclo de vida (pode_gerir).
+                'pode_gerir_registro_execucao' => $this->podeGerirRegistroExecucao,
             ],
         ];
     }

@@ -50,7 +50,7 @@ describe('EntregaExecucaoModalComponent', () => {
       participantes: [],
       contribuicoes: [],
       historico: [],
-      permissoes: { pode_gerir: true },
+      permissoes: { pode_gerir: true, pode_gerir_registro_execucao: true },
       ...overrides,
     };
   }
@@ -543,9 +543,20 @@ describe('EntregaExecucaoModalComponent', () => {
     );
   });
 
-  it('RN04: sem permissão de gerir, os controles ficam desabilitados', () => {
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ permissoes: { pode_gerir: false } }));
+  it('RN04: sem permissão de gerir os registros de execução, os controles ficam desabilitados', () => {
+    fixture.componentRef.setInput(
+      'entrega',
+      entregaDetalhe({ permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false } }),
+    );
     expect(component.controlesHabilitados()).toBeFalse();
+  });
+
+  it('RN01-04: Ponto Focal (pode_gerir_registro_execucao sem pode_gerir) tem os controles habilitados', () => {
+    fixture.componentRef.setInput(
+      'entrega',
+      entregaDetalhe({ permissoes: { pode_gerir: false, pode_gerir_registro_execucao: true } }),
+    );
+    expect(component.controlesHabilitados()).toBeTrue();
   });
 
   it('RN51: Entrega Finalizada desabilita os controles', () => {
