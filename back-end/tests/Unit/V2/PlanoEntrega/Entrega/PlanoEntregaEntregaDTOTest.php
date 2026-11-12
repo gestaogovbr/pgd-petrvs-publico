@@ -4,6 +4,7 @@ namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
 use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
+use App\Models\PlanoEntregaEntrega;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
@@ -260,5 +261,70 @@ describe('ElegiveisPontoFocalQueryDTO - mapeamento (padrão size/filters[termo])
 
         expect($maximo->perPage)->toBe(100)
             ->and($minimo->perPage)->toBe(1);
+    });
+});
+
+/**
+ * @param array<string, mixed> $overrides
+ */
+function entregaPersistida(array $overrides = []): PlanoEntregaEntrega
+{
+    $entrega = new PlanoEntregaEntrega();
+    $entrega->descricao = 'Entrega 1';
+    $entrega->descricao_entrega = 'Descrição da entrega';
+    $entrega->data_inicio = '2026-01-01 00:00:00';
+    $entrega->data_fim = '2026-06-30 00:00:00';
+    $entrega->iniciar_automaticamente = false;
+    $entrega->meta = ['quantitativo' => 20];
+    $entrega->progresso_inicio = ['quantitativo' => 5];
+    $entrega->descricao_meta = 'Descrição da meta';
+    $entrega->repeticao_ativa = false;
+    $entrega->repeticao_valor = null;
+    $entrega->repeticao_unidade = null;
+    $entrega->unidade_id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    $entrega->destinatario = 'Diretoria';
+
+    foreach ($overrides as $campo => $valor) {
+        $entrega->{$campo} = $valor;
+    }
+
+    return $entrega;
+}
+
+describe('PlanoEntregaEntregaStoreDTO::dadosParaValidacao', function () {
+
+    test('RN24-B - mapeia o registro persistido para o payload do store (meta quantitativa)', function () {
+        $dados = PlanoEntregaEntregaStoreDTO::dadosParaValidacao(entregaPersistida());
+
+        expect($dados['descricao'])->toBe('Entrega 1')
+            ->and($dados['descricao_entrega'])->toBe('Descrição da entrega')
+            ->and($dados['data_inicio'])->toBe('2026-01-01 00:00:00')
+            ->and($dados['data_fim'])->toBe('2026-06-30 00:00:00')
+            ->and($dados['tipo_meta'])->toBe('QUANTIDADE')
+            ->and($dados['meta_valor'])->toBe(20)
+            ->and($dados['progresso_inicio'])->toBe(5)
+            ->and($dados['demandante_id'])->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+            ->and($dados['destinatario'])->toBe('Diretoria');
+    });
+
+    test('RN24-B - infere o tipo PORCENTAGEM a partir da sub-chave do JSON', function () {
+        $dados = PlanoEntregaEntregaStoreDTO::dadosParaValidacao(entregaPersistida([
+            'meta' => ['porcentagem' => 12.5],
+            'progresso_inicio' => ['porcentagem' => 0],
+        ]));
+
+        expect($dados['tipo_meta'])->toBe('PORCENTAGEM')
+            ->and($dados['meta_valor'])->toBe(12.5)
+            ->and($dados['progresso_inicio'])->toBe(0);
+    });
+
+    test('preserva meta/progresso ausentes como nulo para acionar as regras required', function () {
+        $dados = PlanoEntregaEntregaStoreDTO::dadosParaValidacao(entregaPersistida([
+            'meta' => [],
+            'progresso_inicio' => null,
+        ]));
+
+        expect($dados['meta_valor'])->toBeNull()
+            ->and($dados['progresso_inicio'])->toBeNull();
     });
 });

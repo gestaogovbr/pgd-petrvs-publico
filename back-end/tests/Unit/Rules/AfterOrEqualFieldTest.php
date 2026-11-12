@@ -141,3 +141,20 @@ test('rejeita filters.periodo_fim anterior a filters.periodo_inicio', function (
         ->and($result['first'])->toBe('fim >= inicio')
         ->and($result['warnings'])->toBeEmpty();
 });
+
+test('usa a data literal de referência quando o campo não existe nos dados', function () {
+    $validator = Validator::make(['data_fim' => '2026-02-01'], [
+        'data_fim' => ['nullable', 'date', new AfterOrEqualField('2026-01-01', 'fim >= literal')],
+    ]);
+
+    expect($validator->fails())->toBeFalse();
+});
+
+test('rejeita quando é anterior à data literal de referência', function () {
+    $validator = Validator::make(['data_fim' => '2025-12-01'], [
+        'data_fim' => ['nullable', 'date', new AfterOrEqualField('2026-01-01', 'fim >= literal')],
+    ]);
+
+    expect($validator->fails())->toBeTrue()
+        ->and($validator->errors()->first('data_fim'))->toBe('fim >= literal');
+});

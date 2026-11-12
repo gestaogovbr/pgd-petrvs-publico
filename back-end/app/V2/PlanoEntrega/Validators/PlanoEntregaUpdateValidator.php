@@ -7,11 +7,15 @@ namespace App\V2\PlanoEntrega\Validators;
 use App\Enums\PlanoEntregaStatus;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntrega;
+use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\ProgramaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaUpdateDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
+use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaRequestValidator;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Regras de negócio da edição do Plano de Entregas (#2498 RN16, RN22, RN07).
@@ -39,6 +43,38 @@ class PlanoEntregaUpdateValidator
         $this->validarVigencia($dto);
         $this->validarSobreposicao($dto);
         $this->validarEntregasDentroDaVigencia($dto);
+    }
+
+    /**
+     * RN29: o envio para homologação só é permitido quando todas as Entregas do
+     * plano possuem os dados obrigatórios do cadastro. Reutiliza as mesmas regras
+     * do formulário (PlanoEntregaEntregaRequestValidator::store), garantindo que a
+     * integridade exigida no cadastro seja verificada sobre os dados persistidos.
+     */
+    public function validarEntregasParaHomologacao(string $planoEntregaId): void
+    {
+        $entregas = $this->planoEntregaRepository->findAllEntregasCompletasByPlanoId($planoEntregaId);
+
+        foreach ($entregas as $entrega) {
+            $this->validarEntregaCompleta($entrega);
+        }
+    }
+
+    private function validarEntregaCompleta(PlanoEntregaEntrega $entrega): void
+    {
+        $validator = Validator::make(
+            PlanoEntregaEntregaStoreDTO::dadosParaValidacao($entrega),
+            PlanoEntregaEntregaRequestValidator::rules(),
+            PlanoEntregaEntregaRequestValidator::messages(),
+        );
+
+        if ($validator->fails()) {
+            throw new ValidateException(sprintf(
+                'A Entrega "%s" está incompleta: %s',
+                (string) ($entrega->descricao ?? ''),
+                (string) $validator->errors()->first(),
+            ));
+        }
     }
 
     /** RN16: edição apenas em Rascunho ou Em execução. */

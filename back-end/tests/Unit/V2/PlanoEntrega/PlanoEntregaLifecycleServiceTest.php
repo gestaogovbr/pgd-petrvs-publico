@@ -62,6 +62,7 @@ describe('enviarHomologacao', function () {
         $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
         $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
             ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->updateValidator->shouldReceive('validarEntregasParaHomologacao')->once()->with('pe-1');
         $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-1')
             ->andReturn(['raiz', 'intermediaria', 'unidade-1']);
 
@@ -76,6 +77,7 @@ describe('enviarHomologacao', function () {
         $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
         $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
             ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->updateValidator->shouldReceive('validarEntregasParaHomologacao')->once()->with('pe-1');
         $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-1')
             ->andReturn(['unidade-maxima', 'unidade-1']);
 
@@ -83,6 +85,18 @@ describe('enviarHomologacao', function () {
             ->once()->with($plano, PlanoEntregaStatus::ATIVO->value, Mockery::type('string'));
 
         $this->service->enviarHomologacao('pe-1');
+    });
+
+    test('rejeita quando alguma entrega não possui os dados obrigatórios do cadastro', function () {
+        $plano = planoComStatus(PlanoEntregaStatus::INCLUIDO->value);
+        $this->authValidator->shouldReceive('autorizarGestao')->once()->andReturn($plano);
+        $this->planoRepo->shouldReceive('findAllEntregasByPlanoId')->once()->with('pe-1')
+            ->andReturn(new \Illuminate\Database\Eloquent\Collection([new \App\Models\PlanoEntregaEntrega()]));
+        $this->updateValidator->shouldReceive('validarEntregasParaHomologacao')->once()->with('pe-1')
+            ->andThrow(new ValidateException('A Entrega "X" está incompleta: O destinatário é obrigatório.'));
+        $this->statusService->shouldNotReceive('atualizaStatus');
+
+        expect(fn () => $this->service->enviarHomologacao('pe-1'))->toThrow(ValidateException::class);
     });
 
     test('rejeita quando não está em Rascunho', function () {
