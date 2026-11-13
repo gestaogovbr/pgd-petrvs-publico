@@ -166,6 +166,15 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     expect(page.tipoMetaLabel(undefined)).toBe('-');
   });
 
+  it('demandanteLabel exibe a unidade demandante no bloco Dados da Entrega', () => {
+    const page = criar();
+    expect(page.demandanteLabel({ unidade_sigla: 'SGP', unidade_nome: 'Secretaria de Gestão de Pessoas' } as any))
+      .toBe('SGP - Secretaria de Gestão de Pessoas');
+    expect(page.demandanteLabel({ unidade_sigla: 'SGP', unidade_nome: null } as any)).toBe('SGP');
+    expect(page.demandanteLabel({ unidade_sigla: null, unidade_nome: 'Secretaria' } as any)).toBe('Secretaria');
+    expect(page.demandanteLabel({ unidade_sigla: null, unidade_nome: null } as any)).toBe('-');
+  });
+
   describe('Exclusão da Entrega (RN66-RN72)', () => {
     it('podeExcluir quando a Entrega está Incluída, Em andamento ou Pausada', () => {
       const page = criar();

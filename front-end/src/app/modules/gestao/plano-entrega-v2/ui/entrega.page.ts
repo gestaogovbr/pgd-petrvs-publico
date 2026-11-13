@@ -241,6 +241,16 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return this.tipoMetaLabel(this.entrega()?.tipo_meta) == 'Percentual';
   }
 
+  /**
+   * Rótulo do Demandante (unidade demandante) exibido no bloco Dados da Entrega.
+   * Segue o padrão do seletor de unidade (`sigla - nome`), caindo para o que
+   * estiver disponível ou "-" quando a Entrega não tem unidade.
+   */
+  demandanteLabel(e: EntregaDetalhe): string {
+    if (e.unidade_sigla && e.unidade_nome) return `${e.unidade_sigla} - ${e.unidade_nome}`;
+    return e.unidade_nome || e.unidade_sigla || '-';
+  }
+
   /** Rótulo da repetição da meta: "A cada N dia(s)/semana(s)/mês(es)". */
   repeticaoLabel(valor: number | null, unidade: string | null): string {
     if (!valor || !unidade) return '-';

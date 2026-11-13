@@ -169,6 +169,10 @@
               <span>{{ e.destinatario || '-' }}</span>
             </div>
             <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Demandante</span>
+              <span>{{ demandanteLabel(e) }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
               <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Iniciar Automaticamente</span>
               <span>{{ e.iniciar_automaticamente ? 'Sim' : 'Não' }}</span>
             </div>
