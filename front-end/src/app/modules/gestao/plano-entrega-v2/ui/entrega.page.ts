@@ -237,6 +237,10 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return tipo ? rotulos[tipo] ?? tipo : '-';
   }
 
+  isMetaPercentual(): boolean {
+    return this.tipoMetaLabel(this.entrega()?.tipo_meta) == 'Percentual';
+  }
+
   /** Rótulo da repetição da meta: "A cada N dia(s)/semana(s)/mês(es)". */
   repeticaoLabel(valor: number | null, unidade: string | null): string {
     if (!valor || !unidade) return '-';

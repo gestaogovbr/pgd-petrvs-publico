@@ -495,7 +495,7 @@
                       </td>
                       <td data-th="Valor Atingido">
                         @if (r.valor_atingido) {
-                          {{ r.valor_atingido }} %
+                          {{ r.valor_atingido }} @if(isMetaPercentual()){%}
                         } @else {
                           <span class="text-muted">Sem informação</span>
                         }

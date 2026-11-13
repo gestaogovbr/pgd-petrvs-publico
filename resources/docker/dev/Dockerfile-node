@@ -1,4 +1,11 @@
 FROM node:20-alpine
+# COPY ./z-scaler-root.crt /usr/local/share/ca-certificates/
+# COPY ./z-scaler-intermediate.crt /usr/local/share/ca-certificates/
+# COPY ./z-scaler-intermediate-t.crt /usr/local/share/ca-certificates/
+COPY ./windows_root_bundle.crt /tmp/windows_root_bundle.crt
+RUN mkdir -p /etc/ssl/certs && \
+    cp /tmp/windows_root_bundle.crt /etc/ssl/certs/ca-certificates.crt
+
 RUN apk add --no-cache \
     ca-certificates \
     chromium \
