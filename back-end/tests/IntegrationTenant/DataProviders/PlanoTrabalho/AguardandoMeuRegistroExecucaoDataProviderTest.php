@@ -6,6 +6,7 @@ use App\Models\Programa;
 use App\Models\Unidade;
 use App\Models\Usuario;
 use App\V2\PlanoTrabalho\DataProviders\AguardandoMeuRegistroExecucaoDataProvider;
+use App\Enums\StatusEnum;
 
 /**
  * Cria um PT ATIVO do usuário com uma consolidação INCLUIDA cuja data_fim já venceu
@@ -23,7 +24,7 @@ function ptComConsolidacaoAtrasada(string $usuarioId, string $unidadeId, bool $a
 
     PlanoTrabalhoConsolidacao::factory()->create([
         'plano_trabalho_id' => $plano->id,
-        'status' => \App\Enums\StatusEnum::INCLUIDO->value,
+        'status' => StatusEnum::INCLUIDO->value,
         'data_fim' => $atrasada ? now()->subDays(10)->toDateString() : now()->addDays(10)->toDateString(),
     ]);
 
@@ -64,7 +65,7 @@ describe('AguardandoMeuRegistroExecucaoDataProvider', function () {
         ]);
         PlanoTrabalhoConsolidacao::factory()->create([
             'plano_trabalho_id' => $plano->id,
-            'status' => \App\Enums\StatusEnum::CONCLUIDO->value,
+            'status' => StatusEnum::CONCLUIDO->value,
             'data_fim' => now()->subDays(10)->toDateString(),
         ]);
 
@@ -82,7 +83,7 @@ describe('AguardandoMeuRegistroExecucaoDataProvider', function () {
         $plano = ptComConsolidacaoAtrasada($this->usuario->id, $this->unidade->id);
         PlanoTrabalhoConsolidacao::factory()->create([
             'plano_trabalho_id' => $plano->id,
-            'status' => \App\Enums\StatusEnum::INCLUIDO->value,
+            'status' => StatusEnum::INCLUIDO->value,
             'data_inicio' => now()->subDays(50)->toDateString(),
             'data_fim' => now()->subDays(40)->toDateString(),
         ]);
