@@ -1,6 +1,20 @@
 <div class="acomp-tree-toolbar">
-  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expandirTudo()">Expandir tudo</button>
-  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="recolherTudo()">Recolher tudo</button>
+  <div class="acomp-tree-toolbar-actions">
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expandirTudo()">Expandir tudo</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="recolherTudo()">Recolher tudo</button>
+  </div>
+  <div class="acomp-agrupar-por">
+    <label class="form-label mb-0" for="agrupamento">Agrupar por</label>
+    <select
+      id="agrupamento"
+      class="form-select form-select-sm"
+      [ngModel]="agrupamento()"
+      (ngModelChange)="onAgrupamento($event)"
+    >
+      <option value="unidade">Unidade</option>
+      <option value="categoria">Categoria de Acompanhamento</option>
+    </select>
+  </div>
 </div>
 
 @if (nodes().length === 0) {

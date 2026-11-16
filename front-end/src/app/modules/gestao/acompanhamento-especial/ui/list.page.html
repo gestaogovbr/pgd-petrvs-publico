@@ -10,7 +10,7 @@
   <div class="br-card mb-3">
     <div class="card-content">
       <div class="row g-3 align-items-end">
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6">
           <acompanhamento-tree-picker
             [nodes]="facade.arvoreFiltroUnidades()"
             [selectedKey]="facade.unidadeId()"
@@ -18,7 +18,7 @@
             itemTodos="Todas"
             (selected)="onUnidade($event ?? '')" />
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6">
           <label class="form-label" for="filtro-categoria">Categoria de Acompanhamento</label>
           <select id="filtro-categoria" class="form-select" [ngModel]="facade.categoriaId() ?? ''" (ngModelChange)="onCategoriaFiltro($event)">
             <option value="">Todas</option>
@@ -26,13 +26,6 @@
               <option [value]="c.id">{{ c.nome }}</option>
             }
             <option value="sem-categoria">Sem categoria</option>
-          </select>
-        </div>
-        <div class="col-12 col-md-4">
-          <label class="form-label" for="agrupamento">Agrupar por</label>
-          <select id="agrupamento" class="form-select" [ngModel]="facade.agrupamento()" (ngModelChange)="onAgrupamento($event)">
-            <option value="unidade">Unidade</option>
-            <option value="categoria">Categoria de Acompanhamento</option>
           </select>
         </div>
       </div>
@@ -66,9 +59,11 @@
     <acompanhamento-grupo-lista
       [grupos]="facade.grupos()"
       [categorias]="facade.categorias()"
+      [agrupamento]="facade.agrupamento()"
       [tooltipCategoria]="tooltipCategoria"
       [filtrosKey]="facade.tabelaFiltrosKey()"
       [columnFilters]="facade.columnFilters()"
+      (agrupamentoChange)="onAgrupamento($event)"
       (sort)="onSort($event)"
       (columnFilter)="onColumnFilter($event.column, $event.value)"
       (abrirEntrega)="abrirEntrega($event)"

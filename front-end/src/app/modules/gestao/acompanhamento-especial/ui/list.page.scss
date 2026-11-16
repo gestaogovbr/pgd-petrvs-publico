@@ -4,8 +4,32 @@
 
 .acomp-tree-toolbar {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin-bottom: 0.75rem;
+}
+
+.acomp-tree-toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.acomp-agrupar-por {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+
+  .form-label {
+    white-space: nowrap;
+  }
+
+  .form-select {
+    min-width: 14rem;
+    width: auto;
+  }
 }
 
 .acomp-tree-row {

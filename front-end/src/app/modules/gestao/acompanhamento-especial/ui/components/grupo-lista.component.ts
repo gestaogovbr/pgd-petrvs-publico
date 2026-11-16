@@ -18,6 +18,7 @@ import {
   AcompanhamentoEntregaRow,
   AcompanhamentoGrupo,
   AcompanhamentoSortColumn,
+  AgrupamentoEspecial,
   CategoriaTematica,
   EtiquetaEntrega,
 } from '../../domain/types';
@@ -33,12 +34,14 @@ import {
 export class AcompanhamentoGrupoListaComponent {
   readonly grupos = input<AcompanhamentoGrupo[]>([]);
   readonly categorias = input<CategoriaTematica[]>([]);
+  readonly agrupamento = input<AgrupamentoEspecial>('unidade');
   readonly tooltipCategoria = input('');
   readonly filtrosKey = input(0);
   readonly situacoes = ACOMPANHAMENTO_SITUACOES;
   readonly semCategoria = ACOMPANHAMENTO_SEM_CATEGORIA;
   readonly columnFilters = input<Partial<Record<AcompanhamentoSortColumn, string>>>({});
 
+  readonly agrupamentoChange = output<AgrupamentoEspecial>();
   readonly sort = output<AcompanhamentoSortColumn>();
   readonly columnFilter = output<{ column: AcompanhamentoSortColumn; value: string }>();
   readonly abrirEntrega = output<AcompanhamentoEntregaRow>();
@@ -55,6 +58,10 @@ export class AcompanhamentoGrupoListaComponent {
       filtrarEOrdenarGrupos(this.grupos(), {}, this.orderBy(), this.orderDir()),
     ),
   );
+
+  onAgrupamento(valor: string): void {
+    this.agrupamentoChange.emit(valor as AgrupamentoEspecial);
+  }
 
   valorFiltro(column: AcompanhamentoSortColumn): string {
     return this.columnFilters()[column] ?? '';
