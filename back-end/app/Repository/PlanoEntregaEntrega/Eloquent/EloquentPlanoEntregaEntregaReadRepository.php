@@ -152,11 +152,17 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
 
     /**
      * Participantes com contribuição vinculada à entrega (avatares do resumo executivo).
+     * RN28/RN30: um participante por usuário, apontando para o último Plano de
+     * Trabalho NÃO cancelado pactuado com a entrega — o avatar de participante cujo
+     * PT foi cancelado deixa de ser contabilizado (a tela da entrega não deve
+     * exibir avatar nem o ID de PT cancelado).
      *
      * @return array<int, array{usuario_id: string, nome: string, plano_trabalho_id: string}>
      */
     public function participantesDaEntrega(string $entregaId): array
     {
+        $cancelado = StatusEnum::CANCELADO->value;
+
         $rows = DB::table('planos_trabalhos_entregas as pte')
             ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
             ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
@@ -170,9 +176,10 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 AND pte2.plano_entrega_entrega_id = ?
                 AND pt2.deleted_at IS NULL
                 AND pte2.deleted_at IS NULL
+                AND pt2.status <> ?
                 ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
                 LIMIT 1
-            )', [$entregaId])
+            )', [$entregaId, $cancelado])
             ->orderBy('u.nome')
             ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'), 'pt.id as plano_trabalho_id', 'pt.numero as plano_trabalho_numero')
             ->distinct()
