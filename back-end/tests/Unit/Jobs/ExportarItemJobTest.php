@@ -29,10 +29,12 @@ class ExportarItemJobFake extends ExportarItemJob
         string $tenantId = 'tenant-1',
         string $id = 'item-1',
         string $origem = '',
+        int $execucoes = 1,
     ) {
         $this->timestamp = Carbon::now();
         $this->queue = 'pgd_queue';
         $this->connection = 'rabbitmq';
+        $this->execucoes = $execucoes;
 
         $reflection = new \ReflectionClass(ExportarItemJob::class);
         foreach ([
@@ -168,6 +170,7 @@ describe('ExportarItemJob', function () {
 
     it('reagenda quando a API está indisponível (circuit breaker)', function () {
         Bus::fake();
+        Log::shouldReceive('info')->withAnyArgs();
         Log::shouldReceive('error')->withAnyArgs();
 
         Cache::put('api_down', true, 300);
@@ -242,5 +245,32 @@ describe('ExportarItemJob', function () {
                 && $dispatched->reagendado === true
                 && $dispatched->queue === 'pgd_queue_retry';
         });
+    });
+
+    it('não reagenda quando já atingiu o limite de 10 execuções', function () {
+        Bus::fake();
+        Log::shouldReceive('info')->withAnyArgs();
+        Log::shouldReceive('error')->withAnyArgs();
+
+        $model = Mockery::mock(Model::class);
+        $model->shouldReceive('getAttribute')
+            ->with('data_envio_api_pgd')
+            ->andReturn(null);
+
+        $repository = Mockery::mock(EnvioRepositoryInterface::class);
+        $repository->shouldReceive('findById')
+            ->twice()
+            ->with('item-1')
+            ->andReturn($model);
+        $repository->shouldReceive('registrarInsucesso')
+            ->once()
+            ->with($model, Mockery::type('string'));
+
+        app()->instance(EnvioRepositoryInterface::class, $repository);
+
+        $job = new ExportarItemJobFake(execucoes: 10);
+        $job->failed(new TimeoutExceededException('App\Jobs\Envio\ExportarItemJobFake has timed out.'));
+
+        Bus::assertNothingDispatched();
     });
 });

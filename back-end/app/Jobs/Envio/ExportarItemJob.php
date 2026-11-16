@@ -35,6 +35,7 @@ abstract class ExportarItemJob implements ShouldQueue
     private const TIMEOUT_SEGUNDOS = 30;
     private const CIRCUIT_BREAKER_TIMEOUT_SEGUNDOS = 1800;
     private const REAGENDAMENTO_DELAY_SEGUNDOS = 1800;
+    private const MAX_EXECUCOES = 10;
     private const CACHE_KEY_API_DOWN = 'api_down';
     private const QUEUE_ENVIO = 'pgd_queue';
     private const QUEUE_ENVIO_RETRY = 'pgd_queue_retry';
@@ -52,6 +53,7 @@ abstract class ExportarItemJob implements ShouldQueue
     private const MENSAGEM_REAGENDAMENTO_API_INDISPONIVEL = 'Tentativa de envio reagendada devido API estar indisponível';
     private const MENSAGEM_NOVA_TENTATIVA = 'nova tentativa em 30 minutos';
     private const MENSAGEM_TIMEOUT_REAGENDAMENTO = 'Timeout excedido. Nova tentativa em 30 minutos';
+    private const MENSAGEM_LIMITE_TENTATIVAS = 'Limite de tentativas de envio atingido. Sem novo reagendamento.';
 
     private bool $agendamentoPersistido = false;
 
@@ -132,7 +134,9 @@ abstract class ExportarItemJob implements ShouldQueue
 
         if (Cache::get(self::CACHE_KEY_API_DOWN)) {
             $this->insucesso(self::MENSAGEM_REAGENDAMENTO_API_INDISPONIVEL);
-            $this->reagendar();
+            if ($this->reagendar()) {
+                $this->logInfo(self::MENSAGEM_NOVA_TENTATIVA);
+            }
             return;
         }
 
@@ -177,8 +181,9 @@ abstract class ExportarItemJob implements ShouldQueue
         } catch(TokenPgdException $e) {
             Cache::put(self::CACHE_KEY_API_DOWN, true, self::CIRCUIT_BREAKER_TIMEOUT_SEGUNDOS);
             $this->insucesso($e->getMessage());
-            $this->logInfo(self::MENSAGEM_NOVA_TENTATIVA);
-            $this->reagendar();
+            if ($this->reagendar()) {
+                $this->logInfo(self::MENSAGEM_NOVA_TENTATIVA);
+            }
             return;
         } catch(Throwable $exception) {
             $this->logError($exception->getmessage());
@@ -257,9 +262,10 @@ abstract class ExportarItemJob implements ShouldQueue
                 return;
             }
 
-            $this->logInfo(self::MENSAGEM_TIMEOUT_REAGENDAMENTO);
             $this->insucesso($exception->getMessage() ?: self::MENSAGEM_TIMEOUT_ENVIO);
-            $this->reagendar();
+            if ($this->reagendar()) {
+                $this->logInfo(self::MENSAGEM_TIMEOUT_REAGENDAMENTO);
+            }
             return;
         }
 
@@ -275,8 +281,13 @@ abstract class ExportarItemJob implements ShouldQueue
         $this->insucesso($exception?->getMessage() ?? 'Falha desconhecida no envio');
     }
 
-    public function reagendar(): void
+    public function reagendar(): bool
     {
+        if ($this->execucoes >= self::MAX_EXECUCOES) {
+            $this->logInfo(self::MENSAGEM_LIMITE_TENTATIVAS);
+            return false;
+        }
+
         $job = $this->criarJobReagendado($this->execucoes + 1);
         $job->queue = self::QUEUE_ENVIO_RETRY;
 
@@ -284,6 +295,8 @@ abstract class ExportarItemJob implements ShouldQueue
             ->delay(now()->addSeconds(self::REAGENDAMENTO_DELAY_SEGUNDOS))
             ->onConnection(self::CONNECTION_ENVIO)
             ->onQueue(self::QUEUE_ENVIO_RETRY);
+
+        return true;
     }
 
     protected function criarJobReagendado(int $execucoes): static
