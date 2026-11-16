@@ -28,12 +28,12 @@
             <th scope="col">Demandante</th>
             <th scope="col">Destinatário</th>
             <th scope="col">Etiquetas</th>
-            <th scope="col">Data início</th>
-            <th scope="col">Data fim</th>
+            <th scope="col" class="col-data">Data início</th>
+            <th scope="col" class="col-data">Data fim</th>
             <th scope="col">Meta</th>
             <th scope="col">Situação</th>
             <th scope="col">Plano de Entregas</th>
-            <th scope="col">Categoria de Acompanhamento</th>
+            <th scope="col" class="col-categoria">Categoria de Acompanhamento</th>
           </tr>
           <ng-container *ngTemplateOutlet="filtrosTpl" />
         </thead>
@@ -81,35 +81,108 @@
               <thead>
                 <tr>
                   <th scope="col" class="col-star"></th>
-                  <th scope="col" class="sortable" (click)="onSort('entregaNome')">
-                    Entrega <i [class]="sortIcon('entregaNome')"></i>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('entregaNome')"
+                    (keydown.enter)="onSort('entregaNome')"
+                    (keydown.space)="onSort('entregaNome'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('entregaNome')"
+                  >
+                    Entrega <i [class]="sortIcon('entregaNome')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" (click)="onSort('demandanteHierarquia')">
-                    Demandante <i [class]="sortIcon('demandanteHierarquia')"></i>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('demandanteHierarquia')"
+                    (keydown.enter)="onSort('demandanteHierarquia')"
+                    (keydown.space)="onSort('demandanteHierarquia'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('demandanteHierarquia')"
+                  >
+                    Demandante <i [class]="sortIcon('demandanteHierarquia')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" (click)="onSort('destinatario')">
-                    Destinatário <i [class]="sortIcon('destinatario')"></i>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('destinatario')"
+                    (keydown.enter)="onSort('destinatario')"
+                    (keydown.space)="onSort('destinatario'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('destinatario')"
+                  >
+                    Destinatário <i [class]="sortIcon('destinatario')" aria-hidden="true"></i>
                   </th>
                   <th scope="col">Etiquetas</th>
-                  <th scope="col" class="sortable" (click)="onSort('data_inicio')">
-                    Data início <i [class]="sortIcon('data_inicio')"></i>
+                  <th
+                    scope="col"
+                    class="sortable col-data"
+                    tabindex="0"
+                    (click)="onSort('data_inicio')"
+                    (keydown.enter)="onSort('data_inicio')"
+                    (keydown.space)="onSort('data_inicio'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('data_inicio')"
+                  >
+                    Data início <i [class]="sortIcon('data_inicio')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" (click)="onSort('data_fim')">
-                    Data fim <i [class]="sortIcon('data_fim')"></i>
+                  <th
+                    scope="col"
+                    class="sortable col-data"
+                    tabindex="0"
+                    (click)="onSort('data_fim')"
+                    (keydown.enter)="onSort('data_fim')"
+                    (keydown.space)="onSort('data_fim'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('data_fim')"
+                  >
+                    Data fim <i [class]="sortIcon('data_fim')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" (click)="onSort('meta_planejado')">
-                    Meta <i [class]="sortIcon('meta_planejado')"></i>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('meta_planejado')"
+                    (keydown.enter)="onSort('meta_planejado')"
+                    (keydown.space)="onSort('meta_planejado'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('meta_planejado')"
+                  >
+                    Meta <i [class]="sortIcon('meta_planejado')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" (click)="onSort('situacao')">
-                    Situação <i [class]="sortIcon('situacao')"></i>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('situacao')"
+                    (keydown.enter)="onSort('situacao')"
+                    (keydown.space)="onSort('situacao'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('situacao')"
+                  >
+                    Situação <i [class]="sortIcon('situacao')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" (click)="onSort('plano_rotulo')">
-                    Plano de Entregas <i [class]="sortIcon('plano_rotulo')"></i>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('plano_rotulo')"
+                    (keydown.enter)="onSort('plano_rotulo')"
+                    (keydown.space)="onSort('plano_rotulo'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('plano_rotulo')"
+                  >
+                    Plano de Entregas <i [class]="sortIcon('plano_rotulo')" aria-hidden="true"></i>
                   </th>
-                  <th scope="col" class="sortable" [title]="tooltipCategoria()" (click)="onSort('categoria_nome')">
+                  <th
+                    scope="col"
+                    class="sortable col-categoria"
+                    tabindex="0"
+                    [title]="tooltipCategoria()"
+                    (click)="onSort('categoria_nome')"
+                    (keydown.enter)="onSort('categoria_nome')"
+                    (keydown.space)="onSort('categoria_nome'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('categoria_nome')"
+                  >
                     Categoria de Acompanhamento
-                    <i class="bi bi-info-circle" [title]="tooltipCategoria()"></i>
-                    <i [class]="sortIcon('categoria_nome')"></i>
+                    <i class="bi bi-info-circle" [title]="tooltipCategoria()" aria-hidden="true"></i>
+                    <i [class]="sortIcon('categoria_nome')" aria-hidden="true"></i>
                   </th>
                 </tr>
                 <ng-container *ngTemplateOutlet="filtrosTpl" />
@@ -117,32 +190,42 @@
               <tbody>
                 @for (row of node.data.entregas; track row.id) {
                   <tr>
-                    <td class="text-center">
+                    <td data-th="" class="col-star text-center">
                       <button type="button" class="btn-star" title="Remover do Acompanhamento Especial" (click)="desmarcar.emit(row)">
                         <i class="bi bi-star-fill" aria-hidden="true"></i>
                       </button>
                     </td>
-                    <td>
-                      <a class="link" role="button" (click)="abrirEntrega.emit(row)">{{ row.entregaNome }}</a>
+                    <td data-th="Entrega">
+                      <button type="button" class="acomp-link" (click)="abrirEntrega.emit(row)">
+                        {{ row.entregaNome }}
+                      </button>
                     </td>
-                    <td>{{ row.demandanteHierarquia }}</td>
-                    <td>{{ row.destinatario || '-' }}</td>
-                    <td>
+                    <td data-th="Demandante">{{ row.demandanteHierarquia }}</td>
+                    <td data-th="Destinatário">{{ row.destinatario || '-' }}</td>
+                    <td data-th="Etiquetas">
                       @for (et of row.etiquetas; track $index) {
                         <span class="badge bg-light text-dark me-1">{{ etiquetaLabel(et) }}</span>
                       }
                     </td>
-                    <td class="text-center">{{ formatarData(row.data_inicio) }}</td>
-                    <td class="text-center">{{ formatarData(row.data_fim) }}</td>
-                    <td>
-                      <div>Planejado: {{ row.meta_planejado }}</div>
-                      <div>Alcançado: {{ row.meta_alcancado }}</div>
+                    <td data-th="Data início" class="col-data text-center">{{ formatarData(row.data_inicio) }}</td>
+                    <td data-th="Data fim" class="col-data text-center">{{ formatarData(row.data_fim) }}</td>
+                    <td data-th="Meta">
+                      <div class="meta-linha">
+                        <span class="meta-label">Planejado:</span>
+                        <span class="meta-valor">{{ row.meta_planejado }}</span>
+                      </div>
+                      <div class="meta-linha">
+                        <span class="meta-label">Alcançado:</span>
+                        <span class="meta-valor">{{ row.meta_alcancado }}</span>
+                      </div>
                     </td>
-                    <td class="text-center">{{ row.situacao }}</td>
-                    <td>
-                      <a class="link" role="button" (click)="abrirPlano.emit(row)">{{ row.plano_numero || row.plano_rotulo }}</a>
+                    <td data-th="Situação" class="text-center">{{ row.situacao }}</td>
+                    <td data-th="Plano de Entregas">
+                      <button type="button" class="acomp-link" (click)="abrirPlano.emit(row)">
+                        {{ row.plano_numero || row.plano_rotulo }}
+                      </button>
                     </td>
-                    <td>
+                    <td data-th="Categoria de Acompanhamento" class="col-categoria">
                       <acompanhamento-categoria-celula
                         [entregaId]="row.id"
                         [categoriaId]="row.categoria_id"
@@ -173,16 +256,78 @@
 <ng-template #filtrosTpl>
   <tr class="filtros-colunas">
     <th></th>
-    <th><input type="text" name="filtro-entregaNome" [ngModel]="valorFiltro('entregaNome')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('entregaNome', $event)" /></th>
-    <th><input type="text" name="filtro-demandante" [ngModel]="valorFiltro('demandanteHierarquia')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('demandanteHierarquia', $event)" /></th>
-    <th><input type="text" name="filtro-destinatario" [ngModel]="valorFiltro('destinatario')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('destinatario', $event)" /></th>
+    <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-entregaNome"
+        aria-label="Filtrar por entrega"
+        [ngModel]="valorFiltro('entregaNome')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('entregaNome', $event)"
+      />
+    </th>
+    <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-demandante"
+        aria-label="Filtrar por demandante"
+        [ngModel]="valorFiltro('demandanteHierarquia')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('demandanteHierarquia', $event)"
+      />
+    </th>
+    <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-destinatario"
+        aria-label="Filtrar por destinatário"
+        [ngModel]="valorFiltro('destinatario')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('destinatario', $event)"
+      />
+    </th>
     <th></th>
-    <th><input type="date" name="filtro-data-inicio" [ngModel]="valorFiltro('data_inicio')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('data_inicio', $event)" /></th>
-    <th><input type="date" name="filtro-data-fim" [ngModel]="valorFiltro('data_fim')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('data_fim', $event)" /></th>
-    <th><input type="text" name="filtro-meta" [ngModel]="valorFiltro('meta_planejado')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('meta_planejado', $event)" /></th>
+    <th class="col-data">
+      <input
+        type="date"
+        class="form-control form-control-sm"
+        name="filtro-data-inicio"
+        aria-label="Filtrar por data início"
+        [ngModel]="valorFiltro('data_inicio')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('data_inicio', $event)"
+      />
+    </th>
+    <th class="col-data">
+      <input
+        type="date"
+        class="form-control form-control-sm"
+        name="filtro-data-fim"
+        aria-label="Filtrar por data fim"
+        [ngModel]="valorFiltro('data_fim')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('data_fim', $event)"
+      />
+    </th>
+    <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-meta"
+        aria-label="Filtrar por meta"
+        [ngModel]="valorFiltro('meta_planejado')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('meta_planejado', $event)"
+      />
+    </th>
     <th>
       <select
+        class="form-select form-select-sm"
         name="filtro-situacao"
+        aria-label="Filtrar por situação"
         [ngModel]="valorFiltro('situacao')"
         [ngModelOptions]="{standalone: true}"
         (ngModelChange)="onFiltroColuna('situacao', $event)"
@@ -193,10 +338,22 @@
         }
       </select>
     </th>
-    <th><input type="text" name="filtro-plano" [ngModel]="valorFiltro('plano_rotulo')" [ngModelOptions]="{standalone: true}" (ngModelChange)="onFiltroColuna('plano_rotulo', $event)" /></th>
     <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-plano"
+        aria-label="Filtrar por plano de entregas"
+        [ngModel]="valorFiltro('plano_rotulo')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('plano_rotulo', $event)"
+      />
+    </th>
+    <th class="col-categoria">
       <select
+        class="form-select form-select-sm"
         name="filtro-categoria"
+        aria-label="Filtrar por categoria de acompanhamento"
         [ngModel]="valorFiltro('categoria_nome')"
         [ngModelOptions]="{standalone: true}"
         (ngModelChange)="onFiltroColuna('categoria_nome', $event)"

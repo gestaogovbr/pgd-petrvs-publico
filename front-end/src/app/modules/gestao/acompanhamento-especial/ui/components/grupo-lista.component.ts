@@ -88,6 +88,13 @@ export class AcompanhamentoGrupoListaComponent {
     return this.orderDir() === 'asc' ? 'bi bi-sort-down' : 'bi bi-sort-up';
   }
 
+  ariaSort(column: AcompanhamentoSortColumn): 'ascending' | 'descending' | 'none' {
+    if (this.orderBy() !== column) {
+      return 'none';
+    }
+    return this.orderDir() === 'asc' ? 'ascending' : 'descending';
+  }
+
   etiquetaLabel(etiqueta: EtiquetaEntrega): string {
     return etiqueta.value || etiqueta.key || '';
   }

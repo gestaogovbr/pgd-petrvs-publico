@@ -1,6 +1,7 @@
 .categoria-celula {
   position: relative;
-  min-width: 12rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .categoria-trigger {
@@ -8,11 +9,24 @@
   align-items: center;
   gap: 0.35rem;
   width: 100%;
+  min-width: 0;
   border: 1px solid #ccc;
   background: #fff;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   text-align: left;
+
+  .categoria-rotulo {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bi-chevron-down {
+    flex-shrink: 0;
+  }
 }
 
 .cor-dot {
@@ -24,12 +38,17 @@
 
 .categoria-menu {
   position: absolute;
-  z-index: 20;
+  z-index: 30;
   top: 100%;
-  left: 0;
   right: 0;
+  left: auto;
+  width: max-content;
+  min-width: 14rem;
+  max-width: min(20rem, 80vw);
   background: #fff;
   border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   max-height: 16rem;
   overflow: auto;
 }
@@ -39,6 +58,7 @@
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.4rem;
+  white-space: nowrap;
 }
 
 .categoria-nome,
@@ -47,11 +67,12 @@
   align-items: center;
   gap: 0.35rem;
   flex: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
   text-align: left;
   padding: 0.35rem 0.5rem;
-  width: 100%;
+  white-space: nowrap;
 }
 
 .categoria-nome:hover,
