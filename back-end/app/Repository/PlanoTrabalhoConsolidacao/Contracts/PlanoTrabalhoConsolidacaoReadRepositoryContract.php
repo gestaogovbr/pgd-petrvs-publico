@@ -16,6 +16,9 @@ interface PlanoTrabalhoConsolidacaoReadRepositoryContract
 
     public function findAllByPlanoTrabalhoId(string $planoTrabalhoId): \Illuminate\Database\Eloquent\Collection;
 
+    /** @return \Illuminate\Database\Eloquent\Collection<int, PlanoTrabalhoConsolidacao> */
+    public function findPeriodosByPlanoTrabalhoId(string $planoTrabalhoId): \Illuminate\Database\Eloquent\Collection;
+
     public function findAllByPlanoTrabalhoIdAndPeriodo(string $planoTrabalhoId, string $dataInicio, string $dataFim): \Illuminate\Database\Eloquent\Collection;
 
     public function getPendentesAvaliacao(
@@ -25,7 +28,11 @@ interface PlanoTrabalhoConsolidacaoReadRepositoryContract
         \DateTimeInterface $dataCorte
     ): \Illuminate\Database\Eloquent\Collection;
 
-    public function resumoParaArquivamento(string $planoTrabalhoId, \DateTimeInterface $limiteRecurso): ResumoConsolidacoesDTO;
+    public function resumoParaArquivamento(
+        string $planoTrabalhoId,
+        \DateTimeInterface $limiteRecurso,
+        ?string $encerradoAt = null
+    ): ResumoConsolidacoesDTO;
 
     public function possuiConsolidacaoFinalizadaPorPlano(string $planoTrabalhoId): bool;
 

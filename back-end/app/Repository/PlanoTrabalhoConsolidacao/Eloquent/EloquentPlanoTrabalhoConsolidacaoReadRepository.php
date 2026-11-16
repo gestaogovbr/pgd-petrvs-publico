@@ -90,6 +90,12 @@ final class EloquentPlanoTrabalhoConsolidacaoReadRepository extends AbstractEloq
         return $this->query()
             ->with([
                 'atividades:id,plano_trabalho_consolidacao_id,plano_trabalho_entrega_id,descricao,created_at,updated_at',
+                'contribuicoes',
+                'contribuicoes.planoTrabalhoEntrega:id,forca_trabalho,descricao',
+                'contribuicoes.planoEntregaEntrega:id,descricao,entrega_id,plano_entrega_id',
+                'contribuicoes.planoEntregaEntrega.entrega:id,nome',
+                'contribuicoes.planoEntregaEntrega.planoEntrega:id,nome,unidade_id',
+                'contribuicoes.planoEntregaEntrega.planoEntrega.unidade:id,codigo,sigla,nome',
                 'avaliacoes:id,plano_trabalho_consolidacao_id,avaliador_id,data_avaliacao,nota,justificativa,recurso,data_recurso,tipo_avaliacao_nota_id',
                 'avaliacoes.avaliador:id,nome',
                 'avaliacoes.tipoAvaliacaoNota:id,aprova',
@@ -100,6 +106,19 @@ final class EloquentPlanoTrabalhoConsolidacaoReadRepository extends AbstractEloq
             ->where('plano_trabalho_id', $planoTrabalhoId)
             ->orderBy('data_inicio')
             ->get();
+    }
+
+    /** @return Collection<int, PlanoTrabalhoConsolidacao> */
+    public function findPeriodosByPlanoTrabalhoId(string $planoTrabalhoId): Collection
+    {
+        /** @var Collection<int, PlanoTrabalhoConsolidacao> $periodos */
+        $periodos = $this->query()
+            ->select(['id', 'plano_trabalho_id', 'data_inicio', 'data_fim'])
+            ->where('plano_trabalho_id', $planoTrabalhoId)
+            ->orderBy('data_inicio')
+            ->get();
+
+        return $periodos;
     }
 
     public function findAllByPlanoTrabalhoIdAndPeriodo(string $planoTrabalhoId, string $dataInicio, string $dataFim): \Illuminate\Database\Eloquent\Collection
@@ -169,22 +188,28 @@ final class EloquentPlanoTrabalhoConsolidacaoReadRepository extends AbstractEloq
     }
 
 
-    public function resumoParaArquivamento(string $planoTrabalhoId, \DateTimeInterface $limiteRecurso): ResumoConsolidacoesDTO
-    {
-        $result = $this->query()
+    public function resumoParaArquivamento(
+        string $planoTrabalhoId,
+        \DateTimeInterface $limiteRecurso,
+        ?string $encerradoAt = null
+    ): ResumoConsolidacoesDTO {
+        // Períodos iniciados após o encerramento antecipado são concluídos pelo próprio encerramento
+        // e não podem ser avaliados, portanto não devem contar como pendência para o arquivamento.
+        $somentePeriodosVigentes = fn ($query) => $query
             ->where('plano_trabalho_id', $planoTrabalhoId)
+            ->when($encerradoAt, fn ($q) => $q->where('data_inicio', '<=', $encerradoAt));
+
+        $result = $somentePeriodosVigentes($this->query())
             ->selectRaw('COUNT(CASE WHEN status != ? THEN 1 END) = 0 AS todos_avaliados', [StatusEnum::AVALIADO->value])
             ->selectRaw('COUNT(CASE WHEN status IN (?, ?) THEN 1 END) > 0 AS possui_pendencias', [StatusEnum::INCLUIDO->value, StatusEnum::CONCLUIDO->value])
             ->toBase()
             ->first();
 
-        $avaliacaoRecente = $this->query()
-            ->where('plano_trabalho_id', $planoTrabalhoId)
+        $avaliacaoRecente = $somentePeriodosVigentes($this->query())
             ->whereHas('avaliacoes', fn ($q) => $q->where('data_avaliacao', '>', $limiteRecurso))
             ->exists();
 
-        $isAguardandoReavaliacao = $this->query()
-            ->where('plano_trabalho_id', $planoTrabalhoId)
+        $isAguardandoReavaliacao = $somentePeriodosVigentes($this->query())
             ->where('status', StatusEnum::CONCLUIDO->value)
             ->whereHas('avaliacoes', fn ($q) => $q->whereNotNull('recurso'))
             ->has('avaliacoes', '=', 1)
