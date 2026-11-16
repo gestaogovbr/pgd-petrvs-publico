@@ -1,0 +1,320 @@
+<div class="br-mainpanel">
+  <app-breadcrumb />
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Planos de Entregas</h2>
+    @if (podeIncluir) {
+      <br-button emphasis="primary" (click)="novoPlano()">
+        <i class="fas fa-plus mr-1"></i>Novo plano de entregas
+      </br-button>
+    }
+  </div>
+
+  <form [formGroup]="filters" class="mb-3">
+    <div class="br-card">
+      <div class="card-content">
+
+        <!-- BLOCO PRINCIPAL -->
+        <div class="row g-3 align-items-start mb-3">
+
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="br-input w-100 mb-1">
+              <label>Período: Início</label>
+              <input type="date" formControlName="data_inicio" (change)="onConsultar()" />
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="br-input w-100 mb-1">
+              <label>Período: Fim</label>
+              <input type="date" formControlName="data_fim" (change)="onConsultar()" />
+            </div>
+          </div>
+
+          <!-- #2288: filtro principal de Unidade (vazio = todas as unidades do usuário). -->
+          <div class="col-12 col-sm-6 col-md-3">
+            <div class="w-100">
+              <br-select
+                label="Unidade"
+                brTodosSentinel
+                formControlName="unidade_id"
+                [options]="unidadeOptions()"
+                (change)="onConsultar()"
+                class="w-100">
+              </br-select>
+            </div>
+          </div>
+
+          <!-- TOGGLES -->
+          <div class="col-12 col-md-3">
+            <div class="d-flex flex-wrap gap-3">
+
+              @if (!isParticipante) {
+                <div class="br-switch icon small mr-3">
+                  <input type="checkbox" id="subordinadas" formControlName="subordinadas"
+                    (change)="onToggleChange('subordinadas', $any($event.target).checked)" />
+                  <label for="subordinadas">Unidades subordinadas</label>
+                </div>
+              }
+
+              <div class="br-switch icon small mr-3">
+                <input type="checkbox" id="vigentes" formControlName="vigentes"
+                  (change)="onToggleChange('vigentes', $any($event.target).checked)" />
+                <label for="vigentes">Plano do dia</label>
+              </div>
+
+              <div class="br-switch icon small mr-3">
+                <input type="checkbox" id="arquivados" formControlName="arquivados"
+                  (change)="onToggleChange('arquivados', $any($event.target).checked)" />
+                <label for="arquivados">Mostrar Arquivados</label>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- FILTRO AVANÇADO -->
+        @if (advanced()) {
+          <div class="br-divider"></div>
+
+          <div class="row g-3 mt-2">
+            <div class="col-12 col-sm-4 col-md-2">
+              <div class="br-input w-100">
+                <label>#ID</label>
+                <input type="text" formControlName="numero" />
+              </div>
+            </div>
+
+            <div class="col-12 col-sm-8 col-md-4">
+              <div class="br-input w-100">
+                <label>Plano de Entregas</label>
+                <input type="text" formControlName="nome" placeholder="Busca por nome" />
+              </div>
+            </div>
+
+            <div class="col-12 col-md-3">
+              <br-select
+                label="Status"
+                formControlName="status"
+                [options]="statusOptions"
+                class="w-100">
+              </br-select>
+            </div>
+          </div>
+        }
+
+        <!-- AÇÕES -->
+        <div class="d-flex flex-column flex-sm-row gap-2 justify-content-end mt-3">
+          <br-button emphasis="secondary" (click)="onConsultar()">
+            <i class="fas fa-search mr-1"></i>Consultar
+          </br-button>
+
+          <br-button emphasis="tertiary" (click)="toggleAdvanced()">
+            <i class="fas fa-filter mr-1"></i>Filtro avançado
+          </br-button>
+
+          <br-button emphasis="tertiary" (click)="limparFiltros()">
+            <i class="fas fa-times mr-1"></i>Limpar filtros
+          </br-button>
+        </div>
+
+      </div>
+    </div>
+  </form>
+
+  <!-- LOADING -->
+  @if (loading()) {
+    <div class="d-flex justify-content-center p-5">
+      <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+    </div>
+  } @else if (erro()) {
+    <div class="text-center text-muted py-5">
+      <p>{{ erro() }}</p>
+    </div>
+  } @else if (items().length === 0) {
+    <div class="text-center text-muted py-5">
+      @if (filters.controls.vigentes.value) {
+        <p>Nenhum Plano de Entregas do dia encontrado.</p>
+      } @else {
+        <p>Nenhum Plano de Entregas encontrado para os filtros informados.</p>
+      }
+    </div>
+  } @else {
+    <!-- TABELA -->
+    <div class="br-table mb-4">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" style="cursor:pointer; white-space:nowrap" tabindex="0"
+                  (click)="onSort('numero')" (keydown.enter)="onSort('numero')">
+                ID
+                @if (orderBy() === 'numero') {
+                  <span aria-hidden="true">{{ orderDir() === 'asc' ? '▲' : '▼' }}</span>
+                } @else {
+                  <span aria-hidden="true" style="opacity:0.35">⇅</span>
+                }
+              </th>
+              <th scope="col" style="cursor:pointer; white-space:nowrap" tabindex="0"
+                  (click)="onSort('nome')" (keydown.enter)="onSort('nome')">
+                Plano de Entregas
+                @if (orderBy() === 'nome') {
+                  <span aria-hidden="true">{{ orderDir() === 'asc' ? '▲' : '▼' }}</span>
+                } @else {
+                  <span aria-hidden="true" style="opacity:0.35">⇅</span>
+                }
+              </th>
+              <th scope="col">Unidade / Regramento</th>
+              <th scope="col">Entregas</th>
+              <th scope="col" style="white-space:nowrap">
+                <span style="display:inline-flex; align-items:center; gap:.25rem">
+                  Participantes
+                  <br-info-tooltip
+                    texto="Apresenta a quantidade de participantes com Plano(s) de Trabalho vinculado(s) ao Plano de Entregas."
+                    ariaLabel="Informação sobre a coluna Participantes"></br-info-tooltip>
+                </span>
+              </th>
+              <th scope="col" style="white-space:nowrap">
+                <span style="display:inline-flex; align-items:center; gap:.25rem">
+                  Planos de Trabalho
+                  <br-info-tooltip
+                    texto="Apresenta a quantidade de Planos de Trabalho vinculados ao Plano de Entregas."
+                    ariaLabel="Informação sobre a coluna Planos de Trabalho"></br-info-tooltip>
+                </span>
+              </th>
+              <th scope="col" style="white-space:nowrap">
+                <span style="display:inline-flex; align-items:center; gap:.25rem">
+                  Esforço
+                  <br-info-tooltip
+                    texto="Apresenta todo o esforço planejado e realizado no âmbito do Plano de Entregas."
+                    ariaLabel="Informação sobre a coluna Esforço"></br-info-tooltip>
+                </span>
+              </th>
+              <th scope="col" style="white-space:nowrap; width:1%">Status</th>
+              <th scope="col" style="white-space:nowrap; width:1%">Vigência</th>
+              <th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of items(); track p.id) {
+              <tr>
+                <td data-th="ID">
+                  <a class="text-primary fw-bold text-decoration-none" [routerLink]="['/gestao/plano-entrega-v2/consultar', p.id]">
+                    {{ p.numero }}
+                  </a>
+                </td>
+                <td data-th="Plano de Entregas">{{ p.nome }}</td>
+                <td data-th="Unidade / Regramento">
+                  {{ p.unidade?.sigla || '-' }}
+                  <br /><small class="text-muted">{{ p.programa?.nome || '' }}</small>
+                </td>
+                <td data-th="Entregas" class="text-center">{{ p.entregas_count }}</td>
+                <td data-th="Participantes" style="white-space:nowrap">
+                  <span class="d-block">{{ p.participantes_da_unidade }} da própria unidade</span>
+                  <span class="d-block">{{ p.participantes_de_outras_unidades }} de outras unidades</span>
+                </td>
+                <td data-th="Planos de Trabalho" class="text-center">{{ p.planos_trabalho_count }}</td>
+                <td data-th="Esforço" style="white-space:nowrap">
+                  <span class="d-block">Planejado: {{ p.esforco_total | number:'1.1-1' }}h</span>
+                  <span class="d-block">Realizado: {{ p.esforco_realizado | number:'1.1-1' }}h</span>
+                </td>
+                <td data-th="Status" style="white-space:nowrap">
+                  <br-tag shape="rounded" density="small" [bgColor]="statusColor(p.status)" [label]="statusLabel(p.status)"></br-tag>
+                  @if (p.data_arquivamento) {
+                    <br-tag class="ml-1" shape="rounded" density="small" bgColor="#81088b" label="Arquivado"></br-tag>
+                  }
+                </td>
+                <td data-th="Vigência" style="white-space:nowrap">
+                  <div class="d-flex align-items-center">
+                    {{ p.data_inicio | date:'dd/MM/yyyy' }} - {{ p.data_fim | date:'dd/MM/yyyy' }}
+                    @if (isPlanoDoDia(p)) {
+                      <i class="fas fa-calendar-day ml-1" title="Plano do dia" aria-label="Plano do dia"></i>
+                    }
+                  </div>
+                </td>
+                <td data-th="Ações">
+                  <div class="d-flex gap-1 align-items-center">
+                    <br-button shape="circle" [routerLink]="['/gestao/plano-entrega-v2/consultar', p.id]" title="Visualizar" ariaLabel="Visualizar plano">
+                      <i class="fas fa-search"></i>
+                    </br-button>
+                    <div class="btn-group">
+                      <br-button shape="circle" data-bs-toggle="dropdown" aria-expanded="false" title="Mais ações" ariaLabel="Mais ações">
+                        <i class="fas fa-ellipsis-v"></i>
+                      </br-button>
+                      <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            [class.disabled]="p.status !== 'INCLUIDO'"
+                            [routerLink]="p.status === 'INCLUIDO' ? ['/gestao/plano-entrega-v2/editar', p.id] : null">
+                            <i class="fas fa-pen-to-square"></i> Editar
+                          </a>
+                        </li>
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            [class.disabled]="p.status !== 'INCLUIDO'"
+                            (click)="p.status === 'INCLUIDO' && excluir(p)">
+                            <i class="fas fa-trash"></i> Excluir
+                          </a>
+                        </li>
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            [class.disabled]="p.status !== 'HOMOLOGANDO'"
+                            (click)="p.status === 'HOMOLOGANDO' && homologar(p)">
+                            <i class="fas fa-check-double"></i> Homologar
+                          </a>
+                        </li>
+                        <li>
+                          @if (p.data_arquivamento) {
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="desarquivar(p)">
+                              <i class="fas fa-box-open"></i> Desarquivar
+                            </a>
+                          } @else {
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                              [class.disabled]="!isArquivavel(p)"
+                              (click)="isArquivavel(p) && arquivar(p)">
+                              <i class="fas fa-archive"></i> Arquivar
+                            </a>
+                          }
+                        </li>
+                        <li>
+                          <a class="dropdown-item d-flex align-items-center gap-2" role="button"
+                            (click)="clonar(p)">
+                            <i class="fas fa-clone"></i> Clonar
+                          </a>
+                        </li>
+                        @if (podeVerLogs()) {
+                          <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2" role="button" (click)="logs(p)">
+                              <i class="fas fa-history"></i> Logs
+                            </a>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PAGINAÇÃO -->
+    <app-v2-pagination
+      [page]="page()"
+      [lastPage]="lastPage()"
+      [total]="total()"
+      (pageChange)="onPageChange($event)"
+    />
+  }
+</div>
+
+<br-scrim [isOpen]="!!confirmacaoPendente()" [disableCloseOnClick]="true">
+  <br-modal [show]="!!confirmacaoPendente()" [titleText]="confirmacaoPendente()?.titulo || ''" size="small" alignFooter="end" (brModalBeforeClose)="cancelarConfirmacao()">
+    <p>{{ confirmacaoPendente()?.mensagem }}</p>
+    <div slot="footer">
+      <br-button class="mx-1" emphasis="secondary" (click)="cancelarConfirmacao()">Cancelar</br-button>
+      <br-button class="mx-1" emphasis="primary" [disabled]="processandoAcao()" (click)="confirmarAcao()">Confirmar</br-button>
+    </div>
+  </br-modal>
+</br-scrim>

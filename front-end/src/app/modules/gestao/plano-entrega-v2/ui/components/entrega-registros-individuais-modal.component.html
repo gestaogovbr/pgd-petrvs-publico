@@ -1,0 +1,141 @@
+<br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+<br-modal size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="fechar()" (cancel)="$event.preventDefault()">
+
+  <!-- Cabeçalho: título fixo + identificação da Entrega (RN01/RN02) -->
+  <header slot="header">
+    <h2 class="mb-1">Consolidação dos Registros de Execução Individuais</h2>
+    <div class="d-flex align-items-baseline gap-2 flex-wrap text-down-01 text-secondary">
+      <span class="text-weight-semi-bold">#{{ entrega().numero }}</span>
+      <span>{{ entrega().nome }}</span>
+    </div>
+  </header>
+
+  <div class="registros-individuais-body">
+
+    <!-- Filtros (RN06-RN11): Período do PT + Participante, combináveis -->
+    <!--
+      <form> nativo + [formGroup]: os CVAs do WebcomponentsAngularModule fazem a
+      ponte dos três campos (br-select → SelectValueAccessor; br-datetime-picker →
+      TextValueAccessor). O <form> nativo serve ao `reset()` do "Limpar filtros",
+      que dispara o `formResetCallback` dos web components (form-associated) e é o
+      único caminho que esvazia a exibição no shadow DOM dos pickers.
+      O texto do valor inicial dos pickers é renderizado pela
+      BrDatetimePickerDisplayFixDirective (seletor global `br-datetime-picker`),
+      que corrige o bug de inicialização do componente.
+    -->
+    <form class="br-card mb-3" [formGroup]="form" #formRef>
+      <div class="card-content">
+        <div class="row">
+          <div class="col-12 col-md-4 mb-3">
+            <!-- Forma recomendada pela doc do govbr-ds (2.6): opções como
+                 <br-select-option> no slot, com `selected` derivado do control
+                 (o br-select exibe a seleção pela option marcada). O valor é
+                 lido pelo CVA no evento nativo `change`. -->
+            <br-select
+              customId="filtro-participante"
+              label="Participante"
+              formControlName="participante_id"
+              class="w-100">
+              @for (opt of participanteOptions; track opt.value) {
+                <br-select-option
+                  [value]="opt.value"
+                  [label]="opt.label"
+                  [selected]="opt.selected ?? false">
+                </br-select-option>
+              }
+            </br-select>
+          </div>
+
+          <div class="col-6 col-md-4 mb-3">
+            <label class="br-field-label" for="filtro-periodo-inicio">
+              <span class="info-com-tooltip">Período do Plano de Trabalho — Início<br-info-tooltip [texto]="tooltipPeriodo"></br-info-tooltip></span>
+            </label>
+            <br-datetime-picker
+              customId="filtro-periodo-inicio"
+              mode="date"
+              formControlName="periodo_inicio">
+            </br-datetime-picker>
+          </div>
+
+          <div class="col-6 col-md-4 mb-3">
+            <label class="br-field-label" for="filtro-periodo-fim">
+              <span class="info-com-tooltip">Período do Plano de Trabalho — Fim<br-info-tooltip [texto]="tooltipPeriodo"></br-info-tooltip></span>
+            </label>
+            <br-datetime-picker
+              customId="filtro-periodo-fim"
+              mode="date"
+              formControlName="periodo_fim">
+            </br-datetime-picker>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+          <br-button density="small" emphasis="secondary" (click)="limparFiltros()">Limpar filtros</br-button>
+          <br-button density="small" emphasis="primary" (click)="filtrar()">Filtrar</br-button>
+        </div>
+      </div>
+    </form>
+
+    @if (carregando()) {
+      <div class="d-flex justify-content-center p-4">
+        <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+      </div>
+    } @else if (semDados()) {
+      <!-- RN12: sem registros compatíveis com os filtros -->
+      <p class="text-muted text-center py-4">Sem dados para exibir.</p>
+    } @else {
+      <!-- RN13-RN17: um bloco por registro, ordem cronológica decrescente (vinda do back-end) -->
+      @for (r of registros(); track r.id) {
+        <div class="br-card mb-3">
+          <div class="card-content">
+            <!-- Primeira linha: participante + infos (RN14) -->
+            <div class="d-flex flex-wrap gap-3 align-items-baseline mb-2">
+              <span class="text-weight-semi-bold text-up-01">{{ r.participante }}</span>
+              <span class="text-divider">|</span>
+              <span><strong>PT:</strong>
+                <a [routerLink]="['/gestao/plano-trabalho-v2/consultar', r.plano_trabalho_id]" (click)="onPtLinkClick()">#{{ r.plano_trabalho_numero }}</a>
+              </span>
+              <span class="text-divider">|</span>
+              <span><strong>Período do PT:</strong>
+                {{ (r.plano_trabalho_inicio | date:'dd/MM/yyyy') || '-' }} - {{ (r.plano_trabalho_fim | date:'dd/MM/yyyy') || '-' }}
+              </span>
+              <span class="text-divider">|</span>
+              <span><strong>Período Avaliativo:</strong>
+                {{ (r.periodo_inicio | date:'dd/MM/yyyy') || '-' }} - {{ (r.periodo_fim | date:'dd/MM/yyyy') || '-' }}
+              </span>
+              <span class="text-divider">|</span>
+              <span class="info-com-tooltip">
+                <strong>Esforço Planejado</strong><br-info-tooltip [texto]="tooltipEsforcoPlanejado"></br-info-tooltip>:
+                @if (r.esforco_planejado !== null) {
+                  {{ r.esforco_planejado | number:'1.1-1' }} h
+                } @else {
+                  -
+                }
+              </span>
+              <span class="text-divider">|</span>
+              <span class="info-com-tooltip">
+                <strong>Esforço Realizado</strong><br-info-tooltip [texto]="tooltipEsforcoRealizado"></br-info-tooltip>:
+                {{ r.esforco_realizado | number:'1.1-1' }} h
+              </span>
+            </div>
+
+            <!-- Segunda linha: conteúdo do registro, sem truncamento (RN15/RN16) -->
+            <div class="conteudo-registro">
+              @if (r.conteudo) {
+                <p class="mb-0" style="white-space: pre-wrap;">{{ r.conteudo }}</p>
+              } @else {
+                <span class="text-muted">Sem informação</span>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    }
+
+  </div>
+
+  <footer slot="footer">
+    <br-button class="mx-1" emphasis="secondary" (click)="fechar()">Fechar</br-button>
+  </footer>
+</br-modal>
+</br-scrim>

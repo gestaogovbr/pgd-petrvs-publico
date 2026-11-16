@@ -6,9 +6,11 @@ namespace App\Repository;
 
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaWriteRepositoryContract;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
@@ -31,6 +33,70 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function findById(string|int $id, $deleteTrashed = false): ?PlanoEntrega
     {
         return $this->readRepository->findById($id);
+    }
+
+    /**
+     * #2495 RN39: Planos de Entregas "Em execução" (ATIVO) da unidade.
+     *
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarEmExecucaoDaUnidade(string $unidadeId): array
+    {
+        return $this->readRepository->listarEmExecucaoDaUnidade($unidadeId);
+    }
+
+    public function findByIdComRelacoes(string $id): ?PlanoEntrega
+    {
+        return $this->readRepository->findByIdComRelacoes($id);
+    }
+
+    public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO
+    {
+        return $this->readRepository->buscarIndicadores($planoEntregaId);
+    }
+
+    public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
+    {
+        return $this->readRepository->buscarAvaliacao($planoEntregaId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function buscarNotasAvaliacao(string $planoEntregaId): array
+    {
+        return $this->readRepository->buscarNotasAvaliacao($planoEntregaId);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function create(array $attributes): PlanoEntrega
+    {
+        /** @var PlanoEntrega */
+        return $this->writeRepository->create($attributes);
+    }
+
+    public function delete(string $id): bool
+    {
+        return $this->writeRepository->delete($id);
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function update(string $id, array $attributes): ?PlanoEntrega
+    {
+        /** @var PlanoEntrega|null */
+        return $this->writeRepository->update($id, $attributes);
+    }
+
+    public function existeSobreposicaoPeriodoNaUnidade(string $unidadeId, string $dataInicio, string $dataFim, ?string $excluirPlanoEntregaId = null): bool
+    {
+        return $this->readRepository->existeSobreposicaoPeriodoNaUnidade($unidadeId, $dataInicio, $dataFim, $excluirPlanoEntregaId);
+    }
+
+    public function existeEntregaForaDoPeriodo(string $planoEntregaId, string $dataInicio, string $dataFim): bool
+    {
+        return $this->readRepository->existeEntregaForaDoPeriodo($planoEntregaId, $dataInicio, $dataFim);
     }
 
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega
@@ -130,9 +196,79 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->findAllEntregasByPlanoId($planoEntregaId);
     }
 
+    /**
+     * Todas as Entregas de um plano com o registro completo, para checagem de
+     * integridade do cadastro (ex.: envio para homologação).
+     */
+    public function findAllEntregasCompletasByPlanoId(string $planoEntregaId): Collection
+    {
+        return $this->readRepository->findAllEntregasCompletasByPlanoId($planoEntregaId);
+    }
+
+    /**
+     * #2461 RN49: indica se o plano possui ao menos uma Entrega ainda não Finalizada.
+     */
+    public function existeEntregaNaoFinalizada(string $planoEntregaId): bool
+    {
+        return $this->readRepository->existeEntregaNaoFinalizada($planoEntregaId);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function resumoEntregasPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->resumoEntregasPorPlano($planoEntregaId);
+    }
+
+    /** @return array<string, array<int, array{nome: string}>> */
+    public function participantesPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->participantesPorPlano($planoEntregaId);
+    }
+
     public function findEntregaById(string $entregaId): ?PlanoEntregaEntrega
     {
         return $this->readRepository->findEntregaById($entregaId);
+    }
+
+    public function buscarPlanosEntregaListagem(PlanoEntregaIndexDTO $filtro): LengthAwarePaginator
+    {
+        return $this->readRepository->buscarPlanosEntregaListagem($filtro);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->esforcoTotalPorPlanosEntrega($planosEntregaIds);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     */
+    public function participantesPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->participantesPorPlanosEntrega($planosEntregaIds);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, int>
+     */
+    public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->planosTrabalhoCountPorPlanosEntrega($planosEntregaIds);
+    }
+
+    /**
+     * @param array<string> $planosEntregaIds
+     * @return array<string, float>
+     */
+    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        return $this->readRepository->esforcoRealizadoPorPlanosEntrega($planosEntregaIds);
     }
 
     public function countPlanosEntregaHomologacao(array $unidadesIds): int

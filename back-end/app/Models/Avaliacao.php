@@ -30,6 +30,9 @@ class Avaliacao extends ModelBase
     'tipo_avaliacao_nota_id', /* char(36); NOT NULL; */
     'recurso', /* text; */ // Recurso contra a nota atribuída, pelo avaliado
     'data_recurso', /* datetime; */ // Data do recurso
+    'cancelada_em', /* datetime; */ // Data e hora do cancelamento da avaliação (RN68.IV)
+    'cancelada_por_id', /* char(36); */ // Usuário responsável pelo cancelamento (RN68.IV)
+    'justificativa_cancelamento', /* text; */ // Justificativa do cancelamento (RN68.III)
     //'deleted_at', /* timestamp; */
   ];
 
@@ -56,6 +59,11 @@ class Avaliacao extends ModelBase
   public function avaliador(): BelongsTo
   {
     return $this->belongsTo(Usuario::class);
+  }
+
+  public function canceladaPor(): BelongsTo
+  {
+    return $this->belongsTo(Usuario::class, 'cancelada_por_id');
   }
   public function tipoAvaliacao(): BelongsTo
   {
@@ -84,5 +92,11 @@ class Avaliacao extends ModelBase
   public function isFromPlanoEntrega(): bool
   {
     return !empty($this->plano_entrega_id);
+  }
+
+  /** #2498 RN68.II: avaliação invalidada por cancelamento, preservada no histórico. */
+  public function isCancelada(): bool
+  {
+    return !empty($this->cancelada_em);
   }
 }

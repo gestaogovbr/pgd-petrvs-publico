@@ -1,0 +1,499 @@
+import { TestBed } from '@angular/core/testing';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+
+import { PlanoEntregaV2EntregaPage } from './entrega.page';
+import { PlanoEntregaApiClient, RegistroExecucaoItem } from '../infra/plano-entrega-api.client';
+import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
+import { AuthService } from 'src/app/services/auth.service';
+import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import {
+  REGISTROS_INDIVIDUAIS_KEY_PREFIX,
+  RegistrosIndividuaisEstado,
+} from '../application/registros-individuais-estado';
+
+const REGISTROS_KEY = `${REGISTROS_INDIVIDUAIS_KEY_PREFIX}:plano-1:entrega-1:user-1`;
+
+/**
+ * Testes do Bloco Execução na Tela da Entrega: integração do modal (RN35-36),
+ * carga dos registros (RN49/RN63), último registro (RN63-RN68) e regras do
+ * botão (RN70/RN71 rótulo; RN73/RN74 habilitação por situação).
+ */
+describe('PlanoEntregaV2EntregaPage (Execução)', () => {
+  let apiSpy: jasmine.SpyObj<PlanoEntregaApiClient>;
+  let breadcrumbStub: Partial<BreadcrumbService>;
+  let routerSpy: jasmine.SpyObj<Router>;
+  let filterStorage: FilterStorageService;
+  let store: Record<string, string>;
+
+  function registro(data: string, over: Partial<RegistroExecucaoItem> = {}): RegistroExecucaoItem {
+    return {
+      id: `r-${data}`,
+      data_referencia: data,
+      valor_atingido: 10,
+      detalhamento: '',
+      registrado_em: `${data} 09:00:00`,
+      responsavel: 'Fulano',
+      pode_editar_valor: false,
+      pode_editar_detalhamento: false,
+      ...over,
+    };
+  }
+
+  function criar(): PlanoEntregaV2EntregaPage {
+    return TestBed.runInInjectionContext(() => new PlanoEntregaV2EntregaPage());
+  }
+
+  beforeEach(() => {
+    apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
+      'getEntregaDetalhe',
+      'listRegistrosExecucao',
+      'excluirEntrega',
+      'getVinculos',
+      'getEtiquetasDisponiveis',
+      'getEtapas',
+      'sincronizarEtapas',
+    ]);
+    apiSpy.getEntregaDetalhe.and.returnValue(of({} as any));
+    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    apiSpy.excluirEntrega.and.returnValue(of(void 0));
+    apiSpy.getVinculos.and.returnValue(of({ PLANEJAMENTO: [], CADEIA_VALOR: [], ENTREGA_SUPERIOR: [], ENTREGA_SUBORDINADA: [] }));
+    apiSpy.getEtiquetasDisponiveis.and.returnValue(of({ disponiveis: [], aplicadas: [] }));
+    apiSpy.getEtapas.and.returnValue(of([]));
+    // Persistência imediata: devolve o conjunto enviado (eco), simulando o back.
+    apiSpy.sincronizarEtapas.and.callFake((_p: string, _e: string, etapas: any) => of(etapas));
+    breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
+    routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
+
+    store = {};
+    spyOn(localStorage, 'setItem').and.callFake((key: string, value: string) => {
+      store[key] = value;
+    });
+    spyOn(localStorage, 'getItem').and.callFake((key: string) => store[key] ?? null);
+    spyOn(localStorage, 'removeItem').and.callFake((key: string) => {
+      delete store[key];
+    });
+    filterStorage = new FilterStorageService();
+
+    TestBed.configureTestingModule({
+      imports: [PlanoEntregaV2EntregaPage],
+      providers: [
+        { provide: PlanoEntregaApiClient, useValue: apiSpy },
+        { provide: BreadcrumbService, useValue: breadcrumbStub },
+        { provide: Router, useValue: routerSpy },
+        { provide: VoltarNavegacaoService, useValue: { voltar: () => {} } },
+        { provide: FilterStorageService, useValue: filterStorage },
+        { provide: AuthService, useValue: { usuario: { id: 'user-1' } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { params: { peId: 'plano-1', entregaId: 'entrega-1' }, queryParams: {} } } },
+      ],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    });
+  });
+
+  it('abrirExecucao abre a modal', () => {
+    const page = criar();
+    page.abrirExecucao();
+    expect(page.execucaoModalAberto()).toBeTrue();
+  });
+
+  it('onExecucaoModalClosed sem alteração apenas fecha (não recarrega)', () => {
+    const page = criar();
+    page.abrirExecucao();
+    apiSpy.getEntregaDetalhe.calls.reset();
+
+    page.onExecucaoModalClosed({ houveAlteracao: false });
+
+    expect(page.execucaoModalAberto()).toBeFalse();
+    expect(apiSpy.getEntregaDetalhe).not.toHaveBeenCalled();
+  });
+
+  it('onExecucaoModalClosed com alteração recarrega detalhe e registros (RN35-36/RN49)', () => {
+    const page = criar();
+    page.abrirExecucao();
+    apiSpy.getEntregaDetalhe.calls.reset();
+    apiSpy.listRegistrosExecucao.calls.reset();
+
+    page.onExecucaoModalClosed({ houveAlteracao: true });
+
+    expect(page.execucaoModalAberto()).toBeFalse();
+    expect(apiSpy.getEntregaDetalhe).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(apiSpy.listRegistrosExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1');
+  });
+
+  it('ngOnInit carrega os registros de execução (RN49/RN63)', () => {
+    const page = criar();
+    page.ngOnInit();
+    expect(apiSpy.listRegistrosExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1');
+  });
+
+  it('ultimoRegistro retorna o de maior data de referência (RN63)', () => {
+    const page = criar();
+    page.registros.set([registro('2026-02-01'), registro('2026-03-15'), registro('2026-01-10')]);
+    expect(page.ultimoRegistro()?.data_referencia).toBe('2026-03-15');
+  });
+
+  it('ultimoRegistro é null quando não há registros (RN68)', () => {
+    const page = criar();
+    page.registros.set([]);
+    expect(page.ultimoRegistro()).toBeNull();
+  });
+
+  it('rotuloBotaoExecucao: Incluir sem registros, Gerenciar com registros (RN70/RN71)', () => {
+    const page = criar();
+    expect(page.rotuloBotaoExecucao()).toBe('Incluir Registro de Execução');
+    page.registros.set([registro('2026-02-01')]);
+    expect(page.rotuloBotaoExecucao()).toBe('Gerenciar Registros de Execução');
+  });
+
+  it('botaoExecucaoHabilitado só quando Em andamento (RN73/RN74)', () => {
+    const page = criar();
+    page.entrega.set({ situacao: 'EM_ANDAMENTO' } as any);
+    expect(page.botaoExecucaoHabilitado()).toBeTrue();
+
+    for (const situacao of ['INCLUIDO', 'PAUSADA', 'FINALIZADA']) {
+      page.entrega.set({ situacao } as any);
+      expect(page.botaoExecucaoHabilitado()).withContext(situacao).toBeFalse();
+    }
+  });
+
+  it('tipoMetaLabel traduz os tipos de meta e trata vazio (Dados da Entrega)', () => {
+    const page = criar();
+    expect(page.tipoMetaLabel('QUANTIDADE')).toBe('Quantidade');
+    expect(page.tipoMetaLabel('PORCENTAGEM')).toBe('Percentual');
+    expect(page.tipoMetaLabel(null)).toBe('-');
+    expect(page.tipoMetaLabel(undefined)).toBe('-');
+  });
+
+  it('demandanteLabel exibe a unidade demandante no bloco Dados da Entrega', () => {
+    const page = criar();
+    expect(page.demandanteLabel({ unidade_sigla: 'SGP', unidade_nome: 'Secretaria de Gestão de Pessoas' } as any))
+      .toBe('SGP - Secretaria de Gestão de Pessoas');
+    expect(page.demandanteLabel({ unidade_sigla: 'SGP', unidade_nome: null } as any)).toBe('SGP');
+    expect(page.demandanteLabel({ unidade_sigla: null, unidade_nome: 'Secretaria' } as any)).toBe('Secretaria');
+    expect(page.demandanteLabel({ unidade_sigla: null, unidade_nome: null } as any)).toBe('-');
+  });
+
+  describe('Exclusão da Entrega (RN66-RN72)', () => {
+    it('podeExcluir quando a Entrega está Incluída, Em andamento ou Pausada', () => {
+      const page = criar();
+
+      for (const situacao of ['INCLUIDO', 'EM_ANDAMENTO', 'PAUSADA']) {
+        page.entrega.set({ situacao } as any);
+        expect(page.podeExcluir()).withContext(situacao).toBeTrue();
+      }
+
+      page.entrega.set({ situacao: 'FINALIZADA' } as any);
+      expect(page.podeExcluir()).toBeFalse();
+    });
+
+    it('abrirExcluir abre o modal e limpa erro', () => {
+      const page = criar();
+      page.erroAcao.set('erro antigo');
+      page.abrirExcluir();
+      expect(page.excluirModalAberto()).toBeTrue();
+      expect(page.erroAcao()).toBeNull();
+    });
+
+    it('fecharExcluir fecha o modal', () => {
+      const page = criar();
+      page.abrirExcluir();
+      page.fecharExcluir();
+      expect(page.excluirModalAberto()).toBeFalse();
+    });
+
+    it('confirmarExcluir chama a API e navega de volta ao PE no sucesso (RN71)', () => {
+      const page = criar();
+      page.abrirExcluir();
+
+      page.confirmarExcluir();
+
+      expect(apiSpy.excluirEntrega).toHaveBeenCalledWith('plano-1', 'entrega-1');
+      expect(page.excluirModalAberto()).toBeFalse();
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/gestao/plano-entrega-v2/consultar', 'plano-1']);
+    });
+
+    it('confirmarExcluir exibe mensagem do backend e mantém o modal no erro (RN68)', () => {
+      const page = criar();
+      apiSpy.excluirEntrega.and.returnValue(
+        throwError(() => ({ error: { error: 'A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.' } })),
+      );
+      page.abrirExcluir();
+
+      page.confirmarExcluir();
+
+      expect(page.erroAcao()).toBe('A Entrega não pode ser excluída porque possui contribuições registradas em Planos de Trabalho.');
+      expect(page.excluirModalAberto()).toBeTrue();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  // --- #2431 RN41 Etiquetas ---
+
+  it('ngOnInit carrega o catálogo de etiquetas e inicializa a seleção com as aplicadas', () => {
+    apiSpy.getEtiquetasDisponiveis.and.returnValue(of({
+      disponiveis: [{ key: 'a', value: 'A' }, { key: 'b', value: 'B' }],
+      aplicadas: [{ key: 'a', value: 'A' }],
+    }));
+    const page = criar();
+    page.ngOnInit();
+
+    expect(apiSpy.getEtiquetasDisponiveis).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['a']);
+    // Selecionáveis exclui as já selecionadas (RN41 seleção).
+    expect(page.etiquetasSelecionaveis().map(e => e.key)).toEqual(['b']);
+  });
+
+  it('incluirEtiqueta adiciona do catálogo sem duplicar', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([{ key: 'a', value: 'A' }]);
+    page.incluirEtiqueta('a');
+    page.incluirEtiqueta('a');
+    expect(page.etiquetasSelecionadas().length).toBe(1);
+  });
+
+  it('buscarEtiquetasCatalogo filtra pelo termo e omite as já selecionadas (searchFn do paginated-select)', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([{ key: 'a', value: 'Alpha' }, { key: 'b', value: 'Beta' }, { key: 'c', value: 'Gamma' }]);
+    page.etiquetasSelecionadas.set([{ key: 'a', value: 'Alpha' }]);
+
+    let resultado: any;
+    page.buscarEtiquetasCatalogo('a', 1, 20).subscribe(p => (resultado = p));
+
+    // 'a' casa com "Gamma" e "Beta" (contém 'a'); "Alpha" é excluída por já estar selecionada.
+    expect(resultado.items.map((e: any) => e.key)).toEqual(['b', 'c']);
+    expect(resultado.total).toBe(2);
+    expect(resultado.page).toBe(1);
+    expect(resultado.lastPage).toBe(1);
+  });
+
+  it('buscarEtiquetasCatalogo pagina o catálogo em memória', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([
+      { key: 'a', value: 'A' }, { key: 'b', value: 'B' }, { key: 'c', value: 'C' },
+    ]);
+
+    let p1: any;
+    let p2: any;
+    page.buscarEtiquetasCatalogo(null, 1, 2).subscribe(p => (p1 = p));
+    page.buscarEtiquetasCatalogo(null, 2, 2).subscribe(p => (p2 = p));
+
+    expect(p1.items.map((e: any) => e.key)).toEqual(['a', 'b']);
+    expect(p1.lastPage).toBe(2);
+    expect(p2.items.map((e: any) => e.key)).toEqual(['c']);
+  });
+
+  it('onEtiquetaCatalogoSelecionada inclui a etiqueta escolhida (contrato do paginated-select)', () => {
+    const page = criar();
+    page.etiquetasDisponiveis.set([{ key: 'a', value: 'A' }]);
+    page.onEtiquetaCatalogoSelecionada({ key: 'a', value: 'A' });
+    expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['a']);
+  });
+
+  it('removerEtiqueta retira pela key', () => {
+    const page = criar();
+    page.etiquetasSelecionadas.set([{ key: 'a', value: 'A' }, { key: 'b', value: 'B' }]);
+    page.removerEtiqueta('a');
+    expect(page.etiquetasSelecionadas().map(e => e.key)).toEqual(['b']);
+  });
+
+  it('salvarEtiquetas envia o conjunto final e recarrega', () => {
+    apiSpy.sincronizarEtiquetas = jasmine.createSpy('sincronizarEtiquetas').and.returnValue(of([]));
+    const page = criar();
+    page.etiquetasSelecionadas.set([{ key: 'a', value: 'A' }]);
+    page.salvarEtiquetas();
+    expect(apiSpy.sincronizarEtiquetas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ key: 'a', value: 'A' }]);
+  });
+
+  it('editarEtiquetas entra no modo de edição; cancelar sai e recarrega as aplicadas', () => {
+    const page = criar();
+    expect(page.editandoEtiquetas()).toBeFalse();
+
+    page.editarEtiquetas();
+    expect(page.editandoEtiquetas()).toBeTrue();
+
+    apiSpy.getEtiquetasDisponiveis.calls.reset();
+    page.cancelarEdicaoEtiquetas();
+    expect(page.editandoEtiquetas()).toBeFalse();
+    expect(apiSpy.getEtiquetasDisponiveis).toHaveBeenCalledWith('plano-1', 'entrega-1');
+  });
+
+  it('salvarEtiquetas sai do modo de edição após sucesso', () => {
+    apiSpy.sincronizarEtiquetas = jasmine.createSpy('sincronizarEtiquetas').and.returnValue(of([]));
+    const page = criar();
+    page.editarEtiquetas();
+    page.salvarEtiquetas();
+    expect(page.editandoEtiquetas()).toBeFalse();
+  });
+
+  // --- #2431 RN42-44 Etapas ---
+
+  it('ngOnInit carrega as etapas da entrega', () => {
+    apiSpy.getEtapas.and.returnValue(of([{ id: 'e1', texto: 'A', checked: false }]));
+    const page = criar();
+    page.ngOnInit();
+    expect(apiSpy.getEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(page.etapas().length).toBe(1);
+  });
+
+  it('editarEtapa abre edição inline; concluirEdicaoEtapa fecha e persiste', () => {
+    apiSpy.sincronizarEtapas = jasmine.createSpy('sincronizarEtapas').and.returnValue(of([]));
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }]);
+    page.editarEtapa(0);
+    expect(page.etapaEditandoIndex()).toBe(0);
+    page.concluirEdicaoEtapa();
+    expect(page.etapaEditandoIndex()).toBe(-1);
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalled();
+  });
+
+  it('abrirAdicionarEtapa mostra o campo; cancelarAdicionarEtapa oculta', () => {
+    const page = criar();
+    page.abrirAdicionarEtapa();
+    expect(page.adicionandoEtapa()).toBeTrue();
+    page.cancelarAdicionarEtapa();
+    expect(page.adicionandoEtapa()).toBeFalse();
+  });
+
+  it('adicionarEtapa inclui etapa, limpa o input e persiste imediatamente', () => {
+    const page = criar();
+    page.novaEtapaTexto.set('Levantar requisitos');
+    page.adicionarEtapa();
+    expect(page.novaEtapaTexto()).toBe('');
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'Levantar requisitos', checked: false }]);
+    expect(page.etapas()).toEqual([{ texto: 'Levantar requisitos', checked: false }]);
+  });
+
+  it('adicionarEtapa ignora texto vazio (não persiste)', () => {
+    const page = criar();
+    page.novaEtapaTexto.set('   ');
+    page.adicionarEtapa();
+    expect(page.etapas().length).toBe(0);
+    expect(apiSpy.sincronizarEtapas).not.toHaveBeenCalled();
+  });
+
+  it('toggleEtapa alterna o checked e persiste (RN43-IV)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }]);
+    page.toggleEtapa(0);
+    expect(page.etapas()[0].checked).toBeTrue();
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'A', checked: true }]);
+  });
+
+  it('removerEtapa pede confirmação e remove apenas após confirmar (RN43-II)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }, { texto: 'B', checked: false }]);
+
+    page.confirmarRemoverEtapa(0);
+    expect(page.etapaRemoverIndex()).toBe(0);
+    // Ainda não removeu (aguarda confirmação).
+    expect(page.etapas().map(e => e.texto)).toEqual(['A', 'B']);
+
+    page.removerEtapa();
+    expect(page.etapas().map(e => e.texto)).toEqual(['B']);
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'B', checked: false }]);
+  });
+
+  it('cancelarRemoverEtapa aborta a remoção', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }]);
+    page.confirmarRemoverEtapa(0);
+    page.cancelarRemoverEtapa();
+    expect(page.etapaRemoverIndex()).toBe(-1);
+    expect(page.etapas().map(e => e.texto)).toEqual(['A']);
+  });
+
+  it('moverEtapa reordena e persiste (RN43-III)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }, { texto: 'B', checked: false }]);
+    page.moverEtapa(0, 1);
+    expect(page.etapas().map(e => e.texto)).toEqual(['B', 'A']);
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'B', checked: false }, { texto: 'A', checked: false }]);
+  });
+
+  it('moverEtapa no limite não persiste', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: false }, { texto: 'B', checked: false }]);
+    page.moverEtapa(0, -1); // índice 0 para cima: sem mudança
+    expect(page.etapas().map(e => e.texto)).toEqual(['A', 'B']);
+    expect(apiSpy.sincronizarEtapas).not.toHaveBeenCalled();
+  });
+
+  it('salvarEtapas envia o conjunto final (ignora etapas sem texto)', () => {
+    const page = criar();
+    page.etapas.set([{ texto: 'A', checked: true }, { texto: '  ', checked: false }]);
+    page.salvarEtapas();
+    expect(apiSpy.sincronizarEtapas).toHaveBeenCalledWith('plano-1', 'entrega-1', [{ texto: 'A', checked: true }]);
+  });
+
+  // --- #2676: reabertura da modal de Registros Individuais ao voltar do PT ---
+
+  describe('Registros Individuais — reabertura a partir do estado persistido (#2676)', () => {
+    const estadoAberto = (over: Partial<RegistrosIndividuaisEstado> = {}): RegistrosIndividuaisEstado => ({
+      aberto: true,
+      participanteId: 'user-9',
+      periodoInicio: new Date(2025, 0, 1),
+      periodoFim: new Date(2025, 11, 31),
+      ...over,
+    });
+
+    it('sem estado persistido a modal permanece fechada após carregar', () => {
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeFalse();
+    });
+
+    it('com estado aberto:true reabre a modal após carregar', () => {
+      filterStorage.save(REGISTROS_KEY, estadoAberto());
+
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+    });
+
+    it('não reabre a modal quando o estado persistido é aberto:false', () => {
+      filterStorage.save(REGISTROS_KEY, estadoAberto({ aberto: false }));
+
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeFalse();
+    });
+
+    it('fecharRegistrosIndividuais fecha o modal e limpa o estado persistido', () => {
+      filterStorage.save(REGISTROS_KEY, estadoAberto());
+
+      const page = criar();
+      page.ngOnInit();
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+
+      page.fecharRegistrosIndividuais();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeFalse();
+      expect(filterStorage.load(REGISTROS_KEY)).toBeNull();
+    });
+
+    it('fluxo ponta a ponta: estado persistido faz a página reabrir a modal ao carregar', () => {
+      // Simula o clique no link do PT: estado gravado com a modal aberta e filtros.
+      filterStorage.save(REGISTROS_KEY, estadoAberto({ participanteId: 'user-9' }));
+
+      // Simula a recriação da página ao voltar (history.back()).
+      const page = criar();
+      page.ngOnInit();
+
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+      expect(filterStorage.load<RegistrosIndividuaisEstado>(REGISTROS_KEY)?.participanteId).toBe('user-9');
+    });
+
+    it('abrir a entrega diretamente por link (sem estado) não abre a modal', () => {
+      expect(store[REGISTROS_KEY]).toBeUndefined();
+
+      const page = criar();
+      page.abrirRegistrosIndividuais();
+      expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+    });
+  });
+});

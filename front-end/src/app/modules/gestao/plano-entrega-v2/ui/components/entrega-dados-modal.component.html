@@ -1,0 +1,306 @@
+<br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+<br-modal size="large" [scrollable]='true' [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+  <header slot="header">
+    <h2>
+      {{ isEdicao ? 'Editar Dados da Entrega' : 'Nova Entrega' }}
+    </h2>
+  </header>
+
+  <!--
+    <form> nativo + [formGroup]: além do form reativo do Angular, o elemento
+    nativo permite acionar `reset()` programaticamente. É o que dispara o
+    `formResetCallback` dos br-input (form-associated), que reescreve o shadow
+    input — necessário porque o `writeValue` do Angular não limpa a exibição.
+    ATENÇÃO: `formResetCallback` restaura o `initialValue` capturado na criação
+    do elemento, portanto o reset nativo só é correto quando o estado-alvo é o
+    valor inicial (limpar/descartar). Não use para "restaurar valores carregados".
+  -->
+  <form class="entrega-modal-body" [formGroup]="form" #formRef>
+
+    <!-- Nome da Entrega (RN05-06) -->
+    <br-input
+      label="Nome da Entrega *"
+      formControlName="descricao"
+      placeholder="Ex.: Relatório elaborado"
+      [maxlength]="200"
+      [attr.state]="getState('descricao')"
+      class="mb-3">
+      <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+        {{ getErro('descricao') }}
+      </br-message>
+    </br-input>
+
+    <!-- Descrição da Entrega (RN07-08) -->
+    <br-textarea
+      label="Descrição da Entrega *"
+      formControlName="descricao_entrega"
+      placeholder="Descreva de forma objetiva no que consiste a entrega"
+      [maxlength]="500"
+      [rows]="3"
+      show-counter
+      [attr.state]="getState('descricao_entrega')"
+      class="w-100 mb-3">
+      @if (getErro('descricao_entrega')) {
+        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+          {{ getErro('descricao_entrega') }}
+        </br-message>
+      }
+    </br-textarea>
+
+    <!-- Demandante (RN44-46) -->
+    <div class="mb-3 campo-com-tooltip">
+      <br-info-tooltip
+        class="tooltip-do-campo"
+        [style.--tooltip-top]="posicaoTooltip.demandante.top"
+        [style.--tooltip-left]="posicaoTooltip.demandante.left"
+        [texto]="tooltips.demandante"></br-info-tooltip>
+      <unidade-select
+        label="Demandante *"
+        formControlName="demandante_id"
+        [unidadeSigla]="demandanteSigla()"
+        [unidadeNome]="demandanteNome()"
+        [state]="getState('demandante_id')"
+        (unidadeSelected)="onDemandanteSelected($event)">
+        @if (getErro('demandante_id')) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('demandante_id') }}
+          </br-message>
+        }
+      </unidade-select>
+    </div>
+
+    <!-- Início previsto + Fim previsto (lado a lado) (RN09-15) -->
+    <div class="row mb-3">
+      <div class="col-12 col-md-6">
+        <label for="data_inicio" class="br-field-label">
+          Início previsto para *
+          <br-info-tooltip [texto]="tooltips.data_inicio"></br-info-tooltip>
+        </label>
+        <br-datetime-picker
+          customId="data_inicio"
+          mode="date"
+          formControlName="data_inicio"
+          [placeholder]="'dd/mm/yyyy'"
+          [attr.state]="getState('data_inicio')">
+          @if (getErro('data_inicio')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('data_inicio') }}
+            </br-message>
+          }
+        </br-datetime-picker>
+      </div>
+      <div class="col-12 col-md-6">
+        <label for="data_fim" class="br-field-label">
+          Fim previsto para *
+          <br-info-tooltip [texto]="tooltips.data_fim"></br-info-tooltip>
+        </label>
+        <br-datetime-picker
+          customId="data_fim"
+          mode="date"
+          formControlName="data_fim"
+          [placeholder]="'dd/mm/yyyy'"
+          [attr.state]="getState('data_fim')">
+          @if (getErro('data_fim')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('data_fim') }}
+            </br-message>
+          }
+        </br-datetime-picker>
+      </div>
+    </div>
+
+    <!-- Toggle Iniciar Automaticamente (RN16-21) -->
+    <div class="mb-3">
+      <br-switch
+        formControlName="iniciar_automaticamente"
+        (change)="onToggleIniciarAutomaticamente($any($event.target).checked)">
+        <span class="switch-label">
+          Iniciar Automaticamente
+          <br-info-tooltip [texto]="tooltips.iniciar_automaticamente"></br-info-tooltip>
+        </span>
+      </br-switch>
+    </div>
+
+    <!-- Meta (RN22-27) -->
+    <!-- Grid no desktop (2 colunas):
+         Col 1: Tipo de meta, Progresso ao início, Toggle repetir.
+         Col 2: Meta (topo) e Descrição da Meta (abaixo).
+         Mobile: empilha na ordem do DOM. -->
+    <div class="meta-grid mb-3">
+      <div class="campo-tipo-meta">
+        <label class="br-field-label d-flex align-items-center">
+          Tipo de meta *
+          <br-info-tooltip [texto]="tooltips.tipo_meta"></br-info-tooltip>
+        </label>
+        <br-select
+          formControlName="tipo_meta"
+          [options]="tipoMetaSelectOptions"
+          class="w-100">
+        </br-select>
+      </div>
+
+      <div class="campo-meta">
+        <label for="meta_valor" class="br-field-label d-flex align-items-center">
+          Meta ao final deste plano *
+          <br-info-tooltip [texto]="tooltips.meta_valor"></br-info-tooltip>
+        </label>
+        <br-input
+          customId="meta_valor"
+          type="number"
+          formControlName="meta_valor"
+          placeholder="Ex.: 20"
+          [step]="0.1"
+          [min]="0.1"
+          class="w-100"
+          [attr.state]="getState('meta_valor')">
+          @if (isMetaPercentual) {
+            <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+          }
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('meta_valor') }}
+          </br-message>
+        </br-input>
+      </div>
+
+      <div class="campo-progresso-inicio">
+        <label for="progresso_inicio" class="br-field-label d-flex align-items-center">
+          Progresso ao início deste plano *
+          <br-info-tooltip [texto]="tooltips.progresso_inicio"></br-info-tooltip>
+        </label>
+        <br-input
+          customId="progresso_inicio"
+          type="number"
+          formControlName="progresso_inicio"
+          placeholder="Ex.: 0"
+          [step]="0.1"
+          [min]="0"
+          class="w-100"
+          [attr.state]="getState('progresso_inicio')">
+          @if (isMetaPercentual) {
+            <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+          }
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('progresso_inicio') }}
+          </br-message>
+        </br-input>
+      </div>
+
+      <div class="descricao-meta-campo">
+        <label for="descricao_meta" class="br-field-label d-flex align-items-center">
+          Descrição da Meta *
+          <br-info-tooltip [texto]="tooltips.descricao_meta"></br-info-tooltip>
+        </label>
+        <br-textarea
+          customId="descricao_meta"
+          formControlName="descricao_meta"
+          aria-label="Descrição da Meta"
+          placeholder="Descreva o que representa a meta e como o valor deverá ser interpretado"
+          [maxlength]="200"
+          [rows]="3"
+          show-counter
+          [attr.state]="getState('descricao_meta')"
+          class="w-100">
+          @if (getErro('descricao_meta')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('descricao_meta') }}
+            </br-message>
+          }
+        </br-textarea>
+      </div>
+
+      <div class="repetir-toggle-campo">
+        <br-switch
+          formControlName="repeticao_ativa"
+          (change)="onToggleRepeticao($any($event.target).checked)">
+          <span class="switch-label">
+            Repetir Periodicamente
+            <br-info-tooltip [texto]="tooltips.repeticao_ativa"></br-info-tooltip>
+          </span>
+        </br-switch>
+      </div>
+    </div>
+
+    <!-- Campos condicionais: Repetir a cada... (RN31-35) -->
+    @if (form.controls.repeticao_ativa.value) {
+      <label class="br-field-label">Repetir a cada *</label>
+      <div class="row mb-3 align-items-start">
+        <div class="col-12 col-md-6">
+          <br-input
+            formControlName="repeticao_valor"
+            type="number"
+            [step]="1"
+            placeholder="Valor"
+            class="w-100"
+            [attr.state]="getState('repeticao_valor')">
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('repeticao_valor') }}
+            </br-message>
+          </br-input>
+        </div>
+        <div class="col-12 col-md-6">
+          <br-select
+            placeholder="Unidade de tempo"
+            formControlName="repeticao_unidade"
+            [options]="repeticaoUnidadeSelectOptions"
+            [class.select-danger]="!!getErro('repeticao_unidade')">
+            @if (getErro('repeticao_unidade')) {
+              <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+                {{ getErro('repeticao_unidade') }}
+              </br-message>
+            }
+          </br-select>
+        </div>
+      </div>
+      <!-- RN35-A: Data prevista para o fim da última repetição -->
+      @if (dataUltimaRepeticao) {
+        <p class="mt-2 mb-0"><strong>Última repetição termina em:</strong> {{ dataUltimaRepeticao }}</p>
+      }
+      @if (erroRepeticao) {
+        <br-message state="danger" [isFeedback]="true" [showIcon]="true" class="mt-2 mb-3">
+          {{ erroRepeticao }}
+        </br-message>
+      }
+    }
+
+    <!-- Destinatário (RN47-48) -->
+    <div class="campo-com-tooltip">
+      <br-info-tooltip
+        class="tooltip-do-campo"
+        [style.--tooltip-top]="posicaoTooltip.destinatario.top"
+        [style.--tooltip-left]="posicaoTooltip.destinatario.left"
+        [texto]="tooltips.destinatario"></br-info-tooltip>
+      <br-input
+        label="Destinatário *"
+        formControlName="destinatario"
+        placeholder="Ex.: Diretoria de Gestão de Pessoas"
+        [maxlength]="100"
+        [attr.state]="getState('destinatario')"
+        class="mb-3">
+        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+          {{ getErro('destinatario') }}
+        </br-message>
+      </br-input>
+    </div>
+
+  </form>
+
+  <!-- Rodapé: Botões Voltar e Salvar (RN52-60) -->
+  <footer slot="footer">
+    <br-button class="mx-1" emphasis="secondary" (click)="onVoltar()" [disabled]="saving()">Voltar</br-button>
+    <br-button class="mx-1" emphasis="primary" [disabled]="isSalvarDesabilitado" [isLoading]="saving()" (click)="onSalvar()">Salvar</br-button>
+  </footer>
+</br-modal>
+</br-scrim>
+
+<!-- Modal de confirmação: Voltar com dados não salvos (RN58-60) -->
+@if (confirmandoVoltar()) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarVoltar()" (cancel)="$event.preventDefault()">
+      <p>Ao voltar, todos os dados informados serão descartados. Deseja confirmar?</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarVoltar()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" (click)="confirmarVoltar()">Confirmar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}

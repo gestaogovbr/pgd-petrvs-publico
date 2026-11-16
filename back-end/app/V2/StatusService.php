@@ -16,6 +16,11 @@ class StatusService
     ) {}
 
     /**
+     * Template Method: registra a transição no histórico (status_justificativas) e
+     * atualiza a coluna de status do próprio model. Os passos variáveis são fornecidos
+     * pelo model via getStatusFkColumn() (FK no histórico) e getStatusColumn() (coluna
+     * de status a atualizar).
+     *
      * @param HasStatusHistory&Model $entity
      */
     public function atualizaStatus(HasStatusHistory $entity, string $novoStatus, string $justificativa): void
@@ -27,7 +32,7 @@ class StatusService
             $entity->getStatusFkColumn() => $entity->getAttribute('id'),
         ]);
 
-        $entity->setAttribute('status', $novoStatus);
+        $entity->setAttribute($entity->getStatusColumn(), $novoStatus);
         $entity->save();
     }
 }

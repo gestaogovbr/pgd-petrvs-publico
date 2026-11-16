@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { MessageService } from 'src/app/v2/services/message.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { GlobalsService } from 'src/app/services/globals.service';
-import { API_VERSION, TENANT_ID, TRACE_ID } from './tokens';
+import { API_VERSION, SKIP_ERROR_MESSAGE, TENANT_ID, TRACE_ID } from './tokens';
 import { catchError, throwError } from 'rxjs';
 
 /** Auth + tenant + versão Petrvs (compartilhado pelos módulos que consomem API v2). */
@@ -34,6 +34,9 @@ export function errorInterceptor(req: HttpRequest<unknown>, next: HttpHandlerFn)
   return next(req).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse) {
+        if (req.context.get(SKIP_ERROR_MESSAGE)) {
+          return throwError(() => error);
+        }
         if (error.status === 500) {
           message.error('Erro interno do servidor. Por favor, tente novamente mais tarde.');
         }

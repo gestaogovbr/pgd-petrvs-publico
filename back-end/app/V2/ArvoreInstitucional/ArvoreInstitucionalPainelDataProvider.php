@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\V2\ArvoreInstitucional;
 
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,11 +23,11 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function agregarEsforcoPessoasEntregas(NoOrigemQueryConfig $config, array $noIds, ?string $unidadeId = null): \stdClass
     {
-        $chdSql = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $statusPlanejado = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
-        $diasPeriodo = ArvoreInstitucionalEsforcoSupport::diasPeriodoPtSql();
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $chdSql = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $statusPlanejado = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
@@ -150,11 +151,11 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function listarDetalhamentoEntregas(NoOrigemQueryConfig $config, array $noIds, array $filtros = []): array
     {
-        $chd = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $ptPlanejadoIn = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
-        $diasPeriodo = ArvoreInstitucionalEsforcoSupport::diasPeriodoPtSql();
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $ptPlanejadoIn = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
@@ -321,9 +322,9 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function listarEntregasPorNo(NoOrigemQueryConfig $config, array $noIds): array
     {
-        $chd = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
@@ -374,8 +375,8 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function listarEsforcoPorUnidade(NoOrigemQueryConfig $config, array $noIds): array
     {
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
@@ -475,7 +476,7 @@ class ArvoreInstitucionalPainelDataProvider
      */
     private function calcularParticipantesCategorias(NoOrigemQueryConfig $config, array $noIds, ?string $unidadeId = null): array
     {
-        $statusPlanejado = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
+        $statusPlanejado = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);

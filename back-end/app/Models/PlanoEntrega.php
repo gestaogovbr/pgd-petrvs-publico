@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\StatusEnum;
 use App\Contracts\HasStatusHistory;
+use App\Contracts\HasOwnership;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\ModelBase;
 use App\Models\Unidade;
 use App\Models\Usuario;
@@ -43,14 +45,31 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Planejamento|null $planejamento
  * @property-read CadeiaValor|null $cadeiaValor
  * @property-read PlanoEntrega|null $planoEntregaPai
+ *
+ * Campos computados do contrato de listagem (preenchidos em runtime pelo enriquecimento
+ * gerencial e por withCount; não são colunas da tabela).
+ * @property int $entregas_count
+ * @property int $planos_trabalho_count
+ * @property float $esforco_total
+ * @property float $esforco_realizado
+ * @property int $participantes_da_unidade
+ * @property int $participantes_de_outras_unidades
  */
-class PlanoEntrega extends ModelBase implements HasStatusHistory
+class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {
-    use PreencheCodUnidadeAutorizadora;
+    use DefaultStatusColumn, PreencheCodUnidadeAutorizadora;
 
     public function getStatusFkColumn(): string
     {
         return 'plano_entrega_id';
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getOwnerIds(): array
+    {
+        return array_filter([$this->criacao_usuario_id]);
     }
     protected $table = 'planos_entregas';
 
@@ -69,7 +88,7 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory
         'data_inicio', /* datetime; NOT NULL; */ // Data inicial do plano de entregas
         'data_fim', /* datetime; */ // Data final do plano de entregas
         'avaliado_at', /* date; data em que o plano teve o status trasicionado para AVALIADO */
-        //'avaliacao_id',
+        'avaliacao_id', /* char(36); avaliação vigente vinculada ao plano (#2461/#2498) */
         //'deleted_at', /* timestamp; */
         //'numero', /* int; NOT NULL; */// Número do plano de entrega (Gerado pelo sistema)
         'cod_unidade_autorizadora',

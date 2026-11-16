@@ -21,6 +21,7 @@ use App\Models\UnidadeIntegranteAtribuicao;
 use App\Models\Usuario;
 use App\Observers\AfastamentoObserver;
 use App\Observers\AvaliacaoObserver;
+use App\Observers\PlanoEntregaEntregaExportObserver;
 use App\Observers\PlanoEntregaEntregaObserver;
 use App\Observers\PlanoEntregaEntregaProgressoObserver;
 use App\Observers\PlanoEntregaObserver;
@@ -123,6 +124,7 @@ class AppServiceProvider extends ServiceProvider
         Usuario::observe(UsuarioObserver::class);
         PlanoEntrega::observe(PlanoEntregaObserver::class);
         PlanoEntregaEntrega::observe(PlanoEntregaEntregaObserver::class);
+        PlanoEntregaEntrega::observe(PlanoEntregaEntregaExportObserver::class);
         PlanoEntregaEntregaProgresso::observe(PlanoEntregaEntregaProgressoObserver::class);
         //StatusJustificativa::observe(StatusJustificativaObserver::class);
         PlanoTrabalho::observe(PlanoTrabalhoObserver::class);

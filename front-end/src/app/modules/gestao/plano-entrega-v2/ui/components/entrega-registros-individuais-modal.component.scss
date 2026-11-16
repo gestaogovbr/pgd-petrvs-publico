@@ -1,0 +1,35 @@
+// #2676 Modal Consolidação dos Registros de Execução Individuais.
+// Modal amplo: largura e altura maiores que o "large" padrão, mantendo-se dentro
+// do viewport. O corpo rola internamente (header/footer permanecem fixos).
+br-modal::part(container) {
+  width: min(1200px, 95vw);
+  max-width: 95vw;
+  height: 90vh;
+  max-height: 90vh;
+}
+
+// Garante que o corpo ocupe a altura disponível e role internamente.
+.registros-individuais-body {
+  min-height: 60vh;
+}
+
+// Separadores "|" entre as informações da 1ª linha do registro.
+.text-divider {
+  color: var(--border-color, #ccc);
+}
+
+// Rótulo + ícone de informação na mesma linha, centralizados como nos labels do
+// modal de dados da entrega. Não use `nowrap` aqui: o texto do tooltip é
+// projetado dentro deste elemento e herdaria a quebra desabilitada.
+.info-com-tooltip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-scale-half, 4px);
+}
+
+// Conteúdo do registro (RN16): área ampla, sem truncamento, com quebra de
+// palavras longas (ex.: URLs) e preservação de quebras de linha.
+.conteudo-registro {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

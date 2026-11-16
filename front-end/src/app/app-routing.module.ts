@@ -8,7 +8,7 @@ import { ConfigResolver } from './resolvies/config.resolver';
 import { LoginUnicoComponent } from "./modules/login/login-unico/login-unico.component";
 import { PanelGuard } from "./guards/panel.guard";
 import { PanelLoginComponent } from "./modules/panel/panel-login/panel-login.component";
-import {TesteImpersonateComponent} from "./modules/teste/teste-impersonate/teste-impersonate.component";
+import { TesteImpersonateComponent } from "./modules/teste/teste-impersonate/teste-impersonate.component";
 const routes: Routes = [
   { path: 'panel-login', component: PanelLoginComponent },
   { path: 'panel', loadChildren: () => import('./modules/panel/panel.module').then(m => m.PanelModule), canActivate: [PanelGuard] },
@@ -46,6 +46,7 @@ const routes: Routes = [
   { path: 'avaliacao/plano-trabalho', loadChildren: () => import('./modules/gestao/plano-trabalho-v2/routes').then(m => m.routes), canActivate: [AuthGuard] },
   /** @deprecated */
   { path: 'gestao/plano-trabalho-v2', loadChildren: () => import('./modules/gestao/plano-trabalho-v2/routes').then(m => m.routes), canActivate: [AuthGuard] },
+  { path: 'gestao/plano-entrega-v2', loadChildren: () => import('./modules/gestao/plano-entrega-v2/routes').then(m => m.routes), canActivate: [AuthGuard] },
 
   { path: 'home-v2', loadChildren: () => import('./modules/gestao/home-v2/routes').then(m => m.routes), canActivate: [AuthGuard] },
   { path: 'gestao/ocorrencia-v2', loadChildren: () => import('./modules/gestao/ocorrencia-v2/routes').then(m => m.routes), canActivate: [AuthGuard] },

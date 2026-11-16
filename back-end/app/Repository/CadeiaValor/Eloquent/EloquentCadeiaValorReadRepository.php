@@ -7,7 +7,6 @@ namespace App\Repository\CadeiaValor\Eloquent;
 use App\Models\CadeiaValor;
 use App\Models\CadeiaValorProcesso;
 use App\Repository\CadeiaValor\Contracts\CadeiaValorReadRepositoryContract;
-use App\V2\ArvoreInstitucional\ArvoreInstitucionalEsforcoSupport;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -118,5 +117,132 @@ class EloquentCadeiaValorReadRepository implements CadeiaValorReadRepositoryCont
         SQL, [$processoId]);
 
         return array_map(static fn (\stdClass $row): string => (string) $row->id, $rows);
+    }
+
+    public function listarCadeias(): array
+    {
+        return CadeiaValor::query()
+            ->orderBy('nome')
+            ->get(['id', 'nome'])
+            ->map(static fn (CadeiaValor $c): array => ['id' => (string) $c->id, 'nome' => (string) $c->nome])
+            ->all();
+    }
+
+    public function listarProcessosPorNivel(string $cadeiaValorId, ?string $processoPaiId): array
+    {
+        $processos = CadeiaValorProcesso::query()
+            ->where('cadeia_valor_id', $cadeiaValorId)
+            ->when(
+                $processoPaiId === null,
+                static fn ($q) => $q->whereNull('processo_pai_id'),
+                static fn ($q) => $q->where('processo_pai_id', $processoPaiId),
+            )
+            ->orderBy('nome')
+            ->get(['id', 'nome']);
+
+        $ids = $processos->pluck('id')->map(static fn ($v): string => (string) $v)->all();
+        $comFilhos = $this->processosComFilhos($ids);
+
+        return $processos->map(static fn (CadeiaValorProcesso $p): array => [
+            'id' => (string) $p->id,
+            'nome' => (string) $p->nome,
+            'tem_filhos' => in_array((string) $p->id, $comFilhos, true),
+        ])->all();
+    }
+
+    public function dadosEncadeamentoProcessos(array $processoIds): array
+    {
+        if ($processoIds === []) {
+            return [];
+        }
+
+        $processos = CadeiaValorProcesso::query()
+            ->whereIn('id', $processoIds)
+            ->get(['id', 'nome', 'processo_pai_id', 'cadeia_valor_id']);
+
+        $cadeiaValorIds = $processos->pluck('cadeia_valor_id')->unique()->all();
+        $cadeiasNomes = CadeiaValor::query()
+            ->whereIn('id', $cadeiaValorIds)
+            ->pluck('nome', 'id');
+        $todos = CadeiaValorProcesso::query()
+            ->whereIn('cadeia_valor_id', $cadeiaValorIds)
+            ->get(['id', 'nome', 'processo_pai_id', 'cadeia_valor_id'])
+            ->keyBy('id');
+
+        $resultado = [];
+        foreach ($processos as $processo) {
+            $cadeia = array_merge(
+                [(string) ($cadeiasNomes[$processo->cadeia_valor_id] ?? '')],
+                $this->ancestraisNomesProcesso($todos, (string) $processo->id),
+            );
+
+            $resultado[(string) $processo->id] = [
+                'cadeia' => array_values(array_filter($cadeia, static fn (string $n): bool => $n !== '')),
+                'nome' => (string) $processo->nome,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    public function processosInexistentes(array $processoIds): array
+    {
+        if ($processoIds === []) {
+            return [];
+        }
+
+        $existentes = CadeiaValorProcesso::query()
+            ->whereIn('id', $processoIds)
+            ->pluck('id')
+            ->map(static fn ($v): string => (string) $v)
+            ->all();
+
+        return array_values(array_diff($processoIds, $existentes));
+    }
+
+    /**
+     * Dentre os ids informados, quais possuem ao menos um filho (processo_pai_id).
+     *
+     * @param list<string> $ids
+     * @return list<string>
+     */
+    private function processosComFilhos(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return CadeiaValorProcesso::query()
+            ->whereIn('processo_pai_id', $ids)
+            ->distinct()
+            ->pluck('processo_pai_id')
+            ->map(static fn ($v): string => (string) $v)
+            ->all();
+    }
+
+    /**
+     * Nomes dos ancestrais de um processo (do topo até o próprio nó), em ordem.
+     *
+     * @param \Illuminate\Support\Collection<string, CadeiaValorProcesso> $todos
+     * @return list<string>
+     */
+    private function ancestraisNomesProcesso($todos, string $noId): array
+    {
+        $nomes = [];
+        $atual = $todos->get($noId);
+        $visitados = [];
+
+        while ($atual !== null) {
+            $atualId = (string) $atual->getAttribute('id');
+            if (in_array($atualId, $visitados, true)) {
+                break;
+            }
+            $visitados[] = $atualId;
+            array_unshift($nomes, (string) $atual->getAttribute('nome'));
+            $paiId = $atual->getAttribute('processo_pai_id');
+            $atual = $paiId !== null ? $todos->get($paiId) : null;
+        }
+
+        return $nomes;
     }
 }

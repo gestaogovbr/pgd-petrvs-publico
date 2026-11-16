@@ -254,6 +254,12 @@ export class AppComponent implements IAppComponent {
           planejamento: true,
         },
       },
+      PLANOS_ENTREGAS_V2: {
+        name: this.lex.translate("Planos de Entregas V2"),
+        permition: 'MOD_PENT',
+        route: ['gestao', 'plano-entrega-v2'],
+        icon: iconMenuPlanosEntregas,
+      },
       ACOMPANHAMENTO_ESPECIAL: {
         name: this.lex.translate("Acompanhamento Especial"),
         permition: '',
@@ -560,6 +566,7 @@ export class AppComponent implements IAppComponent {
       },
       Object.assign({}, this.menuSchema.ACOMPANHAMENTO_ESPECIAL),
       Object.assign({}, this.menuSchema.PLANOS_TRABALHOS),
+      Object.assign({}, this.menuSchema.PLANOS_ENTREGAS_V2),
       Object.assign({}, this.menuSchema.OCORRENCIAS),
       {
         name: this.lex.translate("Institucional"),
@@ -604,6 +611,7 @@ export class AppComponent implements IAppComponent {
           minha_unidade: true,
         },
       }),
+      Object.assign({}, this.menuSchema.PLANOS_ENTREGAS_V2),
       Object.assign({}, this.menuSchema.OCORRENCIAS),
       Object.assign({}, this.menuSchema.RELATORIO_USUARIOS, {
         name: this.lex.translate("Relatório de Agentes Públicos"),

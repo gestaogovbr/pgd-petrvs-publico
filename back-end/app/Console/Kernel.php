@@ -132,6 +132,8 @@ class Kernel extends ConsoleKernel
 
         $schedule->command('planos:arquivar-avaliados --days=90')->dailyAt('04:00')->name('Arquivar Planos Avaliados (PTs e PEs)')->withoutOverlapping();
 
+        $schedule->command('entregas:iniciar-automaticamente')->dailyAt('00:10')->name('Iniciar Entregas Automaticamente')->withoutOverlapping();
+
         $schedule->command('db:slow-log:prune-old')->dailyAt('04:00');
         $schedule->command('db:slow-log:ensure-daily --perm=777')->dailyAt('00:01');
         

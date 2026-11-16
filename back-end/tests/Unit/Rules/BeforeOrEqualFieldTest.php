@@ -90,3 +90,20 @@ test('não emite warning de DateTime::modify ao referenciar o nome do campo', fu
 
     expect($temWarningDateTime)->toBeFalse();
 });
+
+test('usa a data literal de referência quando o campo não existe nos dados', function () {
+    $validator = \Illuminate\Support\Facades\Validator::make(['data_inicio' => '2026-01-01'], [
+        'data_inicio' => ['nullable', 'date', new \App\Rules\BeforeOrEqualField('2026-02-01', 'inicio <= literal')],
+    ]);
+
+    expect($validator->fails())->toBeFalse();
+});
+
+test('rejeita quando é posterior à data literal de referência', function () {
+    $validator = \Illuminate\Support\Facades\Validator::make(['data_inicio' => '2026-03-01'], [
+        'data_inicio' => ['nullable', 'date', new \App\Rules\BeforeOrEqualField('2026-02-01', 'inicio <= literal')],
+    ]);
+
+    expect($validator->fails())->toBeTrue()
+        ->and($validator->errors()->first('data_inicio'))->toBe('inicio <= literal');
+});
