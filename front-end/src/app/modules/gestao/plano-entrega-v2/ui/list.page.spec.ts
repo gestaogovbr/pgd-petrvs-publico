@@ -406,6 +406,15 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       expect(page.statusOptions.find(o => o.value === '')?.selected).toBeFalse();
     });
 
+    // #2288: o PE CONCLUIDO é o pseudo-status "Aguardando Avaliação" (RN95-97),
+    // mesmo rótulo usado na tag de status da tela de detalhe.
+    it('rotula CONCLUIDO como Aguardando Avaliação na option do filtro e na tag de status', () => {
+      const page = criarEIniciar();
+
+      expect(page.statusOptions.find(o => o.value === 'CONCLUIDO')?.label).toBe('Aguardando Avaliação');
+      expect(page.statusLabel('CONCLUIDO')).toBe('Aguardando Avaliação');
+    });
+
     it('statusOptions acompanha o valor atual do control', () => {
       const page = criarEIniciar();
 

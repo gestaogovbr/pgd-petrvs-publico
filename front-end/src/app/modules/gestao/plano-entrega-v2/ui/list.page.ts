@@ -162,7 +162,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
       { value: 'INCLUIDO', label: 'Rascunho' },
       { value: 'HOMOLOGANDO', label: 'Aguardando Homologação' },
       { value: 'ATIVO', label: 'Em Execução' },
-      { value: 'CONCLUIDO', label: 'Concluído' },
+      { value: 'CONCLUIDO', label: 'Aguardando Avaliação' },
       { value: 'AVALIADO', label: 'Avaliado' },
       { value: 'CANCELADO', label: 'Cancelado' },
     ].map((o) => ({ ...o, selected: o.value === atual }));
@@ -172,7 +172,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     INCLUIDO: 'Rascunho',
     HOMOLOGANDO: 'Aguardando Homologação',
     ATIVO: 'Em Execução',
-    CONCLUIDO: 'Concluído',
+    CONCLUIDO: 'Aguardando Avaliação',
     AVALIADO: 'Avaliado',
     CANCELADO: 'Cancelado',
   };
