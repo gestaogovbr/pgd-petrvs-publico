@@ -72,3 +72,19 @@
       (alterado)="recarregar()" />
   }
 </div>
+
+<br-scrim [isOpen]="modalDesmarcarAberto()" [disableCloseOnClick]="true">
+  <br-modal
+    [show]="modalDesmarcarAberto()"
+    titleText="Acompanhamento Especial"
+    size="small"
+    alignFooter="end"
+    (brModalBeforeClose)="fecharModalDesmarcar()"
+  >
+    <p>{{ confirmacaoRemocao }}</p>
+    <div slot="footer">
+      <br-button class="mx-1" emphasis="secondary" (click)="fecharModalDesmarcar()">Cancelar</br-button>
+      <br-button class="mx-1" emphasis="primary" (click)="confirmarDesmarcar()">Confirmar</br-button>
+    </div>
+  </br-modal>
+</br-scrim>
