@@ -1,0 +1,13 @@
+/* Ajustes do conteúdo projetado no br-table (o visual da tabela é o do GovBR-DS). */
+
+/*
+ * Largura mínima do "Plano de Entregas": `fill` (1fr) encolhe até zero quando
+ * falta espaço, e o `column-width` não aceita `minmax`. Uma faixa por coluna,
+ * na ordem do cabeçalho: atualize ao incluir ou remover colunas.
+ */
+.tabela-planos::part(content) {
+  grid-template-columns:
+    max-content
+    minmax(16rem, 1fr)
+    repeat(8, max-content);
+}

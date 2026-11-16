@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { BrIcon, BrTooltip } from '@govbr-ds/webcomponents-angular/standalone';
+import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 
 /**
  * Wrapper do tooltip **informativo** do govbr-ds (`br-tooltip`).
@@ -20,7 +20,7 @@ import { BrIcon, BrTooltip } from '@govbr-ds/webcomponents-angular/standalone';
   selector: 'br-info-tooltip',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, BrTooltip, BrIcon],
+  imports: [CommonModule, WebcomponentsAngularModule],
   templateUrl: './br-info-tooltip.component.html',
   styleUrl: './br-info-tooltip.component.scss',
 })

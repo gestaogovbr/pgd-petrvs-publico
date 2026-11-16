@@ -4,21 +4,7 @@ import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testi
 import { BrDatetimePickerDisplayFixDirective } from './br-datetime-picker-display-fix.directive';
 
 /**
- * Contrato do stub: as props lidas/escritas pela diretiva no host do picker.
- * O `value` é um acessor para permitir contar quantas vezes foi reescrito.
- */
-interface PickerStub extends HTMLElement {
-  value: Date | null;
-  componentOnReady?: () => Promise<unknown>;
-}
-
-/**
  * Testes da correção de exibição do `br-datetime-picker` (#2676).
- *
- * O host é um stub: não registramos os custom elements do govbr-ds, então a
- * diretiva exercita apenas o contrato `value` + `componentOnReady`. O que se
- * verifica é a reescrita (nova referência, mesmo instante) e as guardas — sem
- * valor, sem `componentOnReady` e sem valor inválido, nada deve ser escrito.
  */
 @Component({
   standalone: true,
@@ -31,10 +17,10 @@ interface PickerStub extends HTMLElement {
   `,
 })
 class HostComponent {
-  @ViewChild('comValor', { static: true }) comValor!: ElementRef<PickerStub>;
-  @ViewChild('semValor', { static: true }) semValor!: ElementRef<PickerStub>;
-  @ViewChild('semReady', { static: true }) semReady!: ElementRef<PickerStub>;
-  @ViewChild('invalido', { static: true }) invalido!: ElementRef<PickerStub>;
+  @ViewChild('comValor', { static: true }) comValor!: ElementRef<HTMLBrDatetimePickerElement>;
+  @ViewChild('semValor', { static: true }) semValor!: ElementRef<HTMLBrDatetimePickerElement>;
+  @ViewChild('semReady', { static: true }) semReady!: ElementRef<HTMLBrDatetimePickerElement>;
+  @ViewChild('invalido', { static: true }) invalido!: ElementRef<HTMLBrDatetimePickerElement>;
 }
 
 describe('BrDatetimePickerDisplayFixDirective', () => {
@@ -44,8 +30,8 @@ describe('BrDatetimePickerDisplayFixDirective', () => {
   let readyCalls: number;
 
   /** Stub de picker com `value` observável e `componentOnReady` controlável. */
-  function criarStub(elemento: HTMLElement, comReady = true): PickerStub {
-    const stub = elemento as PickerStub;
+  function criarStub(elemento: HTMLElement, comReady = true): HTMLBrDatetimePickerElement {
+    const stub = elemento as HTMLBrDatetimePickerElement;
     let valorInterno: Date | null = null;
 
     Object.defineProperty(stub, 'value', {
@@ -59,7 +45,7 @@ describe('BrDatetimePickerDisplayFixDirective', () => {
     if (comReady) {
       stub.componentOnReady = () => {
         readyCalls++;
-        return Promise.resolve();
+        return Promise.resolve(stub);
       };
     }
 
@@ -127,7 +113,7 @@ describe('BrDatetimePickerDisplayFixDirective', () => {
     let readyDoSemValor = 0;
     picker.componentOnReady = () => {
       readyDoSemValor++;
-      return Promise.resolve();
+      return Promise.resolve(picker);
     };
 
     fixture.detectChanges();

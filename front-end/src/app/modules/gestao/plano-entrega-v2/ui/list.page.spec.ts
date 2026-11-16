@@ -2,17 +2,58 @@ import { TestBed } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Overlay } from '@angular/cdk/overlay';
+import { BrTableCustomEvent, TableActionClickDetail, TablePageChangeDetail, TableSortChangeDetail } from '@govbr-ds/webcomponents';
 import { of, Subject, throwError } from 'rxjs';
 
 import { PlanoEntregaV2ListPage } from './list.page';
-import { PlanoEntregaApiClient, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage } from '../infra/plano-entrega-api.client';
 import { AuthService } from 'src/app/services/auth.service';
+import { GlobalsService } from 'src/app/services/globals.service';
+import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
 import { MessageService } from 'src/app/v2/services/message.service';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
 import { TODOS_SENTINEL } from 'src/app/v2/domain/select-option';
 
 const STORAGE_KEY = 'plano-entrega-v2:filters:user-1';
+
+/** Evento `brTableSortChange` com um único critério de ordenação. */
+function eventoSort(columnIndex: number, direction: 'asc' | 'desc'): BrTableCustomEvent<TableSortChangeDetail> {
+  return { detail: { mode: 'single', sorting: [{ columnIndex, direction }], rows: [] } } as unknown as BrTableCustomEvent<TableSortChangeDetail>;
+}
+
+/** Evento `brTableSortChange` com a ordenação limpa (terceiro clique na coluna). */
+function eventoSortLimpo(): BrTableCustomEvent<TableSortChangeDetail> {
+  return { detail: { mode: 'single', sorting: [], rows: [] } } as unknown as BrTableCustomEvent<TableSortChangeDetail>;
+}
+
+/** Evento `brTablePageChange` do rodapé da tabela. */
+function eventoPage(page: number): BrTableCustomEvent<TablePageChangeDetail> {
+  return { detail: { page } } as unknown as BrTableCustomEvent<TablePageChangeDetail>;
+}
+
+/** Item de listagem mínimo para os testes de ação por linha. */
+function plano(overrides: Partial<PlanoEntregaListItem> = {}): PlanoEntregaListItem {
+  return {
+    id: 'p-1',
+    numero: 1,
+    nome: 'Plano 1',
+    unidade_id: 'u-1',
+    unidade: { id: 'u-1', nome: 'Unidade', sigla: 'U1' },
+    programa: null,
+    data_inicio: '2026-01-01',
+    data_fim: '2026-12-31',
+    data_arquivamento: null,
+    status: 'INCLUIDO',
+    entregas_count: 0,
+    planos_trabalho_count: 0,
+    esforco_total: 0,
+    esforco_realizado: 0,
+    participantes_da_unidade: 0,
+    participantes_de_outras_unidades: 0,
+    ...overrides,
+  };
+}
 
 /**
  * #2288: filtros da Tela Geral de Planos de Entregas V2 — filtro principal de
@@ -23,6 +64,8 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
   let apiSpy: jasmine.SpyObj<PlanoEntregaApiClient>;
   let unidadeSpy: jasmine.SpyObj<UnidadeService>;
   let authSpy: jasmine.SpyObj<AuthService>;
+  let overlaySpy: jasmine.SpyObj<Overlay>;
+  let routerSpy: jasmine.SpyObj<Router>;
   let store: Record<string, string>;
   let origem: string | null;
 
@@ -88,6 +131,27 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
     // Chave do estado é escopada por usuário.
     authSpy.usuario = { id: 'user-1' } as AuthService['usuario'];
 
+    // O modal de Logs é aberto via Overlay; o mock precisa da cadeia
+    // create/attach para o handler de Logs não quebrar.
+    const overlayRefStub = {
+      attach: () => ({
+        setInput: () => undefined,
+        instance: { modalClosed: of(void 0) },
+      }),
+      dispose: () => undefined,
+    };
+    const globalPositionStub = {
+      centerHorizontally: () => globalPositionStub,
+      centerVertically: () => globalPositionStub,
+    };
+    overlaySpy = {
+      create: jasmine.createSpy('create').and.returnValue(overlayRefStub),
+      scrollStrategies: { block: () => ({}) },
+      position: () => ({ global: () => globalPositionStub }),
+    } as unknown as jasmine.SpyObj<Overlay>;
+
+    routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
+
     TestBed.configureTestingModule({
       imports: [PlanoEntregaV2ListPage],
       providers: [
@@ -96,9 +160,12 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
         { provide: AuthService, useValue: authSpy },
         { provide: MessageService, useValue: jasmine.createSpyObj<MessageService>('MessageService', ['success', 'error']) },
         { provide: FilterStorageService, useValue: new FilterStorageService() },
-        { provide: Overlay, useValue: {} },
-        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
+        { provide: Overlay, useValue: overlaySpy },
+        { provide: Router, useValue: routerSpy },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (key: string) => (key === 'origem' ? origem : null) } } } },
+        // O template renderiza app-breadcrumb, que depende destes services.
+        { provide: BreadcrumbService, useValue: { crumbs: () => [] } },
+        { provide: GlobalsService, useValue: { goHome: () => undefined } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     });
@@ -470,21 +537,83 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
   // ---------------------------------------------------------------------------
 
   describe('Task 3 — ordenação, página e painel avançado', () => {
-    it('onSort persiste a ordenação e onPageChange persiste a página', () => {
+    it('onSortChange mapeia a coluna para o campo e persiste a ordenação', () => {
       const page = criarEIniciar();
 
-      page.onSort('nome');
-      expect(estadoSalvo().orderBy).toBe('nome');
-      expect(estadoSalvo().orderDir).toBe('asc');
+      page.onSortChange(eventoSort(1, 'asc'));
 
-      page.onSort('nome');
+      expect(page.orderBy()).toBe('nome');
+      expect(page.orderDir()).toBe('asc');
+      expect(apiSpy.listagem.calls.mostRecent().args[0].orderBy).toBe('nome');
+
+      page.onSortChange(eventoSort(0, 'desc'));
+
+      expect(page.orderBy()).toBe('numero');
+      expect(page.orderDir()).toBe('desc');
+
+      // A ordenação vai para o storage (o indicador é reaplicado ao recriar a tabela).
+      expect(estadoSalvo().orderBy).toBe('numero');
       expect(estadoSalvo().orderDir).toBe('desc');
+    });
 
-      page.onPageChange(3);
+    it('onSortChange zera a página, porque a nova ordem invalida a posição atual', () => {
+      const page = criarEIniciar();
+      page.onPageChange(eventoPage(3));
+      apiSpy.listagem.calls.reset();
+
+      page.onSortChange(eventoSort(0, 'asc'));
+
+      expect(page.page()).toBe(1);
+      expect(apiSpy.listagem.calls.mostRecent().args[0].page).toBe(1);
+    });
+
+    it('onSortChange com sorting vazio volta à ordem padrão do back-end', () => {
+      const page = criarEIniciar();
+      page.onSortChange(eventoSort(1, 'asc'));
+      apiSpy.listagem.calls.reset();
+
+      page.onSortChange(eventoSortLimpo());
+
+      expect(page.orderBy()).toBeUndefined();
+      expect(page.orderDir()).toBe('asc');
+      expect(apiSpy.listagem.calls.mostRecent().args[0].orderBy).toBeUndefined();
+    });
+
+    it('onSortChange ignora coluna fora das ordenáveis', () => {
+      const page = criarEIniciar();
+      page.onSortChange(eventoSort(1, 'asc'));
+      apiSpy.listagem.calls.reset();
+
+      // Coluna 7 = Status: não é ordenável, então o critério não é mapeado.
+      page.onSortChange(eventoSort(7, 'desc'));
+
+      expect(page.orderBy()).toBeUndefined();
+      expect(apiSpy.listagem.calls.mostRecent().args[0].orderBy).toBeUndefined();
+    });
+
+    it('onPageChange recebe { page } e carrega a página pedida', () => {
+      const page = criarEIniciar();
+      apiSpy.listagem.and.returnValue(of(paginas(5, 3)));
+      apiSpy.listagem.calls.reset();
+
+      page.onPageChange(eventoPage(3));
+
+      expect(page.page()).toBe(3);
+      expect(apiSpy.listagem.calls.mostRecent().args[0].page).toBe(3);
       expect(estadoSalvo().page).toBe(3);
     });
 
-    it('restaura ordenação e página em uma nova instância', () => {
+    it('onPageChange ignora página inválida', () => {
+      const page = criarEIniciar();
+      apiSpy.listagem.calls.reset();
+
+      page.onPageChange(eventoPage(0));
+
+      expect(page.page()).toBe(1);
+      expect(apiSpy.listagem).not.toHaveBeenCalled();
+    });
+
+    it('restaura página e ordenação em uma nova instância', () => {
       gravarEstado({
         filters: { unidade_id: TODOS_SENTINEL, nome: '', numero: '', status: '', vigentes: false, arquivados: false, subordinadas: false },
         advanced: false,
@@ -506,11 +635,21 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       expect(params.orderDir).toBe('desc');
     });
 
+    it('ignora orderBy salvo que não é coluna ordenável', () => {
+      gravarEstado({ orderBy: 'status', orderDir: 'desc', page: 1 });
+
+      const page = criarEIniciar();
+
+      expect(page.orderBy()).toBeUndefined();
+      expect(page.orderDir()).toBe('asc');
+      expect(apiSpy.listagem.calls.mostRecent().args[0].orderBy).toBeUndefined();
+    });
+
     it('limparFiltros zera filtros, ordenação, página e o estado salvo', () => {
       const page = criarEIniciar();
 
-      page.onSort('nome');
-      page.onPageChange(4);
+      page.onSortChange(eventoSort(1, 'asc'));
+      page.onPageChange(eventoPage(4));
       page.toggleAdvanced();
       page.filters.controls.nome.setValue('Antigo');
 
@@ -593,7 +732,7 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       apiSpy.listagem.and.returnValue(of(paginas(2, 1)));
       apiSpy.listagem.calls.reset();
 
-      page.onPageChange(2);
+      page.onPageChange(eventoPage(2));
 
       expect(apiSpy.listagem).toHaveBeenCalledTimes(1);
       expect(page.page()).toBe(1);
@@ -640,14 +779,336 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       origem = 'homologacao-pendente';
       const page = criarEIniciar();
 
-      page.onSort('nome');
-      page.onPageChange(2);
+      page.onSortChange(eventoSort(1, 'asc'));
+      page.onPageChange(eventoPage(2));
       page.toggleAdvanced();
       page.onToggleChange('vigentes', true);
       page.onConsultar();
 
       expect(estadoSalvo()).toBeNull();
       expect(apiSpy.listagem).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Task 5 — Ações da linha (brTableActionClick)
+  // ---------------------------------------------------------------------------
+
+  describe('Task 5 — ações da linha (brTableActionClick)', () => {
+    /**
+     * Estrutura do br-table com cabeçalho e linhas na ordem exibida (o rowIndex
+     * conta só as linhas do corpo). O host é uma `div` para não montar o
+     * br-table real quando ele estiver registrado por outro spec.
+     */
+    function montarTabela(ids: string[]): HTMLElement {
+      const tabela = document.createElement('div');
+      tabela.classList.add('tabela-falsa');
+
+      const header = document.createElement('br-table-header');
+      header.appendChild(document.createElement('br-table-row'));
+      tabela.appendChild(header);
+
+      const body = document.createElement('br-table-body');
+      ids.forEach(id => {
+        const row = document.createElement('br-table-row');
+        row.setAttribute('data-plano-id', id);
+        body.appendChild(row);
+      });
+      tabela.appendChild(body);
+
+      document.body.appendChild(tabela);
+      return tabela;
+    }
+
+    /** Evento como o br-table emite: o `target` é a própria tabela. */
+    function evento(tabela: HTMLElement, label: string, rowIndex: number): BrTableCustomEvent<TableActionClickDetail> {
+      const ev = new CustomEvent<TableActionClickDetail>('brTableActionClick', {
+        detail: { type: 'row', label, rowIndex },
+      });
+      Object.defineProperty(ev, 'target', { value: tabela });
+      return ev as BrTableCustomEvent<TableActionClickDetail>;
+    }
+
+    afterEach(() => {
+      document.querySelectorAll('.tabela-falsa').forEach(t => t.remove());
+    });
+
+    it('resolve o PE pelo data-plano-id da linha exibida, e não pela ordem original', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' }), plano({ id: 'b' })]);
+
+      // A tabela exibe a ordem invertida (o servidor ordenou por nome desc).
+      const tabela = montarTabela(['b', 'a']);
+      page.onAcaoLinha(evento(tabela, 'Editar', 1));
+
+      expect(router.navigate).toHaveBeenCalledWith(['gestao', 'plano-entrega-v2', 'editar', 'a']);
+    });
+
+    it('não sofre off-by-one: a primeira linha de dados age no primeiro PE', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' }), plano({ id: 'b' }), plano({ id: 'c' })]);
+
+      const tabela = montarTabela(['a', 'b', 'c']);
+      page.onAcaoLinha(evento(tabela, 'Editar', 0));
+
+      expect(router.navigate).toHaveBeenCalledWith(['gestao', 'plano-entrega-v2', 'editar', 'a']);
+    });
+
+    it('Clonar navega para a criação com o PE de origem', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' })]);
+
+      const tabela = montarTabela(['a']);
+      page.onAcaoLinha(evento(tabela, 'Clonar', 0));
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['gestao', 'plano-entrega-v2', 'novo'],
+        { queryParams: { clone_de: 'a' } },
+      );
+    });
+
+    it('Excluir/Homologar/Arquivar/Desarquivar abrem a confirmação do PE da linha', () => {
+      const page = criarEIniciar();
+      page.items.set([
+        plano({ id: 'a', status: 'INCLUIDO' }),
+        plano({ id: 'b', status: 'HOMOLOGANDO' }),
+        plano({ id: 'c', status: 'CONCLUIDO' }),
+        plano({ id: 'd', status: 'CONCLUIDO', data_arquivamento: '2026-05-01' }),
+      ]);
+      const tabela = montarTabela(['a', 'b', 'c', 'd']);
+
+      page.onAcaoLinha(evento(tabela, 'Excluir', 0));
+      expect(page.confirmacaoPendente()?.titulo).toContain('Excluir');
+
+      page.onAcaoLinha(evento(tabela, 'Homologar', 1));
+      expect(page.confirmacaoPendente()?.titulo).toContain('Homologar');
+
+      page.onAcaoLinha(evento(tabela, 'Arquivar', 2));
+      expect(page.confirmacaoPendente()?.titulo).toContain('Arquivar');
+
+      page.onAcaoLinha(evento(tabela, 'Desarquivar', 3));
+      expect(page.confirmacaoPendente()?.titulo).toContain('Desarquivar');
+    });
+
+    it('Logs abre o overlay do PE da linha quando há permissão', () => {
+      authSpy.hasPermissionTo.and.returnValue(true);
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' })]);
+
+      const tabela = montarTabela(['a']);
+      page.onAcaoLinha(evento(tabela, 'Logs', 0));
+
+      const overlay = TestBed.inject(Overlay) as jasmine.SpyObj<Overlay>;
+      expect(overlay.create).toHaveBeenCalled();
+    });
+
+    it('label desconhecido é ignorado', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' })]);
+
+      const tabela = montarTabela(['a']);
+      page.onAcaoLinha(evento(tabela, 'Visualizar', 0));
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(page.confirmacaoPendente()).toBeNull();
+    });
+
+    it('rowIndex inválido é ignorado', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' })]);
+
+      const tabela = montarTabela(['a']);
+      page.onAcaoLinha(evento(tabela, 'Editar', 5));
+      page.onAcaoLinha({ detail: { type: 'row', label: 'Editar' } } as unknown as BrTableCustomEvent<TableActionClickDetail>);
+
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('linha sem data-plano-id é ignorada', () => {
+      const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+      const page = criarEIniciar();
+      page.items.set([plano({ id: 'a' })]);
+
+      const tabela = montarTabela([]);
+      page.onAcaoLinha(evento(tabela, 'Editar', 0));
+
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    describe('regras de disponibilidade por status', () => {
+      it('Editar/Excluir só no rascunho (INCLUIDO)', () => {
+        const page = criarEIniciar();
+
+        expect(page.podeEditar(plano({ status: 'INCLUIDO' }))).toBeTrue();
+        expect(page.podeEditar(plano({ status: 'ATIVO' }))).toBeFalse();
+        expect(page.podeExcluir(plano({ status: 'INCLUIDO' }))).toBeTrue();
+        expect(page.podeExcluir(plano({ status: 'HOMOLOGANDO' }))).toBeFalse();
+      });
+
+      it('Homologar só aguardando homologação', () => {
+        const page = criarEIniciar();
+
+        expect(page.podeHomologar(plano({ status: 'HOMOLOGANDO' }))).toBeTrue();
+        expect(page.podeHomologar(plano({ status: 'INCLUIDO' }))).toBeFalse();
+      });
+
+      it('Arquivar só em Concluído/Avaliado e sem arquivamento; Desarquivar só arquivado', () => {
+        const page = criarEIniciar();
+
+        expect(page.isArquivavel(plano({ status: 'CONCLUIDO' }))).toBeTrue();
+        expect(page.isArquivavel(plano({ status: 'AVALIADO' }))).toBeTrue();
+        expect(page.isArquivavel(plano({ status: 'ATIVO' }))).toBeFalse();
+        expect(page.isArquivavel(plano({ status: 'CONCLUIDO', data_arquivamento: '2026-05-01' }))).toBeFalse();
+
+        expect(page.podeDesarquivar(plano({ data_arquivamento: '2026-05-01' }))).toBeTrue();
+        expect(page.podeDesarquivar(plano())).toBeFalse();
+      });
+
+      it('Editar em PE não-rascunho não navega (guarda do handler)', () => {
+        const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+        const page = criarEIniciar();
+
+        page.editar(plano({ status: 'ATIVO' }));
+
+        expect(router.navigate).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Template — estrutura do br-table
+  // ---------------------------------------------------------------------------
+
+  describe('template — estrutura do br-table', () => {
+    /**
+     * Renderiza a página com o DOM real do template.
+     *
+     * A primeira detecção dispara o `ngOnInit`, que consulta a API e zera
+     * `items`; por isso os dados são publicados DEPOIS, com um segundo
+     * `detectChanges()` para materializar o ramo da tabela.
+     */
+    function renderizar(): { fixture: ReturnType<typeof TestBed.createComponent<PlanoEntregaV2ListPage>>; page: PlanoEntregaV2ListPage; html: HTMLElement } {
+      const fixture = TestBed.createComponent(PlanoEntregaV2ListPage);
+      const page = fixture.componentInstance;
+      fixture.detectChanges();
+
+      page.items.set([plano({ id: 'a', numero: 7, nome: 'Plano Alfa' })]);
+      page.total.set(1);
+      fixture.detectChanges();
+
+      return { fixture, page, html: fixture.nativeElement as HTMLElement };
+    }
+
+    /**
+     * O `FormValidityValidator` dos web components chama
+     * `getValidationState()` no elemento durante a renderização dos filtros. Os
+     * custom elements não são registrados no ambiente de teste (`test.ts` não
+     * chama `defineCustomElements()`), então o método não existe e o erro
+     * assíncrono derruba o Karma.
+     *
+     * Para este smoke — cujo alvo é o MARKUP gerado pelo template — basta marcar
+     * os elementos de formulário com a interface do validador nas classes que o
+     * `CUSTOM_ELEMENTS_SCHEMA` deixa passar como elementos desconhecidos.
+     */
+    beforeAll(() => {
+      const state = { valid: true, validationMessage: '', willValidate: true };
+      const tags = ['br-select', 'br-input', 'br-textarea', 'br-checkbox', 'br-switch', 'br-radio', 'br-radio-group', 'br-datetime-picker', 'br-upload', 'br-tag'];
+
+      class ValidatableElement extends HTMLElement {
+        getValidationState(): Promise<typeof state> { return Promise.resolve(state); }
+      }
+
+      for (const tag of tags) {
+        if (!customElements.get(tag)) customElements.define(tag, class extends ValidatableElement {});
+      }
+    });
+
+    it('usa br-table com as dez colunas esperadas, sem table nativa', () => {
+      const { html } = renderizar();
+
+      expect(html.querySelector('br-table')).not.toBeNull();
+      expect(html.querySelector('table')).toBeNull();
+
+      const cabecalhos = Array.from(html.querySelectorAll('br-table-header-cell'))
+        .map(c => (c.querySelector('br-info-tooltip')?.parentElement?.firstChild ?? c).textContent?.trim());
+      expect(cabecalhos).toEqual([
+        'ID',
+        'Plano de Entregas',
+        'Unidade / Regramento',
+        'Entregas',
+        'Participantes',
+        'Planos de Trabalho',
+        'Esforço',
+        'Status',
+        'Vigência',
+        'Ações',
+      ]);
+    });
+
+    it('marca ID e Plano de Entregas como ordenáveis e apenas elas', () => {
+      const { html } = renderizar();
+      const cells = Array.from(html.querySelectorAll('br-table-header-cell'));
+
+      // `[sortable]="true"` liga a PROPRIEDADE do custom element; a reflexão para
+      // atributo depende do ciclo do stencil, então o teste olha a propriedade.
+      const sortaveis = cells.filter(c => (c as unknown as { sortable?: boolean }).sortable === true)
+        .map(c => c.textContent?.trim());
+      expect(sortaveis).toEqual(['ID', 'Plano de Entregas']);
+    });
+
+    it('não renderiza mais app-v2-pagination nem a coluna de Visualizar', () => {
+      const { html } = renderizar();
+
+      expect(html.querySelector('app-v2-pagination')).toBeNull();
+      const labels = Array.from(html.querySelectorAll('br-table-action')).map(a => a.getAttribute('label'));
+      expect(labels).not.toContain('Visualizar');
+    });
+
+    it('propaga total e pageSize fixo para a paginação do br-table', () => {
+      const { html, page } = renderizar();
+      const tabela = html.querySelector('br-table') as HTMLElement & { totalItems?: number };
+
+      expect(tabela.hasAttribute('has-pagination')).toBeTrue();
+      expect(tabela.getAttribute('sort-strategy')).toBe('manual');
+      expect(tabela.getAttribute('cell-actions-limit')).toBe('2');
+      // page-size/visible-rows são atributos estáticos (o watcher dessas props
+      // estoura num host recém-criado); currentPage é aplicado após a hidratação
+      // por sincronizarTabela() — coberto em list.page.br-table.spec.ts.
+      expect(tabela.getAttribute('page-size')).toBe(String(page.TAMANHO_PAGINA));
+      expect(tabela.totalItems).toBe(1);
+    });
+
+    it('rotula a linha com data-plano-id para a resolução da ação', () => {
+      const { html } = renderizar();
+      const linha = html.querySelector('br-table-body br-table-row');
+
+      expect(linha?.getAttribute('data-plano-id')).toBe('a');
+    });
+
+    it('renderiza as ações conforme o status (rascunho: Editar/Excluir/Clonar)', () => {
+      const { html } = renderizar();
+      const labels = Array.from(html.querySelectorAll('br-table-action'))
+        .map(a => a.getAttribute('label'));
+
+      expect(labels).toEqual(['Editar', 'Excluir', 'Clonar']);
+    });
+
+    it('mostra o "i" informativo dentro dos cabeçalhos não ordenáveis', () => {
+      const { html } = renderizar();
+
+      const cabecalhos = Array.from(html.querySelectorAll('br-table-header-cell'));
+      const comInfo = cabecalhos
+        .filter(c => c.querySelector('br-info-tooltip'))
+        .map(c => c.querySelector('br-info-tooltip')?.parentElement?.firstChild?.textContent?.trim());
+
+      expect(comInfo).toEqual(['Participantes', 'Planos de Trabalho', 'Esforço']);
+      // Nenhuma coluna ordenável recebe tooltip: o texto entraria no aria-label do botão de ordenação.
+      expect(cabecalhos.filter(c => c.hasAttribute('sortable') && c.querySelector('br-info-tooltip')).length).toBe(0);
     });
   });
 });
