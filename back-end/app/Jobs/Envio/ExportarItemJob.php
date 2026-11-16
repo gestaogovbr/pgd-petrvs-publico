@@ -37,6 +37,7 @@ abstract class ExportarItemJob implements ShouldQueue
     private const REAGENDAMENTO_DELAY_SEGUNDOS = 1800;
     private const CACHE_KEY_API_DOWN = 'api_down';
     private const QUEUE_ENVIO = 'pgd_queue';
+    private const QUEUE_ENVIO_RETRY = 'pgd_queue_retry';
     private const CONNECTION_ENVIO = 'rabbitmq';
 
     public int $timeout = self::TIMEOUT_SEGUNDOS;
@@ -277,11 +278,12 @@ abstract class ExportarItemJob implements ShouldQueue
     public function reagendar(): void
     {
         $job = $this->criarJobReagendado($this->execucoes + 1);
+        $job->queue = self::QUEUE_ENVIO_RETRY;
 
         dispatch($job)
             ->delay(now()->addSeconds(self::REAGENDAMENTO_DELAY_SEGUNDOS))
             ->onConnection(self::CONNECTION_ENVIO)
-            ->onQueue(self::QUEUE_ENVIO);
+            ->onQueue(self::QUEUE_ENVIO_RETRY);
     }
 
     protected function criarJobReagendado(int $execucoes): static

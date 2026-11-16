@@ -104,7 +104,9 @@ describe('ExportarItemJob', function () {
         $job->failed(new TimeoutExceededException('App\Jobs\Envio\ExportarItemJobFake has timed out.'));
 
         Bus::assertDispatched(ExportarItemJobFake::class, function (ExportarItemJobFake $dispatched) {
-            return $dispatched->getExecucoes() === 2 && $dispatched->reagendado === true;
+            return $dispatched->getExecucoes() === 2
+                && $dispatched->reagendado === true
+                && $dispatched->queue === 'pgd_queue_retry';
         });
     });
 
@@ -158,7 +160,9 @@ describe('ExportarItemJob', function () {
         $job->failed(new TimeoutExceededException('App\Jobs\Envio\ExportarItemJobFake has timed out.'));
 
         Bus::assertDispatched(ExportarItemJobFake::class, function (ExportarItemJobFake $dispatched) {
-            return $dispatched->getExecucoes() === 2 && $dispatched->reagendado === true;
+            return $dispatched->getExecucoes() === 2
+                && $dispatched->reagendado === true
+                && $dispatched->queue === 'pgd_queue_retry';
         });
     });
 
@@ -188,7 +192,9 @@ describe('ExportarItemJob', function () {
         $job->handle(Mockery::mock(PgdService::class));
 
         Bus::assertDispatched(ExportarItemJobFake::class, function (ExportarItemJobFake $dispatched) {
-            return $dispatched->getExecucoes() === 2 && $dispatched->reagendado === true;
+            return $dispatched->getExecucoes() === 2
+                && $dispatched->reagendado === true
+                && $dispatched->queue === 'pgd_queue_retry';
         });
     });
 
@@ -232,7 +238,9 @@ describe('ExportarItemJob', function () {
         expect(Cache::get('api_down'))->toBeTrue();
 
         Bus::assertDispatched(ExportarItemJobTokenFailFake::class, function (ExportarItemJobTokenFailFake $dispatched) {
-            return $dispatched->getExecucoes() === 2 && $dispatched->reagendado === true;
+            return $dispatched->getExecucoes() === 2
+                && $dispatched->reagendado === true
+                && $dispatched->queue === 'pgd_queue_retry';
         });
     });
 });

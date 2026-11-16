@@ -234,6 +234,16 @@ return [
                 'timeout' => 60 * 60 * 24,
                 'memory' => env('PGD_MEMORY', 1024 * 4),
             ],
+            'supervisor-pgd-retry' => [
+                'connection' => 'rabbitmq',
+                'queue' => ['pgd_queue_retry'],
+                'balance' => 'simple',
+                'processes' => env('PGD_RETRY_PROCESSES', 1),
+                'tries' => 0,
+                'backoff' => 0,
+                'timeout' => 60 * 60 * 24,
+                'memory' => env('PGD_MEMORY', 1024 * 4),
+            ],
         ],
 
         'local' => [
@@ -276,6 +286,17 @@ return [
                 'queue' => ['pgd_queue'],
                 'balance' => 'simple',
                 'processes' => env('PGD_PROCESSES', 10),
+                'tries' => 0,
+                'backoff' => 0,
+                'timeout' => 60 * 60 * 24,
+                'memory' => env('PGD_MEMORY', 1024 * 1),
+                'maxJobs' => 1000
+            ],
+            'supervisor-pgd-retry' => [
+                'connection' => 'rabbitmq',
+                'queue' => ['pgd_queue_retry'],
+                'balance' => 'simple',
+                'processes' => env('PGD_RETRY_PROCESSES', 1),
                 'tries' => 0,
                 'backoff' => 0,
                 'timeout' => 60 * 60 * 24,
