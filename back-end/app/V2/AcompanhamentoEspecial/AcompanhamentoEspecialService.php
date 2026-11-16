@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\V2\AcompanhamentoEspecial;
 
+use App\Enums\EntregaSituacao;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Models\AcompanhamentoEspecialCategoria;
@@ -22,6 +23,7 @@ use App\V2\AcompanhamentoEspecial\Support\CategoriaCorPalette;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowFilter;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowSorter;
 use App\V2\AcompanhamentoEspecial\Support\UnidadeAgrupamentoAssembler;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use Illuminate\Support\Facades\DB;
 
 class AcompanhamentoEspecialService
@@ -32,18 +34,38 @@ class AcompanhamentoEspecialService
         private readonly CategoriaAgrupamentoAssembler $categoriaAgrupamento,
         private readonly EntregaRowSorter $sorter,
         private readonly PlanoEntregaEntregaReadRepositoryContract $entregaRead,
+        private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
     ) {}
 
     public function index(AcompanhamentoEspecialIndexDTO $dto): AcompanhamentoEspecialIndexResultDTO
     {
-        $consulta = now()->toDateString();
-
-        $marcadas = $this->repository->queryEntregasMarcadas(
+        $hoje = now();
+        $rows = $this->repository->queryEntregasMarcadas(
             $dto->usuarioId,
             null,
             null,
             null,
-        )->map(fn ($row) => AcompanhamentoEspecialEntregaRowDTO::fromQueryRow($row, $consulta))->all();
+        )->all();
+
+        $participantesPorEntrega = $this->repository->participantesPorEntregas(
+            array_map(static fn ($row): string => (string) $row->id, $rows),
+        );
+
+        $marcadas = array_map(function ($row) use ($participantesPorEntrega, $hoje) {
+            $situacao = EntregaSituacao::tryFrom((string) ($row->situacao ?? '')) ?? EntregaSituacao::INCLUIDA;
+            $complementar = $this->situacaoPolicy->situacaoComplementar(
+                $situacao,
+                isset($row->data_inicio) ? (string) $row->data_inicio : null,
+                isset($row->data_fim) ? (string) $row->data_fim : null,
+                $hoje,
+            );
+
+            return AcompanhamentoEspecialEntregaRowDTO::fromQueryRow(
+                $row,
+                $participantesPorEntrega[(string) $row->id] ?? [],
+                $complementar,
+            );
+        }, $rows);
 
         $filtroUnidades = $this->filtrosUnidade($marcadas);
         $categorias = $this->mapCategorias($this->repository->listCategorias($dto->usuarioId)->all());

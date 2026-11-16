@@ -49,4 +49,12 @@ interface AcompanhamentoEspecialReadRepositoryContract
      * @return Collection<int, stdClass>
      */
     public function listUnidadesHierarquia(array $unidadeIds): Collection;
+
+    /**
+     * Participantes com contribuição por entrega marcada.
+     *
+     * @param list<string> $entregaIds
+     * @return array<string, list<array{nome: string}>>
+     */
+    public function participantesPorEntregas(array $entregaIds): array;
 }

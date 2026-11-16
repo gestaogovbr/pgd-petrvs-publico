@@ -54,13 +54,9 @@ final class EntregaRowFilter
     {
         return match ($coluna) {
             'entregaNome' => $this->normalizar($row->entregaNome),
-            'demandanteHierarquia' => $this->normalizar($row->demandanteHierarquia),
-            'destinatario' => $this->normalizar($row->destinatario),
             'data_inicio' => $this->textoData($row->data_inicio),
             'data_fim' => $this->textoData($row->data_fim),
-            'meta_planejado' => $this->normalizar($row->meta_planejado . ' ' . $row->meta_alcancado),
-            'meta_alcancado' => $this->normalizar($row->meta_alcancado),
-            'situacao' => $this->normalizar($row->situacao),
+            'situacao' => $this->normalizar($row->situacao_label),
             'plano_rotulo' => $this->normalizar($row->plano_rotulo . ' ' . $row->plano_numero . ' ' . $row->plano_nome),
             'categoria_nome' => $this->normalizar($row->categoria_nome) !== ''
                 ? $this->normalizar($row->categoria_nome)

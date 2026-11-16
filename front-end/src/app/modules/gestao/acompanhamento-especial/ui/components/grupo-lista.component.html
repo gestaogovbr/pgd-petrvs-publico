@@ -23,17 +23,14 @@
       <table>
         <thead>
           <tr>
-            <th scope="col" class="col-star"></th>
             <th scope="col">Entrega</th>
-            <th scope="col">Demandante</th>
-            <th scope="col">Destinatário</th>
-            <th scope="col">Etiquetas</th>
-            <th scope="col" class="col-data">Data início</th>
-            <th scope="col" class="col-data">Data fim</th>
-            <th scope="col">Meta</th>
+            <th scope="col">Execução prevista para</th>
+            <th scope="col">Esforço</th>
+            <th scope="col">Progresso da Meta</th>
+            <th scope="col">Participantes</th>
             <th scope="col">Situação</th>
             <th scope="col">Plano de Entregas</th>
-            <th scope="col" class="col-categoria">Categoria de Acompanhamento</th>
+            <th scope="col" class="col-categoria">Categoria temática</th>
           </tr>
           <ng-container *ngTemplateOutlet="filtrosTpl" />
         </thead>
@@ -80,7 +77,6 @@
             <table>
               <thead>
                 <tr>
-                  <th scope="col" class="col-star"></th>
                   <th
                     scope="col"
                     class="sortable"
@@ -94,29 +90,6 @@
                   </th>
                   <th
                     scope="col"
-                    class="sortable"
-                    tabindex="0"
-                    (click)="onSort('demandanteHierarquia')"
-                    (keydown.enter)="onSort('demandanteHierarquia')"
-                    (keydown.space)="onSort('demandanteHierarquia'); $event.preventDefault()"
-                    [attr.aria-sort]="ariaSort('demandanteHierarquia')"
-                  >
-                    Demandante <i [class]="sortIcon('demandanteHierarquia')" aria-hidden="true"></i>
-                  </th>
-                  <th
-                    scope="col"
-                    class="sortable"
-                    tabindex="0"
-                    (click)="onSort('destinatario')"
-                    (keydown.enter)="onSort('destinatario')"
-                    (keydown.space)="onSort('destinatario'); $event.preventDefault()"
-                    [attr.aria-sort]="ariaSort('destinatario')"
-                  >
-                    Destinatário <i [class]="sortIcon('destinatario')" aria-hidden="true"></i>
-                  </th>
-                  <th scope="col">Etiquetas</th>
-                  <th
-                    scope="col"
                     class="sortable col-data"
                     tabindex="0"
                     (click)="onSort('data_inicio')"
@@ -124,30 +97,31 @@
                     (keydown.space)="onSort('data_inicio'); $event.preventDefault()"
                     [attr.aria-sort]="ariaSort('data_inicio')"
                   >
-                    Data início <i [class]="sortIcon('data_inicio')" aria-hidden="true"></i>
-                  </th>
-                  <th
-                    scope="col"
-                    class="sortable col-data"
-                    tabindex="0"
-                    (click)="onSort('data_fim')"
-                    (keydown.enter)="onSort('data_fim')"
-                    (keydown.space)="onSort('data_fim'); $event.preventDefault()"
-                    [attr.aria-sort]="ariaSort('data_fim')"
-                  >
-                    Data fim <i [class]="sortIcon('data_fim')" aria-hidden="true"></i>
+                    Execução prevista para <i [class]="sortIcon('data_inicio')" aria-hidden="true"></i>
                   </th>
                   <th
                     scope="col"
                     class="sortable"
                     tabindex="0"
-                    (click)="onSort('meta_planejado')"
-                    (keydown.enter)="onSort('meta_planejado')"
-                    (keydown.space)="onSort('meta_planejado'); $event.preventDefault()"
-                    [attr.aria-sort]="ariaSort('meta_planejado')"
+                    (click)="onSort('esforco_planejado')"
+                    (keydown.enter)="onSort('esforco_planejado')"
+                    (keydown.space)="onSort('esforco_planejado'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('esforco_planejado')"
                   >
-                    Meta <i [class]="sortIcon('meta_planejado')" aria-hidden="true"></i>
+                    Esforço <i [class]="sortIcon('esforco_planejado')" aria-hidden="true"></i>
                   </th>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('valor_atingido')"
+                    (keydown.enter)="onSort('valor_atingido')"
+                    (keydown.space)="onSort('valor_atingido'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('valor_atingido')"
+                  >
+                    Progresso da Meta <i [class]="sortIcon('valor_atingido')" aria-hidden="true"></i>
+                  </th>
+                  <th scope="col">Participantes</th>
                   <th
                     scope="col"
                     class="sortable"
@@ -180,7 +154,7 @@
                     (keydown.space)="onSort('categoria_nome'); $event.preventDefault()"
                     [attr.aria-sort]="ariaSort('categoria_nome')"
                   >
-                    Categoria de Acompanhamento
+                    Categoria temática
                     <i class="bi bi-info-circle" [title]="tooltipCategoria()" aria-hidden="true"></i>
                     <i [class]="sortIcon('categoria_nome')" aria-hidden="true"></i>
                   </th>
@@ -190,42 +164,86 @@
               <tbody>
                 @for (row of node.data.entregas; track row.id) {
                   <tr>
-                    <td data-th="" class="col-star text-center">
-                      <button type="button" class="btn-star" title="Remover do Acompanhamento Especial" (click)="desmarcar.emit(row)">
-                        <i class="bi bi-star-fill" aria-hidden="true"></i>
-                      </button>
-                    </td>
                     <td data-th="Entrega">
-                      <button type="button" class="acomp-link" (click)="abrirEntrega.emit(row)">
-                        {{ row.entregaNome }}
-                      </button>
+                      <div class="d-flex align-items-start gap-2">
+                        <button
+                          type="button"
+                          class="btn-acompanhamento flex-shrink-0"
+                          aria-pressed="true"
+                          aria-label="Remover do Acompanhamento Especial"
+                          title="Remover do Acompanhamento Especial"
+                          (click)="desmarcar.emit(row)"
+                        >
+                          <svg viewBox="0 0 24 24" width="22.5" height="22.5" aria-hidden="true" fill="#b45309" stroke="none" stroke-width="1.5" stroke-linejoin="round">
+                            <path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.9l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.5z" />
+                          </svg>
+                        </button>
+                        <div>
+                          <button type="button" class="acomp-link text-weight-semi-bold" (click)="abrirEntrega.emit(row)">
+                            {{ row.entregaNome || '-' }}
+                          </button>
+                          <div class="d-flex align-items-center gap-1 mt-1">
+                            @if (row.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
+                            @if (row.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
+                            @if (row.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
+                            @if (row.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
+                            @if (row.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
+                          </div>
+                          @if (row.ponto_focal_nome) {
+                            <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ row.ponto_focal_nome }}</small>
+                          }
+                        </div>
+                      </div>
                     </td>
-                    <td data-th="Demandante">{{ row.demandanteHierarquia }}</td>
-                    <td data-th="Destinatário">{{ row.destinatario || '-' }}</td>
-                    <td data-th="Etiquetas">
-                      @for (et of row.etiquetas; track $index) {
-                        <span class="badge bg-light text-dark me-1">{{ etiquetaLabel(et) }}</span>
+                    <td data-th="Execução prevista para" class="col-data">
+                      <span class="d-block">{{ formatarData(row.data_inicio) }}</span>
+                      <span class="d-block">{{ formatarData(row.data_fim) }}</span>
+                    </td>
+                    <td data-th="Esforço">
+                      <span class="d-block">Planejado: {{ row.esforco_planejado | number:'1.1-1' }}h</span>
+                      <span class="d-block">Realizado: {{ row.esforco_realizado | number:'1.1-1' }}h</span>
+                    </td>
+                    <td data-th="Progresso da Meta">
+                      @let preenchimento = preenchimentoBarra(row);
+                      <div class="barra-meta">
+                        <div class="barra-valor">
+                          @if (row.valor_atingido > row.progresso_inicio) {
+                            <small class="text-weight-semi-bold" [style.left.%]="preenchimento">
+                              {{ row.valor_atingido | metaValor:row.tipo_meta }}
+                            </small>
+                          }
+                        </div>
+                        <div class="barra-progresso" [title]="'Valor atingido: ' + (row.valor_atingido | metaValor:row.tipo_meta)">
+                          <div class="barra-progresso-preenchimento" [style.width.%]="preenchimento"></div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                          <small class="text-muted">{{ row.progresso_inicio | metaValor:row.tipo_meta }}</small>
+                          <small class="text-muted">{{ row.meta_valor | metaValor:row.tipo_meta }}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-th="Participantes">
+                      <div class="d-flex align-items-center flex-wrap gap-1">
+                        @for (p of row.participantes; track p.nome) {
+                          <avatar-iniciais [nome]="p.nome" />
+                        }
+                        @if (row.participantes.length === 0) {
+                          <small class="text-muted">-</small>
+                        }
+                      </div>
+                    </td>
+                    <td data-th="Situação">
+                      <br-tag shape="rounded" density="small" [bgColor]="situacaoColor(row.situacao)">{{ row.situacao_label }}</br-tag>
+                      @if (row.situacao_complementar) {
+                        <small class="d-block text-danger">{{ row.situacao_complementar }}</small>
                       }
                     </td>
-                    <td data-th="Data início" class="col-data text-center">{{ formatarData(row.data_inicio) }}</td>
-                    <td data-th="Data fim" class="col-data text-center">{{ formatarData(row.data_fim) }}</td>
-                    <td data-th="Meta">
-                      <div class="meta-linha">
-                        <span class="meta-label">Planejado:</span>
-                        <span class="meta-valor">{{ row.meta_planejado }}</span>
-                      </div>
-                      <div class="meta-linha">
-                        <span class="meta-label">Alcançado:</span>
-                        <span class="meta-valor">{{ row.meta_alcancado }}</span>
-                      </div>
-                    </td>
-                    <td data-th="Situação" class="text-center">{{ row.situacao }}</td>
                     <td data-th="Plano de Entregas">
                       <button type="button" class="acomp-link" (click)="abrirPlano.emit(row)">
                         {{ row.plano_numero || row.plano_rotulo }}
                       </button>
                     </td>
-                    <td data-th="Categoria de Acompanhamento" class="col-categoria">
+                    <td data-th="Categoria temática" class="col-categoria">
                       <acompanhamento-categoria-celula
                         [entregaId]="row.id"
                         [categoriaId]="row.categoria_id"
@@ -255,7 +273,6 @@
 
 <ng-template #filtrosTpl>
   <tr class="filtros-colunas">
-    <th></th>
     <th>
       <input
         type="text"
@@ -267,29 +284,6 @@
         (ngModelChange)="onFiltroColuna('entregaNome', $event)"
       />
     </th>
-    <th>
-      <input
-        type="text"
-        class="form-control form-control-sm"
-        name="filtro-demandante"
-        aria-label="Filtrar por demandante"
-        [ngModel]="valorFiltro('demandanteHierarquia')"
-        [ngModelOptions]="{standalone: true}"
-        (ngModelChange)="onFiltroColuna('demandanteHierarquia', $event)"
-      />
-    </th>
-    <th>
-      <input
-        type="text"
-        class="form-control form-control-sm"
-        name="filtro-destinatario"
-        aria-label="Filtrar por destinatário"
-        [ngModel]="valorFiltro('destinatario')"
-        [ngModelOptions]="{standalone: true}"
-        (ngModelChange)="onFiltroColuna('destinatario', $event)"
-      />
-    </th>
-    <th></th>
     <th class="col-data">
       <input
         type="date"
@@ -301,28 +295,9 @@
         (ngModelChange)="onFiltroColuna('data_inicio', $event)"
       />
     </th>
-    <th class="col-data">
-      <input
-        type="date"
-        class="form-control form-control-sm"
-        name="filtro-data-fim"
-        aria-label="Filtrar por data fim"
-        [ngModel]="valorFiltro('data_fim')"
-        [ngModelOptions]="{standalone: true}"
-        (ngModelChange)="onFiltroColuna('data_fim', $event)"
-      />
-    </th>
-    <th>
-      <input
-        type="text"
-        class="form-control form-control-sm"
-        name="filtro-meta"
-        aria-label="Filtrar por meta"
-        [ngModel]="valorFiltro('meta_planejado')"
-        [ngModelOptions]="{standalone: true}"
-        (ngModelChange)="onFiltroColuna('meta_planejado', $event)"
-      />
-    </th>
+    <th></th>
+    <th></th>
+    <th></th>
     <th>
       <select
         class="form-select form-select-sm"
@@ -353,7 +328,7 @@
       <select
         class="form-select form-select-sm"
         name="filtro-categoria"
-        aria-label="Filtrar por categoria de acompanhamento"
+        aria-label="Filtrar por categoria temática"
         [ngModel]="valorFiltro('categoria_nome')"
         [ngModelOptions]="{standalone: true}"
         (ngModelChange)="onFiltroColuna('categoria_nome', $event)"

@@ -36,17 +36,15 @@ final class EntregaRowSorter
         return $entregas;
     }
 
-    private function valor(AcompanhamentoEspecialEntregaRowDTO $row, string $column): string|int
+    private function valor(AcompanhamentoEspecialEntregaRowDTO $row, string $column): string|int|float
     {
         return match ($column) {
             'entregaNome' => mb_strtolower($row->entregaNome),
-            'demandanteHierarquia' => mb_strtolower($row->demandanteHierarquia),
-            'destinatario' => mb_strtolower($row->destinatario),
             'data_inicio' => $row->data_inicio ?? '',
             'data_fim' => $row->data_fim ?? '',
-            'meta_planejado' => $row->meta_planejado,
-            'meta_alcancado' => $row->meta_alcancado,
-            'situacao' => mb_strtolower($row->situacao),
+            'esforco_planejado' => $row->esforco_planejado,
+            'valor_atingido' => $row->valor_atingido,
+            'situacao' => mb_strtolower($row->situacao_label),
             'plano_rotulo', 'plano_numero' => mb_strtolower($row->plano_numero . ' ' . $row->plano_nome),
             'categoria_nome' => mb_strtolower($row->categoria_nome ?? ''),
             default => mb_strtolower($row->entregaNome),

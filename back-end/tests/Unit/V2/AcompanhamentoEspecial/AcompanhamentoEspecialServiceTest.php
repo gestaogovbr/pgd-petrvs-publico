@@ -11,6 +11,7 @@ use App\V2\AcompanhamentoEspecial\AcompanhamentoEspecialService;
 use App\V2\AcompanhamentoEspecial\Support\CategoriaAgrupamentoAssembler;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowSorter;
 use App\V2\AcompanhamentoEspecial\Support\UnidadeAgrupamentoAssembler;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -32,6 +33,7 @@ function criarServiceAcompanhamento(
         new CategoriaAgrupamentoAssembler(),
         new EntregaRowSorter(),
         $entregaRead,
+        new PlanoEntregaEntregaSituacaoPolicy(),
     );
 
     return [$service, $repo, $entregaRead];

@@ -146,18 +146,10 @@
     overflow-wrap: anywhere;
   }
 
-  th.col-star,
-  td.col-star,
-  .col-star {
-    width: 2.5rem;
-    max-width: 2.5rem;
-  }
-
   th.col-data,
   td.col-data {
     width: 9rem;
     max-width: 9rem;
-    white-space: nowrap;
   }
 
   th.col-categoria,
@@ -172,16 +164,6 @@
     width: 8.5rem;
     max-width: none;
     padding-inline: 0.35rem;
-  }
-
-  .meta-linha {
-    display: flex;
-    flex-direction: column;
-    gap: 0.05rem;
-  }
-
-  .meta-valor {
-    white-space: nowrap;
   }
 
   .acomp-link {
@@ -217,18 +199,49 @@
     min-width: 0;
     max-width: 100%;
   }
+}
 
-  .btn-star {
-    border: 0;
-    background: transparent;
-    color: #b45309;
-    font-size: 1.25rem;
-    padding: 0;
-    line-height: 1;
+.btn-acompanhamento {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
 
-    &:hover,
-    &:focus-visible {
-      color: #92400e;
-    }
+  svg {
+    pointer-events: none;
+    display: block;
   }
+}
+
+.barra-meta {
+  display: inline-block;
+  min-width: 120px;
+  max-width: 100%;
+}
+
+.barra-valor {
+  position: relative;
+  height: 1rem;
+
+  small {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: #1351b4;
+  }
+}
+
+.barra-progresso {
+  height: 8px;
+  width: 100%;
+  background: #e6e6e6;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.barra-progresso-preenchimento {
+  height: 100%;
+  background: #1351b4;
 }

@@ -110,27 +110,18 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 $join->on('cat.id', '=', 'aee.categoria_id')
                     ->whereNull('cat.deleted_at');
             })
-            ->leftJoin('planos_entregas_entregas_progressos as ultimo_prog', function ($join): void {
-                $join->whereRaw('ultimo_prog.id = (
-                    SELECT p2.id
-                    FROM planos_entregas_entregas_progressos p2
-                    WHERE p2.plano_entrega_entrega_id = pee.id
-                      AND p2.deleted_at IS NULL
-                    ORDER BY p2.data_progresso DESC, p2.created_at DESC
-                    LIMIT 1
-                )');
-            })
+            ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
             ->select([
                 'pee.id',
                 DB::raw('COALESCE(pee.unidade_id, pe.unidade_id) as unidade_id'),
-                'pee.destinatario',
-                'pee.etiquetas',
                 'pee.data_inicio',
                 'pee.data_fim',
-                'ultimo_prog.meta as progresso_meta',
-                'ultimo_prog.realizado as progresso_realizado',
-                'pee.meta as cadastro_meta',
-                'pee.realizado as cadastro_realizado',
+                'pee.meta',
+                'pee.realizado',
+                'pee.progresso_inicio',
+                'pee.repeticao_ativa',
+                'pee.situacao',
+                'pee.entrega_pai_id',
                 'pe.id as plano_id',
                 'pe.numero as plano_numero',
                 'pe.nome as plano_nome',
@@ -143,12 +134,25 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 DB::raw('fn_obter_unidade_hierarquia(COALESCE(pee.unidade_id, pe.unidade_id)) as demandante_hierarquia'),
                 DB::raw("COALESCE(pee.descricao, e.nome, '') as entrega_nome"),
                 'e.tipo_indicador',
+                DB::raw('COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome'),
                 'aee.categoria_id',
                 'cat.nome as categoria_nome',
                 'cat.cor as categoria_cor',
-                DB::raw('(SELECT COUNT(*) FROM planos_entregas_entregas_progressos p
-                    WHERE p.plano_entrega_entrega_id = pee.id AND p.deleted_at IS NULL) as qtd_registros_execucao'),
             ])
+            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0)
+                FROM planos_trabalhos_entregas pte
+                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
+                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_planejado')
+            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0)
+                FROM planos_trabalhos_entregas pte
+                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
+                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_realizado')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
+                WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_processos pep
+                WHERE pep.entrega_id = pee.id AND pep.deleted_at IS NULL) as vinculo_cadeia_valor')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas filhas
+                WHERE filhas.entrega_pai_id = pee.id AND filhas.deleted_at IS NULL) as vinculo_entrega_subordinada')
             ->where('aee.usuario_id', $usuarioId)
             ->where('aee.marcado', true);
 
@@ -191,5 +195,34 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
             ->whereIn('id', $unidadeIds)
             ->whereNull('deleted_at')
             ->get();
+    }
+
+    /**
+     * @param list<string> $entregaIds
+     * @return array<string, list<array{nome: string}>>
+     */
+    public function participantesPorEntregas(array $entregaIds): array
+    {
+        if ($entregaIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('planos_trabalhos_entregas as pte')
+            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
+            ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
+            ->whereIn('pte.plano_entrega_entrega_id', $entregaIds)
+            ->whereNull('pte.deleted_at')
+            ->whereNull('pt.deleted_at')
+            ->orderBy('u.nome')
+            ->select('pte.plano_entrega_entrega_id as entrega_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
+            ->distinct()
+            ->get();
+
+        $mapa = [];
+        foreach ($rows as $r) {
+            $mapa[(string) $r->entrega_id][] = ['nome' => (string) $r->nome];
+        }
+
+        return $mapa;
     }
 }

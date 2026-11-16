@@ -61,6 +61,15 @@ class AcompanhamentoEspecialRepository
         return $this->read->listUnidadesHierarquia($unidadeIds);
     }
 
+    /**
+     * @param list<string> $entregaIds
+     * @return array<string, list<array{nome: string}>>
+     */
+    public function participantesPorEntregas(array $entregaIds): array
+    {
+        return $this->read->participantesPorEntregas($entregaIds);
+    }
+
     public function createMarcacao(array $attributes): AcompanhamentoEspecialEntrega
     {
         return $this->write->createMarcacao($attributes);

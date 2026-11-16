@@ -6,9 +6,12 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { CommonModule, NgTemplateOutlet } from '@angular/common';
+import { CommonModule, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { LookupTreeNode } from 'src/app/services/lookup.service';
+import { AvatarIniciaisComponent } from 'src/app/modules/gestao/plano-entrega-v2/ui/components/avatar-iniciais.component';
+import { MetaValorPipe } from 'src/app/modules/gestao/plano-entrega-v2/ui/meta-valor.pipe';
 import { CategoriaCelulaComponent } from './categoria-celula.component';
 import { filtrarEOrdenarGrupos, formatarDataExibicao } from '../../domain/filtrar-grupos';
 import { gruposParaTree } from '../../domain/tree';
@@ -20,14 +23,22 @@ import {
   AcompanhamentoSortColumn,
   AgrupamentoEspecial,
   CategoriaTematica,
-  EtiquetaEntrega,
 } from '../../domain/types';
 
 @Component({
   selector: 'acompanhamento-grupo-lista',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, NgTemplateOutlet, CategoriaCelulaComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    NgTemplateOutlet,
+    DecimalPipe,
+    WebcomponentsAngularModule,
+    AvatarIniciaisComponent,
+    MetaValorPipe,
+    CategoriaCelulaComponent,
+  ],
   templateUrl: './grupo-lista.component.html',
   styleUrls: ['../list.page.scss'],
 })
@@ -95,12 +106,30 @@ export class AcompanhamentoGrupoListaComponent {
     return this.orderDir() === 'asc' ? 'ascending' : 'descending';
   }
 
-  etiquetaLabel(etiqueta: EtiquetaEntrega): string {
-    return etiqueta.value || etiqueta.key || '';
+  formatarData(valor: string | null | undefined): string {
+    return formatarDataExibicao(valor) || '-';
   }
 
-  formatarData(valor: string | null | undefined): string {
-    return formatarDataExibicao(valor);
+  preenchimentoBarra(row: AcompanhamentoEntregaRow): number {
+    const intervalo = row.meta_valor - row.progresso_inicio;
+    if (intervalo <= 0) {
+      return 0;
+    }
+    const avanco = row.valor_atingido - row.progresso_inicio;
+    return Math.max(0, Math.min(100, (avanco / intervalo) * 100));
+  }
+
+  situacaoColor(situacao: string): string {
+    switch (situacao) {
+      case 'FINALIZADA':
+        return '#168821';
+      case 'PAUSADA':
+        return '#e52207';
+      case 'EM_ANDAMENTO':
+        return '#155bcb';
+      default:
+        return '#686868';
+    }
   }
 
   temFilhos(node: LookupTreeNode<AcompanhamentoGrupo>): boolean {

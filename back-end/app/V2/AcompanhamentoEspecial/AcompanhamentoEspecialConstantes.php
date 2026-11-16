@@ -23,12 +23,8 @@ final class AcompanhamentoEspecialConstantes
     /** @var list<string> */
     public const COLUNAS_FILTRO_GRID = [
         'entregaNome',
-        'demandanteHierarquia',
-        'destinatario',
         'data_inicio',
         'data_fim',
-        'meta_planejado',
-        'meta_alcancado',
         'situacao',
         'plano_rotulo',
         'categoria_nome',
