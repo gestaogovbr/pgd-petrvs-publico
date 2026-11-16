@@ -98,10 +98,6 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 $join->on('e.id', '=', 'pee.entrega_id')
                     ->whereNull('e.deleted_at');
             })
-            ->leftJoin('unidades as u_pee', function ($join): void {
-                $join->on('u_pee.id', '=', 'pee.unidade_id')
-                    ->whereNull('u_pee.deleted_at');
-            })
             ->leftJoin('unidades as u_pe', function ($join): void {
                 $join->on('u_pe.id', '=', 'pe.unidade_id')
                     ->whereNull('u_pe.deleted_at');
@@ -113,7 +109,8 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
             ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
             ->select([
                 'pee.id',
-                DB::raw('COALESCE(pee.unidade_id, pe.unidade_id) as unidade_id'),
+                // Unidade executora do Plano de Entrega (unidade do plano), não a demandante da entrega.
+                'pe.unidade_id as unidade_id',
                 'pee.data_inicio',
                 'pee.data_fim',
                 'pee.meta',
@@ -126,12 +123,12 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 'pe.numero as plano_numero',
                 'pe.nome as plano_nome',
                 'pe.unidade_id as plano_unidade_id',
-                DB::raw('COALESCE(u_pee.nome, u_pe.nome, \'\') as unidade_nome'),
-                DB::raw('COALESCE(u_pee.sigla, u_pe.sigla, \'\') as unidade_sigla'),
-                DB::raw('COALESCE(u_pee.unidade_pai_id, u_pe.unidade_pai_id) as unidade_pai_id'),
-                DB::raw('COALESCE(u_pee.path, u_pe.path, \'\') as unidade_path'),
-                DB::raw('COALESCE(u_pee.instituidora, u_pe.instituidora, 0) as unidade_instituidora'),
-                DB::raw('fn_obter_unidade_hierarquia(COALESCE(pee.unidade_id, pe.unidade_id)) as demandante_hierarquia'),
+                DB::raw("COALESCE(u_pe.nome, '') as unidade_nome"),
+                DB::raw("COALESCE(u_pe.sigla, '') as unidade_sigla"),
+                'u_pe.unidade_pai_id as unidade_pai_id',
+                DB::raw("COALESCE(u_pe.path, '') as unidade_path"),
+                DB::raw('COALESCE(u_pe.instituidora, 0) as unidade_instituidora'),
+                DB::raw('fn_obter_unidade_hierarquia(pee.unidade_id) as demandante_hierarquia'),
                 DB::raw("COALESCE(pee.descricao, e.nome, '') as entrega_nome"),
                 'e.tipo_indicador',
                 DB::raw('COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome'),
@@ -157,7 +154,7 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
             ->where('aee.marcado', true);
 
         if ($unidadeId !== null) {
-            $query->whereRaw('COALESCE(pee.unidade_id, pe.unidade_id) = ?', [$unidadeId]);
+            $query->where('pe.unidade_id', $unidadeId);
         }
 
         if ($categoriaId === 'sem-categoria') {

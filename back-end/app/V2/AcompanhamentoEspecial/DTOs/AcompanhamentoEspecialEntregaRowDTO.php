@@ -10,6 +10,9 @@ use JsonSerializable;
 /**
  * Linha da tabela de Entregas do Acompanhamento Especial (RN43):
  * mesma estrutura da Tela Específica do PE, acrescida de Plano e Categoria.
+ *
+ * `unidade_id` é a unidade executora do Plano de Entrega (agrupamento por Unidade),
+ * não a unidade demandante da entrega (`demandanteHierarquia`).
  */
 final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
 {
