@@ -11,10 +11,12 @@ use App\Models\Usuario;
 use App\Models\Unidade;
 use App\Models\UnidadeIntegranteAtribuicao;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
+use App\Repository\Eloquent\EnvioSemSucessoAntigoQuery;
 use App\Repository\UnidadeRepository;
 use App\Repository\UnidadeIntegranteRepository;
 use App\Repository\Interfaces\EnvioReadRepositoryInterface;
 use App\Repository\Usuario\Contracts\UsuarioReadRepositoryContract;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use App\Services\UtilService;
@@ -29,6 +31,8 @@ use Illuminate\Support\Collection as SupportCollection;
  */
 class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository implements UsuarioReadRepositoryContract, EnvioReadRepositoryInterface
 {
+    use EnvioSemSucessoAntigoQuery;
+
     public function __construct(
         Usuario $model,
         private readonly UnidadeRepository $unidadeRepository,
@@ -517,6 +521,30 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             ->chunkById($chunkSize, function (SupportCollection $usuarios) use ($onChunk): void {
                 $onChunk($usuarios);
             });
+    }
+
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $query = Usuario::query()
+            ->whereNull('deleted_at')
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('planos_trabalhos as pt')
+                    ->whereColumn('pt.usuario_id', 'usuarios.id')
+                    ->whereNull('pt.deleted_at')
+                    ->limit(1);
+            })
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('documentos_assinaturas as da')
+                    ->whereColumn('da.usuario_id', 'usuarios.id')
+                    ->whereNull('da.deleted_at')
+                    ->limit(1);
+            });
+
+        $this->aplicarFiltroEnvioSemSucessoHaMaisDe($query, $antesDe);
+
+        $query->chunkById($size, $callback);
     }
 
     /**

@@ -8,11 +8,13 @@ use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
+use App\Repository\Eloquent\EnvioSemSucessoAntigoQuery;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\VigentesPEBuscaDTO;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,6 +27,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository implements PlanoEntregaReadRepositoryContract
 {
+    use EnvioSemSucessoAntigoQuery;
+
     private const DIAS_PENDENCIA_PROGRESSO = 31;
     private const PLANO_ENTREGA_ID_COLUMN = 'planos_entregas_entregas.plano_entrega_id';
     private const PLANO_ENTREGA_PK_COLUMN = 'planos_entregas_entregas.id';
@@ -68,6 +72,17 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->chunkById($chunkSize, function (SupportCollection $planosEntrega) use ($onChunk): void {
                 $onChunk($planosEntrega);
             });
+    }
+
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $query = PlanoEntrega::query()
+            ->whereNull('deleted_at')
+            ->whereIn('status', StatusEnum::permitemEnvioPlanoEntrega());
+
+        $this->aplicarFiltroEnvioSemSucessoHaMaisDe($query, $antesDe);
+
+        $query->chunkById($size, $callback);
     }
 
     public function getPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): Collection

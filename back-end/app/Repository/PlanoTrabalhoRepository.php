@@ -90,6 +90,11 @@ class PlanoTrabalhoRepository implements EnvioRepositoryInterface
         $this->readRepository->chunkEnviosPendentes($size, $callback);
     }
 
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $this->readRepository->chunkEnviosSemSucessoHaMaisDe($antesDe, $size, $callback);
+    }
+
     public function agendarEnvio(Model $planoTrabalho, Carbon $dataAgendamento): void
     {
         /** @var PlanoTrabalho $planoTrabalho */

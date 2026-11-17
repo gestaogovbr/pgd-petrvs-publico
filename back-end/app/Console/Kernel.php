@@ -3,6 +3,7 @@
 namespace App\Console;
 
 use App\Jobs\ConsolidarSerieAdesao;
+use App\Jobs\Envio\ReenviarEnviosAntigosJob;
 use App\Jobs\ExcluirRelatorioGeracaoJob;
 use App\Jobs\ExpirarRelatorioGeracaoJob;
 use App\Jobs\InativacaoUnidadesSiape;
@@ -101,6 +102,15 @@ class Kernel extends ConsoleKernel
                 ConsolidarSerieAdesao::dispatch($tenant->id, $periodo);
             }
         })->lastDayOfMonth('23:00')->name('Consolidar Série Adesão PGD')->withoutOverlapping();
+
+        // Reenvia PT/PE/participantes sem sucesso há mais de 24h (todos os tenants)
+        $schedule->call(function () {
+            $tenants = Tenant::all();
+            foreach ($tenants as $tenant) {
+                /** @var Tenant $tenant */
+                ReenviarEnviosAntigosJob::dispatch($tenant->id);
+            }
+        })->weeklyOn(6, '02:00')->name('Reenviar Envios Antigos PGD')->withoutOverlapping();
         
         $agendamentosPrincipal = JobSchedule::where('ativo', true)->get();
         foreach ($agendamentosPrincipal as $jobEntity) {

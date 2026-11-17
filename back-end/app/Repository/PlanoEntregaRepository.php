@@ -43,6 +43,11 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         $this->readRepository->findAllParaEnvio($chunkSize, $onChunk);
     }
 
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $this->readRepository->chunkEnviosSemSucessoHaMaisDe($antesDe, $size, $callback);
+    }
+
     public function getPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): Collection
     {
         return $this->readRepository->getPlanosEntregaAvaliacao($unidadesIds, $criadosApos);
