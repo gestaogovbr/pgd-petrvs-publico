@@ -76,6 +76,10 @@ export class PlanoTrabalhoV2ShowPage implements OnInit {
     return this.totalEsforcoExecutado(consolidacao) !== this.totalForcaTrabalho();
   }
 
+  chPlanejada(contribuicao: ContribuicaoExecucao): number | null {
+    return contribuicao.plano_trabalho_entrega?.forca_trabalho ?? null;
+  }
+
   solicitarConclusao(consolidacao: Consolidacao): void {
     if (this.esforcoExecutadoDiverge(consolidacao)) {
       this.facade.iniciarJustificativaCargaHoraria(consolidacao, this.totalEsforcoExecutado(consolidacao));
@@ -135,12 +139,15 @@ export class PlanoTrabalhoV2ShowPage implements OnInit {
     return contribuicoes.every(c => c.registrado_at !== null);
   }
 
-  mostrarRodapeRegistro(consolidacao: Consolidacao): boolean {
+  podeAdicionarContribuicao(consolidacao: Consolidacao): boolean {
     const plano = this.planoTrabalho();
     if (!plano) return false;
-    const podeAdicionar = this.consolidacaoPolicy.podeGerenciarContribuicoes(plano, consolidacao)
+    return this.consolidacaoPolicy.podeGerenciarContribuicoes(plano, consolidacao)
       && this.formContribuicaoConsolidacaoId() !== consolidacao.id;
-    return podeAdicionar || this.podeConcluirConsolidacao(consolidacao);
+  }
+
+  mostrarRodapeRegistro(consolidacao: Consolidacao): boolean {
+    return this.podeConcluirConsolidacao(consolidacao);
   }
 
   podeConcluirConsolidacao(consolidacao: Consolidacao): boolean {
