@@ -14,12 +14,12 @@ use App\Repository\PlanoEntregaEntregaVinculoRepository;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
-use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\PeriodoEntregaQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\SincronizarVinculosDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoNavegacaoQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\TipoVinculo;
 use App\V2\PlanoEntrega\Entrega\Vinculo\VinculoService;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Mockery;
@@ -56,14 +56,20 @@ beforeEach(function () {
 
 afterEach(fn () => Mockery::close());
 
-function vinculoEntrega(string $id = 'entrega-1', string $unidadeId = 'unidade-filho'): PlanoEntregaEntrega
+function vinculoEntrega(string $id = 'entrega-1', string $unidadeDemandanteId = 'unidade-filho'): PlanoEntregaEntrega
 {
     /** @var PlanoEntregaEntrega $e */
     $e = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
     $e->id = $id;
-    $e->unidade_id = $unidadeId;
+    $e->unidade_id = $unidadeDemandanteId;
     $e->data_inicio = '2026-01-01 00:00:00';
     $e->data_fim = '2026-03-31 00:00:00';
+
+    // A navegação de unidades sup./sub. parte da unidade do Plano de Entregas
+    // (planos_entregas.unidade_id), não do demandante da entrega.
+    $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+    $plano->unidade_id = 'unidade-plano';
+    $e->setRelation('planoEntrega', $plano);
 
     return $e;
 }
@@ -73,9 +79,9 @@ function vinculoEntrega(string $id = 'entrega-1', string $unidadeId = 'unidade-f
  */
 function vinculoPeriodoEntrega(): \Mockery\Matcher\Closure
 {
-    return Mockery::on(function (PeriodoEntregaQueryDTO $periodo): bool {
-        return $periodo->dataInicio === '2026-01-01 00:00:00'
-            && $periodo->dataFim === '2026-03-31 00:00:00';
+    return Mockery::on(function (CarbonPeriod $periodo): bool {
+        return $periodo->getStartDate()?->format('Y-m-d H:i:s') === '2026-01-01 00:00:00'
+            && $periodo->getEndDate()?->format('Y-m-d H:i:s') === '2026-03-31 00:00:00';
     });
 }
 
@@ -139,8 +145,8 @@ describe('navegar', function () {
 
     test('entregas: nível inicial lista unidades superiores com plano', function () {
         $this->leituraAuth->shouldReceive('autorizarLeitura')->once();
-        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(vinculoEntrega('entrega-1', 'unidade-filho'));
-        $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-filho')->andReturn(['raiz', 'unidade-pai', 'unidade-filho']);
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(vinculoEntrega('entrega-1', 'unidade-demandante'));
+        $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-plano')->andReturn(['raiz', 'unidade-pai', 'unidade-plano']);
         $this->unidadeRepo->shouldReceive('listarComPlanoEntrega')->once()->with(['raiz', 'unidade-pai'])->andReturn([
             ['id' => 'unidade-pai', 'nome' => 'PAI - Unidade Pai'],
         ]);
@@ -221,12 +227,12 @@ describe('sincronizar', function () {
     });
 
     test('entregas: valida elegibilidade pelas unidades sup./sub.', function () {
-        $entrega = vinculoEntrega('entrega-1', 'unidade-filho');
+        $entrega = vinculoEntrega('entrega-1', 'unidade-demandante');
         $this->gestaoAuth->shouldReceive('validar')->once();
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->gestaoAuth->shouldReceive('autorizarCicloVida')->once();
-        $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-filho')->andReturn(['unidade-pai', 'unidade-filho']);
-        $this->unidadeRepo->shouldReceive('getSubordinadasRecursivasIds')->once()->with(['unidade-filho'])->andReturn(['unidade-neta']);
+        $this->unidadeRepo->shouldReceive('linhaAscendente')->once()->with('unidade-plano')->andReturn(['unidade-pai', 'unidade-plano']);
+        $this->unidadeRepo->shouldReceive('getSubordinadasRecursivasIds')->once()->with(['unidade-plano'])->andReturn(['unidade-neta']);
         $this->entregaRepo->shouldReceive('idsForaDasUnidades')->once()->with(['ent-y'], ['unidade-pai', 'unidade-neta'])->andReturn([]);
         $this->vinculoRepo->shouldReceive('sincronizarVinculosEntregas')->once()->with('entrega-1', ['ent-y'])->andReturn(['incluidos' => 1, 'removidos' => 0]);
 
@@ -292,7 +298,7 @@ describe('vinculosCadastrados', function () {
             ['id' => 've-1', 'entrega_vinculada_id' => 'ent-pai'],
             ['id' => 've-2', 'entrega_vinculada_id' => 'ent-neta'],
         ]);
-        $this->unidadeRepo->shouldReceive('linhaAscendente')->twice()->with('unidade-filho')->andReturn(['unidade-pai', 'unidade-filho']);
+        $this->unidadeRepo->shouldReceive('linhaAscendente')->twice()->with('unidade-plano')->andReturn(['unidade-pai', 'unidade-plano']);
         $this->entregaRepo->shouldReceive('dadosEncadeamento')->twice()->andReturn([
             'ent-pai' => ['cadeia' => ['PAI', 'PE', 'Entrega Pai'], 'nome' => 'Entrega Pai', 'etiqueta' => 'urgente', 'unidade_id' => 'unidade-pai'],
             'ent-neta' => ['cadeia' => ['NETA', 'PE', 'Entrega Neta'], 'nome' => 'Entrega Neta', 'etiqueta' => null, 'unidade_id' => 'unidade-neta'],
