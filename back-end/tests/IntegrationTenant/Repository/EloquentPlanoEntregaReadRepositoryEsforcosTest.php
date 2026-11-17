@@ -201,4 +201,70 @@ class EloquentPlanoEntregaReadRepositoryEsforcosTest extends DatabaseTenantTestC
         $this->assertEqualsWithDelta(120.0, $indicadores->esforcoPlanejado, 0.001);
         $this->assertEqualsWithDelta(20.0, $indicadores->esforcoRealizado, 0.001);
     }
+
+    /**
+     * Paridade listagem x Tela Específica: a consulta em lote da listagem
+     * (`esforcosPorPlanosEntrega`) deve coincidir com a soma de `esforcosPorPlano`
+     * (mesma fonte da tela específica) e com o `buscarIndicadores` do mesmo plano.
+     */
+    public function testEsforcosPorPlanosEntregaIgualEsforcosPorPlanoEBuscarIndicadores(): void
+    {
+        $plano1 = PlanoEntrega::factory()->create();
+        $entrega1A = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano1)->create();
+        $entrega1B = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano1)->create();
+        $plano2 = PlanoEntrega::factory()->create();
+        $entrega2A = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano2)->create();
+
+        // Plano 1: planejado 70 + 50 = 120, realizado 20 (PA CONCLUIDO 40% registrado).
+        $this->vincularPT($entrega1A, 8.00, 50);
+        $this->vincularPT($entrega1A, 10.00, 100, ['esforco_executado' => 40, 'registrado_at' => '2026-06-06 10:00:00']);
+        $this->vincularPT($entrega1B, 10.00, 100);
+        // Plano 2: planejado 50, sem execução registrada.
+        $this->vincularPT($entrega2A, 10.00, 100);
+
+        $lote = $this->planoEntregaRepository->esforcosPorPlanosEntrega([$plano1->id, $plano2->id]);
+
+        $this->assertArrayHasKey($plano1->id, $lote);
+        $this->assertArrayHasKey($plano2->id, $lote);
+
+        // Igual à soma da consulta por plano (fonte da Tela Específica).
+        foreach ([$plano1->id, $plano2->id] as $planoId) {
+            $esforcosPorPlano = $this->planoEntregaRepository->esforcosPorPlano($planoId);
+            $somaPlanejado = array_sum(array_map(fn ($e) => $e->planejado, $esforcosPorPlano));
+            $somaRealizado = array_sum(array_map(fn ($e) => $e->realizado, $esforcosPorPlano));
+
+            $this->assertEqualsWithDelta($somaPlanejado, $lote[$planoId]->planejado, 0.001, "planejado divergente no plano {$planoId}");
+            $this->assertEqualsWithDelta($somaRealizado, $lote[$planoId]->realizado, 0.001, "realizado divergente no plano {$planoId}");
+        }
+
+        // Igual aos indicadores do show (arredondados em 1 casa, como no consumidor).
+        $indicadores1 = $this->planoEntregaRepository->buscarIndicadores($plano1->id);
+        $indicadores2 = $this->planoEntregaRepository->buscarIndicadores($plano2->id);
+        $this->assertEqualsWithDelta($indicadores1->esforcoPlanejado, round($lote[$plano1->id]->planejado, 1), 0.001);
+        $this->assertEqualsWithDelta($indicadores1->esforcoRealizado, round($lote[$plano1->id]->realizado, 1), 0.001);
+        $this->assertEqualsWithDelta($indicadores2->esforcoPlanejado, round($lote[$plano2->id]->planejado, 1), 0.001);
+
+        // Fórmula canônica com dias úteis (não a simplificada carga × % / 100).
+        $this->assertEqualsWithDelta(120.0, $lote[$plano1->id]->planejado, 0.001);
+        $this->assertEqualsWithDelta(20.0, $lote[$plano1->id]->realizado, 0.001);
+        $this->assertEqualsWithDelta(50.0, $lote[$plano2->id]->planejado, 0.001);
+        $this->assertEqualsWithDelta(0.0, $lote[$plano2->id]->realizado, 0.001);
+    }
+
+    public function testEsforcosPorPlanosEntregaIgnoraPlanoSemPTeRetornaVazioParaListaVazia(): void
+    {
+        $planoComPT = PlanoEntrega::factory()->create();
+        $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($planoComPT)->create();
+        $this->vincularPT($entrega, 8.00, 50);
+        $planoSemPT = PlanoEntrega::factory()->create();
+
+        $lote = $this->planoEntregaRepository->esforcosPorPlanosEntrega([$planoComPT->id, $planoSemPT->id]);
+
+        // Plano sem PT vinculado não aparece no mapa (conta 0 no consumidor).
+        $this->assertArrayHasKey($planoComPT->id, $lote);
+        $this->assertArrayNotHasKey($planoSemPT->id, $lote);
+        $this->assertEqualsWithDelta(20.0, $lote[$planoComPT->id]->planejado, 0.001);
+
+        $this->assertSame([], $this->planoEntregaRepository->esforcosPorPlanosEntrega([]));
+    }
 }

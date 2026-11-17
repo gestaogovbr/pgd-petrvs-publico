@@ -50,7 +50,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * gerencial e por withCount; não são colunas da tabela).
  * @property int $entregas_count
  * @property int $planos_trabalho_count
- * @property float $esforco_total
+ * @property float $esforco_planejado
  * @property float $esforco_realizado
  * @property int $participantes_da_unidade
  * @property int $participantes_de_outras_unidades

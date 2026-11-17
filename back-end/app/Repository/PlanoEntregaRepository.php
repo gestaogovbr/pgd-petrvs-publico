@@ -244,12 +244,15 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     }
 
     /**
+     * #2461 RN38/RN39: esforço planejado/realizado por Plano de Entrega, em lote,
+     * na MESMA fórmula canônica de `esforcosPorPlano`.
+     *
      * @param array<string> $planosEntregaIds
-     * @return array<string, float>
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO> [plano_entrega_id => esforcos]
      */
-    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
+    public function esforcosPorPlanosEntrega(array $planosEntregaIds): array
     {
-        return $this->readRepository->esforcoTotalPorPlanosEntrega($planosEntregaIds);
+        return $this->readRepository->esforcosPorPlanosEntrega($planosEntregaIds);
     }
 
     /**
@@ -268,15 +271,6 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array
     {
         return $this->readRepository->planosTrabalhoCountPorPlanosEntrega($planosEntregaIds);
-    }
-
-    /**
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float>
-     */
-    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        return $this->readRepository->esforcoRealizadoPorPlanosEntrega($planosEntregaIds);
     }
 
     public function countPlanosEntregaHomologacao(array $unidadesIds): int

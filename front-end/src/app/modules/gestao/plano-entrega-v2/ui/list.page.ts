@@ -784,6 +784,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     tabela.currentPage = this.page();
 
     void this.reativarTooltipsDoCabecalho(tabela);
+    void this.reativarTooltipsDasAcoes(tabela);
 
     const campo = this.orderBy();
     const cabecalho = campo ? tabela.querySelector(`br-table-header-cell[data-coluna="${campo}"]`) : null;
@@ -806,11 +807,31 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
    * continuaria abrindo). `setTriggerElement(null)` os registra de novo.
    */
   private async reativarTooltipsDoCabecalho(tabela: HTMLBrTableElement): Promise<void> {
-
     const tooltips = Array.from(tabela.querySelectorAll<HTMLBrTooltipElement>('br-table-header br-tooltip'));
     await Promise.all(tooltips.map(async tooltip => {
       await tooltip.componentOnReady();
       if (tooltip.isConnected) await tooltip.setTriggerElement(null);
+    }));
+  }
+
+  /**
+   * Reativa o hover dos tooltips das ações das células. Cada `br-table-action`
+   * de célula (shape circular) carrega um `br-tooltip` próprio no shadow DOM,
+   * que não abre no hover até que `setTriggerElement` registre o gatilho —
+   * o mesmo problema já resolvido nos tooltips do cabeçalho. O gatilho é o
+   * próprio elemento anfitrião (br-table-action), como o DS faz para os
+   * botões de menu: o botão interno do tooltip está no shadow DOM dele.
+   */
+  private async reativarTooltipsDasAcoes(tabela: HTMLBrTableElement): Promise<void> {
+    const acoes = Array.from(tabela.querySelectorAll<HTMLBrTableActionElement>('br-table-cell br-table-action'));
+    await Promise.all(acoes.map(async acao => {
+      await acao.componentOnReady();
+      if (!acao.isConnected || this.destroyRef.destroyed) return;
+      const tooltip = acao.shadowRoot?.querySelector<HTMLBrTooltipElement>('br-tooltip');
+      if (!tooltip) return;
+      await tooltip.componentOnReady();
+      if (!tooltip.isConnected || this.destroyRef.destroyed) return;
+      await tooltip.setTriggerElement(acao);
     }));
   }
 }

@@ -25,7 +25,7 @@ function item(n: number): PlanoEntregaListItem {
     unidade: { id: 'u-1', nome: 'Unidade', sigla: 'U1' }, programa: null,
     data_inicio: '2026-01-01', data_fim: '2026-12-31', data_arquivamento: null,
     status: 'INCLUIDO', entregas_count: n, planos_trabalho_count: n,
-    esforco_total: n, esforco_realizado: n,
+    esforco_planejado: n, esforco_realizado: n,
     participantes_da_unidade: n, participantes_de_outras_unidades: n,
   };
 }
@@ -131,6 +131,18 @@ describe('PlanoEntregaV2ListPage com br-table real', () => {
     const ids = idsExibidos(fixture);
     expect(ids.length).toBe(15);
     expect(ids[0]).toBe('p-1');
+  });
+
+  it('renderiza a célula de esforço a partir de esforco_planejado', async () => {
+    const { fixture } = montar();
+    await estabilizar(fixture);
+
+    const celulas = Array.from(tabela(fixture).querySelectorAll('br-table-body br-table-row:first-of-type br-table-cell'));
+    const esforco = celulas.map(c => c.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+      .find(texto => texto.startsWith('Planejado:'));
+    // Separador decimal depende do locale do TestBed (pt ou en-US); spans em
+    // bloco não produzem espaço entre as duas linhas do textContent.
+    expect(esforco).withContext('célula de esforço').toMatch(/Planejado: 1[.,]0h\s*Realizado: 1[.,]0h/);
   });
 
   it('troca de página sem erro e exibe as linhas novas', async () => {

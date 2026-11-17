@@ -441,16 +441,22 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn(['pe-1' => 12, 'pe-2' => 6]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoTotalPorPlanosEntrega')
+            ->shouldReceive('esforcosPorPlanosEntrega')
             ->once()
             ->with(['pe-1', 'pe-2'])
-            ->andReturn(['pe-1' => 120.5, 'pe-2' => 80.0]);
+            ->andReturn([
+                'pe-1' => new \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO(planejado: 120.55, realizado: 90.34),
+                'pe-2' => new \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO(planejado: 80.0, realizado: 60.0),
+            ]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoRealizadoPorPlanosEntrega')
+            ->shouldReceive('participantesPorPlanosEntrega')
             ->once()
             ->with(['pe-1', 'pe-2'])
-            ->andReturn(['pe-1' => 90.3, 'pe-2' => 60.0]);
+            ->andReturn([
+                'pe-1' => ['da_unidade' => 3, 'de_outras_unidades' => 1],
+                'pe-2' => ['da_unidade' => 0, 'de_outras_unidades' => 0],
+            ]);
 
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
@@ -458,10 +464,12 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
 
         $items = $result->items();
         expect($items[0]->planos_trabalho_count)->toBe(12)
-            ->and($items[0]->esforco_total)->toBe(120.5)
+            ->and($items[0]->esforco_planejado)->toBe(120.6)
             ->and($items[0]->esforco_realizado)->toBe(90.3)
+            ->and($items[0]->participantes_da_unidade)->toBe(3)
+            ->and($items[0]->participantes_de_outras_unidades)->toBe(1)
             ->and($items[1]->planos_trabalho_count)->toBe(6)
-            ->and($items[1]->esforco_total)->toBe(80.0)
+            ->and($items[1]->esforco_planejado)->toBe(80.0)
             ->and($items[1]->esforco_realizado)->toBe(60.0);
     });
 
@@ -499,12 +507,12 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn([]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoTotalPorPlanosEntrega')
+            ->shouldReceive('esforcosPorPlanosEntrega')
             ->once()
             ->andReturn([]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoRealizadoPorPlanosEntrega')
+            ->shouldReceive('participantesPorPlanosEntrega')
             ->once()
             ->andReturn([]);
 
@@ -514,7 +522,7 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
 
         $item = $result->items()[0];
         expect($item->planos_trabalho_count)->toBe(0)
-            ->and($item->esforco_total)->toBe(0.0)
+            ->and($item->esforco_planejado)->toBe(0.0)
             ->and($item->esforco_realizado)->toBe(0.0);
     });
 
@@ -546,8 +554,8 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn($paginator);
 
         $this->planoEntregaRepository->shouldNotReceive('planosTrabalhoCountPorPlanosEntrega');
-        $this->planoEntregaRepository->shouldNotReceive('esforcoTotalPorPlanosEntrega');
-        $this->planoEntregaRepository->shouldNotReceive('esforcoRealizadoPorPlanosEntrega');
+        $this->planoEntregaRepository->shouldNotReceive('esforcosPorPlanosEntrega');
+        $this->planoEntregaRepository->shouldNotReceive('participantesPorPlanosEntrega');
 
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],

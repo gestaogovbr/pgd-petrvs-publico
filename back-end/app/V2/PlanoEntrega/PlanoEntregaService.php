@@ -268,10 +268,11 @@ class PlanoEntregaService
 
     /**
      * Enriquece um paginador de Planos de Entrega com os indicadores gerenciais do
-     * contrato de listagem (planos_trabalho_count, esforco_total, esforco_realizado
+     * contrato de listagem (planos_trabalho_count, esforco_planejado, esforco_realizado
      * e participantes da própria unidade / de outras unidades).
-     * Reutilizável pelos endpoints de pendência para que
-     * retornem o MESMO contrato da listagem (PlanoEntregaListItem).
+     * O esforço usa a MESMA fórmula canônica do show ({@see EsforcoPlanoTrabalhoSqlSupport}),
+     * arredondada em 1 casa como em buscarIndicadores. Reutilizável pelos endpoints de
+     * pendência para que retornem o MESMO contrato da listagem (PlanoEntregaListItem).
      *
      * @param LengthAwarePaginator<PlanoEntrega> $result
      */
@@ -284,14 +285,15 @@ class PlanoEntregaService
         }
 
         $planosTrabalhoMap = $this->planoEntregaRepository->planosTrabalhoCountPorPlanosEntrega($ids);
-        $esforcoMap = $this->planoEntregaRepository->esforcoTotalPorPlanosEntrega($ids);
-        $esforcoRealizadoMap = $this->planoEntregaRepository->esforcoRealizadoPorPlanosEntrega($ids);
+        $esforcosMap = $this->planoEntregaRepository->esforcosPorPlanosEntrega($ids);
         $participantesMap = $this->planoEntregaRepository->participantesPorPlanosEntrega($ids);
 
         foreach ($result->items() as $plano) {
             $plano->planos_trabalho_count = $planosTrabalhoMap[$plano->id] ?? 0;
-            $plano->esforco_total = $esforcoMap[$plano->id] ?? 0.0;
-            $plano->esforco_realizado = $esforcoRealizadoMap[$plano->id] ?? 0.0;
+            // Planos sem PT vinculado recebem 0.0 (não aparecem no mapa).
+            $esforcos = $esforcosMap[$plano->id] ?? null;
+            $plano->esforco_planejado = round($esforcos?->planejado ?? 0.0, 1);
+            $plano->esforco_realizado = round($esforcos?->realizado ?? 0.0, 1);
 
             $participantes = $participantesMap[$plano->id] ?? [];
             $plano->participantes_da_unidade = $participantes['da_unidade'] ?? 0;

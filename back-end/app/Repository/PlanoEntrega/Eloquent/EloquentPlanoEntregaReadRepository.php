@@ -292,14 +292,47 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
      */
     public function esforcosPorPlano(string $planoEntregaId): array
     {
+        return $this->esforcosAgrupados([$planoEntregaId], 'pte.plano_entrega_entrega_id');
+    }
+
+    /**
+     * #2461 RN38/RN39: esforço planejado/realizado por Plano de Entrega, em lote,
+     * na MESMA fórmula canônica de `esforcosPorPlano` ({@see EsforcoPlanoTrabalhoSqlSupport},
+     * com dias úteis e períodos avaliativos CONCLUIDO/AVALIADO). Planos sem PT
+     * vinculado não aparecem no mapa (contam 0 no consumidor).
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, EsforcosEntregaDTO> [plano_entrega_id => esforcos]
+     */
+    public function esforcosPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if ($planosEntregaIds === []) {
+            return [];
+        }
+
+        return $this->esforcosAgrupados($planosEntregaIds, 'pee.plano_entrega_id');
+    }
+
+    /**
+     * Consulta base do esforço (fórmula canônica), parametrizável pelo agrupamento:
+     * por Entrega (`pte.plano_entrega_entrega_id`, tela específica) ou por PE
+     * (`pee.plano_entrega_id`, listagem v2). Fonte única das duas telas.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, EsforcosEntregaDTO> [chave_agrupamento => esforcos]
+     */
+    private function esforcosAgrupados(array $planosEntregaIds, string $groupByColumn): array
+    {
         $esforcoPlanejadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
         $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
         $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
+        $placeholders = implode(', ', array_fill(0, count($planosEntregaIds), '?'));
+
         $rows = DB::select(
             <<<SQL
             SELECT
-                pte.plano_entrega_entrega_id AS entrega_id,
+                {$groupByColumn} AS chave,
                 COALESCE(SUM({$esforcoPlanejadoHoras}), 0) AS planejado,
                 COALESCE(SUM({$esforcoExecutadoHoras}), 0) AS realizado
             FROM planos_trabalhos_entregas pte
@@ -307,16 +340,16 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             INNER JOIN planos_entregas_entregas pee
                 ON pee.id = pte.plano_entrega_entrega_id AND pee.deleted_at IS NULL
             {$esforcoExecutadoJoin}
-            WHERE pee.plano_entrega_id = ?
+            WHERE pee.plano_entrega_id IN ({$placeholders})
               AND pte.deleted_at IS NULL
-            GROUP BY pte.plano_entrega_entrega_id
+            GROUP BY {$groupByColumn}
             SQL,
-            [$planoEntregaId],
+            $planosEntregaIds,
         );
 
         $mapa = [];
         foreach ($rows as $row) {
-            $mapa[$row->entrega_id] = new EsforcosEntregaDTO(
+            $mapa[$row->chave] = new EsforcosEntregaDTO(
                 planejado: (float) $row->planejado,
                 realizado: (float) $row->realizado,
             );
@@ -664,68 +697,6 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         }
 
         $query->where('nome', 'LIKE', '%' . $nome . '%');
-    }
-
-    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        if (empty($planosEntregaIds)) {
-            return [];
-        }
-
-        $results = DB::table('planos_entregas_entregas as pee')
-            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
-            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
-            ->whereNull('pee.deleted_at')
-            ->whereNull('pte.deleted_at')
-            ->whereNull('pt.deleted_at')
-            ->groupBy('pee.plano_entrega_id')
-            ->select(
-                'pee.plano_entrega_id',
-                DB::raw('SUM(pt.carga_horaria * pte.forca_trabalho / 100) as esforco_total')
-            )
-            ->get();
-
-        $map = [];
-        foreach ($results as $row) {
-            $map[$row->plano_entrega_id] = (float) $row->esforco_total;
-        }
-
-        return $map;
-    }
-
-    /**
-     * Calcula o esforço realizado (soma de carga_horaria * esforco_executado / 100) por PE.
-     *
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float> [plano_entrega_id => esforco_realizado]
-     */
-    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        if (empty($planosEntregaIds)) {
-            return [];
-        }
-
-        $results = DB::table('planos_entregas_entregas as pee')
-            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
-            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
-            ->whereNull('pee.deleted_at')
-            ->whereNull('pte.deleted_at')
-            ->whereNull('pt.deleted_at')
-            ->groupBy('pee.plano_entrega_id')
-            ->select(
-                'pee.plano_entrega_id',
-                DB::raw('SUM(pt.carga_horaria * pte.esforco_executado / 100) as esforco_realizado')
-            )
-            ->get();
-
-        $map = [];
-        foreach ($results as $row) {
-            $map[$row->plano_entrega_id] = (float) $row->esforco_realizado;
-        }
-
-        return $map;
     }
 
     /**

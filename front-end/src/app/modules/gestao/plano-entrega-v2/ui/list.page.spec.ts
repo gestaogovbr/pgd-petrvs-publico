@@ -47,7 +47,7 @@ function plano(overrides: Partial<PlanoEntregaListItem> = {}): PlanoEntregaListI
     status: 'INCLUIDO',
     entregas_count: 0,
     planos_trabalho_count: 0,
-    esforco_total: 0,
+    esforco_planejado: 0,
     esforco_realizado: 0,
     participantes_da_unidade: 0,
     participantes_de_outras_unidades: 0,

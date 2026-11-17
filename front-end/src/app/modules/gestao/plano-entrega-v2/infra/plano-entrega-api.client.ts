@@ -19,7 +19,7 @@ export interface PlanoEntregaListItem {
   status: string;
   entregas_count: number;
   planos_trabalho_count: number;
-  esforco_total: number;
+  esforco_planejado: number;
   esforco_realizado: number;
   /** #2288 RN27-RN29: participantes lotados na própria Unidade Executora do PE. */
   participantes_da_unidade: number;
