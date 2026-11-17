@@ -65,6 +65,15 @@ final class EsforcoPlanoTrabalhoSqlSupport
     }
 
     /**
+     * Horas de esforço planejado de uma entrega (pte): CHD × dias úteis do PT ×
+     * forca_trabalho / 100. Exige os aliases `pte` e `pt` na consulta.
+     */
+    public static function esforcoPlanejadoHorasSql(): string
+    {
+        return '(' . self::chdPtSql() . ' * ' . self::diasPeriodoPtSql() . ' * (pte.forca_trabalho / 100.0))';
+    }
+
+    /**
      * Horas de esforço executado de uma entrega planejada (pte), somadas por período
      * avaliativo (PA) totalmente preenchido:
      *   Σ_PA ( esforco_executado% / 100 × dias úteis do PA ) × CH diária do PT.

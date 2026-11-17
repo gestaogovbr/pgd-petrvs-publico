@@ -10,7 +10,10 @@ namespace App\V2\PlanoEntrega\Entrega\DTOs;
  */
 class EntregaLinhaResumoDTO
 {
-    /** @param array<int, array{nome: string}> $participantes */
+    /**
+     * @param array<int, array{nome: string}> $participantes
+     * @param array<int, array<string, mixed>> $etiquetas etiquetas da entrega (key/icon/color/value)
+     */
     public function __construct(
         public readonly string $id,
         public readonly string $nome,
@@ -33,6 +36,11 @@ class EntregaLinhaResumoDTO
         public readonly string $situacaoLabel,
         public readonly ?string $situacaoComplementar,
         public readonly array $participantes,
+        public readonly array $etiquetas,
+        /** Início do próximo ciclo de repetição (Y-m-d) ou null. */
+        public readonly ?string $proximaRepeticao,
+        /** Hoje já no último ciclo de repetição. */
+        public readonly bool $ultimaRepeticao,
     ) {}
 
     /** @return array<string, mixed> */
@@ -60,6 +68,9 @@ class EntregaLinhaResumoDTO
             'situacao_label' => $this->situacaoLabel,
             'situacao_complementar' => $this->situacaoComplementar,
             'participantes' => $this->participantes,
+            'etiquetas' => $this->etiquetas,
+            'proxima_repeticao' => $this->proximaRepeticao,
+            'ultima_repeticao' => $this->ultimaRepeticao,
         ];
     }
 }

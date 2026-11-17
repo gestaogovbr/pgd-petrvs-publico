@@ -30,6 +30,18 @@ describe('EsforcoPlanoTrabalhoSqlSupport::chdPtSql / status', function () {
     });
 });
 
+describe('EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejado', function () {
+
+    test('esforcoPlanejadoHorasSql aplica a fórmula canônica (CHD × dias úteis do PT × força de trabalho)', function () {
+        $sql = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
+
+        expect($sql)->toContain('pt.carga_horaria')
+            ->and($sql)->toContain('pt.data_inicio')
+            ->and($sql)->toContain('pt.data_fim')
+            ->and($sql)->toContain('(pte.forca_trabalho / 100.0)');
+    });
+});
+
 describe('EsforcoPlanoTrabalhoSqlSupport::esforcoExecutado (por período avaliativo)', function () {
 
     test('esforcoExecutadoHorasSql multiplica a CH diária pelo fator de horas do join', function () {

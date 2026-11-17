@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -12,6 +12,7 @@ import { MetaValorPipe } from './meta-valor.pipe';
 import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-acoes.messages';
+import { iconeEtiqueta } from '../application/etiqueta-icone';
 import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
@@ -31,6 +32,8 @@ interface ErroAcaoGrupo {
 })
 export class PlanoEntregaV2ShowPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly router = inject(Router);
   private readonly voltarNav = inject(VoltarNavegacaoService);
@@ -38,10 +41,18 @@ export class PlanoEntregaV2ShowPage implements OnInit {
 
   readonly planoEntregaId: string = this.route.snapshot.params['id'] ?? '';
 
+  private readonly tabela = viewChild<string, ElementRef<HTMLBrTableElement>>('tabela', { read: ElementRef<HTMLBrTableElement> });
+
+  /** Loading do detalhe do plano (getById). */
   readonly loading = signal(true);
+  /** Loading exclusivo da tabela de Entregas (listEntregas). */
+  readonly loadingEntregas = signal(true);
   readonly erro = signal<string | null>(null);
   readonly detalhe = signal<PlanoEntregaDetalhe | null>(null);
   readonly entregas = signal<PlanoEntregaEntregaItem[]>([]);
+
+  /** Helper compartilhado com a Tela da Entrega. */
+  readonly iconeEtiqueta = iconeEtiqueta;
 
   readonly modalAberto = signal(false);
   readonly entregaParaEdicao = signal<PlanoEntregaEntregaResponse | null>(null);
@@ -105,6 +116,37 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   ngOnInit(): void {
     this.carregar();
     this.carregarEntregas();
+  }
+
+  /** Agenda a reativação dos tooltips das ações depois que o br-table hidrata. */
+  private reativarTooltipsDasAcoes(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(() => { void this.sincronizarTooltipsDasAcoes(); }, { injector: this.injector });
+  }
+
+  /**
+   * Os tooltips das ações vivem no shadow DOM de cada `br-table-action` e só abrem
+   * no hover depois que `setTriggerElement` registra o gatilho (host da ação).
+   */
+  private async sincronizarTooltipsDasAcoes(): Promise<void> {
+    if (this.destroyRef.destroyed) return;
+    const tabela = this.tabela()?.nativeElement;
+    if (!tabela) return;
+
+    await tabela.componentOnReady();
+    // A página pode ter sido destruída, ou a tabela recriada, nesse meio-tempo.
+    if (this.destroyRef.destroyed || !tabela.isConnected || tabela !== this.tabela()?.nativeElement) return;
+
+    const acoes = tabela.querySelectorAll<HTMLBrTableActionElement>('br-table-cell br-table-action');
+    await Promise.all(Array.from(acoes).map(async acao => {
+      await acao.componentOnReady();
+      if (!acao.isConnected || this.destroyRef.destroyed) return;
+      const tooltip = acao.shadowRoot?.querySelector<HTMLBrTooltipElement>('br-tooltip');
+      if (!tooltip || !tooltip.isConnected) return;
+      await tooltip.componentOnReady();
+      if (!tooltip.isConnected || this.destroyRef.destroyed) return;
+      await tooltip.setTriggerElement(acao);
+    }));
   }
 
   voltar(): void {
@@ -620,13 +662,18 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   private carregarEntregas(): void {
-    this.api.listEntregas(this.planoEntregaId).subscribe({
-      next: entregas => {
-        this.entregas.set(entregas);
-        this.carregarMarcacoesAcompanhamento(entregas);
-      },
-      error: () => this.entregas.set([]),
-    });
+    this.loadingEntregas.set(true);
+    this.api.listEntregas(this.planoEntregaId)
+      .pipe(finalize(() => this.loadingEntregas.set(false)))
+      .subscribe({
+        next: entregas => {
+          this.entregas.set(entregas);
+          this.carregarMarcacoesAcompanhamento(entregas);
+          // As linhas só entram no DOM depois da resposta: reativa os tooltips a cada carga.
+          this.reativarTooltipsDasAcoes();
+        },
+        error: () => this.entregas.set([]),
+      });
   }
 
   /** #2513: marca na estrela as Entregas já incluídas no Acompanhamento Especial do usuário. */
@@ -640,7 +687,7 @@ export class PlanoEntregaV2ShowPage implements OnInit {
         this.entregas.update(lista =>
           lista.map(item => ({ ...item, acompanhamento_especial: marcadasSet.has(item.id) })));
       },
-      error: () => {},
+      error: () => { },
     });
   }
 }

@@ -115,15 +115,14 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
      */
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
-        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
-        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoPlanejadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
         $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
         $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
         $row = DB::selectOne(
             <<<SQL
             SELECT
-                COALESCE(SUM(({$chd}) * {$diasPeriodo} * (pte.forca_trabalho / 100.0)), 0) AS planejado,
+                COALESCE(SUM({$esforcoPlanejadoHoras}), 0) AS planejado,
                 COALESCE(SUM({$esforcoExecutadoHoras}), 0) AS realizado,
                 EXISTS(
                     SELECT 1 FROM planos_entregas_entregas_objetivos peo

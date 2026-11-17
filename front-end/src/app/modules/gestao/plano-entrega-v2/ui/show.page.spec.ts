@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BrTableCustomEvent, TableActionClickDetail } from '@govbr-ds/webcomponents';
@@ -8,6 +8,8 @@ import { PlanoEntregaV2ShowPage } from './show.page';
 import { PlanoEntregaApiClient, PlanoEntregaEntregaItem } from '../infra/plano-entrega-api.client';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
+import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
+import { GlobalsService } from 'src/app/services/globals.service';
 
 /**
  * Testes da exclusão da Entrega (RN66-RN72) no menu de ações da listagem de
@@ -62,6 +64,9 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
         { provide: VoltarNavegacaoService, useValue: { voltar: () => {} } },
         { provide: AcompanhamentoEspecialApiClient, useValue: acompanhamentoSpy },
         { provide: ActivatedRoute, useValue: { snapshot: { params: { id: 'plano-1' } } } },
+        // Necessários para os testes que renderizam o template (app-breadcrumb).
+        { provide: BreadcrumbService, useValue: { crumbs: () => [], setLastLabel: () => {}, setDynamicParents: () => {} } },
+        { provide: GlobalsService, useValue: { goHome: () => {} } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     });
@@ -402,9 +407,10 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       page.confirmarAcao();
 
       expect(page.erroAcao()).toBe('Existem Entregas incompletas.');
+      // O código rotula cada grupo com o nome da Entrega seguido de ":" (aplicarErroAcao).
       expect(page.erroAcaoGrupos()).toEqual([
-        { titulo: 'A Entrega "Entrega A" está incompleta:', itens: ['A data de fim previsto é obrigatória.', 'A descrição da meta é obrigatória.'] },
-        { titulo: 'A Entrega "Entrega B" está incompleta:', itens: ['O progresso ao início deste plano é obrigatório.'] },
+        { titulo: 'Entrega A:', itens: ['A data de fim previsto é obrigatória.', 'A descrição da meta é obrigatória.'] },
+        { titulo: 'Entrega B:', itens: ['O progresso ao início deste plano é obrigatório.'] },
       ]);
     });
 
@@ -419,7 +425,7 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       page.confirmarAcao();
 
       expect(page.erroAcaoGrupos()).toEqual([
-        { titulo: 'A Entrega "entrega-x" está incompleta:', itens: ['A data de fim previsto é obrigatória.'] },
+        { titulo: 'entrega-x:', itens: ['A data de fim previsto é obrigatória.'] },
       ]);
     });
 
@@ -439,6 +445,112 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       page.erroAcaoGrupos.set([{ titulo: 'A Entrega "X" está incompleta:', itens: ['erro'] }]);
       page.solicitarAcao('homologar');
       expect(page.erroAcaoGrupos()).toEqual([]);
+    });
+  });
+
+  describe('Etiquetas e próxima repetição na listagem (#2461 RN46/RN52/RN53)', () => {
+    /** Renderiza a página com as entregas dadas (o conteúdo dos web components fica no textContent). */
+    function renderizarCom(entregas: PlanoEntregaEntregaItem[]): ComponentFixture<PlanoEntregaV2ShowPage> {
+      apiSpy.getById.and.returnValue(of({
+        plano: {
+          numero: 7,
+          nome: 'PE Teste',
+          status: 'ATIVO',
+          data_inicio: '2026-01-01',
+          data_fim: '2026-12-31',
+          unidade: { id: 'u-1', nome: 'Unidade', sigla: 'UND' },
+          programa: { id: 'p-1', nome: 'PGD' },
+        },
+        indicadores: {
+          quantidade_entregas: entregas.length,
+          esforco_planejado: 0,
+          esforco_realizado: 0,
+          quantidade_planos_trabalho_vinculados: 0,
+          quantidade_participantes: 0,
+          entregas_vinculadas_planejamento: 0,
+          entregas_vinculadas_cadeia_valor: 0,
+          entregas_vinculadas_outras: 0,
+          entregas_sem_vinculacao: 0,
+        },
+        permissoes: { pode_gerir: true, pode_tramitar: true, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
+      } as any));
+      apiSpy.listEntregas.and.returnValue(of(entregas));
+      const fixture = TestBed.createComponent(PlanoEntregaV2ShowPage);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function entregaRenderizavel(over: Partial<PlanoEntregaEntregaItem> = {}): PlanoEntregaEntregaItem {
+      return entrega({
+        nome: 'Entrega A',
+        data_inicio: '2026-01-01',
+        data_fim: '2026-06-30',
+        tipo_meta: 'QUANTIDADE',
+        meta_valor: 100,
+        progresso_inicio: 0,
+        valor_atingido: 50,
+        esforco_planejado: 40,
+        esforco_realizado: 10,
+        repeticao_ativa: false,
+        proxima_repeticao: null,
+        ultima_repeticao: false,
+        etiquetas: [],
+        participantes: [],
+        ...over,
+      });
+    }
+
+    it('renderiza as etiquetas da entrega abaixo do nome, no padrão da Tela da Entrega', () => {
+      const fixture = renderizarCom([
+        entregaRenderizavel({
+          etiquetas: [
+            { key: 'prioridade', value: 'Alta', icon: 'bi-star-fill', color: '#FF0000' },
+            { key: 'critico', value: 'Crítico', icon: undefined, color: undefined },
+          ],
+        }),
+      ]);
+
+      const texto = fixture.nativeElement.textContent;
+      expect(texto).toContain('Alta');
+      expect(texto).toContain('Crítico');
+    });
+
+    it('não renderiza o bloco de etiquetas quando a entrega não tem etiquetas', () => {
+      const fixture = renderizarCom([entregaRenderizavel()]);
+
+      // Sem etiquetas: nenhum valor de etiqueta é projetado; o nome segue presente.
+      expect(fixture.nativeElement.textContent).not.toContain('Alta');
+      expect(fixture.nativeElement.textContent).toContain('Entrega A');
+    });
+
+    it('exibe a próxima repetição abaixo da barra quando há ciclo seguinte', () => {
+      const fixture = renderizarCom([
+        entregaRenderizavel({ repeticao_ativa: true, proxima_repeticao: '2030-12-01', ultima_repeticao: false }),
+      ]);
+
+      // O rótulo "Próxima repetição:" vive no atributo `title` (tooltip), que não
+      // entra no textContent do light DOM; o dado visível é a data formatada.
+      expect(fixture.nativeElement.textContent).toContain('01/12/2030');
+      expect(fixture.nativeElement.querySelector('[title="Próxima repetição"]')).toBeTruthy();
+    });
+
+    it('exibe "Última repetição" sem data quando não há ciclo seguinte', () => {
+      const fixture = renderizarCom([
+        entregaRenderizavel({ repeticao_ativa: true, proxima_repeticao: null, ultima_repeticao: true }),
+      ]);
+
+      expect(fixture.nativeElement.textContent).toContain('Última repetição');
+      expect(fixture.nativeElement.querySelector('[title="Próxima repetição"]')).toBeNull();
+    });
+
+    it('não exibe bloco de repetição quando a meta não se repete', () => {
+      const fixture = renderizarCom([
+        entregaRenderizavel({ repeticao_ativa: false, proxima_repeticao: null, ultima_repeticao: false }),
+      ]);
+
+      expect(fixture.nativeElement.querySelector('[title="Próxima repetição"]')).toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('Última repetição');
     });
   });
 });

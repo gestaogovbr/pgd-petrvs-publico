@@ -87,6 +87,14 @@ interface PlanoEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function resumoEntregasPorPlano(string $planoEntregaId): array;
 
+    /**
+     * #2461 RN43: esforço planejado/realizado por Entrega do plano. Entregas sem PT
+     * vinculado não aparecem no mapa.
+     *
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO> [entrega_id => esforcos]
+     */
+    public function esforcosPorPlano(string $planoEntregaId): array;
+
     /** @return array<string, array<int, array{nome: string}>> */
     public function participantesPorPlano(string $planoEntregaId): array;
 

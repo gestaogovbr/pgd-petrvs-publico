@@ -219,6 +219,14 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->resumoEntregasPorPlano($planoEntregaId);
     }
 
+    /**
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO>
+     */
+    public function esforcosPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->esforcosPorPlano($planoEntregaId);
+    }
+
     /** @return array<string, array<int, array{nome: string}>> */
     public function participantesPorPlano(string $planoEntregaId): array
     {
@@ -246,7 +254,7 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
 
     /**
      * @param array<string> $planosEntregaIds
-     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     * @return array<string, array{da_unidade: int, de_outras_unidades: int}>
      */
     public function participantesPorPlanosEntrega(array $planosEntregaIds): array
     {

@@ -152,6 +152,12 @@ export interface PlanoEntregaEntregaItem {
   situacao_complementar: string | null;
   acompanhamento_especial?: boolean;
   participantes: { nome: string }[];
+  /** Etiquetas da entrega (key/icon/color/value). */
+  etiquetas: EntregaEtiqueta[];
+  /** Início do próximo ciclo de repetição da meta (Y-m-d) ou null. */
+  proxima_repeticao: string | null;
+  /** Sem ciclo seguinte (hoje já está no último ciclo de repetição). */
+  ultima_repeticao: boolean;
 }
 
 export interface EntregaEtiqueta {

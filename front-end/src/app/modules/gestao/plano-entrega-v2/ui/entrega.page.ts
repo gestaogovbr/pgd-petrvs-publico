@@ -13,6 +13,7 @@ import {
   limparRegistrosIndividuaisEstado,
   registrosIndividuaisStorageKey,
 } from '../application/registros-individuais-estado';
+import { iconeEtiqueta } from '../application/etiqueta-icone';
 import { AgentePublicoSelectComponent, AgentePublicoSelectEvent } from 'src/app/modules/gestao/ocorrencia-v2/ui/components/agente-publico-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
@@ -266,18 +267,10 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   }
 
   /**
-   * Normaliza a classe do ícone da etiqueta. Os dados misturam Bootstrap Icons
-   * (`bi bi-*`) e Font Awesome (`fa-solid *`/`fas fa-*`). Se não houver prefixo
-   * reconhecido, assume Font Awesome solid.
+   * Normaliza a classe do ícone da etiqueta (Bootstrap Icons ou Font Awesome).
+   * Helper compartilhado com a Tela Específica do Plano de Entregas.
    */
-  iconeEtiqueta(icon: string | undefined | null): string | null {
-    if (!icon) return null;
-    const normalizado = icon.trim();
-    if (normalizado.includes('bi-') || normalizado.includes('fa-') || normalizado.startsWith('fas') || normalizado.startsWith('far')) {
-      return normalizado;
-    }
-    return `fas fa-${normalizado}`;
-  }
+  readonly iconeEtiqueta = iconeEtiqueta;
 
   toggleDados(): void {
     this.dadosExpandido.set(!this.dadosExpandido());
