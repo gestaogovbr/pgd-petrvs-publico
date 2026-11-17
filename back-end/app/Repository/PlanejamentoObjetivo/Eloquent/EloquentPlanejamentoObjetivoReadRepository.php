@@ -139,12 +139,14 @@ class EloquentPlanejamentoObjetivoReadRepository extends AbstractEloquentReadRep
 
     public function listarPorNivel(string $planejamentoId, ?string $objetivoPaiId): array
     {
+        // RN26: o nível subsequente segue a árvore do próprio planejamento
+        // (objetivo_pai_id); objetivo_superior_id é vínculo entre planejamentos.
         $objetivos = $this->query()
             ->where('planejamento_id', $planejamentoId)
             ->when(
                 $objetivoPaiId === null,
-                static fn ($q) => $q->whereNull('objetivo_superior_id'),
-                static fn ($q) => $q->where('objetivo_superior_id', $objetivoPaiId),
+                static fn ($q) => $q->whereNull('objetivo_pai_id'),
+                static fn ($q) => $q->where('objetivo_pai_id', $objetivoPaiId),
             )
             ->orderBy('nome')
             ->get(['id', 'nome']);
@@ -222,9 +224,9 @@ class EloquentPlanejamentoObjetivoReadRepository extends AbstractEloquentReadRep
         }
 
         return $this->query()
-            ->whereIn('objetivo_superior_id', $ids)
+            ->whereIn('objetivo_pai_id', $ids)
             ->distinct()
-            ->pluck('objetivo_superior_id')
+            ->pluck('objetivo_pai_id')
             ->map(static fn ($v): string => (string) $v)
             ->all();
     }

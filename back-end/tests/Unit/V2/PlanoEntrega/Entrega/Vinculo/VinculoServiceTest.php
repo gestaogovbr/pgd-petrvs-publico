@@ -14,6 +14,7 @@ use App\Repository\PlanoEntregaEntregaVinculoRepository;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
+use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\PeriodoEntregaQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\SincronizarVinculosDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoNavegacaoQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\TipoVinculo;
@@ -61,20 +62,55 @@ function vinculoEntrega(string $id = 'entrega-1', string $unidadeId = 'unidade-f
     $e = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
     $e->id = $id;
     $e->unidade_id = $unidadeId;
+    $e->data_inicio = '2026-01-01 00:00:00';
+    $e->data_fim = '2026-03-31 00:00:00';
 
     return $e;
 }
 
+/**
+ * Matcher do período da entrega de referência (01/01/2026 a 31/03/2026).
+ */
+function vinculoPeriodoEntrega(): \Mockery\Matcher\Closure
+{
+    return Mockery::on(function (PeriodoEntregaQueryDTO $periodo): bool {
+        return $periodo->dataInicio === '2026-01-01 00:00:00'
+            && $periodo->dataFim === '2026-03-31 00:00:00';
+    });
+}
+
 describe('navegar', function () {
-    test('nível inicial de Planejamento lista planejamentos não selecionáveis', function () {
+    test('nível inicial de Planejamento lista planejamentos não selecionáveis, filtrados pelo período da entrega (RN24)', function () {
         $this->leituraAuth->shouldReceive('autorizarLeitura')->once()->with('plano-1', 'user-1');
         $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->with('entrega-1', 'plano-1')->andReturn(vinculoEntrega());
-        $this->planejamentoRepo->shouldReceive('listarTodos')->once()->andReturn([
-            ['id' => 'pl-1', 'nome' => 'Planejamento 2026'],
-        ]);
+        $this->planejamentoRepo->shouldReceive('listarTodos')
+            ->once()
+            ->with(vinculoPeriodoEntrega())
+            ->andReturn([
+                ['id' => 'pl-1', 'nome' => 'Planejamento 2026'],
+            ]);
         $this->vinculoRepo->shouldReceive('listarObjetivosVinculados')->once()->andReturn([]);
 
         $query = new VinculoNavegacaoQueryDTO('plano-1', 'entrega-1', TipoVinculo::PLANEJAMENTO, null, null, null, null);
+        $nodes = $this->service->navegar($query);
+
+        expect($nodes)->toHaveCount(1)
+            ->and($nodes[0]['selecionavel'])->toBeFalse()
+            ->and($nodes[0]['tem_filhos'])->toBeTrue();
+    });
+
+    test('nível inicial de Cadeia de Valor é filtrado pelo período da entrega (RN30)', function () {
+        $this->leituraAuth->shouldReceive('autorizarLeitura')->once();
+        $this->entregaRepo->shouldReceive('findByIdAndPlano')->once()->andReturn(vinculoEntrega());
+        $this->cadeiaValorRepo->shouldReceive('listarCadeias')
+            ->once()
+            ->with(vinculoPeriodoEntrega())
+            ->andReturn([
+                ['id' => 'cv-1', 'nome' => 'Cadeia de Valor 2026'],
+            ]);
+        $this->vinculoRepo->shouldReceive('listarProcessosVinculados')->once()->andReturn([]);
+
+        $query = new VinculoNavegacaoQueryDTO('plano-1', 'entrega-1', TipoVinculo::CADEIA_VALOR, null, null, null, null);
         $nodes = $this->service->navegar($query);
 
         expect($nodes)->toHaveCount(1)
