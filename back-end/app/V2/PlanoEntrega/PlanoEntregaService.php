@@ -250,7 +250,13 @@ class PlanoEntregaService
         $filtro = PlanoEntregaIndexDTO::fromRequest($data, Auth::id());
         $filtro = $this->indexValidator->validar($filtro);
 
-        if ($filtro->subordinadas && $filtro->unidadesId) {
+        // #2288 RN-id: com ID (numero) informado, a busca desconsidera os demais
+        // filtros da tela (período, vigentes, arquivados, nome, status,
+        // subordinadas e a unidade explícita), preservando apenas o escopo de
+        // permissões do usuário (unidadesId restrito pelo indexValidator).
+        if ($filtro->numero !== null) {
+            $filtro = $filtro->somentePorNumero();
+        } elseif ($filtro->subordinadas && $filtro->unidadesId) {
             $idsBase = $filtro->unidadesId;
             $subordinadasIds = $this->unidadeRepository
                 ->getSubordinadasRecursivas($idsBase)

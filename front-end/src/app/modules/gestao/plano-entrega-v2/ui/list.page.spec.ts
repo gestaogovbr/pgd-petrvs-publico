@@ -283,7 +283,6 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
         data_inicio: '2025-03-01',
         data_fim: '2025-03-31',
         nome: 'Entrega Y',
-        numero: '7',
         status: 'CONCLUIDO',
       });
       primeira.onConsultar();
@@ -292,15 +291,55 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       const segunda = criarEIniciar();
 
       expect(segunda.filters.controls.nome.value).toBe('Entrega Y');
-      expect(segunda.filters.controls.numero.value).toBe('7');
       expect(segunda.filters.controls.status.value).toBe('CONCLUIDO');
       expect(segunda.filters.controls.data_inicio.value).toBe('2025-03-01');
       expect(segunda.filters.controls.data_fim.value).toBe('2025-03-31');
 
       const filtros = apiSpy.listagem.calls.mostRecent().args[0].filters!;
       expect(filtros['nome']).toBe('Entrega Y');
-      expect(filtros['numero']).toBe('7');
       expect(filtros['status']).toBe('CONCLUIDO');
+    });
+
+    // #2288 RN-id: com #ID preenchido, a busca despreza os demais filtros da tela
+    // (o back-end mantém apenas o escopo de permissões do usuário).
+    it('busca somente pelo #ID quando ele está preenchido, desprezando os demais filtros', () => {
+      const page = criarEIniciar();
+      page.filters.patchValue({
+        data_inicio: '2025-01-01',
+        data_fim: '2025-12-31',
+        nome: 'Plano X',
+        numero: '42',
+        status: 'ATIVO',
+        subordinadas: true,
+        vigentes: true,
+      });
+      page.onConsultar();
+
+      const filtros = apiSpy.listagem.calls.mostRecent().args[0].filters!;
+      expect(filtros['numero']).toBe('42');
+      expect(filtros['nome']).toBeUndefined();
+      expect(filtros['status']).toBeUndefined();
+      expect(filtros['data_inicio']).toBeUndefined();
+      expect(filtros['data_fim']).toBeUndefined();
+      expect(filtros['subordinadas']).toBeUndefined();
+      expect(filtros['vigentes']).toBeUndefined();
+      expect(filtros['unidade_id']).toBeUndefined();
+      expect(Object.keys(filtros)).toEqual(['numero']);
+    });
+
+    it('volta a combinar os demais filtros quando o #ID é limpo', () => {
+      const page = criarEIniciar();
+      page.filters.patchValue({ numero: '42', nome: 'Plano X' });
+      page.onConsultar();
+
+      expect(apiSpy.listagem.calls.mostRecent().args[0].filters).toEqual({ numero: '42' });
+
+      page.filters.patchValue({ numero: '' });
+      page.onConsultar();
+
+      const filtros = apiSpy.listagem.calls.mostRecent().args[0].filters!;
+      expect(filtros['numero']).toBeUndefined();
+      expect(filtros['nome']).toBe('Plano X');
     });
 
     it('não dispara carga duplicada ao restaurar nome/numero (emitEvent falso + assinatura depois)', () => {
