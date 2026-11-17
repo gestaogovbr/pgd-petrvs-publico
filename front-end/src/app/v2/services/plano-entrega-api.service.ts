@@ -2,7 +2,38 @@ import {Injectable, inject} from "@angular/core";
 import {HttpClient} from "@angular/common/http";
 import {Observable, map} from "rxjs";
 import {GlobalsService} from "src/app/services/globals.service";
-import { PlanoEntregaEntrega } from "src/app/models/plano-entrega-entrega.model";
+
+/** Linha da tabela de Entregas do Plano (contrato v2 #2461, EntregaLinhaResumoDTO). */
+export interface PlanoEntregaEntregaItem {
+	id: string;
+	/** Título curto da entrega (coluna `descricao`; "Nome da Entrega" no cadastro). */
+	nome: string;
+	/** Descrição longa da entrega (coluna `descricao_entrega`). */
+	descricao: string | null;
+	data_inicio: string;
+	data_fim: string | null;
+	tipo_meta: string;
+	meta_valor: number;
+	progresso_inicio: number;
+	valor_atingido: number;
+	esforco_planejado: number;
+	esforco_realizado: number;
+	repeticao_ativa: boolean;
+	vinculo_planejamento: boolean;
+	vinculo_cadeia_valor: boolean;
+	vinculo_entrega_superior: boolean;
+	vinculo_entrega_subordinada: boolean;
+	ponto_focal_nome: string | null;
+	situacao: string;
+	situacao_label: string;
+	situacao_complementar: string | null;
+	participantes: { nome: string }[];
+	etiquetas: unknown[];
+	/** Início do próximo ciclo de repetição (Y-m-d) ou null. */
+	proxima_repeticao: string | null;
+	/** Hoje já no último ciclo de repetição. */
+	ultima_repeticao: boolean;
+}
 
 export interface PlanoEntregaItem {
 	id: string;
@@ -38,11 +69,11 @@ export class PlanoEntregaApiService {
 		return d.toISOString().split('T')[0];
 	}
 
-	queryEntregasPorPlano(planoEntregaId: string): Observable<PlanoEntregaEntrega[]> {
+	queryEntregasPorPlano(planoEntregaId: string): Observable<PlanoEntregaEntregaItem[]> {
 		return this.http
 			.get<{
 				success: boolean;
-				data: PlanoEntregaEntrega[];
+				data: PlanoEntregaEntregaItem[];
 			}>(`${this.gb.servidorURL}${this.base}/${planoEntregaId}/entrega`)
 			.pipe(map((res) => (Array.isArray(res?.data) ? res.data : [])));
 	}

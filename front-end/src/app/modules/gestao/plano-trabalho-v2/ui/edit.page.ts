@@ -751,7 +751,7 @@ export class PlanoTrabalhoV2EditPage implements OnInit {
   private mapEntregasToOptions(rows: any[]): SelectOption[] {
     return rows.map(x => ({
       value: x.id,
-      label: x.descricao || `Entrega ${x.id}`
+      label: x.nome || `Entrega ${x.id}`
     }));
   }
 
