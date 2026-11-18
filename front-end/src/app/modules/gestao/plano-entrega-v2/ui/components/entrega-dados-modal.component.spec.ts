@@ -205,17 +205,74 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
-    it('RN22 - rejeita duas casas decimais', () => {
+    // ── RN24: validação conforme o tipo de meta ───────────────────────
+
+    it('meta quantitativa aceita até 999999', () => {
+      component.form.controls.tipo_meta.setValue('QUANTIDADE');
+      component.form.controls.meta_valor.setValue(999999);
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
+    });
+
+    it('meta quantitativa rejeita valores acima de 999999', () => {
+      component.form.controls.tipo_meta.setValue('QUANTIDADE');
+      component.form.controls.meta_valor.setValue(999999.01);
+      expect(component.form.controls.meta_valor.hasError('metaValorAcimaDoTeto')).toBeTrue();
+    });
+
+    it('meta percentual aceita valores com 2 casas decimais (até 2 casas)', () => {
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
       component.form.controls.meta_valor.setValue(20.55);
-      expect(component.form.controls.meta_valor.hasError('umaCasaDecimal')).toBeTrue();
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
-    it('RN22 - rejeita zero (não positivo)', () => {
+    it('meta percentual rejeita valores maiores ou iguais a 1000', () => {
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
+      component.form.controls.meta_valor.setValue(1000);
+      expect(component.form.controls.meta_valor.hasError('metaValorForaDoIntervalo')).toBeTrue();
+    });
+
+    it('meta percentual rejeita valores menores ou iguais a 0', () => {
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
       component.form.controls.meta_valor.setValue(0);
-      expect(component.form.controls.meta_valor.hasError('min')).toBeTrue();
+      expect(component.form.controls.meta_valor.hasError('metaValorForaDoIntervalo')).toBeTrue();
     });
 
-    it('RN22/RN23 - é um campo numérico (não aceita texto/símbolo %)', () => {
+    it('meta percentual rejeita mais de 2 casas decimais quando fora dos limites (sanitização não mascara)', () => {
+      // Fora dos limites (≥ 1000), a sanitização NÃO roda — o erro permanece
+      // para o usuário corrigir (arredondar não pode mascarar a violação).
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
+      component.form.controls.meta_valor.setValue(1000.001);
+      expect(component.form.controls.meta_valor.hasError('metaValorForaDoIntervalo')).toBeTrue();
+    });
+
+    it('revalida o valor informado ao trocar o tipo de meta', () => {
+      // Valor válido como quantitativo, inválido como percentual.
+      component.form.controls.tipo_meta.setValue('QUANTIDADE');
+      component.form.controls.meta_valor.setValue(1500);
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
+
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
+      expect(component.form.controls.meta_valor.hasError('metaValorForaDoIntervalo')).toBeTrue();
+    });
+
+    // #2495 RN24: o front sanitiza a entrada para o formato esperado pelo tipo.
+    it('sanitiza o valor digitado para o formato do tipo (percentual → 2 casas)', () => {
+      component.form.controls.tipo_meta.setValue('PORCENTAGEM');
+      // Nota: 20.555 em ponto flutuante é ligeiramente abaixo do decimal exato,
+      // então o arredondamento do JS resulta em 20.55 (2 casas).
+      component.form.controls.meta_valor.setValue(20.555);
+      expect(component.form.controls.meta_valor.value).toBe(20.55);
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
+    });
+
+    it('sanitiza o valor digitado para o formato do tipo (quantitativo → 1 casa)', () => {
+      component.form.controls.tipo_meta.setValue('QUANTIDADE');
+      component.form.controls.meta_valor.setValue(150.25);
+      expect(component.form.controls.meta_valor.value).toBe(150.3);
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
+    });
+
+    it('é um campo numérico (não aceita texto/símbolo %)', () => {
       // O control é FormControl<number>; a entrada é type="number", que impede
       // digitar o símbolo %. Valor nulo (campo vazio) é inválido por required.
       component.form.controls.meta_valor.setValue(null);
