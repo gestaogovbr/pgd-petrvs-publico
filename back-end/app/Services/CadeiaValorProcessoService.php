@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CadeiaValorProcesso;
+use App\Models\PlanoEntregaEntregaProcesso;
 use Illuminate\Support\Facades\DB;
 use App\Services\CadeiaValorService;
 /**
@@ -39,10 +40,62 @@ class CadeiaValorProcessoService extends ServiceBase
 
     public function extraDestroy($processo, $unidade = null) {
         $cadeiaValorId = $processo->cadeia_valor_id;
-        
+
+        // #2495 RN57: ids do processo e dos filhos (o mesmo conjunto que será
+        // removido), coletados antes de remover a subárvore.
+        $idsRemovidos = $this->coletarIdsSubordinados($processo->id);
+
         $this->removerFilhosRecursivo($processo->id);
-        
+
+        // #2495 RN57: remove automaticamente os vínculos dos processos removidos
+        // com entregas (as entregas em si permanecem cadastradas).
+        if ($idsRemovidos !== []) {
+            PlanoEntregaEntregaProcesso::whereIn('cadeia_processo_id', $idsRemovidos)
+                ->whereNull('deleted_at')
+                ->delete();
+        }
+
         $this->cadeiaValorService->buildSequencia($cadeiaValorId);
+    }
+
+    /** @return list<string> ids do processo e de todos os filhos (processo_pai_id). */
+    private function coletarIdsSubordinados(string $processoId): array
+    {
+        $ids = [$processoId];
+        $fila = [$processoId];
+
+        while ($fila !== []) {
+            $id = array_shift($fila);
+            $filhos = CadeiaValorProcesso::where('processo_pai_id', $id)
+                ->pluck('id')
+                ->all();
+
+            foreach ($filhos as $filhoId) {
+                if (!in_array($filhoId, $ids, true)) {
+                    $ids[] = $filhoId;
+                    $fila[] = $filhoId;
+                }
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * #2495 RN57: `true` quando algum dos processos informados está vinculado a
+     * alguma entrega (planos_entregas_entregas_processos). Usado no aviso de
+     * confirmação da exclusão.
+     */
+    public function possuiVinculosEntregas(array $processoIds): bool
+    {
+        if ($processoIds === []) {
+            return false;
+        }
+
+        return DB::table('planos_entregas_entregas_processos')
+            ->whereIn('cadeia_processo_id', $processoIds)
+            ->whereNull('deleted_at')
+            ->exists();
     }
 
     private function removerFilhosRecursivo($processoId) {

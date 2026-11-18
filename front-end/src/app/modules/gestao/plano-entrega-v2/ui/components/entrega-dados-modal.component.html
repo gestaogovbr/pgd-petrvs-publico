@@ -149,8 +149,8 @@
           type="number"
           formControlName="meta_valor"
           placeholder="Ex.: 20"
-          [step]="0.1"
-          [min]="0.1"
+          [step]="metaStep"
+          [min]="metaMin"
           class="w-100"
           [attr.state]="getState('meta_valor')">
           @if (isMetaPercentual) {

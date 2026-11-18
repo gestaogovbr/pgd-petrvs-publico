@@ -7,6 +7,7 @@ namespace App\V2\PlanoEntrega\Entrega\Validators;
 use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
 use App\Rules\AfterOrEqualField;
+use App\Rules\MetaValorRule;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -69,7 +70,7 @@ class PlanoEntregaEntregaRequestValidator
             'data_fim' => ['required', 'date', new AfterOrEqualField('data_inicio', 'A data de fim previsto deve ser igual ou posterior à data de início previsto.')],
             'iniciar_automaticamente' => ['sometimes', 'boolean'],
             'tipo_meta' => ['required', 'string', Rule::in(array_column(TipoMeta::cases(), 'value'))],
-            'meta_valor' => ['required', 'numeric', 'gt:0', 'decimal:0,1'],
+            'meta_valor' => ['required', 'numeric', 'gt:0', new MetaValorRule()],
             'progresso_inicio' => ['required', 'numeric', 'gte:0', 'decimal:0,1'],
             'descricao_meta' => ['required', 'string', 'max:200'],
             'repeticao_ativa' => ['sometimes', 'boolean'],
