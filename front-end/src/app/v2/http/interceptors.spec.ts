@@ -42,4 +42,12 @@ describe('errorInterceptor (SKIP_ERROR_MESSAGE)', () => {
     await expectAsync(firstValueFrom(executar(req, erro))).toBeRejected();
     expect(message.error).not.toHaveBeenCalled();
   });
+
+  it('RN24/RN27 - exibe no toast a mensagem do back-end (chave "error") no 422 de datas da Entrega', async () => {
+    const msg = 'As novas datas da Entrega devem possuir pelo menos um dia de interseção com o período de vigência dos Planos de Trabalho que possuem contribuição vinculada à Entrega.';
+    const erro = new HttpErrorResponse({ status: 422, error: { error: msg } });
+
+    await expectAsync(firstValueFrom(executar(new HttpRequest('PUT', '/x', {}), erro))).toBeRejected();
+    expect(message.error).toHaveBeenCalledWith(msg);
+  });
 });

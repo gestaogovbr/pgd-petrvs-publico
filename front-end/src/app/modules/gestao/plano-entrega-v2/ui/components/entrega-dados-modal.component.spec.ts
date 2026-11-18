@@ -88,6 +88,24 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     expect(component).toBeTruthy();
   });
 
+  // ── RN23-RN27: mensagem 422 do back-end nas validações de datas vs PTs ──
+  describe('RN23-RN27 - erro 422 do back-end na alteração de datas', () => {
+    it('não emite saved quando updateEntrega falha (erro exibido pelo errorInterceptor)', () => {
+      const salvou: PlanoEntregaEntregaResponse[] = [];
+      component.saved.subscribe(salvou.push.bind(salvou));
+      fixture.componentRef.setInput('entrega', respostaEntrega);
+      preencherFormValido();
+
+      // RN24: back-end responde 422 (PT concluído / período avaliativo enviado).
+      apiSpy.updateEntrega.and.returnValue(throwError(() => new Error('422')));
+
+      component.onSalvar();
+
+      expect(apiSpy.updateEntrega).toHaveBeenCalled();
+      expect(salvou.length).toBe(0);
+    });
+  });
+
   // ── RN03: ordem/presença dos campos ─────────────────────────────────
   describe('RN03/RN04 - campos da modal', () => {
     it('RN03 - possui todos os campos estruturantes', () => {

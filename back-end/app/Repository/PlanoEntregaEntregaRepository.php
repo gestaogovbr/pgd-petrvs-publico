@@ -93,6 +93,17 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->contribuicoesIndividuais($entregaId);
     }
 
+    /**
+     * RN23-RN27: Planos de Trabalho com contribuição vinculada à entrega, com status,
+     * vigência e flag de período avaliativo enviado à avaliação.
+     *
+     * @return list<\App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO>
+     */
+    public function ptsComContribuicaoParaValidacaoDatas(string $entregaId): array
+    {
+        return $this->readRepository->ptsComContribuicaoParaValidacaoDatas($entregaId);
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array
     {

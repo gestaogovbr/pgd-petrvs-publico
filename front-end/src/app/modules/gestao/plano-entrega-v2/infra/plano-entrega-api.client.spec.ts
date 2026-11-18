@@ -45,4 +45,13 @@ describe('PlanoEntregaApiClient (SKIP_ERROR_MESSAGE)', () => {
     expect(req.request.context.get(SKIP_ERROR_MESSAGE)).toBeFalse();
     req.flush({ success: true });
   });
+
+  it('RN23-RN27 - updateEntrega mantém o toast para exibir a mensagem 422 de alteração de datas', () => {
+    client.updateEntrega('pe-1', 'ent-1', {} as never).subscribe({ error: () => {} });
+
+    const req = http.expectOne('https://servidor/api/v2/plano-entrega/pe-1/entrega/ent-1');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.context.get(SKIP_ERROR_MESSAGE)).toBeFalse();
+    req.flush({ error: 'msg' }, { status: 422, statusText: 'Unprocessable Entity' });
+  });
 });

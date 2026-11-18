@@ -71,6 +71,17 @@ interface PlanoEntregaEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function contribuicoesIndividuais(string $entregaId): array;
 
+    /**
+     * RN23-RN27: Planos de Trabalho (não cancelados e não excluídos) com contribuição
+     * vinculada à entrega (planos_trabalhos_entregas.plano_entrega_entrega_id), com
+     * status do PT, vigência e flag de período avaliativo enviado à avaliação
+     * (consolidação CONCLUIDO/AVALIADO relacionada à contribuição da entrega),
+     * para a validação de alteração de datas da Entrega.
+     *
+     * @return list<\App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO>
+     */
+    public function ptsComContribuicaoParaValidacaoDatas(string $entregaId): array;
+
     /** @return array<int, array<string, mixed>> */
     public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array;
 

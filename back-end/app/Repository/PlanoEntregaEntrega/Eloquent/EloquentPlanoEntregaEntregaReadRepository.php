@@ -8,9 +8,11 @@ use App\Enums\EntregaSituacao;
 use App\Enums\PlanoEntregaStatus;
 use App\Enums\StatusEnum;
 use App\Models\PlanoEntregaEntrega;
+use App\Models\PlanoTrabalho;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -267,6 +269,44 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             'esforco_planejado' => (float) $r->esforco_planejado,
             'esforco_realizado' => (float) $r->esforco_realizado,
         ], $rows);
+    }
+
+    /**
+     * RN23-RN27: Planos de Trabalho com contribuição vinculada à entrega (mesmo
+     * critério de contribuicoesIndividuais(): vínculo em planos_trabalhos_entregas
+     * por plano_entrega_entrega_id, sem soft delete e sem PT cancelado), com status,
+     * vigência e flag de período avaliativo enviado à avaliação.
+     *
+     * A flag vem da contagem de consolidações (sem soft delete) CONCLUIDO
+     * (Aguardando Avaliação) ou AVALIADO relacionadas à contribuição da entrega
+     * (linha em planos_trabalhos_consolidacoes_contribuicoes com
+     * plano_entrega_entrega_id igual à entrega).
+     *
+     * @return list<\App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO>
+     */
+    public function ptsComContribuicaoParaValidacaoDatas(string $entregaId): array
+    {
+        $cancelado = StatusEnum::CANCELADO->value;
+        $consolidacaoEnviada = StatusEnum::consolidacaoFinalizada();
+
+        // Mesmo critério de contribuicoesIndividuais(): vínculo em
+        // planos_trabalhos_entregas por plano_entrega_entrega_id, sem soft delete
+        // (os models usam SoftDeletes) e sem PT cancelado.
+        $pts = PlanoTrabalho::query()
+            ->whereHas('entregas', fn ($q) => $q->where('plano_entrega_entrega_id', $entregaId))
+            ->where('status', '!=', $cancelado)
+            ->select('id', 'status', 'data_inicio', 'data_fim')
+            ->withCount(['consolidacoes as possui_periodo_avaliativo_enviado' => fn ($q) => $q
+                // RN23.II: período avaliativo relacionado à contribuição da entrega
+                // (linha em planos_trabalhos_consolidacoes_contribuicoes com
+                // plano_entrega_entrega_id igual à entrega), Aguardando Avaliação
+                // (CONCLUIDO) ou Avaliado (AVALIADO).
+                ->whereIn('status', $consolidacaoEnviada)
+                ->whereHas('contribuicoes', fn ($c) => $c->where('plano_entrega_entrega_id', $entregaId)),
+            ])
+            ->get();
+
+        return $pts->map(fn (PlanoTrabalho $pt) => PlanoTrabalhoValidacaoDatasDTO::fromPlanoTrabalho($pt))->all();
     }
 
     /**
