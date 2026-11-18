@@ -13,6 +13,7 @@ use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
@@ -583,6 +584,39 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             justificativa: $row->justificativa,
             dataAvaliacao: $row->data_avaliacao,
             avaliador: $row->avaliador,
+        );
+    }
+
+    public function buscarDadosLegado(string $planoEntregaId): PlanoEntregaLegadoDTO
+    {
+        $row = DB::table('planos_entregas as pe')
+            ->leftJoin('planejamentos as pl', function ($join): void {
+                $join->on('pl.id', '=', 'pe.planejamento_id')->whereNull('pl.deleted_at');
+            })
+            ->leftJoin('cadeias_valores as cv', function ($join): void {
+                $join->on('cv.id', '=', 'pe.cadeia_valor_id')->whereNull('cv.deleted_at');
+            })
+            ->leftJoin('planos_entregas as sup', function ($join): void {
+                $join->on('sup.id', '=', 'pe.plano_entrega_id')->whereNull('sup.deleted_at');
+            })
+            ->leftJoin('usuarios as u', 'u.id', '=', 'pe.criacao_usuario_id')
+            ->where('pe.id', $planoEntregaId)
+            ->whereNull('pe.deleted_at')
+            ->select(
+                'pl.nome as planejamento_nome',
+                'cv.nome as cadeia_valor_nome',
+                'sup.numero as plano_superior_numero',
+                'sup.nome as plano_superior_nome',
+                DB::raw('COALESCE(u.nome_social, u.nome) as criador_nome'),
+            )
+            ->first();
+
+        return new PlanoEntregaLegadoDTO(
+            planejamentoNome: $row?->planejamento_nome,
+            cadeiaValorNome: $row?->cadeia_valor_nome,
+            planoSuperiorNumero: isset($row->plano_superior_numero) ? (int) $row->plano_superior_numero : null,
+            planoSuperiorNome: $row?->plano_superior_nome,
+            criadorNome: $row?->criador_nome,
         );
     }
 

@@ -8,6 +8,7 @@ import { PlanoEntregaApiClient, RegistroExecucaoItem } from '../infra/plano-entr
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { AuthService } from 'src/app/services/auth.service';
+import { GlobalsService } from 'src/app/services/globals.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
 import {
   REGISTROS_INDIVIDUAIS_KEY_PREFIX,
@@ -49,6 +50,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
   beforeEach(() => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
       'getEntregaDetalhe',
+      'getEntregaLegado',
       'listRegistrosExecucao',
       'excluirEntrega',
       'getVinculos',
@@ -64,7 +66,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     apiSpy.getEtapas.and.returnValue(of([]));
     // Persistência imediata: devolve o conjunto enviado (eco), simulando o back.
     apiSpy.sincronizarEtapas.and.callFake((_p: string, _e: string, etapas: any) => of(etapas));
-    breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
+    breadcrumbStub = { crumbs: (() => []) as any, setDynamicParents: () => {}, setLastLabel: () => {} };
     routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
     store = {};
@@ -86,6 +88,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
         { provide: VoltarNavegacaoService, useValue: { voltar: () => {} } },
         { provide: FilterStorageService, useValue: filterStorage },
         { provide: AuthService, useValue: { usuario: { id: 'user-1' } } },
+        { provide: GlobalsService, useValue: { goHome: () => {} } },
         { provide: ActivatedRoute, useValue: { snapshot: { params: { peId: 'plano-1', entregaId: 'entrega-1' }, queryParams: {} } } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -494,6 +497,115 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       const page = criar();
       page.abrirRegistrosIndividuais();
       expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+    });
+  });
+
+  describe('Seção "Dados legado" (entregas de planos criados na v1)', () => {
+    const legado = {
+      formato_meta_legado: true,
+      catalogo_nome: 'Meta de Valor',
+      tipo_indicador: 'VALOR',
+      meta_original: '1000',
+      progresso_inicio_original: '0',
+      realizado_original: '250',
+      progresso_esperado: 50,
+      progresso_realizado: 25.5,
+      homologado: true,
+      entrega_superior_nome: 'Entrega superior',
+      entrega_superior_unidade_sigla: 'UND',
+      entrega_superior_plano_numero: 3,
+      entrega_superior_plano_nome: 'PE superior',
+      produtos: [{ nome: 'Produto A', tipo: 'produto' }],
+      comentarios: [{ texto: 'Comentário antigo', data_comentario: '2024-05-01 10:00:00', autor: 'Ana' }],
+    };
+
+    it('toggleLegado busca os dados apenas na primeira abertura', () => {
+      apiSpy.getEntregaLegado.and.returnValue(of(legado));
+      const page = criar();
+
+      page.toggleLegado();
+      page.toggleLegado();
+      page.toggleLegado();
+
+      expect(apiSpy.getEntregaLegado).toHaveBeenCalledOnceWith('plano-1', 'entrega-1');
+      expect(page.legadoExpandido()).toBeTrue();
+      expect(page.legado()).toEqual(legado);
+    });
+
+    it('não busca os dados legado antes de expandir a seção', () => {
+      const page = criar();
+
+      expect(page.legadoExpandido()).toBeFalse();
+      expect(apiSpy.getEntregaLegado).not.toHaveBeenCalled();
+    });
+
+    it('sinaliza erro quando o carregamento falha', () => {
+      apiSpy.getEntregaLegado.and.returnValue(throwError(() => new Error('falha')));
+      const page = criar();
+
+      page.toggleLegado();
+
+      expect(page.erroLegado()).toBe('Não foi possível carregar os dados legado.');
+      expect(page.loadingLegado()).toBeFalse();
+    });
+
+    function renderizarComVersao(versaoTela: number) {
+      apiSpy.getEntregaDetalhe.and.returnValue(of({
+        id: 'entrega-1', numero: 1, plano_entrega_id: 'plano-1', plano_entrega_numero: 1, plano_versao_tela: versaoTela,
+        nome: 'Entrega', descricao: null, descricao_meta: null, data_inicio: '2026-01-01', data_fim: '2026-06-30',
+        tipo_meta: 'QUANTIDADE', meta_valor: 10, progresso_inicio: 0, valor_atingido: 0, esforco_planejado: 0,
+        esforco_realizado: 0, esforco_realizado_percentual: 0, repeticao_ativa: false, repeticao_valor: null,
+        repeticao_unidade: null, iniciar_automaticamente: false, destinatario: null, unidade_id: null,
+        unidade_sigla: null, unidade_nome: null, ponto_focal_id: null, ponto_focal_nome: null,
+        situacao: 'INCLUIDO', situacao_label: 'Incluída', situacao_complementar: null, etiquetas: [],
+        vinculo_planejamento: false, vinculo_cadeia_valor: false, participantes: [], contribuicoes: [], historico: [],
+        permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false },
+      } as any));
+      const fixture = TestBed.createComponent(PlanoEntregaV2EntregaPage);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('exibe a seção somente quando o plano foi criado na v1', () => {
+      expect(renderizarComVersao(1).nativeElement.textContent).toContain('Dados legado');
+      expect(renderizarComVersao(2).nativeElement.textContent).not.toContain('Dados legado');
+    });
+
+    it('renderiza os dados após expandir', () => {
+      apiSpy.getEntregaLegado.and.returnValue(of(legado));
+      const fixture = renderizarComVersao(1);
+
+      fixture.componentInstance.toggleLegado();
+      fixture.detectChanges();
+
+      const texto = fixture.nativeElement.textContent;
+      expect(texto).toContain('Meta de Valor');
+      expect(texto).toContain('Produto A');
+      expect(texto).toContain('Comentário antigo');
+      expect(texto).toContain('Entrega superior');
+      expect(texto).toContain('Meta (formato original)');
+    });
+
+    it('oculta catálogo, tipo e meta original quando o tipo de indicador é suportado pela v2', () => {
+      apiSpy.getEntregaLegado.and.returnValue(of({
+        ...legado, formato_meta_legado: false, tipo_indicador: 'QUANTIDADE',
+        meta_original: null, progresso_inicio_original: null, realizado_original: null,
+      }));
+      const fixture = renderizarComVersao(1);
+
+      fixture.componentInstance.toggleLegado();
+      fixture.detectChanges();
+
+      const texto = fixture.nativeElement.textContent;
+      expect(texto).not.toContain('Entrega do catálogo');
+      expect(texto).not.toContain('Tipo de indicador original');
+      expect(texto).not.toContain('Meta (formato original)');
+      expect(texto).not.toContain('Progresso inicial (formato original)');
+      expect(texto).not.toContain('Realizado (formato original)');
+      expect(texto).toContain('Homologada');
+      expect(texto).toContain('Parcela esperada no plano');
+      expect(texto).toContain('Produto A');
     });
   });
 });

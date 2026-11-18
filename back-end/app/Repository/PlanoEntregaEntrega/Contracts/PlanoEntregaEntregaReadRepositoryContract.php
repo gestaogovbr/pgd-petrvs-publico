@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\PlanoEntregaEntrega\Contracts;
 
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
@@ -95,6 +96,9 @@ interface PlanoEntregaEntregaReadRepositoryContract
 
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
     public function historicoEntrega(string $entregaId): array;
+
+    /** Dados da entrega que existiam na v1 e não são tratados pelas telas v2. */
+    public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO;
 
     /**
      * #2498 RN85/RN87: Entregas de um plano com os vínculos (objetivos/processos)

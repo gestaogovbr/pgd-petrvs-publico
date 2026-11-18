@@ -198,6 +198,10 @@ describe('PlanoEntregaService::store clone (#2498 RN81-90)', function () {
 
         // RN87: hierarquia preservada e remapeada (filha aponta para o novo pai).
         expect($filhaClone->entrega_pai_id)->toBe($paiClone->id);
+
+        // versao_tela: clone criado pela API v2 fica com versão 2; origem continua com 1.
+        expect((int) $clone->versao_tela)->toBe(2)
+            ->and((int) $origem->versao_tela)->toBe(1);
     });
 
     test('não clona PE cancelado (RN) e não cria novo PE', function () {

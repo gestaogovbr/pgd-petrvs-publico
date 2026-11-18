@@ -3,6 +3,7 @@
 namespace App\V2\PlanoEntrega;
 
 use App\Models\PlanoEntrega;
+use App\Exceptions\NotFoundException;
 use App\Support\AuthenticatedUsuario;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\Repository\PlanoEntregaRepository;
@@ -193,6 +194,23 @@ class PlanoEntregaService
             // para que a confirmação exiba a mensagem específica da RN35.
             'dispensado_homologacao' => $this->homologacaoPolicy->isDispensadoDeHomologacao($plano->unidade_id),
         ];
+    }
+
+    /**
+     * Dados da v1 não tratados pelas telas v2 (Planejamento Institucional, Cadeia de Valor,
+     * plano superior e criador). Disponível somente para planos criados na v1.
+     *
+     * @return array<string, mixed>
+     */
+    public function legado(string $id): array
+    {
+        $plano = $this->authorizationValidator->autorizarLeitura($id, (string) Auth::id());
+
+        if (!$plano->isCriadoNaV1()) {
+            throw new NotFoundException('O Plano de Entregas não possui dados legados.');
+        }
+
+        return $this->planoEntregaRepository->buscarDadosLegado($plano->id)->toArray();
     }
 
     /**

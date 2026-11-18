@@ -608,6 +608,137 @@
       }
     </div>
 
+    <!-- BLOCO: DADOS LEGADO (somente entregas de planos criados na v1) — carregado sob demanda -->
+    @if (e.plano_versao_tela === 1) {
+      <div class="br-card mb-3">
+        <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center" style="cursor:pointer" (click)="toggleLegado()">
+          <span class="text-weight-semi-bold text-up-02">Dados legado</span>
+          <app-collapse-chevron [expanded]="legadoExpandido()" />
+        </div>
+        @if (legadoExpandido()) {
+          <div class="card-content">
+            @if (loadingLegado()) {
+              <div class="d-flex justify-content-center p-3">
+                <div class="br-loading" role="progressbar" aria-label="carregando dados legado"></div>
+              </div>
+            } @else if (erroLegado()) {
+              <br-message state="danger" [showIcon]="true">{{ erroLegado() }}</br-message>
+            } @else if (legado(); as l) {
+              <!-- Catálogo e meta original: só para tipos de indicador não suportados pela v2 -->
+              @if (l.formato_meta_legado) {
+                <div class="row">
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Entrega do catálogo</span>
+                    <span>{{ l.catalogo_nome || '-' }}</span>
+                  </div>
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Tipo de indicador original</span>
+                    <span>{{ l.tipo_indicador || '-' }}</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Meta (formato original)</span>
+                    <span>{{ l.meta_original || '-' }}</span>
+                  </div>
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Progresso inicial (formato original)</span>
+                    <span>{{ l.progresso_inicio_original || '-' }}</span>
+                  </div>
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Realizado (formato original)</span>
+                    <span>{{ l.realizado_original || '-' }}</span>
+                  </div>
+                </div>
+              }
+              <div class="row">
+                <div class="col-md-4 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Homologada</span>
+                  <span>{{ l.homologado ? 'Sim' : 'Não' }}</span>
+                </div>
+                <div class="col-md-4 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Parcela esperada no plano</span>
+                  <span>{{ l.progresso_esperado !== null ? (l.progresso_esperado | number:'1.0-2') + '%' : '-' }}</span>
+                </div>
+                <div class="col-md-4 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Parcela realizada no plano</span>
+                  <span>{{ l.progresso_realizado !== null ? (l.progresso_realizado | number:'1.0-2') + '%' : '-' }}</span>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-md-4 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Entrega superior</span>
+                  <span>{{ l.entrega_superior_nome || '-' }}</span>
+                  @if (l.entrega_superior_nome) {
+                    <small class="d-block text-muted">
+                      {{ l.entrega_superior_unidade_sigla || '-' }}
+                      @if (l.entrega_superior_plano_numero !== null) { · PE #{{ l.entrega_superior_plano_numero }} }
+                      @if (l.entrega_superior_plano_nome) { - {{ l.entrega_superior_plano_nome }} }
+                    </small>
+                  }
+                </div>
+              </div>
+
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Produtos</span>
+              @if (l.produtos.length === 0) {
+                <p class="text-muted mb-3">-</p>
+              } @else {
+                <div class="br-table mb-3">
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Produto</th>
+                          <th scope="col">Tipo</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (p of l.produtos; track $index) {
+                          <tr>
+                            <td data-th="Produto">{{ p.nome }}</td>
+                            <td data-th="Tipo">{{ p.tipo || '-' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Comentários</span>
+              @if (l.comentarios.length === 0) {
+                <p class="text-muted mb-0">-</p>
+              } @else {
+                <div class="br-table">
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Data, Hora e Autor</th>
+                          <th scope="col">Comentário</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (c of l.comentarios; track $index) {
+                          <tr>
+                            <td data-th="Data, Hora e Autor">
+                              {{ (c.data_comentario | date:'dd/MM/yyyy HH:mm') || '-' }}
+                              @if (c.autor) { <small class="d-block text-muted">{{ c.autor }}</small> }
+                            </td>
+                            <td data-th="Comentário">{{ c.texto }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+
     @if (modalAberto()) {
       <app-entrega-dados-modal
         [planoEntregaId]="planoEntregaId"

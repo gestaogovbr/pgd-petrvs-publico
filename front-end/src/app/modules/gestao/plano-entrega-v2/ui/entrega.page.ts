@@ -22,7 +22,7 @@ import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-g
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
 import { EntregaRegistrosIndividuaisModalComponent } from './components/entrega-registros-individuais-modal.component';
 import { CollapseChevronComponent } from './components/collapse-chevron.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, TipoVinculo, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, EntregaLegado, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, TipoVinculo, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
 import { Md5 } from 'ts-md5/dist/md5';
 import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
 import type { Page } from 'src/app/v2/domain/pagination';
@@ -69,6 +69,12 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly execucaoExpandido = signal(true);
   readonly contribuicoesExpandido = signal(true);
   readonly historicoExpandido = signal(true);
+
+  /** Seção "Dados legado" (entregas de planos criados na v1): recolhida e carregada sob demanda na 1ª abertura. */
+  readonly legadoExpandido = signal(false);
+  readonly legado = signal<EntregaLegado | null>(null);
+  readonly loadingLegado = signal(false);
+  readonly erroLegado = signal<string | null>(null);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
   /** #2676 RN89: controla a Modal Consolidação dos Registros de Execução Individuais. */
@@ -295,6 +301,25 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   toggleHistorico(): void {
     this.historicoExpandido.set(!this.historicoExpandido());
+  }
+
+  toggleLegado(): void {
+    const abrindo = !this.legadoExpandido();
+    this.legadoExpandido.set(abrindo);
+    if (abrindo && this.legado() === null && !this.loadingLegado()) {
+      this.carregarLegado();
+    }
+  }
+
+  private carregarLegado(): void {
+    this.loadingLegado.set(true);
+    this.erroLegado.set(null);
+    this.api.getEntregaLegado(this.planoEntregaId, this.entregaId)
+      .pipe(finalize(() => this.loadingLegado.set(false)))
+      .subscribe({
+        next: legado => this.legado.set(legado),
+        error: () => this.erroLegado.set('Não foi possível carregar os dados legado.'),
+      });
   }
 
   /** searchFn do agente-publico-select: página de elegíveis a Ponto Focal (nome + paginação). */

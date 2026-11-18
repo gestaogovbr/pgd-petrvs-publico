@@ -79,6 +79,38 @@ export interface PlanoEntrega {
   data_inicio: string;
   data_fim: string | null;
   status: string;
+  /** Versão da tela em que o plano foi criado (1 = legada, 2 = v2). Definida pelo backend. */
+  versao_tela: number;
+}
+
+/** Dados do plano que existiam na v1 e não são tratados pela v2 (somente planos criados na v1). */
+export interface PlanoEntregaLegado {
+  planejamento_nome: string | null;
+  cadeia_valor_nome: string | null;
+  plano_superior_numero: number | null;
+  plano_superior_nome: string | null;
+  criador_nome: string | null;
+}
+
+/** Dados da entrega que existiam na v1 e não são tratados pela v2 (somente planos criados na v1). */
+export interface EntregaLegado {
+  /** Tipo de indicador não suportado pela v2 (VALOR/QUALITATIVO): só então catálogo, tipo e meta original são exibidos. */
+  formato_meta_legado: boolean;
+  catalogo_nome: string | null;
+  tipo_indicador: string | null;
+  /** Valor no formato original da v1; preenchido somente para os tipos VALOR e QUALITATIVO. */
+  meta_original: string | null;
+  progresso_inicio_original: string | null;
+  realizado_original: string | null;
+  progresso_esperado: number | null;
+  progresso_realizado: number | null;
+  homologado: boolean;
+  entrega_superior_nome: string | null;
+  entrega_superior_unidade_sigla: string | null;
+  entrega_superior_plano_numero: number | null;
+  entrega_superior_plano_nome: string | null;
+  produtos: { nome: string; tipo: string | null }[];
+  comentarios: { texto: string; data_comentario: string | null; autor: string | null }[];
 }
 
 export interface PlanoEntregaIndicadores {
@@ -198,6 +230,8 @@ export interface EntregaDetalhe {
   numero: number;
   plano_entrega_id: string;
   plano_entrega_numero: number | null;
+  /** Versão da tela em que o plano da entrega foi criado (1 = legada, 2 = v2). */
+  plano_versao_tela: number;
   /** Título curto da entrega (coluna `descricao`; "Nome da Entrega" no cadastro). */
   nome: string;
   /** Descrição longa da entrega (coluna `descricao_entrega`). */
@@ -519,6 +553,19 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   getById(id: string): Observable<PlanoEntregaDetalhe> {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaDetalhe }>(this.resourceUrl(`/${id}`))
+      .pipe(map(r => r.data));
+  }
+
+  /** Dados da v1 não tratados pela v2. Responde 404 para planos criados na v2. */
+  getLegado(id: string): Observable<PlanoEntregaLegado> {
+    return this.http
+      .get<{ success: boolean; data: PlanoEntregaLegado }>(this.resourceUrl(`/${id}/legado`))
+      .pipe(map(r => r.data));
+  }
+
+  getEntregaLegado(planoEntregaId: string, entregaId: string): Observable<EntregaLegado> {
+    return this.http
+      .get<{ success: boolean; data: EntregaLegado }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/legado`))
       .pipe(map(r => r.data));
   }
 

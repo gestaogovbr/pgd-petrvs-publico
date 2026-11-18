@@ -11,6 +11,7 @@ use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaWriteRepositoryContract;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
@@ -58,6 +59,11 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
     {
         return $this->readRepository->buscarAvaliacao($planoEntregaId);
+    }
+
+    public function buscarDadosLegado(string $planoEntregaId): PlanoEntregaLegadoDTO
+    {
+        return $this->readRepository->buscarDadosLegado($planoEntregaId);
     }
 
     /** @return array<int, array<string, mixed>> */

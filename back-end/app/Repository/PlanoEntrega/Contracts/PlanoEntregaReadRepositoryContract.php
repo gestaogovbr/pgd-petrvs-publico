@@ -7,6 +7,7 @@ namespace App\Repository\PlanoEntrega\Contracts;
 use App\Models\PlanoEntrega;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
@@ -31,6 +32,9 @@ interface PlanoEntregaReadRepositoryContract
     public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 
     public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO;
+
+    /** Dados do plano que existiam na v1 e não são tratados pelas telas v2. */
+    public function buscarDadosLegado(string $planoEntregaId): PlanoEntregaLegadoDTO;
 
     /** @return array<int, array<string, mixed>> */
     public function buscarNotasAvaliacao(string $planoEntregaId): array;

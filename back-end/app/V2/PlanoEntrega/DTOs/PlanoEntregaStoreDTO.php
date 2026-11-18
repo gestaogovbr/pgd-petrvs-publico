@@ -51,6 +51,8 @@ class PlanoEntregaStoreDTO
             'criacao_usuario_id' => $this->criacaoUsuarioId,
             'planejamento_id' => $this->planejamentoId,
             'cadeia_valor_id' => $this->cadeiaValorId,
+            // A versão da tela é definida pelo backend (v2), como criacao_usuario_id.
+            'versao_tela' => 2,
         ];
     }
 }

@@ -16,6 +16,7 @@ use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\HistoricoEntregaLinhaDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
@@ -181,6 +182,27 @@ class PlanoEntregaEntregaService
             $podeGerir,
             $podeGerirRegistroExecucao,
         );
+    }
+
+    /**
+     * Dados da v1 não tratados pelas telas v2 para a Entrega. Disponível somente para
+     * entregas de planos criados na v1.
+     */
+    public function legado(string $planoEntregaId, string $entregaId): EntregaLegadoDTO
+    {
+        $plano = $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
+
+        if (!$plano->isCriadoNaV1()) {
+            throw new NotFoundException('A Entrega não possui dados legados.');
+        }
+
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($entregaId, $planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        return $this->planoEntregaEntregaRepository->buscarDadosLegado($entrega->id);
     }
 
     /**

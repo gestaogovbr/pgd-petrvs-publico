@@ -70,7 +70,8 @@ describe('PlanoEntregaService::store', function () {
             ->shouldReceive('create')
             ->once()
             ->with(Mockery::on(fn ($attrs) => $attrs['nome'] === 'Plano A'
-                && $attrs['criacao_usuario_id'] === 'criador-1'))
+                && $attrs['criacao_usuario_id'] === 'criador-1'
+                && $attrs['versao_tela'] === 2))
             ->andReturn($planoCriado);
 
         $this->statusService->shouldReceive('atualizaStatus')
@@ -128,7 +129,8 @@ describe('PlanoEntregaService::store', function () {
 
         $this->planoEntregaRepository->shouldReceive('create')->once()
             ->with(Mockery::on(fn ($attrs) => !array_key_exists('clone_de', $attrs)
-                && $attrs['nome'] === 'Plano Clone'))
+                && $attrs['nome'] === 'Plano Clone'
+                && $attrs['versao_tela'] === 2))
             ->andReturn($clone);
 
         $this->statusService->shouldReceive('atualizaStatus')
@@ -180,7 +182,82 @@ describe('PlanoEntregaService::store', function () {
     });
 });
 
+describe('PlanoEntregaService::legado', function () {
+
+    test('devolve os dados legados do plano criado na v1', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->id = 'pe-1';
+        $plano->versao_tela = 1;
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('pe-1', 'usuario-1')->andReturn($plano);
+        $this->planoEntregaRepository->shouldReceive('buscarDadosLegado')->once()->with('pe-1')
+            ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO('Planejamento 2024', 'Cadeia X', 12, 'PE superior', 'Ana'));
+
+        expect($this->service->legado('pe-1'))->toBe([
+            'planejamento_nome' => 'Planejamento 2024',
+            'cadeia_valor_nome' => 'Cadeia X',
+            'plano_superior_numero' => 12,
+            'plano_superior_nome' => 'PE superior',
+            'criador_nome' => 'Ana',
+        ]);
+    });
+
+    test('lança NotFoundException quando o plano foi criado na v2', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->id = 'pe-1';
+        $plano->versao_tela = 2;
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+        $this->planoEntregaRepository->shouldNotReceive('buscarDadosLegado');
+
+        $this->service->legado('pe-1');
+    })->throws(\App\Exceptions\NotFoundException::class, 'O Plano de Entregas não possui dados legados.');
+});
+
 describe('PlanoEntregaService::show', function () {
+
+    test('show devolve o plano com versao_tela', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+        Auth::shouldReceive('user')->andReturn($usuarioLogado);
+
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+        $plano->versao_tela = 2;
+
+        $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
+            quantidadeEntregas: 0,
+            esforcoPlanejado: 0.0,
+            esforcoRealizado: 0.0,
+            quantidadePlanosTrabalhoVinculados: 0,
+            quantidadeParticipantes: 0,
+            entregasVinculadasPlanejamento: 0,
+            entregasVinculadasCadeiaValor: 0,
+            entregasVinculadasOutras: 0,
+            entregasSemVinculacao: 0,
+        );
+
+        $this->authorizationValidator
+            ->shouldReceive('autorizarLeitura')
+            ->once()
+            ->with('pe-1', 'usuario-1')
+            ->andReturn($plano);
+
+        $this->planoEntregaRepository->shouldReceive('buscarIndicadores')->once()->andReturn($indicadores);
+        $this->planoEntregaRepository->shouldReceive('buscarAvaliacao')->once()->andReturnNull();
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')->andReturn(false);
+        $this->unidadeRepository->shouldReceive('linhaAscendente')->andReturn([]);
+
+        $result = $this->service->show('pe-1');
+
+        expect($result['plano']->versao_tela)->toBe(2);
+    });
 
     test('retorna plano com relações e indicadores', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');

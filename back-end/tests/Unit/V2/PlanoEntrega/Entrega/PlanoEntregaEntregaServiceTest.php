@@ -442,6 +442,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $entrega->setRelation('unidade', null);
         $planoEntrega = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $planoEntrega->numero = 42;
+        $planoEntrega->versao_tela = 1;
         $entrega->setRelation('planoEntrega', $planoEntrega);
 
         $planoDetalhe = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
@@ -479,6 +480,7 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         expect($arr['nome'])->toBe('Validação Cadastral')
             ->and($arr['numero'])->toBe(7)
             ->and($arr['plano_entrega_numero'])->toBe(42)
+            ->and($arr['plano_versao_tela'])->toBe(1)
             ->and($arr['meta_valor'])->toBe(100.0)
             ->and($arr['valor_atingido'])->toBe(75.0)
             ->and($arr['esforco_planejado'])->toBe(200.0)
@@ -512,6 +514,66 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $this->entregaRepository->shouldNotReceive('resumoEscalarEntrega');
 
         $this->service->detalhe('plano-1', 'entrega-x');
+    })->throws(NotFoundException::class, 'Entrega não encontrada.');
+});
+
+describe('PlanoEntregaEntregaService::legado', function () {
+
+    test('devolve os dados legados da entrega de um plano criado na v1', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->versao_tela = 1;
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('plano-1', 'usuario-1')->andReturn($plano);
+
+        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')
+            ->once()->with('entrega-1', 'plano-1')->andReturn($entrega);
+
+        $legado = new \App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO(
+            formatoMetaLegado: true,
+            catalogoNome: 'Meta de valor',
+            tipoIndicador: 'VALOR',
+            metaOriginal: '1000',
+            progressoInicioOriginal: '0',
+            realizadoOriginal: '250',
+            progressoEsperado: 50.0,
+            progressoRealizado: 25.0,
+            homologado: true,
+            entregaSuperiorNome: null,
+            entregaSuperiorUnidadeSigla: null,
+            entregaSuperiorPlanoNumero: null,
+            entregaSuperiorPlanoNome: null,
+            produtos: [],
+            comentarios: [],
+        );
+        $this->entregaRepository->shouldReceive('buscarDadosLegado')->once()->with('entrega-1')->andReturn($legado);
+
+        expect($this->service->legado('plano-1', 'entrega-1'))->toBe($legado);
+    });
+
+    test('lança NotFoundException quando o plano foi criado na v2', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->versao_tela = 2;
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+
+        $this->entregaRepository->shouldNotReceive('findByIdAndPlano');
+        $this->entregaRepository->shouldNotReceive('buscarDadosLegado');
+
+        $this->service->legado('plano-1', 'entrega-1');
+    })->throws(NotFoundException::class, 'A Entrega não possui dados legados.');
+
+    test('lança NotFoundException quando a entrega não pertence ao plano', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
+        $plano->versao_tela = 1;
+        $this->planoAuthorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->with('entrega-x', 'plano-1')->andReturn(null);
+        $this->entregaRepository->shouldNotReceive('buscarDadosLegado');
+
+        $this->service->legado('plano-1', 'entrega-x');
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });
 

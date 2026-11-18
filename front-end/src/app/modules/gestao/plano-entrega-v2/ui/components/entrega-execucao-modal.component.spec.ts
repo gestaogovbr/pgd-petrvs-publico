@@ -19,6 +19,7 @@ describe('EntregaExecucaoModalComponent', () => {
       numero: 7,
       plano_entrega_id: 'plano-1',
       plano_entrega_numero: 1,
+      plano_versao_tela: 2,
       nome: 'Entrega X',
       descricao: null,
       descricao_meta: null,

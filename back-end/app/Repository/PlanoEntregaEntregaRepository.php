@@ -8,6 +8,7 @@ use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -137,6 +138,11 @@ class PlanoEntregaEntregaRepository
     public function historicoEntrega(string $entregaId): array
     {
         return $this->readRepository->historicoEntrega($entregaId);
+    }
+
+    public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO
+    {
+        return $this->readRepository->buscarDadosLegado($entregaId);
     }
 
     /**

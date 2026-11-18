@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
+use App\Enums\ComentarioPrivacidadeEnum;
 use App\Enums\EntregaSituacao;
 use App\Enums\PlanoEntregaStatus;
 use App\Enums\StatusEnum;
@@ -12,6 +13,7 @@ use App\Models\PlanoTrabalho;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
@@ -24,6 +26,12 @@ use Illuminate\Support\Facades\DB;
  */
 class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepository implements PlanoEntregaEntregaReadRepositoryContract
 {
+    /** Chave do JSON meta/realizado (formato EntregaValor da v1) para os tipos que a v2 não trata. */
+    private const CHAVE_META_POR_TIPO_LEGADO = [
+        'VALOR' => 'valor',
+        'QUALITATIVO' => 'qualitativo',
+    ];
+
     public function __construct(PlanoEntregaEntrega $model)
     {
         $this->model = $model;
@@ -64,6 +72,114 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         ])->all();
     }
 
+    /**
+     * Dados da v1 que a tela v2 da Entrega não trata: catálogo e tipo de indicador originais
+     * (incluindo VALOR e QUALITATIVO), parcelas de progresso, homologação, entrega superior
+     * (entrega_pai_id), produtos e comentários públicos.
+     */
+    public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO
+    {
+        $row = DB::table('planos_entregas_entregas as pee')
+            ->leftJoin('entregas as e', function ($join): void {
+                $join->on('e.id', '=', 'pee.entrega_id')->whereNull('e.deleted_at');
+            })
+            ->leftJoin('planos_entregas_entregas as pai', function ($join): void {
+                $join->on('pai.id', '=', 'pee.entrega_pai_id')->whereNull('pai.deleted_at');
+            })
+            ->leftJoin('unidades as un', 'un.id', '=', 'pai.unidade_id')
+            ->leftJoin('planos_entregas as pep', function ($join): void {
+                $join->on('pep.id', '=', 'pai.plano_entrega_id')->whereNull('pep.deleted_at');
+            })
+            ->where('pee.id', $entregaId)
+            ->whereNull('pee.deleted_at')
+            ->select(
+                'e.nome as catalogo_nome',
+                'e.tipo_indicador',
+                'pee.meta',
+                'pee.progresso_inicio',
+                'pee.realizado',
+                'pee.progresso_esperado',
+                'pee.progresso_realizado',
+                'pee.homologado',
+                'pai.descricao as pai_nome',
+                'un.sigla as pai_unidade_sigla',
+                'pep.numero as pai_plano_numero',
+                'pep.nome as pai_plano_nome',
+            )
+            ->first();
+
+        $tipo = $row?->tipo_indicador;
+
+        return new EntregaLegadoDTO(
+            formatoMetaLegado: array_key_exists((string) $tipo, self::CHAVE_META_POR_TIPO_LEGADO),
+            catalogoNome: $row?->catalogo_nome,
+            tipoIndicador: $tipo,
+            metaOriginal: $this->valorOriginal($row?->meta, $tipo),
+            progressoInicioOriginal: $this->valorOriginal($row?->progresso_inicio, $tipo),
+            realizadoOriginal: $this->valorOriginal($row?->realizado, $tipo),
+            progressoEsperado: isset($row->progresso_esperado) ? (float) $row->progresso_esperado : null,
+            progressoRealizado: isset($row->progresso_realizado) ? (float) $row->progresso_realizado : null,
+            homologado: (bool) ($row->homologado ?? false),
+            entregaSuperiorNome: $row?->pai_nome,
+            entregaSuperiorUnidadeSigla: $row?->pai_unidade_sigla,
+            entregaSuperiorPlanoNumero: isset($row->pai_plano_numero) ? (int) $row->pai_plano_numero : null,
+            entregaSuperiorPlanoNome: $row?->pai_plano_nome,
+            produtos: $this->produtosDaEntrega($entregaId),
+            comentarios: $this->comentariosPublicosDaEntrega($entregaId),
+        );
+    }
+
+    /**
+     * Valor no formato original da v1 para os tipos que a v2 não trata (VALOR e QUALITATIVO).
+     * Para os demais tipos retorna null: a v2 já exibe o valor.
+     */
+    private function valorOriginal(?string $json, ?string $tipoIndicador): ?string
+    {
+        $chave = self::CHAVE_META_POR_TIPO_LEGADO[$tipoIndicador] ?? null;
+
+        if ($chave === null || $json === null) {
+            return null;
+        }
+
+        $decoded = json_decode($json, true);
+        $valor = is_array($decoded) ? ($decoded[$chave] ?? null) : null;
+
+        return $valor === null ? null : (string) $valor;
+    }
+
+    /** @return list<array{nome: string, tipo: ?string}> */
+    private function produtosDaEntrega(string $entregaId): array
+    {
+        return DB::table('planos_entregas_entregas_produtos as pp')
+            ->join('produtos as p', 'p.id', '=', 'pp.produto_id')
+            ->where('pp.entrega_id', $entregaId)
+            ->whereNull('pp.deleted_at')
+            ->whereNull('p.deleted_at')
+            ->orderBy('p.nome')
+            ->get(['p.nome', 'p.tipo'])
+            ->map(static fn ($r): array => ['nome' => (string) $r->nome, 'tipo' => $r->tipo])
+            ->all();
+    }
+
+    /** @return list<array{texto: string, data_comentario: ?string, autor: ?string}> */
+    private function comentariosPublicosDaEntrega(string $entregaId): array
+    {
+        return DB::table('comentarios as c')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'c.usuario_id')
+            ->where('c.plano_entrega_entrega_id', $entregaId)
+            ->where('c.privacidade', ComentarioPrivacidadeEnum::PUBLICO->value)
+            ->whereNull('c.deleted_at')
+            ->orderBy('c.data_comentario')
+            ->select('c.texto', 'c.data_comentario', DB::raw('COALESCE(u.nome_social, u.nome) as autor'))
+            ->get()
+            ->map(static fn ($r): array => [
+                'texto' => (string) $r->texto,
+                'data_comentario' => $r->data_comentario,
+                'autor' => $r->autor,
+            ])
+            ->all();
+    }
+
     public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection
     {
         return $this->query()
@@ -91,7 +207,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         return $this->query()
             ->where('id', $id)
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome,nome_social', 'entrega:id,tipo_indicador'])
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero,versao_tela', 'pontoFocal:id,nome,nome_social', 'entrega:id,tipo_indicador'])
             ->first();
     }
 

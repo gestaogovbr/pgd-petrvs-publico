@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property Carbon|null $data_conclusao_envio
  * @property string|null $log_envio
  * @property string|null $cod_unidade_autorizadora
+ * @property int $versao_tela
  * @property-read Unidade $unidade
  * @property-read Programa $programa
  * @property-read Usuario $criacaoUsuario
@@ -92,6 +93,7 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
         //'deleted_at', /* timestamp; */
         //'numero', /* int; NOT NULL; */// Número do plano de entrega (Gerado pelo sistema)
         'cod_unidade_autorizadora',
+        'versao_tela', /* unsigned tinyint; DEFAULT 1; */ // Versão da tela em que o plano foi criado
     ];
 
     public const STATUSES = [
@@ -239,6 +241,12 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
                 ]
             ],
         ];
+    }
+
+    /** Plano criado pelas telas v1 (versao_tela = 1), que possui dados legados não tratados pela v2. */
+    public function isCriadoNaV1(): bool
+    {
+        return (int) $this->versao_tela === 1;
     }
 
     public function identificacaoEnvio(): string

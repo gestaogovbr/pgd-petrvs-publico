@@ -1305,6 +1305,7 @@ CREATE TABLE `planos_entregas` (
   `plano_entrega_id` char(36) DEFAULT NULL,
   `programa_id` char(36) NOT NULL,
   `criacao_usuario_id` char(36) NOT NULL,
+  `versao_tela` tinyint(3) unsigned NOT NULL DEFAULT 1 COMMENT 'Versão da tela em que o plano foi criado',
   `avaliacao_id` char(36) DEFAULT NULL,
   `okr_id` char(36) DEFAULT NULL,
   `data_envio_api_pgd` timestamp NULL DEFAULT NULL,

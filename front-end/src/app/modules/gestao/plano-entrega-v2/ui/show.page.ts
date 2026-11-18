@@ -9,11 +9,12 @@ import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.ser
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { ContribuicoesModalComponent } from './components/contribuicoes-modal.component';
 import { MetaValorPipe } from './meta-valor.pipe';
-import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaEntregaResponse, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
+import { PlanoEntregaApiClient, PlanoEntregaDetalhe, PlanoEntregaEntregaItem, PlanoEntregaLegado, PlanoEntregaEntregaResponse, PlanoEntregaNotaAvaliacao } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-entrega-acoes.policy';
 import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-acoes.messages';
 import { iconeEtiqueta } from '../application/etiqueta-icone';
 import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
+import { CollapseChevronComponent } from './components/collapse-chevron.component';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
 /** Grupo de erros exibido no modal de ação: um título (ex.: a Entrega) e seus itens. */
@@ -26,7 +27,7 @@ interface ErroAcaoGrupo {
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent, CollapseChevronComponent],
   templateUrl: './show.page.html',
   styleUrls: ['./show.page.scss'],
 })
@@ -50,6 +51,12 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   readonly erro = signal<string | null>(null);
   readonly detalhe = signal<PlanoEntregaDetalhe | null>(null);
   readonly entregas = signal<PlanoEntregaEntregaItem[]>([]);
+
+  /** Seção "Dados legado" (planos criados na v1): recolhida e carregada sob demanda na 1ª abertura. */
+  readonly legadoExpandido = signal(false);
+  readonly legado = signal<PlanoEntregaLegado | null>(null);
+  readonly loadingLegado = signal(false);
+  readonly erroLegado = signal<string | null>(null);
 
   /** Helper compartilhado com a Tela da Entrega. */
   readonly iconeEtiqueta = iconeEtiqueta;
@@ -147,6 +154,25 @@ export class PlanoEntregaV2ShowPage implements OnInit {
       if (!tooltip.isConnected || this.destroyRef.destroyed) return;
       await tooltip.setTriggerElement(acao);
     }));
+  }
+
+  toggleLegado(): void {
+    const abrindo = !this.legadoExpandido();
+    this.legadoExpandido.set(abrindo);
+    if (abrindo && this.legado() === null && !this.loadingLegado()) {
+      this.carregarLegado();
+    }
+  }
+
+  private carregarLegado(): void {
+    this.loadingLegado.set(true);
+    this.erroLegado.set(null);
+    this.api.getLegado(this.planoEntregaId)
+      .pipe(finalize(() => this.loadingLegado.set(false)))
+      .subscribe({
+        next: legado => this.legado.set(legado),
+        error: () => this.erroLegado.set('Não foi possível carregar os dados legado.'),
+      });
   }
 
   voltar(): void {

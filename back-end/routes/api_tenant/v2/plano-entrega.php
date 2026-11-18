@@ -25,6 +25,7 @@ Route::get('plano-entrega/registro-execucao-atraso', [PlanoEntregaV2::class, 're
 Route::get('plano-entrega/vigentes', [PlanoEntregaV2::class, 'vigentes']);
 Route::get('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaV2::class, 'buscarEntregasPorPlano'])->whereUuid('planoEntregaId');
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}', [PlanoEntregaEntregaV2::class, 'show'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
+Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/legado', [PlanoEntregaEntregaV2::class, 'legado'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao-individual', [PlanoEntregaEntregaV2::class, 'registrosExecucaoIndividuais'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/elegiveis-ponto-focal', [PlanoEntregaEntregaV2::class, 'elegiveisPontoFocal'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::post('plano-entrega/{planoEntregaId}/entrega', [PlanoEntregaEntregaV2::class, 'store'])->whereUuid('planoEntregaId');
@@ -77,4 +78,5 @@ Route::get('plano-entrega/{planoEntregaId}/logs', [PlanoEntregaLogV2::class, 'in
 Route::get('plano-entrega/{planoEntregaId}/contribuicoes', [PlanoEntregaContribuicaoV2::class, 'index'])->whereUuid('planoEntregaId');
 Route::put('plano-entrega/{planoEntregaId}/contribuicoes', [PlanoEntregaContribuicaoV2::class, 'salvar'])->whereUuid('planoEntregaId');
 
+Route::get('plano-entrega/{planoEntregaId}/legado', [PlanoEntregaV2::class, 'legado'])->whereUuid('planoEntregaId');
 Route::get('plano-entrega/{planoEntregaId}', [PlanoEntregaV2::class, 'show'])->whereUuid('planoEntregaId');
