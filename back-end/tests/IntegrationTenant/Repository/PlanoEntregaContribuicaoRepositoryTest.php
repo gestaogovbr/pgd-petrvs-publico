@@ -2,6 +2,7 @@
 
 namespace Tests\IntegrationTenant\Repository;
 
+use App\Enums\UsuarioSituacaoSiape;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\Usuario;
@@ -106,6 +107,25 @@ class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
         $this->assertContains($lotado->id, $ids);
         $this->assertContains($vinculado->id, $ids);
         $this->assertNotContains($naoParticipante->id, $ids);
+    }
+
+    public function testParticipantesDaUnidadeExcluiSituacaoSiapeInativa(): void
+    {
+        $plano = PlanoEntrega::factory()->create();
+        $unidadeId = $plano->unidade_id;
+
+        $ativo = $this->participante($unidadeId);
+        $ativo->forceFill(['situacao_siape' => UsuarioSituacaoSiape::ATIVO->value])->save();
+        $ativoTemporario = $this->participante($unidadeId);
+        $ativoTemporario->forceFill(['situacao_siape' => UsuarioSituacaoSiape::ATIVO_TEMPORARIO->value])->save();
+        $inativo = $this->participante($unidadeId);
+        $inativo->forceFill(['situacao_siape' => UsuarioSituacaoSiape::INATIVO->value])->save();
+
+        $ids = array_column($this->repository->participantesDaUnidade($unidadeId), 'id');
+
+        $this->assertContains($ativo->id, $ids);
+        $this->assertContains($ativoTemporario->id, $ids);
+        $this->assertNotContains($inativo->id, $ids);
     }
 
     public function testParticipantesDaUnidadeUsaNomeSocialQuandoDisponivel(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaContribuicao\Eloquent;
 
+use App\Enums\UsuarioSituacaoSiape;
 use App\Models\PlanoEntregaContribuicao;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaContribuicao\Contracts\PlanoEntregaContribuicaoReadRepositoryContract;
@@ -71,6 +72,7 @@ class EloquentPlanoEntregaContribuicaoReadRepository extends AbstractEloquentRea
             ->where('ui.unidade_id', $unidadeId)
             ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR'])
             ->where('u.participa_pgd', 'sim')
+            ->where('u.situacao_siape', '!=', UsuarioSituacaoSiape::INATIVO->value)
             ->whereNull('ui.deleted_at')
             ->whereNull('uia.deleted_at')
             ->whereNull('u.deleted_at')
