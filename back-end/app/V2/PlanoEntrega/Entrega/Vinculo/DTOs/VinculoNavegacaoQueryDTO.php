@@ -17,8 +17,10 @@ use App\V2\PlanoEntrega\Entrega\Vinculo\TipoVinculo;
  *     ENTREGA_*        → ver $nivel + $unidadeId/$planoEntregaId
  * - Para ENTREGA_*: a navegação é Unidade → Plano de Entregas → Entrega. O nível é
  *   derivado de quais ids já foram informados.
- * - $dataInicio, $dataFim e $entregaUnidadeId: dados da Entrega carregada, anexados
- *   pelo VinculoService via withEntrega() antes da navegação (RN24/RN30/RN37/RN38).
+ * - $dataInicio, $dataFim e $planoUnidadeId: dados anexados pelo VinculoService
+ *   via withEntrega() antes da navegação (RN24/RN30/RN37/RN38). $planoUnidadeId é
+ *   a unidade à qual o Plano de Entregas pertence (`planos_entregas.unidade_id`),
+ *   não o demandante da entrega.
  */
 class VinculoNavegacaoQueryDTO
 {
@@ -32,14 +34,14 @@ class VinculoNavegacaoQueryDTO
         public readonly ?string $planoEntregaSelecionadoId,
         public readonly ?string $dataInicio = null,
         public readonly ?string $dataFim = null,
-        public readonly ?string $entregaUnidadeId = null,
+        public readonly ?string $planoUnidadeId = null,
     ) {}
 
     /**
-     * RN24/RN30/RN37/RN38: anexa imutavelmente os dados da Entrega carregada
-     * (período e unidade responsável) ao DTO.
+     * RN24/RN30/RN37/RN38: anexa imutavelmente ao DTO o período da Entrega
+     * carregada e a unidade do Plano de Entregas ao qual ela pertence.
      */
-    public function withEntrega(?string $dataInicio, ?string $dataFim, string $entregaUnidadeId): self
+    public function withEntrega(?string $dataInicio, ?string $dataFim, string $planoUnidadeId): self
     {
         return new self(
             planoEntregaId: $this->planoEntregaId,
@@ -51,7 +53,7 @@ class VinculoNavegacaoQueryDTO
             planoEntregaSelecionadoId: $this->planoEntregaSelecionadoId,
             dataInicio: $dataInicio,
             dataFim: $dataFim,
-            entregaUnidadeId: $entregaUnidadeId,
+            planoUnidadeId: $planoUnidadeId,
         );
     }
 

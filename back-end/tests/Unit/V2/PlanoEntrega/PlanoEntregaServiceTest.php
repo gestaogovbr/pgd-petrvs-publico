@@ -563,6 +563,111 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
 
         expect($result->items())->toBeEmpty();
     });
+
+    // #2288 RN-id: com #ID (numero) preenchido, a busca desconsidera os demais
+    // filtros da tela, preservando apenas o escopo de permissões do usuário
+    // (unidadesId restrito pelo indexValidator).
+    test('busca somente pelo ID (numero) desprezando os demais filtros, com o escopo de permissões', function () {
+        Auth::shouldReceive('id')->andReturn('user-1');
+
+        // Escopo de permissões do usuário (restrito pelo indexValidator):
+        // as unidades com atribuição do usuário logado.
+        $filtroPermitido = new PlanoEntregaIndexDTO(
+            dataInicio: '2025-01-01',
+            dataFim: '2025-12-31',
+            vigentes: true,
+            arquivados: false,
+            unidadesId: ['unidade-1'],
+            subordinadas: true,
+            numero: 42,
+            nome: 'Plano X',
+            status: 'ATIVO',
+            page: 1,
+            perPage: 15,
+            usuarioLogadoId: 'user-1',
+        );
+
+        $this->indexValidator->shouldReceive('validar')->once()->andReturn($filtroPermitido);
+
+        $this->unidadeRepository->shouldNotReceive('getSubordinadasRecursivas');
+
+        $capturado = null;
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarPlanosEntregaListagem')
+            ->once()
+            ->with(Mockery::on(function (PlanoEntregaIndexDTO $filtro) use (&$capturado): bool {
+                $capturado = $filtro;
+
+                return true;
+            }))
+            ->andReturn(new LengthAwarePaginator([], 0, 15, 1));
+
+        $this->service->index([
+            'filters' => [
+                'unidade_id' => 'unidade-1',
+                'data_inicio' => '2025-01-01',
+                'data_fim' => '2025-12-31',
+                'vigentes' => true,
+                'subordinadas' => true,
+                'numero' => 42,
+                'nome' => 'Plano X',
+                'status' => 'ATIVO',
+            ],
+        ]);
+
+        expect($capturado)->not->toBeNull()
+            ->and($capturado->numero)->toBe(42)
+            // Escopo de permissões preservado:
+            ->and($capturado->unidadesId)->toBe(['unidade-1'])
+            // Demais filtros desprezados:
+            ->and($capturado->dataInicio)->toBeNull()
+            ->and($capturado->dataFim)->toBeNull()
+            ->and($capturado->vigentes)->toBeFalse()
+            ->and($capturado->arquivados)->toBeFalse()
+            ->and($capturado->subordinadas)->toBeFalse()
+            ->and($capturado->nome)->toBeNull()
+            ->and($capturado->status)->toBeNull();
+    });
+
+    test('não altera a busca quando nenhum ID (numero) é informado', function () {
+        Auth::shouldReceive('id')->andReturn('user-1');
+
+        $filtro = new PlanoEntregaIndexDTO(
+            dataInicio: '2025-01-01',
+            dataFim: '2025-12-31',
+            vigentes: false,
+            arquivados: false,
+            unidadesId: ['unidade-1'],
+            subordinadas: true,
+            numero: null,
+            nome: 'Plano X',
+            status: null,
+            page: 1,
+            perPage: 15,
+            usuarioLogadoId: 'user-1',
+        );
+
+        $this->indexValidator->shouldReceive('validar')->once()->andReturn($filtro);
+
+        // Sem numero, a mesclagem de subordinadas segue o fluxo normal.
+        $this->unidadeRepository
+            ->shouldReceive('getSubordinadasRecursivas')
+            ->once()
+            ->andReturn(new Collection([(object) ['id' => 'unidade-1-filho']]));
+
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarPlanosEntregaListagem')
+            ->once()
+            ->andReturn(new LengthAwarePaginator([], 0, 15, 1));
+
+        $this->service->index([
+            'filters' => [
+                'unidade_id' => 'unidade-1',
+                'subordinadas' => true,
+                'nome' => 'Plano X',
+            ],
+        ]);
+    });
 });
 
 describe('PlanoEntregaService::buscarPorUnidade', function () {

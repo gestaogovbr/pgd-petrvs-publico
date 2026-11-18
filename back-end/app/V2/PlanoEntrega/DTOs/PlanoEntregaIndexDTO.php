@@ -45,6 +45,32 @@ class PlanoEntregaIndexDTO
         );
     }
 
+    /**
+     * #2288 RN-id: busca somente pelo ID (numero). Descarta os demais filtros da
+     * tela (período, vigentes, arquivados, nome, status, subordinadas e a unidade
+     * explícita do filtro), preservando apenas o escopo de permissões do usuário
+     * (`unidadesId` restrito pelo indexValidator, pagination e ordenação).
+     */
+    public function somentePorNumero(): self
+    {
+        return new self(
+            dataInicio: null,
+            dataFim: null,
+            vigentes: false,
+            arquivados: false,
+            unidadesId: $this->unidadesId,
+            subordinadas: false,
+            numero: $this->numero,
+            nome: null,
+            status: null,
+            page: $this->page,
+            perPage: $this->perPage,
+            usuarioLogadoId: $this->usuarioLogadoId,
+            orderBy: $this->orderBy,
+            orderDir: $this->orderDir,
+        );
+    }
+
     public static function fromRequest(array $data, ?string $usuarioLogadoId = null): self
     {
         $filters = $data['filters'] ?? [];

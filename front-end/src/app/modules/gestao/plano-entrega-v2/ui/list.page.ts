@@ -669,6 +669,17 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     const raw = this.filters.getRawValue();
     const result: Record<string, unknown> = {};
 
+    // #2288 RN-id: com #ID preenchido, a busca despreza os demais filtros da tela
+    // (unidade, período, subordinadas, Plano do dia, arquivados, nome, status) e
+    // busca somente pelo ID — o back-end mantém o escopo de permissões do usuário.
+    // Os valores dos outros filtros permanecem na tela; basta limpar o #ID para
+    // eles voltarem a valer.
+    const numero = raw.numero.trim();
+    if (numero) {
+      result['numero'] = numero;
+      return result;
+    }
+
     if (raw.data_inicio) result['data_inicio'] = raw.data_inicio;
     if (raw.data_fim) result['data_fim'] = raw.data_fim;
     if (raw.subordinadas) result['subordinadas'] = true;
@@ -684,9 +695,6 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
 
     const nome = raw.nome.trim();
     if (nome) result['nome'] = nome;
-
-    const numero = raw.numero.trim();
-    if (numero) result['numero'] = numero;
 
     if (raw.status) result['status'] = raw.status;
 

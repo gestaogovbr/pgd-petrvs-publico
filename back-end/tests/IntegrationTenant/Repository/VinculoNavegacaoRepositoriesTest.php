@@ -11,7 +11,7 @@ use App\Models\PlanejamentoObjetivo;
 use App\Repository\CadeiaValor\Contracts\CadeiaValorReadRepositoryContract;
 use App\Repository\Planejamento\Contracts\PlanejamentoReadRepositoryContract;
 use App\Repository\PlanejamentoObjetivo\Contracts\PlanejamentoObjetivoReadRepositoryContract;
-use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\PeriodoEntregaQueryDTO;
+use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Str;
 
@@ -96,13 +96,13 @@ describe('PlanejamentoReadRepository — navegação de vínculos (RN24/RN26)', 
         vinculoNavCriarPlanejamento('Planejamento Futuro', '2026-04-01', '2027-12-31');
 
         $itens = $this->planejamentoRepository->listarTodos(
-            new PeriodoEntregaQueryDTO('2026-01-01 00:00:00', '2026-03-31 23:59:59'),
+            CarbonPeriod::create('2026-01-01 00:00:00', '2026-03-31 23:59:59'),
         );
 
         expect(array_column($itens, 'id'))->toBe([$emComum->id]);
 
         // Sem período, todos os planejamentos são listados (ordem alfabética).
-        $todos = $this->planejamentoRepository->listarTodos(new PeriodoEntregaQueryDTO());
+        $todos = $this->planejamentoRepository->listarTodos();
         expect($todos)->toHaveCount(3);
         expect(array_column($todos, 'nome'))->toBe([
             'Planejamento Anterior',
@@ -147,11 +147,11 @@ describe('CadeiaValorReadRepository — navegação de vínculos (RN30/RN32)', f
         vinculoNavCriarCadeiaValor('Cadeia Anterior', '2024-01-01', '2025-10-31');
 
         $itens = $this->cadeiaValorRepository->listarCadeias(
-            new PeriodoEntregaQueryDTO('2026-01-01 00:00:00', '2026-03-31 23:59:59'),
+            CarbonPeriod::create('2026-01-01 00:00:00', '2026-03-31 23:59:59'),
         );
 
         expect(array_column($itens, 'id'))->toBe([$emComum->id]);
-        expect($this->cadeiaValorRepository->listarCadeias(new PeriodoEntregaQueryDTO()))->toHaveCount(2);
+        expect($this->cadeiaValorRepository->listarCadeias())->toHaveCount(2);
     });
 
     it('segue a árvore de processos por processo_pai_id, nível a nível (RN32)', function () {

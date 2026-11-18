@@ -1,5 +1,5 @@
 <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
-<br-modal size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="voltar()" (cancel)="$event.preventDefault()">
+<br-modal class="vinculos-modal-principal" size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="voltar()" (cancel)="$event.preventDefault()">
   <header slot="header">
     <h2>Gerenciamento de Vínculos</h2>
   </header>
@@ -71,7 +71,6 @@
                     </button>
                     @if (no.selecionavel) {
                       <br-button
-                        emphasis="secondary"
                         density="small"
                         [disabled]="jaVinculado(no)"
                         (click)="incluir(no)">

@@ -7,7 +7,7 @@ namespace App\Repository\Planejamento\Eloquent;
 use App\Models\Planejamento;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\Planejamento\Contracts\PlanejamentoReadRepositoryContract;
-use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\PeriodoEntregaQueryDTO;
+use Carbon\CarbonPeriod;
 
 /**
  * @extends AbstractEloquentReadRepository<Planejamento>
@@ -19,18 +19,21 @@ class EloquentPlanejamentoReadRepository extends AbstractEloquentReadRepository 
         $this->model = $model;
     }
 
-    public function listarTodos(PeriodoEntregaQueryDTO $periodo): array
+    public function listarTodos(?CarbonPeriod $periodo = null): array
     {
         // RN24: com o período da Entrega informado, apenas Planejamentos com pelo
-        // menos 1 dia em comum (data_inicio <= fim da entrega E data_fim >= início).
+        // menos 1 dia em comum (data_inicio <= fim do período E data_fim >= início).
+        $dataFim = $periodo?->getEndDate();
+        $dataInicio = $periodo?->getStartDate();
+
         return $this->query()
             ->when(
-                $periodo->dataFim !== null,
-                static fn ($q) => $q->where('data_inicio', '<=', $periodo->dataFim),
+                $dataFim !== null,
+                static fn ($q) => $q->where('data_inicio', '<=', $dataFim),
             )
             ->when(
-                $periodo->dataInicio !== null,
-                static fn ($q) => $q->where('data_fim', '>=', $periodo->dataInicio),
+                $dataInicio !== null,
+                static fn ($q) => $q->where('data_fim', '>=', $dataInicio),
             )
             ->orderBy('nome')
             ->get(['id', 'nome'])

@@ -16,11 +16,11 @@ use App\Repository\PlanoEntregaRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\SincronizarVinculosDTO;
-use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\PeriodoEntregaQueryDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoCadastradoDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoNavegacaoNodeDTO;
 use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\VinculoNavegacaoQueryDTO;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
+use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -53,9 +53,10 @@ class VinculoService
         $this->leituraAuthorizationValidator->autorizarLeitura($query->planoEntregaId, (string) Auth::id());
         $entrega = $this->carregarEntrega($query->planoEntregaId, $query->entregaId);
 
-        // RN24/RN30/RN37/RN38: anexa os dados da Entrega (período e unidade) ao DTO;
+        // RN24/RN30/RN37/RN38: anexa ao DTO o período da entrega e a unidade do
+        // Plano de Entregas (RN37/RN38 partem da unidade do plano, não do demandante);
         // os métodos privados de navegação recebem apenas o query DTO.
-        $query = $query->withEntrega($entrega->data_inicio, $entrega->data_fim, $entrega->unidade_id);
+        $query = $query->withEntrega($entrega->data_inicio, $entrega->data_fim, $this->unidadeDoPlano($entrega));
 
         $nodes = match ($query->tipo) {
             TipoVinculo::PLANEJAMENTO => $this->navegarPlanejamento($query),
@@ -130,6 +131,36 @@ class VinculoService
         return $entrega;
     }
 
+    /**
+     * RN37/RN38: unidade à qual o Plano de Entregas da entrega pertence
+     * (`planos_entregas.unidade_id`). A navegação de unidades superiores/
+     * subordinadas parte desta unidade — não do demandante da entrega
+     * (`planos_entregas_entregas.unidade_id`), que pode ser qualquer unidade.
+     */
+    private function unidadeDoPlano(PlanoEntregaEntrega $entrega): string
+    {
+        return (string) $entrega->planoEntrega->unidade_id;
+    }
+
+    /**
+     * RN24/RN30: período informado na navegação como CarbonPeriod (data_fim pode
+     * ser nulo, período aberto); null significa ausência de limite de período.
+     */
+    private function periodoDaQuery(VinculoNavegacaoQueryDTO $query): ?CarbonPeriod
+    {
+        if ($query->dataInicio === null) {
+            return null;
+        }
+
+        $periodo = CarbonPeriod::create($query->dataInicio);
+
+        if ($query->dataFim !== null) {
+            $periodo = $periodo->setEndDate($query->dataFim);
+        }
+
+        return $periodo;
+    }
+
     /** @return array<int, VinculoNavegacaoNodeDTO> */
     private function navegarPlanejamento(VinculoNavegacaoQueryDTO $query): array
     {
@@ -144,9 +175,7 @@ class VinculoService
                     temFilhos: true,
                     selecionavel: false,
                 ),
-                $this->planejamentoRepository->listarTodos(
-                    new PeriodoEntregaQueryDTO($query->dataInicio, $query->dataFim),
-                ),
+                $this->planejamentoRepository->listarTodos($this->periodoDaQuery($query)),
             );
         }
 
@@ -176,9 +205,7 @@ class VinculoService
                     temFilhos: true,
                     selecionavel: false,
                 ),
-                $this->cadeiaValorRepository->listarCadeias(
-                    new PeriodoEntregaQueryDTO($query->dataInicio, $query->dataFim),
-                ),
+                $this->cadeiaValorRepository->listarCadeias($this->periodoDaQuery($query)),
             );
         }
 
@@ -206,7 +233,7 @@ class VinculoService
     {
         if ($query->unidadeSelecionadaId === null) {
             // Nível 1: Unidades superiores/subordinadas com Plano de Entregas (RN37/RN38).
-            $unidadeIds = $this->unidadesElegiveis($query->entregaUnidadeId, $superior);
+            $unidadeIds = $this->unidadesElegiveis($query->planoUnidadeId, $superior);
 
             return array_map(
                 static fn (array $u): VinculoNavegacaoNodeDTO => new VinculoNavegacaoNodeDTO(
@@ -338,7 +365,7 @@ class VinculoService
 
         $ids = array_column($vinculados, 'entrega_vinculada_id');
         $dados = $this->entregaRepository->dadosEncadeamento($ids);
-        $superioresIds = $this->unidadesElegiveis($entrega->unidade_id, superior: true);
+        $superioresIds = $this->unidadesElegiveis($this->unidadeDoPlano($entrega), superior: true);
 
         $tipo = $superior ? TipoVinculo::ENTREGA_SUPERIOR : TipoVinculo::ENTREGA_SUBORDINADA;
 
@@ -412,10 +439,12 @@ class VinculoService
         }
 
         // ENTREGA_SUPERIOR / ENTREGA_SUBORDINADA: as entregas devem pertencer às
-        // unidades superiores ou subordinadas da entrega atual (RN37/RN38/RN42).
+        // unidades superiores ou subordinadas da unidade do Plano de Entregas
+        // (RN37/RN38/RN42 — não do demandante).
+        $unidadeDoPlano = $this->unidadeDoPlano($entrega);
         $unidadesElegiveis = array_values(array_unique(array_merge(
-            $this->unidadesElegiveis($entrega->unidade_id, superior: true),
-            $this->unidadesElegiveis($entrega->unidade_id, superior: false),
+            $this->unidadesElegiveis($unidadeDoPlano, superior: true),
+            $this->unidadesElegiveis($unidadeDoPlano, superior: false),
         )));
 
         $foraDasUnidades = $this->entregaRepository->idsForaDasUnidades($dto->elementoIds, $unidadesElegiveis);

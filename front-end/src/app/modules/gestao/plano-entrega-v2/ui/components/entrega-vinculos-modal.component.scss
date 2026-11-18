@@ -2,6 +2,15 @@ br-modal::part(container) {
   max-height: 90vh;
 }
 
+// Mesma largura da Modal de Execução da Entrega (entrega-execucao-modal):
+// largura fixa (dentro do viewport) para o conteúdo não refluir quando
+// mensagens de erro aparecem/desaparecem. Escopado ao modal principal para
+// não afetar a modal de confirmação (size="small").
+.vinculos-modal-principal::part(container) {
+  width: min(900px, 92vw);
+  max-width: 92vw;
+}
+
 .vinculos-modal-body {
   min-height: 320px;
 }
@@ -124,7 +133,9 @@ br-modal::part(container) {
 
   &:disabled {
     cursor: default;
-    color: inherit;
+    color: black;
+    background-color: transparent !important;
+    opacity: 1 !important;
   }
 }
 

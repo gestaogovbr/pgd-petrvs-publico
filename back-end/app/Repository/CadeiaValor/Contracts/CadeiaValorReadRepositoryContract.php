@@ -6,7 +6,7 @@ namespace App\Repository\CadeiaValor\Contracts;
 
 use App\Models\CadeiaValor;
 use App\Models\CadeiaValorProcesso;
-use App\V2\PlanoEntrega\Entrega\Vinculo\DTOs\PeriodoEntregaQueryDTO;
+use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Collection;
 
 interface CadeiaValorReadRepositoryContract
@@ -15,10 +15,10 @@ interface CadeiaValorReadRepositoryContract
 
     /**
      * #2495 RN30: lista as Cadeias de Valor (id, nome), ordenadas.
-     * Quando o período da Entrega é informado no DTO, lista apenas as Cadeias
-     * com pelo menos 1 dia em comum com esse período.
+     * Quando o período da Entrega é informado, lista apenas as Cadeias com
+     * pelo menos 1 dia em comum com esse período.
      */
-    public function listarCadeias(PeriodoEntregaQueryDTO $periodo): array;
+    public function listarCadeias(?CarbonPeriod $periodo = null): array;
 
     /**
      * #2495 RN31-35: processos do nível imediatamente subsequente (navegação de vínculos).
