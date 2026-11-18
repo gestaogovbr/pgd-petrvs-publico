@@ -21,6 +21,7 @@ import {
   PlanoEntregaApiClient,
 } from '../../infra/plano-entrega-api.client';
 import { AvatarIniciaisComponent } from './avatar-iniciais.component';
+import { ContribuicaoPercentualPolicy } from '../../application/contribuicao-percentual.policy';
 
 /**
  * O label do br-table-header-cell fica no shadow DOM sem `part` e com
@@ -61,6 +62,8 @@ export class ContribuicoesModalComponent implements OnInit {
   readonly salvando = signal(false);
   readonly erro = signal<string | null>(null);
   readonly confirmandoVoltar = signal(false);
+  /** #2494: confirmação ao salvar com células preenchidas incorretamente. */
+  readonly confirmandoSalvar = signal(false);
 
   readonly entregas = signal<ContribuicaoMatrizEntrega[]>([]);
   readonly participantes = signal<ContribuicaoMatrizParticipante[]>([]);
@@ -81,6 +84,16 @@ export class ContribuicoesModalComponent implements OnInit {
       }
     }
     return false;
+  });
+
+  /** #2494: há ao menos uma célula da matriz com valor inválido. */
+  readonly temValoresInvalidos = computed(() => {
+    const mapa = this.valores();
+    return this.entregas().some(entrega =>
+      this.participantes().some(participante =>
+        ContribuicaoPercentualPolicy.invalido(mapa[this.chaveCelula(entrega.id, participante.id)])
+      )
+    );
   });
 
   readonly matrizVazia = computed(() =>
@@ -132,6 +145,10 @@ export class ContribuicoesModalComponent implements OnInit {
     return this.valores()[this.chaveCelula(entregaId, usuarioId)] ?? '';
   }
 
+  celulaInvalida(entregaId: string, usuarioId: string): boolean {
+    return ContribuicaoPercentualPolicy.invalido(this.valorCelula(entregaId, usuarioId));
+  }
+
   onCelulaInput(entregaId: string, usuarioId: string, event: Event): void {
     const valor = (event.target as HTMLInputElement).value ?? '';
     this.valores.update(mapa => ({ ...mapa, [this.chaveCelula(entregaId, usuarioId)]: valor }));
@@ -167,7 +184,32 @@ export class ContribuicoesModalComponent implements OnInit {
     this.confirmandoVoltar.set(false);
   }
 
+  /**
+   * #2494: com valores inválidos, pede confirmação antes de salvar. Se o
+   * usuário confirmar, salva só os valores válidos e o modal fecha (RN12-1);
+   * se cancelar, o modal continua aberto com o que foi digitado (RN22-2).
+   */
   salvar(): void {
+    if (this.salvando()) {
+      return;
+    }
+    if (this.temValoresInvalidos()) {
+      this.confirmandoSalvar.set(true);
+      return;
+    }
+    this.enviar();
+  }
+
+  confirmarSalvar(): void {
+    this.confirmandoSalvar.set(false);
+    this.enviar();
+  }
+
+  cancelarSalvar(): void {
+    this.confirmandoSalvar.set(false);
+  }
+
+  private enviar(): void {
     if (this.salvando()) {
       return;
     }
@@ -256,18 +298,15 @@ export class ContribuicoesModalComponent implements OnInit {
     return payload;
   }
 
+  /** Valor numérico da célula; vazio e inválido valem 0 (não entram no total nem no payload). */
   private normalizar(valor: string | undefined): number {
-    if (valor === undefined || valor === '') {
-      return 0;
-    }
-    const numero = Number(valor.replace(',', '.'));
-    return Number.isFinite(numero) && numero > 0 ? numero : 0;
+    return ContribuicaoPercentualPolicy.interpretar(valor).numero;
   }
 
   /**
    * Valor para popular o campo editável no padrão pt-BR (separador vírgula),
    * coerente com o que o usuário digita. A conversão para número ocorre em
-   * normalizar(), que aceita vírgula ou ponto.
+   * normalizar(), via ContribuicaoPercentualPolicy (aceita vírgula ou ponto).
    */
   private valorBrutoInput(valor: number): string {
     const comDuasCasas = Number.isInteger(valor) ? String(valor) : String(Number(valor.toFixed(2)));
