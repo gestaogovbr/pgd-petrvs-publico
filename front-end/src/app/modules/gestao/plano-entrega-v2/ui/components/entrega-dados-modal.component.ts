@@ -51,7 +51,7 @@ function umaCasaDecimal(control: AbstractControl): ValidationErrors | null {
 /** Limites do valor da meta conforme o tipo (RN24). */
 const META_PERCENTUAL_MAXIMO = 1000;
 const META_QUANTITATIVO_MAXIMO = 999999;
-const META_CASAS_DECIMAIS_PERCENTUAL = 2;
+const META_CASAS_DECIMAIS = 2;
 
 /**
  * Valida o valor da meta conforme o tipo de meta do form (RN24):
@@ -74,15 +74,15 @@ function metaValorValido(control: AbstractControl): ValidationErrors | null {
       return { metaValorForaDoIntervalo: true };
     }
 
-    if (Math.round(numero * 10 ** META_CASAS_DECIMAIS_PERCENTUAL) !== numero * 10 ** META_CASAS_DECIMAIS_PERCENTUAL) {
-      return { metaValorCasasDecimais: true };
-    }
-
     return null;
   }
 
   if (numero > META_QUANTITATIVO_MAXIMO) {
     return { metaValorAcimaDoTeto: true };
+  }
+
+  if (Math.round(numero * 10 ** META_CASAS_DECIMAIS) !== numero * 10 ** META_CASAS_DECIMAIS) {
+    return { metaValorCasasDecimais: true };
   }
 
   return null;
@@ -182,14 +182,14 @@ export class EntregaDadosModalComponent implements OnInit {
     return this.form.controls.tipo_meta.value === 'PORCENTAGEM';
   }
 
-  /** RN24: granularidade do input da meta conforme o tipo (percentual → 0,01). */
+  /** RN24: granularidade do input da meta (ambos os tipos → 0,01). */
   get metaStep(): number {
-    return this.isMetaPercentual ? 0.01 : 0.1;
+    return 0.01;
   }
 
-  /** RN24: menor valor válido do input da meta conforme o tipo. */
+  /** RN24: menor valor válido do input da meta. */
   get metaMin(): number {
-    return this.isMetaPercentual ? 0.01 : 0.1;
+    return 0.01;
   }
 
   /**
@@ -325,7 +325,11 @@ export class EntregaDadosModalComponent implements OnInit {
     if (erros['maxlength']) return `Máximo de ${erros['maxlength'].requiredLength} caracteres.`;
     if (erros['umaCasaDecimal']) return 'Informe um valor com até uma casa decimal.';
     if (erros['metaValorForaDoIntervalo']) return 'Quando a meta é percentual, o valor deve ser maior que 0 e menor que 1000.';
-    if (erros['metaValorCasasDecimais']) return 'Quando a meta é percentual, o valor deve ter no máximo 2 casas decimais.';
+    if (erros['metaValorCasasDecimais']) {
+      return this.isMetaPercentual
+        ? 'Quando a meta é percentual, o valor deve ter no máximo 2 casas decimais.'
+        : 'Quando a meta é quantitativa, o valor deve ter no máximo 2 casas decimais.';
+    }
     if (erros['metaValorAcimaDoTeto']) return 'Quando a meta é quantitativa, o valor deve ser de até 999999.';
     if (erros['min']) {
       if (controlName === 'meta_valor') return 'A meta deve ser um valor positivo.';
@@ -357,8 +361,7 @@ export class EntregaDadosModalComponent implements OnInit {
 
   /**
    * #2495 RN24: sanitiza o valor da meta para o formato esperado pelo tipo —
-   * PORCENTAGEM → no máximo 2 casas decimais (arredonda); QUANTIDADE → no
-   * máximo 1 casa (arredonda, granularidade do input). A guarda
+   * ambos os tipos com no máximo 2 casas decimais (arredonda). A guarda
    * (`Number(valor) !== sanitizado`) evita recursão: setar o valor dispara
    * valueChanges de novo, e o valor já sanitizado não é re-setado.
    *
@@ -375,8 +378,7 @@ export class EntregaDadosModalComponent implements OnInit {
       if (numero <= 0 || numero >= META_QUANTITATIVO_MAXIMO) return;
       if (this.isMetaPercentual && numero >= META_PERCENTUAL_MAXIMO) return;
 
-      const casas = this.isMetaPercentual ? 2 : 1;
-      const sanitizado = Number(Number(valor).toFixed(casas));
+      const sanitizado = Number(Number(valor).toFixed(META_CASAS_DECIMAIS));
 
       if (numero !== sanitizado) {
         this.form.controls.meta_valor.setValue(sanitizado);
@@ -567,8 +569,8 @@ export class EntregaDadosModalComponent implements OnInit {
       data_fim: this.formatarData(raw.data_fim),
       iniciar_automaticamente: raw.iniciar_automaticamente,
       tipo_meta: raw.tipo_meta as TipoMeta,
-      // #2495 RN24: valor sanitizado conforme o tipo (percentual → 2 casas;
-      // quantitativo → 1 casa), garantindo o formato esperado pelo back-end.
+      // #2495 RN24: valor sanitizado conforme o tipo (ambos com 2 casas),
+      // garantindo o formato esperado pelo back-end.
       meta_valor: this.sanitizarMetaValor(raw.meta_valor),
       progresso_inicio: raw.progresso_inicio,
       descricao_meta: raw.descricao_meta.trim(),
@@ -581,12 +583,12 @@ export class EntregaDadosModalComponent implements OnInit {
   }
 
   /**
-   * #2495 RN24: formata o valor da meta para o formato esperado pelo tipo —
-   * PORCENTAGEM → no máximo 2 casas decimais; QUANTIDADE → no máximo 1.
+   * #2495 RN24: formata o valor da meta para o formato esperado — no máximo
+   * 2 casas decimais (ambos os tipos).
    */
   private sanitizarMetaValor(valor: number | null): number {
     if (valor === null || valor === undefined) return 0;
-    return Number(Number(valor).toFixed(this.isMetaPercentual ? 2 : 1));
+    return Number(Number(valor).toFixed(META_CASAS_DECIMAIS));
   }
 
   /**
