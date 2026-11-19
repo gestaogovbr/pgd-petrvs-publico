@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { ContribuicoesModalComponent } from './contribuicoes-modal.component';
 import { ContribuicaoMatriz, PlanoEntregaApiClient } from '../../infra/plano-entrega-api.client';
+import { AuthService } from 'src/app/services/auth.service';
 
 /**
  * Testes do salvamento do modal "Definir Contribuições dos Participantes"
@@ -22,6 +23,15 @@ describe('ContribuicoesModalComponent', () => {
       { id: 'u3', nome: 'Carla' },
     ],
     contribuicoes: [],
+    escopo: 'COMPLETO',
+  };
+
+  /** RN25: matriz retornada ao participante — apenas a própria coluna. */
+  const matrizParticipante: ContribuicaoMatriz = {
+    entregas: [{ id: 'e1', descricao: 'Entrega 1' }],
+    participantes: [{ id: 'u1', nome: 'Ana' }],
+    contribuicoes: [],
+    escopo: 'PROPRIA_COLUNA',
   };
 
   function digitar(entregaId: string, usuarioId: string, valor: string): void {
@@ -38,7 +48,10 @@ describe('ContribuicoesModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [ContribuicoesModalComponent],
-      providers: [{ provide: PlanoEntregaApiClient, useValue: apiSpy }],
+      providers: [
+        { provide: PlanoEntregaApiClient, useValue: apiSpy },
+        { provide: AuthService, useValue: { usuario: { id: 'u1' } } },
+      ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
 
@@ -132,5 +145,30 @@ describe('ContribuicoesModalComponent', () => {
   it('total da coluna ignora valores inválidos', () => {
     digitar('e1', 'u1', '-5');
     expect(component.totalParticipante('u1')).toBe(0);
+  });
+
+  it('RN25: modo participante (PROPRIA_COLUNA) envia payload só com as células próprias', () => {
+    apiSpy.getContribuicoes.and.returnValue(of(matrizParticipante));
+    component.ngOnInit();
+
+    digitar('e1', 'u1', '25');
+    component.salvar();
+
+    expect(component.ehPropriaColuna()).toBeTrue();
+    expect(apiSpy.salvarContribuicoes).toHaveBeenCalledOnceWith('plano-1', [
+      { plano_entrega_entrega_id: 'e1', usuario_id: 'u1', percentual: 25 },
+    ]);
+  });
+
+  it('RN25: modo participante ignora células de outros participantes no payload', () => {
+    apiSpy.getContribuicoes.and.returnValue(of(matrizParticipante));
+    component.ngOnInit();
+
+    // Mesmo que o estado contenha chave alheia (defensivo), o payload só traz a própria coluna.
+    digitar('e1', 'u2', '99');
+    component.salvar();
+
+    const chamadas = apiSpy.salvarContribuicoes.calls.mostRecent().args[1];
+    expect(chamadas.every(c => c.usuario_id === 'u1')).toBeTrue();
   });
 });

@@ -16,4 +16,12 @@ interface PlanoEntregaContribuicaoWriteRepositoryContract
      * @param array<int, array{plano_entrega_entrega_id: string, usuario_id: string, percentual: float}> $linhas
      */
     public function substituirDoPlano(string $planoEntregaId, array $linhas): void;
+
+    /**
+     * RN25: substitui apenas as contribuições do usuário informado no Plano de
+     * Entregas, preservando as células dos demais participantes.
+     *
+     * @param array<int, array{plano_entrega_entrega_id: string, usuario_id: string, percentual: float}> $linhas
+     */
+    public function substituirDoPlanoParaUsuario(string $planoEntregaId, string $usuarioId, array $linhas): void;
 }

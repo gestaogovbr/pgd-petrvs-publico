@@ -2,6 +2,7 @@
 
 namespace Tests\IntegrationTenant\Repository;
 
+use App\Enums\StatusEnum;
 use App\Enums\UsuarioSituacaoSiape;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
@@ -10,6 +11,7 @@ use App\Models\UnidadeIntegrante;
 use App\Models\UnidadeIntegranteAtribuicao;
 use App\Repository\PlanoEntregaContribuicaoRepository;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Str;
 use Tests\DatabaseTenantTestCase;
 
 class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
@@ -143,7 +145,7 @@ class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
 
     public function testDisponiveisParaParticipanteRetornaContribuicoesDaChefia(): void
     {
-        $plano = PlanoEntrega::factory()->create();
+        $plano = PlanoEntrega::factory()->create(['status' => StatusEnum::ATIVO->value]);
         $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create([
             'data_inicio' => '2024-01-01',
             'data_fim' => '2024-12-31',
@@ -168,7 +170,7 @@ class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
 
     public function testDisponiveisParaParticipanteIncluiEntregaComDataFimNula(): void
     {
-        $plano = PlanoEntrega::factory()->create();
+        $plano = PlanoEntrega::factory()->create(['status' => StatusEnum::ATIVO->value]);
         $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create([
             'data_inicio' => '2024-01-01',
             'data_fim' => null,
@@ -191,7 +193,7 @@ class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
 
     public function testDisponiveisParaParticipanteDescartaEntregaSemIntersecaoDePeriodo(): void
     {
-        $plano = PlanoEntrega::factory()->create();
+        $plano = PlanoEntrega::factory()->create(['status' => StatusEnum::ATIVO->value]);
         $usuario = $this->participante($plano->unidade_id);
 
         // Entrega totalmente antes da vigência do PT.
@@ -229,7 +231,7 @@ class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
 
     public function testContribuicaoOrfaNaoApareceAposEntregaExcluida(): void
     {
-        $plano = PlanoEntrega::factory()->create();
+        $plano = PlanoEntrega::factory()->create(['status' => StatusEnum::ATIVO->value]);
         $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create([
             'data_inicio' => '2024-01-01',
             'data_fim' => '2024-12-31',
@@ -255,5 +257,109 @@ class PlanoEntregaContribuicaoRepositoryTest extends DatabaseTenantTestCase
         );
 
         $this->assertSame([], $disponiveis, 'Contribuição vinculada a entrega excluída não deve aparecer.');
+    }
+
+    /**
+     * RN25: apenas contribuições de PE Em execução (ATIVO) ficam disponíveis
+     * ao PT; os demais status não expõem valores.
+     */
+    public function testDisponiveisParaParticipanteRetornaSomentePeAtivoRN25(): void
+    {
+        $statuses = [
+            'INCLUIDO',
+            'HOMOLOGANDO',
+            'ATIVO',
+            'CONCLUIDO',
+            'AVALIADO',
+            'SUSPENSO',
+        ];
+
+        // Um PE (e seu participante) por status — a consulta filtra por unidade,
+        // então cada PE precisa de unidade própria para não interferir nos demais.
+        $entregaAtivo = null;
+        $unidades = [];
+        foreach ($statuses as $status) {
+            $plano = PlanoEntrega::factory()->create(['status' => $status]);
+            $usuario = $this->participante($plano->unidade_id);
+            $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create([
+                'data_inicio' => '2024-01-01',
+                'data_fim' => '2024-12-31',
+            ]);
+
+            \Illuminate\Support\Facades\DB::table('planos_entregas_contribuicoes')->insert([
+                'id' => Str::uuid(),
+                'plano_entrega_id' => $plano->id,
+                'plano_entrega_entrega_id' => $entrega->id,
+                'usuario_id' => $usuario->id,
+                'percentual' => 50,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $unidades[] = ['unidade_id' => $plano->unidade_id, 'usuario_id' => $usuario->id, 'entrega_id' => $entrega->id];
+            if ($status === 'ATIVO') {
+                $entregaAtivo = $entrega;
+                $usuarioAtivoId = $usuario->id;
+            }
+        }
+
+        // A consulta de cada unidade só retorna o PE ATIVO daquela unidade.
+        foreach ($unidades as $item) {
+            $disponiveis = $this->repository->disponiveisParaParticipante(
+                $item['usuario_id'],
+                $item['unidade_id'],
+                '2024-06-01',
+                '2024-06-30',
+            );
+
+            $ids = array_column($disponiveis, 'plano_entrega_entrega_id');
+            if ($item['entrega_id'] === $entregaAtivo->id) {
+                $this->assertSame([$entregaAtivo->id], $ids, 'PE em ATIVO deve expor contribuições.');
+            } else {
+                $this->assertSame([], $ids, "PE fora de ATIVO não deve expor contribuições.");
+            }
+        }
+    }
+
+    /** RN25: substitui apenas as células do usuário, preservando as dos demais. */
+    public function testSubstituirDoPlanoParaUsuarioPreservaCelulasDosOutros(): void
+    {
+        $plano = PlanoEntrega::factory()->create(['status' => StatusEnum::ATIVO->value]);
+        $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create();
+        $usuario = $this->participante($plano->unidade_id);
+        $outro = $this->participante($plano->unidade_id);
+
+        $this->repository->substituirDoPlano($plano->id, [
+            ['plano_entrega_entrega_id' => $entrega->id, 'usuario_id' => $usuario->id, 'percentual' => 10],
+            ['plano_entrega_entrega_id' => $entrega->id, 'usuario_id' => $outro->id, 'percentual' => 30],
+        ]);
+
+        $this->repository->substituirDoPlanoParaUsuario($plano->id, $usuario->id, [
+            ['plano_entrega_entrega_id' => $entrega->id, 'usuario_id' => $usuario->id, 'percentual' => 70],
+        ]);
+
+        $matriz = $this->repository->matrizPorPlano($plano->id);
+        $this->assertSame(70.0, $matriz[$entrega->id][$usuario->id], 'Célula do participante é substituída.');
+        $this->assertSame(30.0, $matriz[$entrega->id][$outro->id], 'Célula dos demais é preservada.');
+    }
+
+    /** RN25: substituição vazia do usuário remove só as células dele. */
+    public function testSubstituirDoPlanoParaUsuarioVazioRemoveSomenteDoUsuario(): void
+    {
+        $plano = PlanoEntrega::factory()->create(['status' => StatusEnum::ATIVO->value]);
+        $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create();
+        $usuario = $this->participante($plano->unidade_id);
+        $outro = $this->participante($plano->unidade_id);
+
+        $this->repository->substituirDoPlano($plano->id, [
+            ['plano_entrega_entrega_id' => $entrega->id, 'usuario_id' => $usuario->id, 'percentual' => 10],
+            ['plano_entrega_entrega_id' => $entrega->id, 'usuario_id' => $outro->id, 'percentual' => 30],
+        ]);
+
+        $this->repository->substituirDoPlanoParaUsuario($plano->id, $usuario->id, []);
+
+        $matriz = $this->repository->matrizPorPlano($plano->id);
+        $this->assertArrayNotHasKey($usuario->id, $matriz[$entrega->id] ?? []);
+        $this->assertSame(30.0, $matriz[$entrega->id][$outro->id]);
     }
 }

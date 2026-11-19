@@ -464,6 +464,41 @@ describe('PlanoTrabalhoService::store', function () {
 
         expect($result)->toBe($plano);
     });
+
+    test('#2461 RN25: toggle ativo com PE não ATIVO não cria entregas e não quebra', function () {
+        // A regra de disponibilidade por status (só PE ATIVO) vive no repositório
+        // (EloquentPlanoEntregaContribuicaoReadRepository::disponiveisParaParticipante,
+        // where pe.status = ATIVO). No caminho do service, PE não ATIVO se manifesta
+        // como lista vazia devolvida pelo repositório.
+        Auth::shouldReceive('id')->andReturn('criador-1');
+
+        $plano = Mockery::mock(PlanoTrabalho::class)->makePartial();
+        $plano->id = 'plano-1';
+
+        $this->storeValidator->shouldReceive('validarAutorizacao')->once();
+        $this->storeValidator->shouldReceive('validar')->once();
+        $this->writeRepository->shouldReceive('create')->once()->andReturn($plano);
+
+        $this->contribuicaoChefiaRepository
+            ->shouldReceive('disponiveisParaParticipante')
+            ->once()
+            ->with('user-1', 'unidade-1', '2024-01-01', '2024-12-31')
+            ->andReturn([]);
+
+        $this->entregaWriteRepository->shouldNotReceive('createForPlano');
+
+        $result = $this->service->store([
+            'usuario_id' => 'user-1',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2024-01-01',
+            'data_fim' => '2024-12-31',
+            'modalidade_pgd' => 'presencial',
+            'usar_contribuicoes_chefia' => true,
+        ]);
+
+        expect($result)->toBe($plano);
+    });
 });
 
 describe('PlanoTrabalhoService::destroy', function () {

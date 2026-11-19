@@ -213,6 +213,8 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   }
 
   podeEditar(): boolean { return PlanoEntregaAcoesPolicy.podeEditar(this.status(), this.podeGerir()); }
+  /** RN25: botão Definir Contribuições — chefia ou participante, em Rascunho/Em execução. */
+  podeDefinirContribuicoes(): boolean { return PlanoEntregaAcoesPolicy.podeDefinirContribuicoes(this.status(), this.detalhe()?.permissoes.pode_definir_contribuicoes ?? false); }
   podeExcluir(): boolean { return PlanoEntregaAcoesPolicy.podeExcluir(this.status(), this.podeGerir()); }
   podeIncluirEntrega(): boolean { return PlanoEntregaAcoesPolicy.podeIncluirEntrega(this.status(), this.podeGerir()); }
   podeEnviarHomologacao(): boolean { return PlanoEntregaAcoesPolicy.podeEnviarHomologacao(this.status(), this.podeTramitar()); }

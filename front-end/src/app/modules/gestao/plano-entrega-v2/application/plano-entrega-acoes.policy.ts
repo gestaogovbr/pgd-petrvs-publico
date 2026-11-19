@@ -30,6 +30,15 @@ export class PlanoEntregaAcoesPolicy {
   }
 
   /**
+   * RN25: definir contribuições — chefia recursiva ou participante da unidade
+   * (permissoes.pode_definir_contribuicoes), apenas em Rascunho (INCLUIDO) ou
+   * Em execução (ATIVO). Oculta nos demais status.
+   */
+  static podeDefinirContribuicoes(status: string, podeDefinirContribuicoes: boolean): boolean {
+    return podeDefinirContribuicoes && (status === 'INCLUIDO' || status === 'ATIVO');
+  }
+
+  /**
    * RN10: inclusão de Entrega por quem gere a unidade (chefia titular/substituta/
    * delegado, de forma recursiva), restrita aos status em que o planejamento ainda
    * pode receber entregas: Rascunho (INCLUIDO), Aguardando Homologação (HOMOLOGANDO)

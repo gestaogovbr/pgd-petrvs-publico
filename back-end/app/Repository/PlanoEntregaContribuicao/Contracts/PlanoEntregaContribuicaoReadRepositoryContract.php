@@ -20,8 +20,9 @@ interface PlanoEntregaContribuicaoReadRepositoryContract
     /**
      * Contribuições definidas pela chefia disponíveis para um participante numa
      * unidade: apenas células com percentual, de entregas não excluídas do(s)
-     * Plano(s) de Entregas daquela unidade e com interseção de período com a
-     * vigência informada ($planoInicio..$planoFim). Retorna por entrega do PE.
+     * Plano(s) de Entregas daquela unidade em Em execução (ATIVO) — RN25 — e com
+     * interseção de período com a vigência informada ($planoInicio..$planoFim).
+     * Retorna por entrega do PE.
      *
      * @return array<int, array{plano_entrega_entrega_id: string, descricao: string, percentual: float}>
      */

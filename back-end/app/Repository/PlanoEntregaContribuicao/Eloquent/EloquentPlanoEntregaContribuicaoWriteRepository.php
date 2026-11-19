@@ -52,4 +52,39 @@ class EloquentPlanoEntregaContribuicaoWriteRepository extends AbstractEloquentWr
             $this->model->newQuery()->insert($registros);
         });
     }
+
+    /**
+     * RN25: substitui apenas as contribuições do usuário informado no plano,
+     * preservando as células dos demais participantes.
+     */
+    public function substituirDoPlanoParaUsuario(string $planoEntregaId, string $usuarioId, array $linhas): void
+    {
+        DB::transaction(function () use ($planoEntregaId, $usuarioId, $linhas) {
+            $existentes = $this->model->newQuery()
+                ->where('plano_entrega_id', $planoEntregaId)
+                ->where('usuario_id', $usuarioId)
+                ->get();
+
+            foreach ($existentes as $contribuicao) {
+                $contribuicao->forceDelete();
+            }
+
+            if ($linhas === []) {
+                return;
+            }
+
+            $agora = now();
+            $registros = array_map(fn (array $linha) => [
+                'id' => (string) Str::uuid(),
+                'plano_entrega_id' => $planoEntregaId,
+                'plano_entrega_entrega_id' => $linha['plano_entrega_entrega_id'],
+                'usuario_id' => $usuarioId,
+                'percentual' => $linha['percentual'],
+                'created_at' => $agora,
+                'updated_at' => $agora,
+            ], $linhas);
+
+            $this->model->newQuery()->insert($registros);
+        });
+    }
 }

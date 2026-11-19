@@ -27,6 +27,8 @@ beforeEach(function () {
     app()->instance(\App\V2\StatusService::class, $this->statusService);
     $this->historicoProvider = Mockery::mock(\App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider::class);
     $this->entregaRepository = Mockery::mock(\App\Repository\PlanoEntregaEntregaRepository::class);
+    $this->contribuicaoRepository = Mockery::mock(\App\Repository\PlanoEntregaContribuicaoRepository::class);
+    $this->contribuicaoRepository->shouldReceive('participantesDaUnidade')->andReturn([])->byDefault();
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
@@ -39,6 +41,7 @@ beforeEach(function () {
         $this->historicoProvider,
         $this->entregaRepository,
         new \App\V2\PlanoEntrega\PlanoEntregaHomologacaoPolicy($this->unidadeRepository),
+        $this->contribuicaoRepository,
     );
 
     \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -434,6 +437,28 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['permissoes']['pode_tramitar'])->toBeFalse();
     });
 
+    test('pode_definir_contribuicoes true para chefia recursiva (RN25)', function () {
+        $result = montarShow();
+
+        expect($result['permissoes']['pode_definir_contribuicoes'])->toBeTrue();
+    });
+
+    test('pode_definir_contribuicoes true para participante da unidade (RN25)', function () {
+        $this->contribuicaoRepository->shouldReceive('participantesDaUnidade')->with('unidade-1')->andReturn([
+            ['id' => 'usuario-1', 'nome' => 'Ana'],
+        ]);
+
+        $result = montarShow(podeGerir: false);
+
+        expect($result['permissoes']['pode_definir_contribuicoes'])->toBeTrue();
+    });
+
+    test('pode_definir_contribuicoes false para usuário sem vínculo (RN25)', function () {
+        $result = montarShow(podeGerir: false);
+
+        expect($result['permissoes']['pode_definir_contribuicoes'])->toBeFalse();
+    });
+
     test('historico é carregado sob demanda via provider', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
@@ -478,6 +503,37 @@ describe('PlanoEntregaService::show', function () {
             ->toThrow(\App\Exceptions\NotFoundException::class);
     });
 });
+
+/**
+ * Monta o show com os mocks padrão; podeGerir controla o retorno do
+ * isUsuarioGestorRecursivo (com delegado).
+ */
+function montarShow(bool $podeGerir = true): array
+{
+    $test = test();
+    Auth::shouldReceive('id')->andReturn('usuario-1');
+    $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+    $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+    Auth::shouldReceive('user')->andReturn($usuarioLogado);
+
+    $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+    $plano->unidade_id = 'unidade-1';
+    $plano->id = 'pe-1';
+
+    $test->authorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+    $test->planoEntregaRepository->shouldReceive('buscarIndicadores')->once()
+        ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(0, 0.0, 0.0, 0, 0, 0, 0));
+    $test->planoEntregaRepository->shouldReceive('buscarAvaliacao')->once()->andReturn(null);
+
+    $test->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+        ->once()->with('unidade-1', 'usuario-1', true)->andReturn($podeGerir);
+    $test->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+        ->andReturn(false);
+    $test->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')->andReturn(false);
+    $test->unidadeRepository->shouldReceive('linhaAscendente')->andReturn([]);
+
+    return $test->service->show('pe-1');
+}
 
 describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () {
 

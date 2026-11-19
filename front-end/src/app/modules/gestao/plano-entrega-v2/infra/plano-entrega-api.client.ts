@@ -136,7 +136,7 @@ export interface PlanoEntregaDetalhe {
   indicadores: PlanoEntregaIndicadores;
   avaliacao: PlanoEntregaAvaliacao | null;
   /** pode_tramitar: chefia titular/substituta (sem delegado) — enviar/cancelar homologação e avaliação (RN29/37/47/52). */
-  permissoes: { pode_gerir: boolean; pode_tramitar: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean };
+  permissoes: { pode_gerir: boolean; pode_tramitar: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean; pode_definir_contribuicoes: boolean };
   /** #2498 RN34/RN35: envio dispensa homologação (unidade imediatamente subordinada à unidade máxima). */
   dispensado_homologacao: boolean;
 }
@@ -459,6 +459,8 @@ export interface ContribuicaoMatriz {
   entregas: ContribuicaoMatrizEntrega[];
   participantes: ContribuicaoMatrizParticipante[];
   contribuicoes: ContribuicaoCelula[];
+  /** RN25: escopo de acesso — COMPLETO (chefia) ou PROPRIA_COLUNA (participante). */
+  escopo: 'COMPLETO' | 'PROPRIA_COLUNA';
 }
 
 /** #2495: tipos de vínculo da Entrega. */

@@ -22,6 +22,7 @@ import {
 } from '../../infra/plano-entrega-api.client';
 import { AvatarIniciaisComponent } from './avatar-iniciais.component';
 import { ContribuicaoPercentualPolicy } from '../../application/contribuicao-percentual.policy';
+import { AuthService } from 'src/app/services/auth.service';
 
 /**
  * O label do br-table-header-cell fica no shadow DOM sem `part` e com
@@ -50,6 +51,7 @@ const CSS_CABECALHO_CENTRALIZADO = '.br-table-header-cell .br-table-header-cell-
 export class ContribuicoesModalComponent implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly locale = inject(LOCALE_ID);
+  private readonly auth = inject(AuthService);
 
   readonly planoEntregaId = input.required<string>();
 
@@ -67,6 +69,16 @@ export class ContribuicoesModalComponent implements OnInit {
 
   readonly entregas = signal<ContribuicaoMatrizEntrega[]>([]);
   readonly participantes = signal<ContribuicaoMatrizParticipante[]>([]);
+
+  /**
+   * RN25: escopo de acesso retornado pelo back-end. PROPRIA_COLUNA (participante)
+   * exibe e salva apenas as células da própria coluna; COMPLETO (chefia) exibe
+   * e salva a matriz inteira.
+   */
+  readonly escopo = signal<'COMPLETO' | 'PROPRIA_COLUNA'>('COMPLETO');
+
+  /** RN25: modo participante — apenas a própria coluna, editável. */
+  readonly ehPropriaColuna = computed(() => this.escopo() === 'PROPRIA_COLUNA');
 
   /** Estado editável das células: mapa "entregaId::usuarioId" => percentual (string do input). */
   readonly valores = signal<Record<string, string>>({});
@@ -267,6 +279,7 @@ export class ContribuicoesModalComponent implements OnInit {
         next: matriz => {
           this.entregas.set(matriz.entregas);
           this.participantes.set(matriz.participantes);
+          this.escopo.set(matriz.escopo ?? 'COMPLETO');
 
           const estado: Record<string, string> = {};
           for (const celula of matriz.contribuicoes) {
@@ -280,11 +293,15 @@ export class ContribuicoesModalComponent implements OnInit {
       });
   }
 
-  /** RN15: células sem valor são omitidas (equivalem a 0%). */
+  /** RN15: células sem valor são omitidas (equivalem a 0%). No modo participante
+   *  (RN25), o payload contém apenas as células da própria coluna. */
   private montarPayload(): { plano_entrega_entrega_id: string; usuario_id: string; percentual: number }[] {
     const payload: { plano_entrega_entrega_id: string; usuario_id: string; percentual: number }[] = [];
     for (const entrega of this.entregas()) {
       for (const participante of this.participantes()) {
+        if (this.ehPropriaColuna() && participante.id !== this.auth.usuario?.id) {
+          continue;
+        }
         const valor = this.normalizar(this.valorCelula(entrega.id, participante.id));
         if (valor > 0) {
           payload.push({

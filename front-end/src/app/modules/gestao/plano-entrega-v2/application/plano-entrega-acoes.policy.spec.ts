@@ -22,3 +22,22 @@ describe('PlanoEntregaAcoesPolicy.podeIncluirEntrega', () => {
     }
   });
 });
+
+describe('PlanoEntregaAcoesPolicy.podeDefinirContribuicoes (RN25)', () => {
+  it('permite definir contribuições em Rascunho e Em Execução para chefia ou participante', () => {
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('INCLUIDO', true)).toBe(true);
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('ATIVO', true)).toBe(true);
+  });
+
+  it('não permite definir contribuições nos demais status, mesmo com permissão', () => {
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('HOMOLOGANDO', true)).toBe(false);
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('CONCLUIDO', true)).toBe(false);
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('AVALIADO', true)).toBe(false);
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('SUSPENSO', true)).toBe(false);
+  });
+
+  it('não permite definir contribuições sem a permissão pode_definir_contribuicoes', () => {
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('INCLUIDO', false)).toBe(false);
+    expect(PlanoEntregaAcoesPolicy.podeDefinirContribuicoes('ATIVO', false)).toBe(false);
+  });
+});

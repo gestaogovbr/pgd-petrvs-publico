@@ -7,6 +7,7 @@ use App\Exceptions\NotFoundException;
 use App\Support\AuthenticatedUsuario;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\Repository\PlanoEntregaRepository;
+use App\Repository\PlanoEntregaContribuicaoRepository;
 use App\Repository\UnidadeRepository;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO;
@@ -42,6 +43,7 @@ class PlanoEntregaService
         private readonly HistoricoPlanoDataProvider $historicoDataProvider,
         private readonly PlanoEntregaEntregaRepository $planoEntregaEntregaRepository,
         private readonly PlanoEntregaHomologacaoPolicy $homologacaoPolicy,
+        private readonly PlanoEntregaContribuicaoRepository $contribuicaoRepository,
     ) {}
 
     public function store(array $data): PlanoEntrega
@@ -175,7 +177,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array{pode_gerir: bool, pode_tramitar: bool, pode_homologar_avaliar: bool, pode_cancelar_avaliacao: bool}, dispensado_homologacao: bool}
+     * @return array{plano: PlanoEntrega, indicadores: array<string, mixed>, avaliacao: ?array<string, mixed>, permissoes: array{pode_gerir: bool, pode_tramitar: bool, pode_homologar_avaliar: bool, pode_cancelar_avaliacao: bool, pode_definir_contribuicoes: bool}, dispensado_homologacao: bool}
      */
     public function show(string $id): array
     {
@@ -214,7 +216,7 @@ class PlanoEntregaService
     }
 
     /**
-     * @return array{pode_gerir: bool, pode_tramitar: bool, pode_homologar_avaliar: bool, pode_cancelar_avaliacao: bool}
+     * @return array{pode_gerir: bool, pode_tramitar: bool, pode_homologar_avaliar: bool, pode_cancelar_avaliacao: bool, pode_definir_contribuicoes: bool}
      */
     private function permissoes(PlanoEntrega $plano, string $usuarioId): array
     {
@@ -228,7 +230,26 @@ class PlanoEntregaService
             'pode_homologar_avaliar' => $this->unidadeRepository->isUsuarioChefiaEmUnidadeSuperior($plano->unidade_id, $usuarioId),
             // #2498 RN63: cancelar avaliação é exclusivo do Administrador Master (capacidade MOD_PENT_CANC_AVAL).
             'pode_cancelar_avaliacao' => AuthenticatedUsuario::logged()?->hasPermissionTo('MOD_PENT_CANC_AVAL') ?? false,
+            // RN25: definir contribuições — chefia recursiva OU participante da unidade
+            // do PE (mesma lista apresentada nas colunas da matriz, RN05).
+            'pode_definir_contribuicoes' => $podeGerir
+                || $this->ehParticipanteDaUnidade($plano->unidade_id, $usuarioId),
         ];
+    }
+
+    /**
+     * RN05/RN25: o participante é quem aparece nas colunas da matriz
+     * (participantesDaUnidade) — mesma definição validada pelo StoreValidator.
+     */
+    private function ehParticipanteDaUnidade(string $unidadeId, string $usuarioId): bool
+    {
+        foreach ($this->contribuicaoRepository->participantesDaUnidade($unidadeId) as $participante) {
+            if ($participante['id'] === $usuarioId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

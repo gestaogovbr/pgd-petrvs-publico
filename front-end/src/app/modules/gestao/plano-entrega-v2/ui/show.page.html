@@ -239,7 +239,7 @@
     <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10">
       <span class="text-weight-semi-bold text-up-02">Entregas do Plano</span>
       <div class="d-flex align-items-center gap-2 mr-0">
-        @if (podeEditar()) {
+        @if (podeDefinirContribuicoes()) {
           <br-button emphasis="secondary" density="small" (click)="abrirContribuicoes()">
             <i class="fas fa-table mr-1"></i> Definir Contribuições
           </br-button>
