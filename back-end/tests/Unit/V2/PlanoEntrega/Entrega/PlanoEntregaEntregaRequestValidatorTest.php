@@ -242,7 +242,7 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
 
     // ── Meta (RN22, RN23) ───────────────────────────────────────────────
 
-    describe('RN22/RN23 - Meta (numérico positivo, até 1 casa decimal, sem %)', function () {
+    describe('RN22/RN23 - Meta (numérico positivo, até 2 casas decimais, sem %)', function () {
 
         test('RN22 - aceita inteiro positivo', function () {
             $validado = validarRequest(payloadEntregaValido(['meta_valor' => 20]));
@@ -254,8 +254,13 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
             expect((float) $validado['meta_valor'])->toBe(20.5);
         });
 
-        test('RN22 - rejeita duas casas decimais', function () {
-            validarRequest(payloadEntregaValido(['meta_valor' => 20.55]));
+        test('RN22 - aceita duas casas decimais', function () {
+            $validado = validarRequest(payloadEntregaValido(['meta_valor' => 20.55]));
+            expect((float) $validado['meta_valor'])->toBe(20.55);
+        });
+
+        test('RN22 - rejeita três casas decimais', function () {
+            validarRequest(payloadEntregaValido(['meta_valor' => 20.555]));
         })->throws(ValidationException::class);
 
         test('RN22 - rejeita valor zero (não positivo)', function () {

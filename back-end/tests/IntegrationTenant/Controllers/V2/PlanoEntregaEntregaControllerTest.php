@@ -350,12 +350,37 @@ describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso 
         $response->assertStatus(422);
     });
 
-    test('RN22 - rejeita meta com duas casas decimais com 422', function () {
+    test('RN22 - aceita meta com duas casas decimais', function () {
         $this->actingAs($this->usuario, 'web');
 
         $response = $this->postJson(
             '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
             payloadEntrega(['demandante_id' => $this->unidade->id, 'meta_valor' => 20.55])
+        );
+
+        $response->assertStatus(201);
+
+        $entrega = PlanoEntregaEntrega::where('plano_entrega_id', $this->plano->id)->first();
+        expect((float) ((array) $entrega->meta)['quantitativo'])->toBe(20.55);
+    });
+
+    test('RN22 - rejeita meta com três casas decimais com 422', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $response = $this->postJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'meta_valor' => 20.555])
+        );
+
+        $response->assertStatus(422);
+    });
+
+    test('RN22 - rejeita meta quantitativa acima de 999999 com 422', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $response = $this->postJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'meta_valor' => 1000000])
         );
 
         $response->assertStatus(422);

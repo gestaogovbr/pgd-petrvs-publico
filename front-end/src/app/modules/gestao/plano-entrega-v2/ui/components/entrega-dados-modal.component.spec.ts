@@ -213,6 +213,12 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
+    it('meta quantitativa aceita valores com 2 casas decimais (até 2 casas)', () => {
+      component.form.controls.tipo_meta.setValue('QUANTIDADE');
+      component.form.controls.meta_valor.setValue(150.25);
+      expect(component.form.controls.meta_valor.valid).toBeTrue();
+    });
+
     it('meta quantitativa rejeita valores acima de 999999', () => {
       component.form.controls.tipo_meta.setValue('QUANTIDADE');
       component.form.controls.meta_valor.setValue(999999.01);
@@ -265,10 +271,10 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 
-    it('sanitiza o valor digitado para o formato do tipo (quantitativo → 1 casa)', () => {
+    it('sanitiza o valor digitado para o formato do tipo (quantitativo → 2 casas)', () => {
       component.form.controls.tipo_meta.setValue('QUANTIDADE');
-      component.form.controls.meta_valor.setValue(150.25);
-      expect(component.form.controls.meta_valor.value).toBe(150.3);
+      component.form.controls.meta_valor.setValue(150.255);
+      expect(component.form.controls.meta_valor.value).toBe(150.25);
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
 

@@ -13,14 +13,14 @@ use Illuminate\Support\Arr;
  * Valida o valor da meta da Entrega conforme o tipo de meta (RN24):
  *
  * - PORCENTAGEM: maior que 0 e menor que 1000, com no máximo 2 casas decimais.
- * - QUANTIDADE: até 999999 (inteiro, o teto não exclui o valor 999999).
+ * - QUANTIDADE: até 999999, com no máximo 2 casas decimais.
  *
  * O tipo de meta é lido do campo irmão `tipo_meta` nos dados em validação.
  */
 class MetaValorRule implements ValidationRule, DataAwareRule
 {
-    /** Máximo de casas decimais aceito para meta percentual. */
-    private const CASAS_DECIMAIS_PERCENTUAL = 2;
+    /** Máximo de casas decimais aceito para a meta (ambos os tipos). */
+    private const CASAS_DECIMAIS = 2;
 
     /** Limite superior (exclusivo) da meta percentual. */
     private const MAXIMO_PERCENTUAL = 1000;
@@ -78,6 +78,12 @@ class MetaValorRule implements ValidationRule, DataAwareRule
 
         if ($valor > self::MAXIMO_QUANTITATIVO) {
             $fail('Quando a meta é quantitativa, o valor deve ser de até 999999.');
+
+            return;
+        }
+
+        if (!$this->temCasasDecimaisValidas($valor)) {
+            $fail('Quando a meta é quantitativa, o valor deve ter no máximo 2 casas decimais.');
         }
     }
 
@@ -87,7 +93,7 @@ class MetaValorRule implements ValidationRule, DataAwareRule
      */
     private function temCasasDecimaisValidas(float $valor): bool
     {
-        $escala = self::CASAS_DECIMAIS_PERCENTUAL;
+        $escala = self::CASAS_DECIMAIS;
         $arredondado = round($valor, $escala);
 
         return abs($valor - $arredondado) < PHP_FLOAT_EPSILON * max(1, abs($valor));

@@ -52,8 +52,8 @@ describe('MetaValorRule — meta percentual', function () {
 });
 
 describe('MetaValorRule — meta quantitativa', function () {
-    it('aceita valores de até 999999', function () {
-        foreach ([1, 20, 999999] as $valor) {
+    it('aceita valores de até 999999, com até 2 casas decimais', function () {
+        foreach ([1, 20, 999999, 1500.5, 999.99] as $valor) {
             expect(metaRuleFalha(metaRuleDados('QUANTIDADE', $valor)))->toBeEmpty();
         }
     });
@@ -64,10 +64,10 @@ describe('MetaValorRule — meta quantitativa', function () {
         }
     });
 
-    it('não aplica o teto do percentual nem as casas decimais do percentual', function () {
-        // Quantitativo aceita casas decimais (regra decimal:0,1 cobre no
-        // Validator externo; aqui a MetaValorRule não restringe casas).
-        expect(metaRuleFalha(metaRuleDados('QUANTIDADE', 1500.5)))->toBeEmpty();
+    it('rejeita valores com mais de 2 casas decimais', function () {
+        foreach ([1500.555, 20.001] as $valor) {
+            expect(metaRuleFalha(metaRuleDados('QUANTIDADE', $valor)))->toContain('Quando a meta é quantitativa, o valor deve ter no máximo 2 casas decimais.');
+        }
     });
 });
 
