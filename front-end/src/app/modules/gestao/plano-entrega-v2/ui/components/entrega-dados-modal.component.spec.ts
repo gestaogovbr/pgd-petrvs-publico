@@ -180,9 +180,9 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(valores).toEqual(['QUANTIDADE', 'PORCENTAGEM']);
     });
 
-    it('labels são Quantidade e Percentual', () => {
+    it('labels são Quantitativa e Percentual', () => {
       const labels = component.tipoMetaSelectOptions.map(o => o.label);
-      expect(labels).toEqual(['Quantidade', 'Percentual']);
+      expect(labels).toEqual(['Quantitativa', 'Percentual']);
     });
 
     it('RN24-B - isMetaPercentual reflete o tipo selecionado', () => {

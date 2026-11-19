@@ -163,7 +163,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
 
   it('tipoMetaLabel traduz os tipos de meta e trata vazio (Dados da Entrega)', () => {
     const page = criar();
-    expect(page.tipoMetaLabel('QUANTIDADE')).toBe('Quantidade');
+    expect(page.tipoMetaLabel('QUANTIDADE')).toBe('Quantitativa');
     expect(page.tipoMetaLabel('PORCENTAGEM')).toBe('Percentual');
     expect(page.tipoMetaLabel(null)).toBe('-');
     expect(page.tipoMetaLabel(undefined)).toBe('-');

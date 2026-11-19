@@ -13,11 +13,13 @@ import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { forkJoin, of } from 'rxjs';
 import {
   PlanoEntregaApiClient,
+  EntregaDetalhe,
   TipoVinculo,
   VinculoCadastrado,
   VinculoNavegacaoNode,
   VinculosCadastrados,
 } from '../../infra/plano-entrega-api.client';
+import { EntregaCabecalhoComponent } from './entrega-cabecalho.component';
 
 /** Um item em "staging": pode estar cadastrado (persistido) e/ou pendente de inclusão/remoção. */
 interface VinculoLocal {
@@ -57,7 +59,7 @@ const TIPOS: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
   selector: 'app-entrega-vinculos-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, WebcomponentsAngularModule],
+  imports: [CommonModule, WebcomponentsAngularModule, EntregaCabecalhoComponent],
   templateUrl: './entrega-vinculos-modal.component.html',
   styleUrl: './entrega-vinculos-modal.component.scss',
 })
@@ -65,12 +67,29 @@ export class EntregaVinculosModalComponent implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
 
   readonly planoEntregaId = input.required<string>();
-  readonly entregaId = input.required<string>();
+  /** #2681: entrega recebida do pai (sem chamada extra à API para o detalhe). */
+  readonly entrega = input.required<EntregaDetalhe>();
+
+  /** Id da entrega (deriva do input `entrega`). */
+  readonly entregaId = computed(() => this.entrega().id);
 
   /** Emitido ao fechar; informa se houve persistência (para o pai recarregar). */
   readonly modalClosed = output<{ houveAlteracao: boolean }>();
 
   readonly tipos = TIPOS;
+
+  /** #2681: cabeçalho padrão da Entrega no topo do modal. */
+  readonly cabecalho = computed<Pick<EntregaDetalhe, 'numero' | 'nome' | 'meta_valor' | 'tipo_meta' | 'data_inicio' | 'data_fim'>>(() => {
+    const e = this.entrega();
+    return {
+      numero: e.numero,
+      nome: e.nome,
+      meta_valor: e.meta_valor,
+      tipo_meta: e.tipo_meta,
+      data_inicio: e.data_inicio,
+      data_fim: e.data_fim,
+    };
+  });
 
   readonly carregando = signal(false);
   readonly salvando = signal(false);

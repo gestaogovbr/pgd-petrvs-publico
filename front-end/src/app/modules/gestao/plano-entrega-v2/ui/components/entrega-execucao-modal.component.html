@@ -1,15 +1,15 @@
 <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
 <br-modal class="execucao-modal-principal" size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
 
-  <!-- Cabeçalho: identificador + nome da Entrega (RN05-I/II) -->
+  <!-- Cabeçalho: título fixo -->
   <header slot="header">
-    <div class="d-flex align-items-baseline gap-2 flex-wrap">
-      <span class="text-secondary text-weight-semi-bold">#{{ entrega().numero }}</span>
-      <h2 class="mb-0">{{ entrega().nome }}</h2>
-    </div>
+    <h2 class="mb-0">Registros de Execução</h2>
   </header>
 
   <div class="execucao-modal-body">
+
+    <!-- #2681: cabeçalho padrão da Entrega -->
+    <app-entrega-cabecalho [entrega]="entrega()" />
 
     <!-- Bloco de inclusão (RN12-31) — somente para quem pode gerir e Entrega não Finalizada -->
     @if (controlesHabilitados()) {

@@ -6,6 +6,9 @@
 
   <div class="vinculos-modal-body">
 
+    <!-- #2681: cabeçalho padrão da Entrega -->
+    <app-entrega-cabecalho [entrega]="cabecalho()" />
+
     @if (erro()) {
       <br-message state="danger" [showIcon]="true" class="mb-3">{{ erro() }}</br-message>
     }

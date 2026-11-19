@@ -16,6 +16,7 @@ import {
 import { iconeEtiqueta } from '../application/etiqueta-icone';
 import { AgentePublicoSelectComponent, AgentePublicoSelectEvent } from 'src/app/modules/gestao/ocorrencia-v2/ui/components/agente-publico-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
+import { tipoMetaLabel } from './tipo-meta.label';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
@@ -235,17 +236,13 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return this.statusLabels[status] ?? status;
   }
 
-  /** Rótulo do Tipo de Meta (RN24-A), espelhando as opções do cadastro. */
+  /** Rótulo do Tipo de Meta (RN24-A), delega para a fonte única (tipo-meta.label). */
   tipoMetaLabel(tipo: TipoMeta | null | undefined): string {
-    const rotulos: Record<TipoMeta, string> = {
-      QUANTIDADE: 'Quantidade',
-      PORCENTAGEM: 'Percentual',
-    };
-    return tipo ? rotulos[tipo] ?? tipo : '-';
+    return tipoMetaLabel(tipo);
   }
 
   isMetaPercentual(): boolean {
-    return this.tipoMetaLabel(this.entrega()?.tipo_meta) == 'Percentual';
+    return this.entrega()?.tipo_meta === 'PORCENTAGEM';
   }
 
   /**

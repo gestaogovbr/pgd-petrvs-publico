@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 
 import { EntregaVinculosModalComponent } from './entrega-vinculos-modal.component';
 import {
+  EntregaDetalhe,
   PlanoEntregaApiClient,
   VinculoNavegacaoNode,
   VinculosCadastrados,
@@ -25,10 +26,52 @@ describe('EntregaVinculosModalComponent', () => {
     ENTREGA_SUBORDINADA: [],
   };
 
+  function entregaDetalhe(): EntregaDetalhe {
+    return {
+      id: 'entrega-1',
+      numero: 7,
+      plano_entrega_id: 'plano-1',
+      plano_entrega_numero: 1,
+      plano_versao_tela: 2,
+      nome: 'Entrega X',
+      descricao: null,
+      descricao_meta: null,
+      data_inicio: null,
+      data_fim: null,
+      tipo_meta: 'QUANTIDADE',
+      meta_valor: 200,
+      progresso_inicio: 0,
+      valor_atingido: 0,
+      esforco_planejado: 0,
+      esforco_realizado: 0,
+      esforco_realizado_percentual: 0,
+      repeticao_ativa: false,
+      repeticao_valor: null,
+      repeticao_unidade: null,
+      iniciar_automaticamente: false,
+      destinatario: null,
+      unidade_id: 'unidade-1',
+      unidade_sigla: null,
+      unidade_nome: null,
+      ponto_focal_id: null,
+      ponto_focal_nome: null,
+      situacao: 'EM_ANDAMENTO',
+      situacao_label: 'Em andamento',
+      situacao_complementar: null,
+      etiquetas: [],
+      vinculo_planejamento: false,
+      vinculo_cadeia_valor: false,
+      participantes: [],
+      contribuicoes: [],
+      historico: [],
+      permissoes: { pode_gerir: true, pode_gerir_registro_execucao: true },
+    };
+  }
+
   function abrir(cadastrados: VinculosCadastrados = vazio): void {
     apiSpy.getVinculos.and.returnValue(of(cadastrados));
     fixture.componentRef.setInput('planoEntregaId', 'plano-1');
-    fixture.componentRef.setInput('entregaId', 'entrega-1');
+    fixture.componentRef.setInput('entrega', entregaDetalhe());
     fixture.detectChanges();
   }
 
@@ -52,6 +95,20 @@ describe('EntregaVinculosModalComponent', () => {
 
     fixture = TestBed.createComponent(EntregaVinculosModalComponent);
     component = fixture.componentInstance;
+  });
+
+  it('usa entrega().id nas chamadas à API (sem input entregaId)', () => {
+    abrir();
+    expect(component.entregaId()).toBe('entrega-1');
+    expect(apiSpy.getVinculos).toHaveBeenCalledWith('plano-1', 'entrega-1');
+  });
+
+  it('exibe o cabeçalho com numero, nome e meta da entrega (#2681)', () => {
+    abrir();
+    expect(component.cabecalho()).toEqual({
+      numero: 7, nome: 'Entrega X', meta_valor: 200,
+      tipo_meta: 'QUANTIDADE', data_inicio: null, data_fim: null,
+    });
   });
 
   it('carrega as 4 seções ao abrir (RN45/RN46)', () => {

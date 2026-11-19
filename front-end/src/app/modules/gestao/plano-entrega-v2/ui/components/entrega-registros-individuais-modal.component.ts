@@ -17,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
 import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
+import { EntregaCabecalhoComponent } from './entrega-cabecalho.component';
 import { finalize } from 'rxjs';
 import {
   EntregaDetalhe,
@@ -68,6 +69,7 @@ interface FiltrosFormControls {
     WebcomponentsAngularModule,
     BrInfoTooltipComponent,
     BrDatetimePickerDisplayFixDirective,
+    EntregaCabecalhoComponent,
   ],
   templateUrl: './entrega-registros-individuais-modal.component.html',
   styleUrl: './entrega-registros-individuais-modal.component.scss',

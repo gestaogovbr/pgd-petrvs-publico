@@ -760,7 +760,7 @@
     @if (vinculosModalAberto()) {
       <app-entrega-vinculos-modal
         [planoEntregaId]="planoEntregaId"
-        [entregaId]="entregaId"
+        [entrega]="e"
         (modalClosed)="onVinculosModalClosed($event)"
       />
     }

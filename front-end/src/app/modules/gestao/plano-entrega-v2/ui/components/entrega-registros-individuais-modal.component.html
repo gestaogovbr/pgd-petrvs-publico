@@ -1,16 +1,15 @@
 <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
 <br-modal size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="fechar()" (cancel)="$event.preventDefault()">
 
-  <!-- Cabeçalho: título fixo + identificação da Entrega (RN01/RN02) -->
+  <!-- Cabeçalho: título fixo (RN01) -->
   <header slot="header">
     <h2 class="mb-1">Consolidação dos Registros de Execução Individuais</h2>
-    <div class="d-flex align-items-baseline gap-2 flex-wrap text-down-01 text-secondary">
-      <span class="text-weight-semi-bold">#{{ entrega().numero }}</span>
-      <span>{{ entrega().nome }}</span>
-    </div>
   </header>
 
   <div class="registros-individuais-body">
+
+    <!-- #2681: cabeçalho padrão da Entrega -->
+    <app-entrega-cabecalho [entrega]="entrega()" />
 
     <!-- Filtros (RN06-RN11): Período do PT + Participante, combináveis -->
     <!--

@@ -21,6 +21,7 @@ import {
 } from '../../infra/plano-entrega-api.client';
 import { MetaValorPipe } from '../meta-valor.pipe';
 import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
+import { EntregaCabecalhoComponent } from './entrega-cabecalho.component';
 
 interface InclusaoFormControls {
   valor_atingido: FormControl<string>;
@@ -45,6 +46,7 @@ interface InclusaoFormControls {
     WebcomponentsAngularModule,
     MetaValorPipe,
     BrDatetimePickerDisplayFixDirective,
+    EntregaCabecalhoComponent,
   ],
   templateUrl: './entrega-execucao-modal.component.html',
   styleUrl: './entrega-execucao-modal.component.scss',

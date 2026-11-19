@@ -19,6 +19,7 @@ import { UnidadeSelectComponent, UnidadeSelectEvent } from 'src/app/v2/component
 import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
 import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
 import { CalculoRepeticao, RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
+import { TIPO_META_LABELS } from '../tipo-meta.label';
 import { finalize } from 'rxjs';
 
 interface EntregaFormControls {
@@ -172,8 +173,8 @@ export class EntregaDadosModalComponent implements OnInit {
   get tipoMetaSelectOptions(): { value: TipoMeta; label: string; selected: boolean }[] {
     const atual = this.form.controls.tipo_meta.value;
     return [
-      { value: 'QUANTIDADE', label: 'Quantidade', selected: atual === 'QUANTIDADE' },
-      { value: 'PORCENTAGEM', label: 'Percentual', selected: atual === 'PORCENTAGEM' },
+      { value: 'QUANTIDADE', label: TIPO_META_LABELS.QUANTIDADE, selected: atual === 'QUANTIDADE' },
+      { value: 'PORCENTAGEM', label: TIPO_META_LABELS.PORCENTAGEM, selected: atual === 'PORCENTAGEM' },
     ];
   }
 
