@@ -145,7 +145,7 @@ export class EntregaRegistrosIndividuaisModalComponent implements OnInit {
   static readonly TOOLTIP_PERIODO =
     'Filtre os Registros de Execução Individuais de acordo com o período de vigência do respectivo Plano de Trabalho.';
   static readonly TOOLTIP_ESFORCO_PLANEJADO =
-    'Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano.';
+    'Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível no Período Avaliativo.';
   static readonly TOOLTIP_ESFORCO_REALIZADO =
     'Apresenta o percentual de contribuição atribuído para a Entrega na execução do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano. Para Planos de Trabalho concluídos no modelo antigo do sistema, o valor do Esforço Realizado deve ser equivalente ao valor planejado.';
 

@@ -38,6 +38,17 @@ final class EsforcoPlanoTrabalhoSqlSupport
     ];
 
     /**
+     * Lista de status de PA (consolidações) cujo esforço executado é contabilizado:
+     * a partir de "Aguardando Avaliação" (status CONCLUIDO ou AVALIADO).
+     *
+     * @return list<string>
+     */
+    public static function paStatusExecucaoContabilizada(): array
+    {
+        return array_map(static fn (StatusEnum $s): string => $s->value, self::PA_STATUS_EXECUCAO_CONTABILIZADA);
+    }
+
+    /**
      * Expressão SQL de dias úteis (segunda a sexta, sem feriados) do período do PT.
      * Equivalente a NETWORKDAYS(pt.data_inicio, pt.data_fim) sem feriados.
      */

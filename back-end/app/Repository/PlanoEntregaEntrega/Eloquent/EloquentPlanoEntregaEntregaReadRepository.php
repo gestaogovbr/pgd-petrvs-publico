@@ -433,9 +433,14 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
      * Considera apenas contribuições efetivamente registradas (registrado_at != null)
      * e preserva o histórico (withTrashed na entrega do planejamento) — RN05.
      *
-     * Esforço realizado = pt.carga_horaria * ptcc.esforco_executado / 100 (por período).
-     * Esforço planejado = pt.carga_horaria * pte.forca_trabalho / 100; null quando a
-     * contribuição não tem entrega de planejamento de origem (executada sem planejamento).
+     * Lista apenas registros de PAs (consolidações) com status CONCLUIDO/AVALIADO —
+     * a mesma lista contabilizada no esforço executado das demais telas de entrega
+     * (paStatusExecucaoContabilizada()).
+     *
+     * Esforço realizado = CHD × dias úteis do PA × ptcc.esforco_executado / 100.
+     * Esforço planejado = CHD × dias úteis do PA × pte.forca_trabalho / 100; null
+     * quando a contribuição não tem entrega de planejamento de origem (executada sem
+     * planejamento). CHD segue chdPtSql() (8 h quando carga_horaria = 0).
      *
      * @return array<int, array<string, mixed>>
      */
@@ -450,7 +455,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNull('ptcc.deleted_at')
             ->whereNotNull('ptcc.registrado_at')
             ->whereNull('cons.deleted_at')
-            ->whereNull('pt.deleted_at');
+            ->whereNull('pt.deleted_at')
+            ->whereIn('cons.status', EsforcoPlanoTrabalhoSqlSupport::paStatusExecucaoContabilizada());
 
         if ($participanteId !== null) {
             $query->where('pt.usuario_id', $participanteId);
@@ -473,6 +479,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 'ptcc.registrado_at',
                 'ptcc.plano_trabalho_entrega_id',
                 DB::raw('COALESCE(u.nome_social, u.nome) as participante'),
+                DB::raw(EsforcoPlanoTrabalhoSqlSupport::chdPtSql() . ' as chd'),
+                DB::raw(EsforcoPlanoTrabalhoSqlSupport::diasPeriodoSql('cons.data_fim', 'cons.data_inicio') . ' as dias_pa'),
                 'pt.id as plano_trabalho_id',
                 'pt.numero as plano_trabalho_numero',
                 'pt.carga_horaria',
@@ -485,10 +493,10 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->get();
 
         return $rows->map(function ($r) {
-            $cargaHoraria = (float) $r->carga_horaria;
-            $realizado = round($cargaHoraria * (float) $r->esforco_executado / 100, 1);
+            $esforcoBase = (float) $r->chd * (float) $r->dias_pa;
+            $realizado = round($esforcoBase * (float) $r->esforco_executado / 100, 1);
             $planejado = $r->plano_trabalho_entrega_id !== null
-                ? round($cargaHoraria * (float) $r->forca_trabalho / 100, 1)
+                ? round($esforcoBase * (float) $r->forca_trabalho / 100, 1)
                 : null;
 
             return [
@@ -511,6 +519,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     /**
      * #2676 RN08/RN09: participantes que possuem ou possuíram contribuição de execução
      * registrada vinculada à entrega — alimenta o filtro por Participante da modal.
+     * Mesmo filtro de status de PA de registrosExecucaoIndividuais (CONCLUIDO/AVALIADO),
+     * para listar apenas quem tem algum registro visível no modal.
      *
      * @return array<int, array{usuario_id: string, nome: string}>
      */
@@ -525,6 +535,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNotNull('ptcc.registrado_at')
             ->whereNull('cons.deleted_at')
             ->whereNull('pt.deleted_at')
+            ->whereIn('cons.status', EsforcoPlanoTrabalhoSqlSupport::paStatusExecucaoContabilizada())
             ->orderBy('u.nome')
             ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()
