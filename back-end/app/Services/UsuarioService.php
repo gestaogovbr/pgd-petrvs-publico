@@ -549,7 +549,7 @@ class UsuarioService extends ServiceBase
         return $planoTrabalho['usuario_id'] == self::loggedUser()->id;
     }
 
-    public function isParticipanteHabilitado(string|null $usuarioId = null, string $programaId): bool
+    public function isParticipanteHabilitado(?string $usuarioId = null, ?string $programaId = null): bool
     {
         $key = [$usuarioId, $programaId];
         if ($this->hasBuffer("isParticipanteHabilitado", $key)) {
