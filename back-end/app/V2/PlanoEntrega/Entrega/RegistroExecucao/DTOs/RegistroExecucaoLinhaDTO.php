@@ -4,21 +4,20 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs;
 
-/**
- * Linha do Histórico dos Registros de Execução (timeline — RN37-40).
- *
- */
+/** Linha do Histórico dos Registros de Execução. */
 class RegistroExecucaoLinhaDTO
 {
     public function __construct(
         public readonly string $id,
-        public readonly string $dataReferencia,
-        public readonly float $valorAtingido,
-        public readonly string $detalhamento,
+        public readonly string $periodoInicio,
+        public readonly string $periodoFim,
+        public readonly float $realizadoPeriodo,
+        public readonly float $acumulado,
+        public readonly ?string $detalhamento,
         public readonly ?string $registradoEm,
         public readonly ?string $responsavel,
-        public readonly bool $podeEditarValor,
-        public readonly bool $podeEditarDetalhamento,
+        /** Mesmo valor para editar e excluir: ambos exigem gestão e status vigentes. */
+        public readonly bool $podeGerir,
     ) {}
 
     /** @return array<string, mixed> */
@@ -26,13 +25,14 @@ class RegistroExecucaoLinhaDTO
     {
         return [
             'id' => $this->id,
-            'data_referencia' => $this->dataReferencia,
-            'valor_atingido' => $this->valorAtingido,
+            'periodo_inicio' => $this->periodoInicio,
+            'periodo_fim' => $this->periodoFim,
+            'realizado_periodo' => $this->realizadoPeriodo,
+            'acumulado' => $this->acumulado,
             'detalhamento' => $this->detalhamento,
             'registrado_em' => $this->registradoEm,
             'responsavel' => $this->responsavel,
-            'pode_editar_valor' => $this->podeEditarValor,
-            'pode_editar_detalhamento' => $this->podeEditarDetalhamento,
+            'pode_gerir' => $this->podeGerir,
         ];
     }
 }

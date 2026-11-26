@@ -17,6 +17,53 @@
 /*M!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY, NOTE_VERBOSITY=0 */;
 
 --
+-- Table structure for table `acompanhamento_especial_categorias`
+--
+
+DROP TABLE IF EXISTS `acompanhamento_especial_categorias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `acompanhamento_especial_categorias` (
+  `id` char(36) NOT NULL,
+  `usuario_id` char(36) NOT NULL,
+  `nome` varchar(100) NOT NULL,
+  `cor` varchar(16) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `acompanhamento_especial_categorias_usuario_id_nome_index` (`usuario_id`,`nome`),
+  CONSTRAINT `acomp_esp_cat_usuario_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `acompanhamento_especial_entregas`
+--
+
+DROP TABLE IF EXISTS `acompanhamento_especial_entregas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `acompanhamento_especial_entregas` (
+  `id` char(36) NOT NULL,
+  `usuario_id` char(36) NOT NULL,
+  `plano_entrega_entrega_id` char(36) NOT NULL,
+  `categoria_id` char(36) DEFAULT NULL,
+  `marcado` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `acomp_esp_user_entrega_unique` (`usuario_id`,`plano_entrega_entrega_id`),
+  KEY `acomp_esp_ent_entrega_fk` (`plano_entrega_entrega_id`),
+  KEY `acomp_esp_ent_categoria_fk` (`categoria_id`),
+  KEY `acompanhamento_especial_entregas_usuario_id_marcado_index` (`usuario_id`,`marcado`),
+  CONSTRAINT `acomp_esp_ent_categoria_fk` FOREIGN KEY (`categoria_id`) REFERENCES `acompanhamento_especial_categorias` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `acomp_esp_ent_entrega_fk` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`),
+  CONSTRAINT `acomp_esp_ent_usuario_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `afastamentos`
 --
 
@@ -1389,6 +1436,33 @@ CREATE TABLE `planos_entregas_entregas` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `planos_entregas_entregas_registros_execucao`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_entregas_registros_execucao`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_entregas_registros_execucao` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `periodo_inicio` date NOT NULL COMMENT 'Data inicial do período do registro',
+  `periodo_fim` date NOT NULL COMMENT 'Data final do período do registro',
+  `realizado_periodo` decimal(12,2) NOT NULL COMMENT 'Valor realizado no período (aceita negativo)',
+  `acumulado` decimal(12,2) NOT NULL COMMENT 'Valor acumulado até o período (aceita negativo)',
+  `detalhamento` text DEFAULT NULL COMMENT 'Detalhamento do que foi realizado no período',
+  `usuario_id` char(36) NOT NULL,
+  `plano_entrega_entrega_id` char(36) NOT NULL COMMENT 'Entrega do Plano de Entregas à qual este registro está vinculado',
+  PRIMARY KEY (`id`),
+  KEY `planos_entregas_entregas_registros_execucao_usuario_id_foreign` (`usuario_id`),
+  KEY `idx_entrega_registro_execucao_periodo_fim` (`plano_entrega_entrega_id`,`periodo_fim`),
+  CONSTRAINT `fk_entrega_registro_execucao` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_entregas_registros_execucao_usuario_id_foreign` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `planos_entregas_contribuicoes`
 --
 
@@ -1559,6 +1633,28 @@ CREATE TABLE `planos_entregas_entregas_resultados_chaves` (
   KEY `fk_plan_ent_ent_id_plan_entr_entr_okr_id` (`entrega_id`),
   CONSTRAINT `fk_plan_ent_ent_id_plan_entr_entr_okr_id` FOREIGN KEY (`entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_plan_entr_entr_okr_id_resultado_chave` FOREIGN KEY (`okr_objetivo_resultado_chave_id`) REFERENCES `okrs_objetivos_resultados_chaves` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `planos_entregas_entregas_vinculos`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_entregas_vinculos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_entregas_vinculos` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `entrega_id` char(36) NOT NULL COMMENT 'Entrega "dona" do vínculo (planos_entregas_entregas)',
+  `entrega_vinculada_id` char(36) NOT NULL COMMENT 'Entrega vinculada, de unidade superior ou subordinada (planos_entregas_entregas)',
+  PRIMARY KEY (`id`),
+  KEY `idx_pee_vinc_entrega_id` (`entrega_id`),
+  KEY `idx_pee_vinc_entrega_vinc_id` (`entrega_vinculada_id`),
+  CONSTRAINT `fk_pee_vinc_entrega_id` FOREIGN KEY (`entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_pee_vinc_entrega_vinc_id` FOREIGN KEY (`entrega_vinculada_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

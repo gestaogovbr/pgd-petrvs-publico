@@ -449,7 +449,7 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     });
   });
 
-  describe('Etiquetas e próxima repetição na listagem (#2461 RN46/RN52/RN53)', () => {
+  describe('Etiquetas e barra de progresso na listagem (#2461 RN46)', () => {
     /** Renderiza a página com as entregas dadas (o conteúdo dos web components fica no textContent). */
     function renderizarCom(entregas: PlanoEntregaEntregaItem[]): ComponentFixture<PlanoEntregaV2ShowPage> {
       apiSpy.getById.and.returnValue(of({
@@ -489,13 +489,9 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
         data_fim: '2026-06-30',
         tipo_meta: 'QUANTIDADE',
         meta_valor: 100,
-        progresso_inicio: 0,
         valor_atingido: 50,
         esforco_planejado: 40,
         esforco_realizado: 10,
-        repeticao_ativa: false,
-        proxima_repeticao: null,
-        ultima_repeticao: false,
         etiquetas: [],
         participantes: [],
         ...over,
@@ -525,33 +521,31 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
       expect(fixture.nativeElement.textContent).toContain('Entrega A');
     });
 
-    it('exibe a próxima repetição abaixo da barra quando há ciclo seguinte', () => {
-      const fixture = renderizarCom([
-        entregaRenderizavel({ repeticao_ativa: true, proxima_repeticao: '2030-12-01', ultima_repeticao: false }),
-      ]);
+    it('renderiza a barra com valor_atingido / meta_valor e o rótulo da meta', () => {
+      const fixture = renderizarCom([entregaRenderizavel({ meta_valor: 200, valor_atingido: 50 })]);
 
-      // O rótulo "Próxima repetição:" vive no atributo `title` (tooltip), que não
-      // entra no textContent do light DOM; o dado visível é a data formatada.
-      expect(fixture.nativeElement.textContent).toContain('01/12/2030');
-      expect(fixture.nativeElement.querySelector('[title="Próxima repetição"]')).toBeTruthy();
+      const barra = fixture.nativeElement.querySelector('.barra-progresso-preenchimento') as HTMLElement;
+      expect(barra.style.width).toBe('25%');
+      expect(fixture.nativeElement.textContent).not.toContain('🔄');
+    });
+  });
+
+  describe('preenchimentoBarra', () => {
+    it('é valor_atingido / meta_valor em porcentagem', () => {
+      expect(criar().preenchimentoBarra(entrega({ meta_valor: 200, valor_atingido: 50 }))).toBe(25);
     });
 
-    it('exibe "Última repetição" sem data quando não há ciclo seguinte', () => {
-      const fixture = renderizarCom([
-        entregaRenderizavel({ repeticao_ativa: true, proxima_repeticao: null, ultima_repeticao: true }),
-      ]);
-
-      expect(fixture.nativeElement.textContent).toContain('Última repetição');
-      expect(fixture.nativeElement.querySelector('[title="Próxima repetição"]')).toBeNull();
+    it('limita a 100% quando o valor atingido supera a meta', () => {
+      expect(criar().preenchimentoBarra(entrega({ meta_valor: 10, valor_atingido: 15 }))).toBe(100);
     });
 
-    it('não exibe bloco de repetição quando a meta não se repete', () => {
-      const fixture = renderizarCom([
-        entregaRenderizavel({ repeticao_ativa: false, proxima_repeticao: null, ultima_repeticao: false }),
-      ]);
+    it('limita a 0% quando o valor atingido é negativo', () => {
+      expect(criar().preenchimentoBarra(entrega({ meta_valor: 10, valor_atingido: -5 }))).toBe(0);
+    });
 
-      expect(fixture.nativeElement.querySelector('[title="Próxima repetição"]')).toBeNull();
-      expect(fixture.nativeElement.textContent).not.toContain('Última repetição');
+    it('retorna 0 quando a meta é zero ou negativa', () => {
+      expect(criar().preenchimentoBarra(entrega({ meta_valor: 0, valor_atingido: 5 }))).toBe(0);
+      expect(criar().preenchimentoBarra(entrega({ meta_valor: -1, valor_atingido: 5 }))).toBe(0);
     });
   });
 

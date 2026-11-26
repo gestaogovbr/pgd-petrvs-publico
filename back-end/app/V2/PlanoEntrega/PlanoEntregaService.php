@@ -22,9 +22,7 @@ use App\V2\PlanoEntrega\Validators\PlanoEntregaClonarValidator;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaCloneDTO;
 use App\Enums\EntregaSituacao;
-use App\Enums\RepeticaoUnidade;
 use App\Models\PlanoEntregaEntrega;
-use App\V2\PlanoEntrega\Entrega\Support\ProximaRepeticaoCalculator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -377,30 +375,14 @@ class PlanoEntregaService
     {
         $meta = $this->decodeJson($linha['meta']);
         $realizado = $this->decodeJson($linha['realizado']);
-        $progressoInicioJson = $this->decodeJson($linha['progresso_inicio'] ?? null);
 
         $tipoIndicador = ($linha['tipo_indicador'] ?? null) === 'PORCENTAGEM' ? 'PORCENTAGEM' : 'QUANTIDADE';
         $chave = $tipoIndicador === 'PORCENTAGEM' ? 'porcentagem' : 'quantitativo';
 
         $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
         $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
-        $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
 
         $situacao = EntregaSituacao::from($linha['situacao']);
-
-        // #2461 RN52/RN53: próxima repetição (qualquer situação); null = última repetição.
-        $repeticaoAtiva = (bool) ($linha['repeticao_ativa'] ?? false);
-        $proximaRepeticao = null;
-
-        if ($repeticaoAtiva) {
-            $proximaRepeticao = ProximaRepeticaoCalculator::calcular(
-                dataInicio: $linha['data_inicio'] ?? null,
-                dataFim: $linha['data_fim'] ?? null,
-                repeticaoValor: isset($linha['repeticao_valor']) ? (int) $linha['repeticao_valor'] : null,
-                repeticaoUnidade: RepeticaoUnidade::tryFrom((string) ($linha['repeticao_unidade'] ?? '')),
-                hoje: $hoje,
-            );
-        }
 
         return new EntregaLinhaResumoDTO(
             id: $linha['id'],
@@ -410,11 +392,9 @@ class PlanoEntregaService
             dataFim: $linha['data_fim'],
             tipoMeta: $tipoIndicador,
             metaValor: $metaValor,
-            progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
             esforcoPlanejado: round((float) $linha['esforco_planejado'], 1),
             esforcoRealizado: round((float) $linha['esforco_realizado'], 1),
-            repeticaoAtiva: $repeticaoAtiva,
             vinculoPlanejamento: (bool) $linha['vinculo_planejamento'],
             vinculoCadeiaValor: (bool) $linha['vinculo_cadeia_valor'],
             vinculoEntregaSuperior: $linha['entrega_pai_id'] !== null,
@@ -425,8 +405,6 @@ class PlanoEntregaService
             situacaoComplementar: $this->situacaoPolicy->situacaoComplementar($situacao, $linha['data_inicio'], $linha['data_fim'], $hoje),
             participantes: $participantes,
             etiquetas: $this->decodeJson($linha['etiquetas'] ?? null),
-            proximaRepeticao: $proximaRepeticao?->format('Y-m-d'),
-            ultimaRepeticao: $repeticaoAtiva && $proximaRepeticao === null,
         );
     }
 

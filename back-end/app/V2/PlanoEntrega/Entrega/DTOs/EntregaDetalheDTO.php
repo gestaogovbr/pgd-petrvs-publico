@@ -26,14 +26,9 @@ class EntregaDetalheDTO
         public readonly ?string $dataFim,
         public readonly string $tipoMeta,
         public readonly float $metaValor,
-        public readonly float $progressoInicio,
         public readonly float $valorAtingido,
         public readonly float $esforcoPlanejado,
         public readonly float $esforcoRealizado,
-        public readonly bool $repeticaoAtiva,
-        public readonly ?int $repeticaoValor,
-        public readonly ?string $repeticaoUnidade,
-        public readonly bool $iniciarAutomaticamente,
         public readonly ?string $destinatario,
         public readonly ?string $unidadeId,
         public readonly ?string $unidadeSigla,
@@ -72,7 +67,6 @@ class EntregaDetalheDTO
     ): self {
         $meta = (array) ($entrega->meta ?? []);
         $realizado = (array) ($entrega->realizado ?? []);
-        $progressoInicioJson = (array) ($entrega->progresso_inicio ?? []);
 
         // RN24-A/B: tipo da meta vem do catálogo (tipo_indicador), restrito a
         // QUANTIDADE/PORCENTAGEM no fluxo v2; QUANTIDADE é o padrão (entregas legadas).
@@ -81,7 +75,6 @@ class EntregaDetalheDTO
 
         $metaValor = (float) ($meta[$chave] ?? $meta['quantitativo'] ?? $meta['porcentagem'] ?? 0);
         $valorAtingido = (float) ($realizado[$chave] ?? $realizado['quantitativo'] ?? $realizado['porcentagem'] ?? 0);
-        $progressoInicio = (float) ($progressoInicioJson[$chave] ?? $progressoInicioJson['quantitativo'] ?? $progressoInicioJson['porcentagem'] ?? 0);
 
         return new self(
             id: $entrega->id,
@@ -96,14 +89,9 @@ class EntregaDetalheDTO
             dataFim: $entrega->data_fim,
             tipoMeta: $tipoIndicador,
             metaValor: $metaValor,
-            progressoInicio: $progressoInicio,
             valorAtingido: $valorAtingido,
             esforcoPlanejado: round($resumo->esforcoPlanejado, 1),
             esforcoRealizado: round($resumo->esforcoRealizado, 1),
-            repeticaoAtiva: (bool) $entrega->repeticao_ativa,
-            repeticaoValor: $entrega->repeticao_valor !== null ? (int) $entrega->repeticao_valor : null,
-            repeticaoUnidade: $entrega->repeticao_unidade,
-            iniciarAutomaticamente: (bool) $entrega->iniciar_automaticamente,
             destinatario: $entrega->destinatario,
             unidadeId: $entrega->unidade_id,
             unidadeSigla: $entrega->unidade?->sigla,
@@ -144,15 +132,10 @@ class EntregaDetalheDTO
             'data_fim' => $this->dataFim,
             'tipo_meta' => $this->tipoMeta,
             'meta_valor' => $this->metaValor,
-            'progresso_inicio' => $this->progressoInicio,
             'valor_atingido' => $this->valorAtingido,
             'esforco_planejado' => $this->esforcoPlanejado,
             'esforco_realizado' => $this->esforcoRealizado,
             'esforco_realizado_percentual' => $percentualEsforco,
-            'repeticao_ativa' => $this->repeticaoAtiva,
-            'repeticao_valor' => $this->repeticaoValor,
-            'repeticao_unidade' => $this->repeticaoUnidade,
-            'iniciar_automaticamente' => $this->iniciarAutomaticamente,
             'destinatario' => $this->destinatario,
             'unidade_id' => $this->unidadeId,
             'unidade_sigla' => $this->unidadeSigla,

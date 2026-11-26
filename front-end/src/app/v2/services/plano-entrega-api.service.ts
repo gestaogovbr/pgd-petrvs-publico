@@ -14,11 +14,9 @@ export interface PlanoEntregaEntregaItem {
 	data_fim: string | null;
 	tipo_meta: string;
 	meta_valor: number;
-	progresso_inicio: number;
 	valor_atingido: number;
 	esforco_planejado: number;
 	esforco_realizado: number;
-	repeticao_ativa: boolean;
 	vinculo_planejamento: boolean;
 	vinculo_cadeia_valor: boolean;
 	vinculo_entrega_superior: boolean;
@@ -29,10 +27,6 @@ export interface PlanoEntregaEntregaItem {
 	situacao_complementar: string | null;
 	participantes: { nome: string }[];
 	etiquetas: unknown[];
-	/** Início do próximo ciclo de repetição (Y-m-d) ou null. */
-	proxima_repeticao: string | null;
-	/** Hoje já no último ciclo de repetição. */
-	ultima_repeticao: boolean;
 }
 
 export interface PlanoEntregaItem {

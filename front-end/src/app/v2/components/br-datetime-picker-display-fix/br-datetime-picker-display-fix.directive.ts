@@ -16,9 +16,9 @@ import { Directive, ElementRef, Injector, afterNextRender, inject } from '@angul
  * passo necessário. O clone é obrigatório porque o watcher do Stencil compara
  * por identidade: reatribuir o mesmo objeto não dispara nada.
  *
- * A diretiva é global (`br-datetime-picker`) porque o bug é do componente, não
- * de um uso específico — qualquer picker que receba valor inicial antes da
- * montagem precisa da correção.
+ * A diretiva vale para todo `br-datetime-picker` de data única porque o bug é do
+ * componente, não de um uso específico. Pickers em `selection-mode="range"` ficam
+ * com a `BrDatetimePickerRangeFixDirective`, que reconcilia `rangeValue`.
  *
  * ## Gatilho único, sem loop
  * O gatilho é {@link afterNextRender}, que dispara uma única vez, logo após o
@@ -39,7 +39,7 @@ import { Directive, ElementRef, Injector, afterNextRender, inject } from '@angul
  * `document.querySelector` ou `componentOnReady` explícito é necessário.
  */
 @Directive({
-  selector: 'br-datetime-picker',
+  selector: 'br-datetime-picker:not([selection-mode="range"])',
   standalone: true,
 })
 export class BrDatetimePickerDisplayFixDirective {

@@ -227,15 +227,10 @@ export class PlanoEntregaV2ShowPage implements OnInit {
   podeArquivar(): boolean { return PlanoEntregaAcoesPolicy.podeArquivar(this.status(), this.arquivado(), this.podeGerir()); }
   podeDesarquivar(): boolean { return PlanoEntregaAcoesPolicy.podeDesarquivar(this.arquivado(), this.podeGerir()); }
 
-  /**
-   * Preenchimento (%) da barra de progresso da meta: avanço de `progresso_inicio`
-   * até `valor_atingido` relativo ao intervalo [progresso_inicio, meta]. Limitado a 0–100%.
-   */
+  /** Preenchimento (%) da barra da meta: `valor_atingido / meta_valor`, limitado a 0–100% (meta <= 0 → 0). */
   preenchimentoBarra(e: PlanoEntregaEntregaItem): number {
-    const intervalo = e.meta_valor - e.progresso_inicio;
-    if (intervalo <= 0) return 0;
-    const avanco = e.valor_atingido - e.progresso_inicio;
-    return Math.min(Math.max((avanco / intervalo) * 100, 0), 100);
+    if (e.meta_valor <= 0) return 0;
+    return Math.min(Math.max((e.valor_atingido / e.meta_valor) * 100, 0), 100);
   }
 
   // --- Ordenação (br-table, sort-strategy="local") ---

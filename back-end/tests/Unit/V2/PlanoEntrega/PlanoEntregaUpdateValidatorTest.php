@@ -207,19 +207,20 @@ describe('PlanoEntregaUpdateValidator::validarEntregasParaHomologacao', function
             ->toThrow(DomainValidationException::class, 'Existem Entregas incompletas.');
     });
 
-    test('rejeita quando a repetição está ativa sem valor/unidade', function () {
+    test('não bloqueia por repetição ou progresso ao início incompletos já persistidos', function () {
         [$peRepo, $unidadeRepo, $programaRepo] = mocksUpdate();
         $peRepo->shouldReceive('findAllEntregasCompletasByPlanoId')->once()->with('pe-1')
             ->andReturn(new Collection([entregaCompletaUpdate([
                 'repeticao_ativa' => true,
                 'repeticao_valor' => null,
                 'repeticao_unidade' => null,
+                'progresso_inicio' => null,
             ])]));
 
         $validator = new PlanoEntregaUpdateValidator($peRepo, $unidadeRepo, $programaRepo);
 
         expect(fn () => $validator->validarEntregasParaHomologacao('pe-1'))
-            ->toThrow(DomainValidationException::class, 'Existem Entregas incompletas.');
+            ->not->toThrow(DomainValidationException::class);
     });
 
     test('agrega os erros estruturados por id de entrega numa única exceção', function () {

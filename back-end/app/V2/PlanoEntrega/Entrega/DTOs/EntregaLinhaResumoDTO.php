@@ -22,11 +22,9 @@ class EntregaLinhaResumoDTO
         public readonly ?string $dataFim,
         public readonly string $tipoMeta,
         public readonly float $metaValor,
-        public readonly float $progressoInicio,
         public readonly float $valorAtingido,
         public readonly float $esforcoPlanejado,
         public readonly float $esforcoRealizado,
-        public readonly bool $repeticaoAtiva,
         public readonly bool $vinculoPlanejamento,
         public readonly bool $vinculoCadeiaValor,
         public readonly bool $vinculoEntregaSuperior,
@@ -37,10 +35,6 @@ class EntregaLinhaResumoDTO
         public readonly ?string $situacaoComplementar,
         public readonly array $participantes,
         public readonly array $etiquetas,
-        /** Início do próximo ciclo de repetição (Y-m-d) ou null. */
-        public readonly ?string $proximaRepeticao,
-        /** Hoje já no último ciclo de repetição. */
-        public readonly bool $ultimaRepeticao,
     ) {}
 
     /** @return array<string, mixed> */
@@ -54,11 +48,9 @@ class EntregaLinhaResumoDTO
             'data_fim' => $this->dataFim,
             'tipo_meta' => $this->tipoMeta,
             'meta_valor' => $this->metaValor,
-            'progresso_inicio' => $this->progressoInicio,
             'valor_atingido' => $this->valorAtingido,
             'esforco_planejado' => $this->esforcoPlanejado,
             'esforco_realizado' => $this->esforcoRealizado,
-            'repeticao_ativa' => $this->repeticaoAtiva,
             'vinculo_planejamento' => $this->vinculoPlanejamento,
             'vinculo_cadeia_valor' => $this->vinculoCadeiaValor,
             'vinculo_entrega_superior' => $this->vinculoEntregaSuperior,
@@ -69,8 +61,6 @@ class EntregaLinhaResumoDTO
             'situacao_complementar' => $this->situacaoComplementar,
             'participantes' => $this->participantes,
             'etiquetas' => $this->etiquetas,
-            'proxima_repeticao' => $this->proximaRepeticao,
-            'ultima_repeticao' => $this->ultimaRepeticao,
         ];
     }
 }

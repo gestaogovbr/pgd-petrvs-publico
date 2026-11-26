@@ -4,43 +4,41 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\RegistroExecucao;
 
+use App\Enums\TipoMeta;
 use App\Exceptions\NotFoundException;
 use App\Models\PlanoEntregaEntrega;
-use App\Models\PlanoEntregaEntregaProgresso;
-use App\Repository\PlanoEntregaEntregaProgressoRepository;
+use App\Models\PlanoEntregaEntregaRegistroExecucao;
+use App\Repository\PlanoEntregaEntregaRegistroExecucaoRepository;
 use App\Repository\PlanoEntregaEntregaRepository;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs\RegistroExecucaoLinhaDTO;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs\RegistroExecucaoStoreDTO;
 use App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs\RegistroExecucaoUpdateDTO;
-use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Validators\RegistroExecucaoStoreValidator;
-use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Validators\RegistroExecucaoUpdateValidator;
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Dominio\CalculadoraRegistrosExecucao;
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Dominio\OperacaoRegistroExecucao;
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Dominio\RegistroExecucaoDominio;
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Validators\RegistroExecucaoValidator;
 use App\V2\PlanoEntrega\Entrega\Support\MetaValorHelper;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaAuthorizationValidator;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Orquestra os Registros de Execução da Entrega (RN12-49):
- * autoriza (RN01-04) → valida (RN14-51) → persiste progresso → sincroniza a Entrega.
+ * Orquestra os Registros de Execução da Entrega: valida, recalcula a cadeia e sincroniza o realizado da Entrega.
  */
 class PlanoEntregaEntregaRegistroExecucaoService
 {
-    /** Tipo padrão das entregas criadas na v2 (planos legados v1 podem diferir). */
-    private const TIPO_INDICADOR_PADRAO = 'QUANTIDADE';
-
     public function __construct(
         private readonly PlanoEntregaEntregaAuthorizationValidator $authorizationValidator,
-        private readonly RegistroExecucaoStoreValidator $storeValidator,
-        private readonly RegistroExecucaoUpdateValidator $updateValidator,
-        private readonly RegistroExecucaoPolicy $policy,
+        private readonly RegistroExecucaoStatusPolicy $statusPolicy,
         private readonly PlanoEntregaEntregaRepository $entregaRepository,
-        private readonly PlanoEntregaEntregaProgressoRepository $progressoRepository,
+        private readonly PlanoEntregaEntregaRegistroExecucaoRepository $registroRepository,
+        private readonly CalculadoraRegistrosExecucao $calculadora,
+        private readonly RegistroExecucaoValidator $validator,
     ) {}
 
     /**
-     * RN37-40: Histórico dos Registros de Execução (timeline, ordem decrescente por
-     * data de referência). Leitura liberada a quem tem acesso à Entrega (RN04); as
-     * flags de edição refletem a permissão de gestão (RN41-42).
+     * Leitura liberada a quem tem acesso à Entrega; editar/excluir exige gestão e status vigentes.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -49,121 +47,189 @@ class PlanoEntregaEntregaRegistroExecucaoService
         $plano = $this->authorizationValidator->validar($planoEntregaId, (string) Auth::id());
         $entrega = $this->carregarEntrega($planoEntregaId, $entregaId);
 
-        $podeGerir = $this->authorizationValidator->podeGerirRegistroExecucao($plano, $entrega, (string) Auth::id());
-        $tipoIndicador = $this->tipoIndicador($entrega);
-        $registros = $this->progressoRepository->findByEntregaId($entregaId)->all();
+        $podeGerir = $this->authorizationValidator->podeGerirRegistroExecucao($plano, $entrega, (string) Auth::id())
+            && $this->statusPolicy->permiteRegistro($plano, $entrega);
 
         return array_map(
-            fn (PlanoEntregaEntregaProgresso $registro) => $this->montarLinha($registro, $entrega, $registros, $podeGerir, $tipoIndicador)->toArray(),
-            $registros,
+            fn (PlanoEntregaEntregaRegistroExecucao $registro) => $this->montarLinha($registro, $podeGerir)->toArray(),
+            $this->registroRepository->findByEntregaId($entregaId)->all(),
         );
     }
 
-    /** RN32: cria o Registro de Execução e sincroniza a Entrega. */
     public function store(RegistroExecucaoStoreDTO $dto): PlanoEntregaEntrega
     {
-        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
-        $entrega = $this->carregarEntrega($dto->planoEntregaId, $dto->entregaId);
-        $this->authorizationValidator->autorizarRegistroExecucao($plano, $entrega, (string) Auth::id());
+        $entrega = $this->autorizar($dto->planoEntregaId, $dto->entregaId, OperacaoRegistroExecucao::INCLUIR);
 
-        $tipoIndicador = $this->tipoIndicador($entrega);
-        $registros = $this->progressoRepository->findByEntregaId($dto->entregaId)->all();
-        $this->storeValidator->validar($dto, $entrega, $registros, $tipoIndicador);
+        $registroNovo = new RegistroExecucaoDominio(
+            id: null,
+            periodoInicio: $dto->periodoInicio,
+            periodoFim: $dto->periodoFim,
+            realizadoInformado: $dto->realizadoPeriodo,
+            acumuladoInformado: $dto->acumulado,
+            detalhamento: $dto->detalhamento,
+        );
 
-        return DB::transaction(function () use ($dto, $entrega, $tipoIndicador) {
-            $chave = MetaValorHelper::chaveValor($tipoIndicador);
+        return DB::transaction(function () use ($entrega, $registroNovo) {
+            // O lock na Entrega serializa escritas concorrentes; a cadeia é relida e
+            // revalidada sob o lock para impedir sobreposição em inclusões simultâneas.
+            $this->entregaRepository->findByIdForUpdate($entrega->id);
 
-            $this->progressoRepository->create([
-                'plano_entrega_entrega_id' => $dto->entregaId,
+            $this->validator->validarRegistro(
+                $registroNovo,
+                $this->dominiosDaEntrega($entrega->id),
+                $this->formatarData($entrega->data_inicio),
+                $this->dataFimEntrega($entrega),
+                $this->tipoMeta($entrega),
+            );
+
+            $recalculados = $this->calculadora->recalcular([...$this->dominiosDaEntrega($entrega->id), $registroNovo]);
+            $recorte = $this->calculadora->recorteDe($recalculados, null);
+
+            $this->registroRepository->create([
+                'plano_entrega_entrega_id' => $entrega->id,
                 'usuario_id' => (string) Auth::id(),
-                'data_progresso' => $dto->dataReferencia,
-                'meta' => (array) ($entrega->meta ?? []),
-                'realizado' => [$chave => $dto->valorAtingido],
-                'registro_execucao' => $dto->detalhamento,
+                'periodo_inicio' => $registroNovo->periodoInicio,
+                'periodo_fim' => $registroNovo->periodoFim,
+                'realizado_periodo' => $recorte['realizado_periodo'],
+                'acumulado' => $recorte['acumulado'],
+                'detalhamento' => $registroNovo->detalhamento,
             ]);
 
-            $this->sincronizarEntrega($entrega);
+            $this->persistirCadeia($entrega, $recalculados);
 
             return $entrega;
         });
     }
 
-    /** RN43-47: edita Detalhamento (qualquer registro) e/ou Valor Atingido (último). */
+    /** Só o registro editado é revalidado; os posteriores são apenas recalculados. */
     public function update(RegistroExecucaoUpdateDTO $dto): PlanoEntregaEntrega
     {
-        $plano = $this->authorizationValidator->validar($dto->planoEntregaId, (string) Auth::id());
-        $entrega = $this->carregarEntrega($dto->planoEntregaId, $dto->entregaId);
-        $this->authorizationValidator->autorizarRegistroExecucao($plano, $entrega, (string) Auth::id());
+        $entrega = $this->autorizar($dto->planoEntregaId, $dto->entregaId, OperacaoRegistroExecucao::EDITAR);
+        $registro = $this->carregarRegistro($dto->registroId, $dto->entregaId);
 
-        $registro = $this->progressoRepository->findByIdAndEntrega($dto->registroId, $dto->entregaId);
-        if ($registro === null) {
-            throw new NotFoundException('Registro de Execução não encontrado.');
-        }
+        $registroEditado = new RegistroExecucaoDominio(
+            id: $registro->id,
+            periodoInicio: $dto->periodoInicio,
+            periodoFim: $dto->periodoFim,
+            realizadoInformado: $dto->realizadoPeriodo,
+            acumuladoInformado: $dto->acumulado,
+            detalhamento: $dto->detalhamento,
+        );
 
-        $tipoIndicador = $this->tipoIndicador($entrega);
-        $registros = $this->progressoRepository->findByEntregaId($dto->entregaId)->all();
-        $this->updateValidator->validar($dto, $entrega, $registro, $registros, $tipoIndicador);
+        return DB::transaction(function () use ($entrega, $registroEditado) {
+            // Revalidação sob o lock: impede sobreposição em edições simultâneas.
+            $this->entregaRepository->findByIdForUpdate($entrega->id);
 
-        return DB::transaction(function () use ($dto, $entrega, $registro, $tipoIndicador) {
-            $chave = MetaValorHelper::chaveValor($tipoIndicador);
-            $realizado = (array) ($registro->realizado ?? []);
-            $realizado[$chave] = (float) ($dto->valorAtingido ?? 0);
+            $this->validator->validarRegistro(
+                $registroEditado,
+                $this->dominiosDaEntrega($entrega->id),
+                $this->formatarData($entrega->data_inicio),
+                $this->dataFimEntrega($entrega),
+                $this->tipoMeta($entrega),
+            );
 
-            $this->progressoRepository->update($registro->id, [
-                'realizado' => $realizado,
-                'registro_execucao' => $dto->detalhamento,
+            $dominios = array_map(
+                fn (RegistroExecucaoDominio $dominio) => $dominio->id === $registroEditado->id ? $registroEditado : $dominio,
+                $this->dominiosDaEntrega($entrega->id),
+            );
+
+            $recalculados = $this->calculadora->recalcular($dominios);
+            $recorte = $this->calculadora->recorteDe($recalculados, $registroEditado->id);
+
+            $this->registroRepository->update((string) $registroEditado->id, [
+                'periodo_inicio' => $registroEditado->periodoInicio,
+                'periodo_fim' => $registroEditado->periodoFim,
+                'realizado_periodo' => $recorte['realizado_periodo'],
+                'acumulado' => $recorte['acumulado'],
+                'detalhamento' => $registroEditado->detalhamento,
             ]);
 
-            $this->sincronizarEntrega($entrega);
+            $this->persistirCadeia($entrega, $recalculados, $registroEditado->id);
 
             return $entrega;
         });
     }
 
-    /**
-     * RN08-09/RN35-36: o Valor Atingido da Entrega reflete o Registro de Execução
-     * com a data de referência mais recente.
-     */
-    private function sincronizarEntrega(PlanoEntregaEntrega $entrega): void
+    /** Soft delete. */
+    public function delete(string $planoEntregaId, string $entregaId, string $registroId): PlanoEntregaEntrega
     {
-        $registros = $this->progressoRepository->findByEntregaId($entrega->id)->all();
-        $maisRecente = $this->policy->registroMaisRecentePorReferencia($registros);
+        $entrega = $this->autorizar($planoEntregaId, $entregaId, OperacaoRegistroExecucao::EXCLUIR);
+        $registro = $this->carregarRegistro($registroId, $entregaId);
 
-        $chave = MetaValorHelper::chaveValor($this->tipoIndicador($entrega));
-        $realizado = $maisRecente !== null ? (array) ($maisRecente->realizado ?? []) : [$chave => 0];
+        return DB::transaction(function () use ($entrega, $registro) {
+            $this->entregaRepository->findByIdForUpdate($entrega->id);
 
-        $this->entregaRepository->update($entrega->id, ['realizado' => $realizado]);
+            $this->registroRepository->delete($registro->id);
+
+            $this->persistirCadeia($entrega, $this->calculadora->recalcular($this->dominiosDaEntrega($entrega->id)));
+
+            return $entrega;
+        });
+    }
+
+    private function autorizar(string $planoEntregaId, string $entregaId, OperacaoRegistroExecucao $operacao): PlanoEntregaEntrega
+    {
+        $plano = $this->authorizationValidator->validar($planoEntregaId, (string) Auth::id());
+        $entrega = $this->carregarEntrega($planoEntregaId, $entregaId);
+        $this->authorizationValidator->autorizarRegistroExecucao($plano, $entrega, (string) Auth::id());
+        $this->validator->validarStatus($plano, $entrega, $operacao);
+
+        return $entrega;
     }
 
     /**
-     * @param array<int, PlanoEntregaEntregaProgresso> $registros
+     * Grava os acumulados recalculados (exceto o registro já gravado) e sincroniza
+     * `planos_entregas_entregas.realizado` com o acumulado final.
+     *
+     * @param array<int, array<string, mixed>> $recalculados
      */
-    private function montarLinha(
-        PlanoEntregaEntregaProgresso $registro,
-        PlanoEntregaEntrega $entrega,
-        array $registros,
-        bool $podeGerir,
-        string $tipoIndicador,
-    ): RegistroExecucaoLinhaDTO {
-        $valor = MetaValorHelper::valorAbsoluto((array) ($registro->realizado ?? []), $tipoIndicador);
+    private function persistirCadeia(PlanoEntregaEntrega $entrega, array $recalculados, ?string $registroGravadoId = null): void
+    {
+        $acumulados = $this->calculadora->acumuladosPersistidos($recalculados, $registroGravadoId);
 
-        $detalhamento = (string) ($registro->registro_execucao ?? '');
+        if ($acumulados !== []) {
+            $this->registroRepository->updateAcumuladosEmLote($acumulados);
+        }
 
-        $podeEditarValor = $podeGerir
-            && $this->policy->permiteRegistro($entrega)
-            && $this->policy->podeEditarValor($registro, $registros);
+        $chave = MetaValorHelper::chaveValor($this->tipoIndicador($entrega));
 
-        $podeEditarDetalhamento = $podeGerir && $this->policy->permiteRegistro($entrega);
+        $this->entregaRepository->update($entrega->id, [
+            'realizado' => [$chave => $this->calculadora->acumuladoFinal($recalculados)],
+        ]);
+    }
 
+    private function montarLinha(PlanoEntregaEntregaRegistroExecucao $registro, bool $podeGerir): RegistroExecucaoLinhaDTO
+    {
         return new RegistroExecucaoLinhaDTO(
             id: $registro->id,
-            dataReferencia: substr((string) $registro->data_progresso, 0, 10),
-            valorAtingido: $valor,
-            detalhamento: $detalhamento,
-            registradoEm: $registro->created_at !== null ? $registro->created_at->format('Y-m-d H:i:s') : null,
+            periodoInicio: $this->formatarData($registro->periodo_inicio),
+            periodoFim: $this->formatarData($registro->periodo_fim),
+            realizadoPeriodo: (float) $registro->realizado_periodo,
+            acumulado: (float) $registro->acumulado,
+            detalhamento: $registro->detalhamento,
+            registradoEm: $registro->created_at?->format('Y-m-d H:i:s'),
             responsavel: $registro->usuario?->nome_exibicao,
-            podeEditarValor: $podeEditarValor,
-            podeEditarDetalhamento: $podeEditarDetalhamento,
+            podeGerir: $podeGerir,
+        );
+    }
+
+    /**
+     * Na leitura, a fonte de verdade do valor é o realizado_periodo.
+     *
+     * @return array<int, RegistroExecucaoDominio>
+     */
+    private function dominiosDaEntrega(string $entregaId): array
+    {
+        return array_map(
+            fn (PlanoEntregaEntregaRegistroExecucao $registro) => new RegistroExecucaoDominio(
+                id: $registro->id,
+                periodoInicio: $this->formatarData($registro->periodo_inicio),
+                periodoFim: $this->formatarData($registro->periodo_fim),
+                realizadoInformado: (float) $registro->realizado_periodo,
+                acumuladoInformado: null,
+                detalhamento: $registro->detalhamento,
+            ),
+            $this->registroRepository->findByEntregaId($entregaId)->all(),
         );
     }
 
@@ -178,9 +244,35 @@ class PlanoEntregaEntregaRegistroExecucaoService
         return $entrega;
     }
 
-    /** tipo_indicador da Entrega (do catálogo); QUANTIDADE por padrão (entregas v2). */
+    private function carregarRegistro(string $registroId, string $entregaId): PlanoEntregaEntregaRegistroExecucao
+    {
+        $registro = $this->registroRepository->findByIdAndEntrega($registroId, $entregaId);
+
+        if ($registro === null) {
+            throw new NotFoundException('Registro de Execução não encontrado.');
+        }
+
+        return $registro;
+    }
+
     private function tipoIndicador(PlanoEntregaEntrega $entrega): string
     {
-        return $entrega->entrega?->tipo_indicador ?? self::TIPO_INDICADOR_PADRAO;
+        return $entrega->entrega?->tipo_indicador ?? TipoMeta::QUANTIDADE->value;
+    }
+
+    /** VALOR e tipos legados resultam em null (limite padrão). */
+    private function tipoMeta(PlanoEntregaEntrega $entrega): ?TipoMeta
+    {
+        return TipoMeta::tryFrom($this->tipoIndicador($entrega));
+    }
+
+    private function dataFimEntrega(PlanoEntregaEntrega $entrega): ?string
+    {
+        return $entrega->data_fim !== null ? $this->formatarData($entrega->data_fim) : null;
+    }
+
+    private function formatarData(mixed $data): string
+    {
+        return Carbon::parse($data)->format(RegistroExecucaoDominio::DATA_FORMATO);
     }
 }

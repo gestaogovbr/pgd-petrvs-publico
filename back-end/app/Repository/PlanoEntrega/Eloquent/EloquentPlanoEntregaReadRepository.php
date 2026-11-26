@@ -39,6 +39,8 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     private const PLANO_ENTREGA_PK_COLUMN = 'planos_entregas_entregas.id';
     private const PROGRESSOS_TABLE = 'planos_entregas_entregas_progressos';
     private const PROGRESSO_FK_COLUMN = 'planos_entregas_entregas_progressos.plano_entrega_entrega_id';
+    private const REGISTROS_EXECUCAO_TABLE = 'planos_entregas_entregas_registros_execucao';
+    private const REGISTROS_EXECUCAO_FK_COLUMN = 'planos_entregas_entregas_registros_execucao.plano_entrega_entrega_id';
     private const TOTAL_SEM_PROGRESSO_ALIAS = 'total_sem_progresso';
     private const PLANO_ENTREGA_SELECT_FIELDS = ['id', 'numero', 'nome'];
 
@@ -270,8 +272,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->orderBy('pee.descricao')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa,
-                pee.repeticao_valor, pee.repeticao_unidade, pee.etiquetas, pee.situacao, pee.entrega_pai_id,
+                pee.meta, pee.realizado, cat.tipo_indicador, pee.etiquetas, pee.situacao, pee.entrega_pai_id,
                 COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
                 WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
@@ -943,8 +944,10 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     /**
      * Aplica o filtro "entrega sem nenhum registro de progresso".
      *
+     * A entrega só é "sem progresso" sem registro na tabela nova nem na de progressos legados.
+     *
      * A subquery é bruta (não passa pelo model), então o global scope de SoftDeletes
-     * não é aplicado — filtra-se `deleted_at` explicitamente para que progressos
+     * não é aplicado — filtra-se `deleted_at` explicitamente para que registros
      * soft-deleted não sejam considerados progresso existente.
      */
     private function aplicarEntregaSemProgresso($query): void
@@ -954,6 +957,11 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
                 ->from(self::PROGRESSOS_TABLE)
                 ->whereColumn(self::PROGRESSO_FK_COLUMN, self::PLANO_ENTREGA_PK_COLUMN)
                 ->whereNull(self::PROGRESSOS_TABLE . '.deleted_at');
+        })->whereNotExists(function ($sub) {
+            $sub->selectRaw('1')
+                ->from(self::REGISTROS_EXECUCAO_TABLE)
+                ->whereColumn(self::REGISTROS_EXECUCAO_FK_COLUMN, self::PLANO_ENTREGA_PK_COLUMN)
+                ->whereNull(self::REGISTROS_EXECUCAO_TABLE . '.deleted_at');
         });
     }
 }

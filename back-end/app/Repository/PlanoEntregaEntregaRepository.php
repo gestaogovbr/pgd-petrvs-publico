@@ -32,6 +32,12 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->findByIdAndPlano($id, $planoEntregaId);
     }
 
+    public function findByIdForUpdate(string $id): ?PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega|null */
+        return $this->readRepository->findByIdForUpdate($id);
+    }
+
     public function findByIdComRelacoes(string $id, string $planoEntregaId): ?PlanoEntregaEntrega
     {
         /** @var PlanoEntregaEntrega|null */

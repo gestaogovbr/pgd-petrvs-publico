@@ -7,6 +7,7 @@ namespace App\Repository\AcompanhamentoEspecial\Eloquent;
 use App\Models\AcompanhamentoEspecialCategoria;
 use App\Models\AcompanhamentoEspecialEntrega;
 use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialReadRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\RegistroExecucaoSqlSupport;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -110,6 +111,9 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 $join->on('cat.id', '=', 'aee.categoria_id')
                     ->whereNull('cat.deleted_at');
             })
+            ->leftJoin('planos_entregas_entregas_registros_execucao as ultimo_re', function ($join): void {
+                $join->whereRaw('ultimo_re.id = (' . RegistroExecucaoSqlSupport::ULTIMO_REGISTRO_ID_SQL . ')');
+            })
             ->leftJoin('planos_entregas_entregas_progressos as ultimo_prog', function ($join): void {
                 $join->whereRaw('ultimo_prog.id = (
                     SELECT p2.id
@@ -128,9 +132,14 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 'pee.data_inicio',
                 'pee.data_fim',
                 'ultimo_prog.meta as progresso_meta',
-                'ultimo_prog.realizado as progresso_realizado',
+                DB::raw('COALESCE(ultimo_re.acumulado, ultimo_prog.realizado) as progresso_realizado'),
                 'pee.meta as cadastro_meta',
                 'pee.realizado as cadastro_realizado',
+                DB::raw("(SELECT IF(COUNT(*) > 0, COUNT(*),
+                        (SELECT COUNT(*) FROM planos_entregas_entregas_progressos p
+                            WHERE p.plano_entrega_entrega_id = pee.id AND p.deleted_at IS NULL))
+                    FROM planos_entregas_entregas_registros_execucao re
+                    WHERE re.plano_entrega_entrega_id = pee.id AND re.deleted_at IS NULL) as qtd_registros_execucao"),
                 'pe.id as plano_id',
                 'pe.numero as plano_numero',
                 'pe.nome as plano_nome',
@@ -146,8 +155,6 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 'aee.categoria_id',
                 'cat.nome as categoria_nome',
                 'cat.cor as categoria_cor',
-                DB::raw('(SELECT COUNT(*) FROM planos_entregas_entregas_progressos p
-                    WHERE p.plano_entrega_entrega_id = pee.id AND p.deleted_at IS NULL) as qtd_registros_execucao'),
             ])
             ->where('aee.usuario_id', $usuarioId)
             ->where('aee.marcado', true);

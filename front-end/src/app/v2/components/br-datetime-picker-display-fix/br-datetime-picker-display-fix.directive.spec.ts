@@ -1,5 +1,6 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { BrDatetimePickerDisplayFixDirective } from './br-datetime-picker-display-fix.directive';
 
@@ -24,6 +25,21 @@ class HostComponent {
 }
 
 describe('BrDatetimePickerDisplayFixDirective', () => {
+  it('não se aplica a pickers em selection-mode="range"', async () => {
+    @Component({
+      standalone: true,
+      imports: [BrDatetimePickerDisplayFixDirective],
+      template: `<br-datetime-picker selection-mode="range"></br-datetime-picker>`,
+    })
+    class RangeHostComponent {}
+
+    await TestBed.configureTestingModule({ imports: [RangeHostComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] }).compileComponents();
+    const rangeFixture = TestBed.createComponent(RangeHostComponent);
+    expect(rangeFixture.debugElement.query(By.directive(BrDatetimePickerDisplayFixDirective))).toBeNull();
+  });
+});
+
+describe('BrDatetimePickerDisplayFixDirective (data única)', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   /** viagens de ida do `componentOnReady` (uma por picker com valor). */
@@ -47,6 +63,10 @@ describe('BrDatetimePickerDisplayFixDirective', () => {
         readyCalls++;
         return Promise.resolve(stub);
       };
+    } else {
+      // Propriedade própria: se outro spec registrou o componente real, o
+      // `componentOnReady` do protótipo não pode vazar para este stub.
+      Object.defineProperty(stub, 'componentOnReady', { configurable: true, value: undefined });
     }
 
     return stub;

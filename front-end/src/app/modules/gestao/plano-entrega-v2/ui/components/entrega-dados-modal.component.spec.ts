@@ -25,14 +25,9 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     descricao_entrega: 'Descrição existente',
     data_inicio: '2026-01-01',
     data_fim: '2026-06-30',
-    iniciar_automaticamente: false,
     tipo_meta: 'QUANTIDADE',
     meta: { quantitativo: 20 },
-    progresso_inicio: { quantitativo: 5 },
     descricao_meta: 'Descrição da meta',
-    repeticao_ativa: false,
-    repeticao_valor: null,
-    repeticao_unidade: null,
     unidade_id: 'unidade-1',
     unidade: { id: 'unidade-1', sigla: 'UN', nome: 'Unidade Um' },
     destinatario: 'Diretoria',
@@ -44,12 +39,9 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       descricao_entrega: 'Elaboração do relatório trimestral',
       data_inicio: new Date(2026, 0, 1),
       data_fim: new Date(2026, 5, 30),
-      iniciar_automaticamente: false,
       tipo_meta: 'QUANTIDADE',
       meta_valor: 20,
-      progresso_inicio: 5,
       descricao_meta: 'Percentual de servidores capacitados',
-      repeticao_ativa: false,
       demandante_id: 'unidade-1',
       destinatario: 'Diretoria',
     });
@@ -88,7 +80,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     expect(component).toBeTruthy();
   });
 
-  // ── RN23-RN27: mensagem 422 do back-end nas validações de datas vs PTs ──
   describe('RN23-RN27 - erro 422 do back-end na alteração de datas', () => {
     it('não emite saved quando updateEntrega falha (erro exibido pelo errorInterceptor)', () => {
       const salvou: PlanoEntregaEntregaResponse[] = [];
@@ -106,34 +97,29 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN03: ordem/presença dos campos ─────────────────────────────────
   describe('RN03/RN04 - campos da modal', () => {
-    it('RN03 - possui todos os campos estruturantes', () => {
+    it('RN03 - possui apenas os campos do protótipo, na ordem da tela', () => {
       const controls = Object.keys(component.form.controls);
-      expect(controls).toEqual(jasmine.arrayContaining([
-        'descricao_entrega', 'descricao', 'data_inicio', 'data_fim',
-        'iniciar_automaticamente', 'tipo_meta', 'meta_valor', 'progresso_inicio', 'descricao_meta',
-        'repeticao_ativa', 'repeticao_valor', 'repeticao_unidade',
-        'demandante_id', 'destinatario',
-      ]));
+      expect(controls).toEqual([
+        'descricao', 'descricao_entrega', 'demandante_id', 'destinatario',
+        'data_inicio', 'data_fim', 'tipo_meta', 'meta_valor', 'descricao_meta',
+      ]);
     });
 
-    it('RN04.I - Iniciar Automaticamente não é obrigatório', () => {
-      const control = component.form.controls.iniciar_automaticamente;
-      control.setValue(false);
-      expect(control.valid).toBeTrue();
+    it('não possui mais os campos de repetição da meta (v2)', () => {
+      const controls = Object.keys(component.form.controls);
+      expect(controls).not.toContain('repeticao_ativa');
+      expect(controls).not.toContain('repeticao_valor');
+      expect(controls).not.toContain('repeticao_unidade');
     });
 
-    it('RN17 - Iniciar Automaticamente inicia habilitado (true) por padrão', () => {
-      expect(component.form.controls.iniciar_automaticamente.value).toBeTrue();
-    });
-
-    it('RN29 - Repetir Periodicamente inicia desabilitado (false)', () => {
-      expect(component.form.controls.repeticao_ativa.value).toBeFalse();
+    it('não possui Iniciar Automaticamente nem Progresso ao início', () => {
+      const controls = Object.keys(component.form.controls);
+      expect(controls).not.toContain('iniciar_automaticamente');
+      expect(controls).not.toContain('progresso_inicio');
     });
   });
 
-  // ── RN05: Nome da Entrega ───────────────────────────────────────────
   describe('RN05 - Nome da Entrega', () => {
     it('é obrigatório', () => {
       component.form.controls.descricao.setValue('');
@@ -151,7 +137,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN07: Descrição da Entrega ──────────────────────────────────────
   describe('RN07 - Descrição da Entrega', () => {
     it('é obrigatória', () => {
       component.form.controls.descricao_entrega.setValue('');
@@ -169,7 +154,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN24-A: Tipo de meta ────────────────────────────────────────────
   describe('RN24-A - Tipo de meta', () => {
     it('inicia como QUANTIDADE', () => {
       expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
@@ -193,7 +177,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN22/RN23: Meta ─────────────────────────────────────────────────
   describe('RN22/RN23 - Meta', () => {
     it('aceita inteiro positivo', () => {
       component.form.controls.meta_valor.setValue(20);
@@ -204,8 +187,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       component.form.controls.meta_valor.setValue(20.5);
       expect(component.form.controls.meta_valor.valid).toBeTrue();
     });
-
-    // ── RN24: validação conforme o tipo de meta ───────────────────────
 
     it('meta quantitativa aceita até 999999', () => {
       component.form.controls.tipo_meta.setValue('QUANTIDADE');
@@ -286,110 +267,23 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN24-C/D: Progresso ao início ───────────────────────────────────
-  describe('RN24-C/D - Progresso ao início', () => {
-    it('RN24-C - inicia com valor padrão 0 (válido)', () => {
-      expect(component.form.controls.progresso_inicio.value).toBe(0);
-      expect(component.form.controls.progresso_inicio.valid).toBeTrue();
-    });
-
-    it('RN24-D - aceita zero', () => {
-      component.form.controls.progresso_inicio.setValue(0);
-      expect(component.form.controls.progresso_inicio.valid).toBeTrue();
-    });
-
-    it('RN24-D - aceita uma casa decimal', () => {
-      component.form.controls.progresso_inicio.setValue(12.5);
-      expect(component.form.controls.progresso_inicio.valid).toBeTrue();
-    });
-
-    it('RN24-D - rejeita duas casas decimais', () => {
-      component.form.controls.progresso_inicio.setValue(12.55);
-      expect(component.form.controls.progresso_inicio.hasError('umaCasaDecimal')).toBeTrue();
-    });
-  });
-
-  // ── RN25: Descrição da Meta ─────────────────────────────────────────
-  describe('RN25 - Descrição da Meta (máx 200)', () => {
-    it('aceita 200 caracteres', () => {
-      component.form.controls.descricao_meta.setValue('a'.repeat(200));
+  describe('RN25 - Descrição da Meta (opcional, máx 500)', () => {
+    it('é opcional (sem valor o form continua válido)', () => {
+      component.form.controls.descricao_meta.setValue('');
       expect(component.form.controls.descricao_meta.valid).toBeTrue();
     });
 
-    it('rejeita 201 caracteres', () => {
-      component.form.controls.descricao_meta.setValue('a'.repeat(201));
+    it('aceita 500 caracteres', () => {
+      component.form.controls.descricao_meta.setValue('a'.repeat(500));
+      expect(component.form.controls.descricao_meta.valid).toBeTrue();
+    });
+
+    it('rejeita 501 caracteres', () => {
+      component.form.controls.descricao_meta.setValue('a'.repeat(501));
       expect(component.form.controls.descricao_meta.hasError('maxlength')).toBeTrue();
     });
   });
 
-  // ── RN31-34: Repetição condicional ──────────────────────────────────
-  describe('RN31-34 - Repetição da Meta', () => {
-    it('RN32 - valor e unidade obrigatórios quando toggle ativo', () => {
-      component.form.controls.repeticao_ativa.setValue(true);
-      fixture.detectChanges();
-      expect(component.form.controls.repeticao_valor.hasError('required')).toBeTrue();
-      expect(component.form.controls.repeticao_unidade.hasError('required')).toBeTrue();
-    });
-
-    it('RN33 - valor de repetição rejeita zero', () => {
-      component.form.controls.repeticao_ativa.setValue(true);
-      component.form.controls.repeticao_valor.setValue('0');
-      expect(component.form.controls.repeticao_valor.hasError('min')).toBeTrue();
-    });
-
-    it('RN33 - valor de repetição rejeita decimal', () => {
-      component.form.controls.repeticao_ativa.setValue(true);
-      component.form.controls.repeticao_valor.setValue('1.5');
-      expect(component.form.controls.repeticao_valor.hasError('pattern')).toBeTrue();
-    });
-
-    it('RN34 - lista de unidades contém Dia, Semana e Mês', () => {
-      const valores = component.repeticaoUnidadeSelectOptions.map(o => o.value);
-      expect(valores).toEqual(['DIA', 'SEMANA', 'MES']);
-    });
-
-    it('RN29 - desativar repetição limpa valor e unidade', () => {
-      component.form.controls.repeticao_ativa.setValue(true);
-      component.form.controls.repeticao_valor.setValue('2');
-      component.form.controls.repeticao_unidade.setValue('MES');
-      component.form.controls.repeticao_ativa.setValue(false);
-      expect(component.form.controls.repeticao_valor.value).toBe('');
-      expect(component.form.controls.repeticao_unidade.value).toBe('');
-    });
-  });
-
-  // ── RN35-A / RN36-43: delegação à RepeticaoMetaPolicy ───────────────
-  // Os casos exaustivos de cálculo/validação vivem em repeticao-meta.policy.spec.ts.
-  // Aqui verificamos apenas a integração do componente com a policy.
-  describe('RN35-A / RN36-43 - integração com a policy', () => {
-    beforeEach(() => {
-      preencherFormValido();
-      component.form.controls.repeticao_ativa.setValue(true);
-    });
-
-    it('config válida (01/01 a 29/06/2026, 1+MES) não produz erro', () => {
-      component.form.controls.data_fim.setValue(new Date(2026, 5, 29));
-      component.form.controls.repeticao_valor.setValue('1');
-      component.form.controls.repeticao_unidade.setValue('MES');
-      expect(component.erroRepeticao).toBeNull();
-    });
-
-    it('RN35-A - expõe a data da última repetição calculada pela policy (29/06/2026)', () => {
-      component.form.controls.data_fim.setValue(new Date(2026, 5, 29));
-      component.form.controls.repeticao_valor.setValue('1');
-      component.form.controls.repeticao_unidade.setValue('MES');
-      expect(component.dataUltimaRepeticao).toBe('29/06/2026');
-    });
-
-    it('config inválida (4+MES) produz erro e desabilita Salvar', () => {
-      component.form.controls.repeticao_valor.setValue('4');
-      component.form.controls.repeticao_unidade.setValue('MES');
-      expect(component.erroRepeticao).not.toBeNull();
-      expect(component.isSalvarDesabilitado).toBeTrue();
-    });
-  });
-
-  // ── RN47: Destinatário ──────────────────────────────────────────────
   describe('RN47 - Destinatário (máx 100)', () => {
     it('aceita 100 caracteres', () => {
       component.form.controls.destinatario.setValue('a'.repeat(100));
@@ -402,7 +296,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN53/RN54: botão Salvar ─────────────────────────────────────────
   describe('RN53/RN54 - botão Salvar', () => {
     it('RN53 - desabilitado com formulário incompleto', () => {
       expect(component.isSalvarDesabilitado).toBeTrue();
@@ -428,7 +321,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN55: cadastro inicial ──────────────────────────────────────────
   describe('RN55 - cadastro inicial (Salvar)', () => {
     it('chama storeEntrega e emite saved', () => {
       apiSpy.storeEntrega.and.returnValue(of(respostaEntrega));
@@ -443,22 +335,33 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(savedSpy).toHaveBeenCalledWith(respostaEntrega);
     });
 
-    it('RN22/RN24 - envia tipo_meta, meta_valor e progresso_inicio como números', () => {
+    it('RN22/RN24 - envia tipo_meta e meta_valor, sem iniciar_automaticamente e progresso_inicio', () => {
       apiSpy.storeEntrega.and.returnValue(of(respostaEntrega));
       preencherFormValido();
       component.form.controls.tipo_meta.setValue('PORCENTAGEM');
       component.form.controls.meta_valor.setValue(20.5);
-      component.form.controls.progresso_inicio.setValue(7.5);
       component.onSalvar();
 
       const payload = apiSpy.storeEntrega.calls.mostRecent().args[1] as PlanoEntregaEntregaPayload;
       expect(payload.tipo_meta).toBe('PORCENTAGEM');
       expect(payload.meta_valor).toBe(20.5);
-      expect(payload.progresso_inicio).toBe(7.5);
+      const extra = payload as unknown as Record<string, unknown>;
+      expect(extra['progresso_inicio']).toBeUndefined();
+      expect(extra['iniciar_automaticamente']).toBeUndefined();
+    });
+
+    it('não envia mais campos de repetição no payload', () => {
+      apiSpy.storeEntrega.and.returnValue(of(respostaEntrega));
+      preencherFormValido();
+      component.onSalvar();
+
+      const payload = apiSpy.storeEntrega.calls.mostRecent().args[1] as PlanoEntregaEntregaPayload;
+      expect((payload as unknown as Record<string, unknown>)['repeticao_ativa']).toBeUndefined();
+      expect((payload as unknown as Record<string, unknown>)['repeticao_valor']).toBeUndefined();
+      expect((payload as unknown as Record<string, unknown>)['repeticao_unidade']).toBeUndefined();
     });
   });
 
-  // ── RN56: edição ────────────────────────────────────────────────────
   describe('RN50/RN56 - edição', () => {
     /**
      * O componente é criado sob demanda pelo pai (`@if`) já com a entrega
@@ -480,7 +383,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.form.controls.descricao.value).toBe('Relatório elaborado');
       expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
       expect(component.form.controls.meta_valor.value).toBe(20);
-      expect(component.form.controls.progresso_inicio.value).toBe(5);
       expect(component.form.controls.demandante_id.value).toBe('unidade-1');
     }));
 
@@ -494,7 +396,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     }));
   });
 
-  // ── RN57-60: botão Voltar ───────────────────────────────────────────
   describe('RN57-60 - botão Voltar', () => {
     it('RN57 - sem alterações fecha imediatamente (emite modalClosed)', () => {
       const closedSpy = jasmine.createSpy('closed');
@@ -536,8 +437,7 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
       expect(component.demandanteNome()).toBe('');
       // defaults explícitos preservados
       expect(component.form.controls.tipo_meta.value).toBe('QUANTIDADE');
-      expect(component.form.controls.progresso_inicio.value).toBe(0);
-      expect(component.form.controls.iniciar_automaticamente.value).toBeTrue();
+      expect(component.form.controls.descricao_meta.value).toBe('');
       expect(component.form.pristine).toBeTrue();
     });
 
@@ -589,72 +489,6 @@ describe('EntregaDadosModalComponent (Modal Dados da Entrega)', () => {
     });
   });
 
-  // ── RN06/RN08/RN11/RN14/RN18/RN24/RN26/RN30/RN46/RN48: tooltips ─────
-  describe('RN06-RN48 - tooltips exatos', () => {
-    it('RN06 - tooltip do Nome da Entrega', () => {
-      expect(component.tooltips.descricao).toBe(
-        'Informe o nome da entrega no formato OBJETO + VERBO NO PARTICÍPIO. Exemplo: Relatório elaborado.'
-      );
-    });
-
-    it('RN08 - tooltip da Descrição da Entrega', () => {
-      expect(component.tooltips.descricao_entrega).toBe(
-        'Descreva de forma objetiva no que consiste a entrega, apresentando suas principais características e o resultado que será disponibilizado.'
-      );
-    });
-
-    it('RN11 - tooltip do Início previsto', () => {
-      expect(component.tooltips.data_inicio).toBe('Informe a data prevista para o início da Entrega.');
-    });
-
-    it('RN14 - tooltip do Fim previsto', () => {
-      expect(component.tooltips.data_fim).toBe('Informe a data prevista para o fim da Entrega.');
-    });
-
-    it('RN18 - tooltip do Iniciar Automaticamente', () => {
-      expect(component.tooltips.iniciar_automaticamente).toBe(
-        'Desabilite esta opção para que a entrega não seja iniciada automaticamente na data prevista.'
-      );
-    });
-
-    it('RN24 - tooltip da Meta', () => {
-      expect(component.tooltips.meta_valor).toBe(
-        'Informe o valor da meta que deverá ser alcançado ao final deste Plano de Entregas.'
-      );
-    });
-
-    it('RN24-E - tooltip do Progresso ao início', () => {
-      expect(component.tooltips.progresso_inicio).toBe(
-        'Registre o progresso acumulado ao longo do(s) plano(s) de entregas anterior(es)'
-      );
-    });
-
-    it('RN26 - tooltip da Descrição da Meta', () => {
-      expect(component.tooltips.descricao_meta).toBe(
-        'Descreva o que representa a meta e como o valor informado deverá ser interpretado. Quando a meta representar um percentual, informe a referência utilizada para o cálculo.'
-      );
-    });
-
-    it('RN30 - tooltip do Repetir Periodicamente', () => {
-      expect(component.tooltips.repeticao_ativa).toBe(
-        'Habilite esta opção quando a meta precisar ser alcançada de forma periódica durante o período de execução da Entrega. O prazo da primeira repetição será calculado a partir da data prevista para o início da Entrega. O prazo da última repetição deverá coincidir com a data prevista para o fim da Entrega.'
-      );
-    });
-
-    it('RN46 - tooltip do Demandante', () => {
-      expect(component.tooltips.demandante).toBe(
-        'Selecione a unidade que demandou ou solicitou a realização da Entrega.'
-      );
-    });
-
-    it('RN48 - tooltip do Destinatário', () => {
-      expect(component.tooltips.destinatario).toBe(
-        'Informe a pessoa, unidade, órgão ou público ao qual a Entrega se destina.'
-      );
-    });
-  });
-
-  // ── RN53: erro no salvamento não propaga exceção ────────────────────
   describe('estado de salvamento', () => {
     it('reseta saving após erro da API', () => {
       apiSpy.storeEntrega.and.returnValue(throwError(() => new Error('falha')));

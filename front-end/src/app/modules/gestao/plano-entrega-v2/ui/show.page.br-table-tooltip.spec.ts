@@ -34,9 +34,9 @@ function entrega(n: number): PlanoEntregaEntregaItem {
     id: `e-${n}`, nome: `Entrega ${n}`, situacao: 'INCLUIDO', situacao_label: 'Rascunho',
     data_inicio: '2026-01-01', data_fim: '2026-12-31',
     esforco_planejado: n, esforco_realizado: 0,
-    meta_valor: 100, progresso_inicio: 0, valor_atingido: 0, tipo_meta: 'QUANTITATIVO',
+    meta_valor: 100, valor_atingido: 0, tipo_meta: 'QUANTITATIVO',
     participantes: [], ponto_focal_nome: null,
-    etiquetas: [], repeticao_ativa: false,
+    etiquetas: [],
   } as unknown as PlanoEntregaEntregaItem;
 }
 

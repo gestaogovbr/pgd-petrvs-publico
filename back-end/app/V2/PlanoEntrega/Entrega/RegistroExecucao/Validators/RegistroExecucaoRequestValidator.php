@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\RegistroExecucao\Validators;
 
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Dominio\RegraValorRegistroExecucao;
 use Illuminate\Http\Request;
 
 /**
- * Validação de input HTTP dos Registros de Execução.
- *
- * RN19: Valor Atingido ≥ 0, sem negativos, até uma casa decimal.
- * RN21: "Registro referente a..." é do tipo data.
- * RN30: Detalhamento em texto simples, até 1.000 caracteres.
+ * Formato do input HTTP; a regra "realizado OU acumulado" fica no RegistroExecucaoValorValidator.
  */
 class RegistroExecucaoRequestValidator
 {
@@ -19,9 +16,11 @@ class RegistroExecucaoRequestValidator
     public static function store(Request $request): array
     {
         return $request->validate([
-            'valor_atingido' => ['required', 'numeric', 'min:0', 'regex:/^\d+(\.\d)?$/'],
-            'data_referencia' => ['required', 'date'],
-            'detalhamento' => ['nullable', 'string', 'max:1000'],
+            'periodo_inicio' => ['required', 'date', 'before_or_equal:periodo_fim'],
+            'periodo_fim' => ['required', 'date'],
+            'realizado_periodo' => ['nullable', 'numeric', 'min:0'],
+            'acumulado' => ['nullable', 'numeric', 'min:0'],
+            'detalhamento' => ['nullable', 'string', 'max:' . RegraValorRegistroExecucao::DETALHAMENTO_MAX_CARACTERES],
         ], self::messages());
     }
 
@@ -29,8 +28,11 @@ class RegistroExecucaoRequestValidator
     public static function update(Request $request): array
     {
         return $request->validate([
-            'valor_atingido' => ['present', 'nullable', 'numeric', 'min:0', 'regex:/^\d+(\.\d)?$/'],
-            'detalhamento' => ['present', 'nullable', 'string', 'max:1000'],
+            'periodo_inicio' => ['required', 'date', 'before_or_equal:periodo_fim'],
+            'periodo_fim' => ['required', 'date'],
+            'realizado_periodo' => ['nullable', 'numeric', 'min:0'],
+            'acumulado' => ['nullable', 'numeric', 'min:0'],
+            'detalhamento' => ['nullable', 'string', 'max:' . RegraValorRegistroExecucao::DETALHAMENTO_MAX_CARACTERES],
         ], self::messages());
     }
 
@@ -38,13 +40,19 @@ class RegistroExecucaoRequestValidator
     private static function messages(): array
     {
         return [
-            'valor_atingido.required' => 'O Valor Atingido é obrigatório.',
-            'valor_atingido.numeric' => 'O Valor Atingido deve ser numérico.',
-            'valor_atingido.min' => 'O Valor Atingido não pode ser negativo.',
-            'valor_atingido.regex' => 'O Valor Atingido deve ter no máximo uma casa decimal.',
-            'data_referencia.required' => 'A data do registro é obrigatória.',
-            'data_referencia.date' => 'A data do registro é inválida.',
-            'detalhamento.max' => 'O Detalhamento da Execução não pode exceder 1.000 caracteres.',
+            'periodo_inicio.required' => 'A data de início do período é obrigatória.',
+            'periodo_inicio.date' => 'A data de início do período é inválida.',
+            'periodo_inicio.before_or_equal' => 'A data de início do período não pode ser posterior à data de fim.',
+            'periodo_fim.required' => 'A data de fim do período é obrigatória.',
+            'periodo_fim.date' => 'A data de fim do período é inválida.',
+            'realizado_periodo.numeric' => 'O realizado do período deve ser numérico.',
+            'realizado_periodo.min' => 'O valor inserido não pode ser negativo.',
+            'acumulado.numeric' => 'O acumulado deve ser numérico.',
+            'acumulado.min' => 'O valor inserido não pode ser negativo.',
+            'detalhamento.max' => sprintf(
+                'O Detalhamento da Execução não pode exceder %s caracteres.',
+                number_format(RegraValorRegistroExecucao::DETALHAMENTO_MAX_CARACTERES, 0, ',', '.'),
+            ),
         ];
     }
 }

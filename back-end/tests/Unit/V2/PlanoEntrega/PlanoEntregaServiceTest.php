@@ -894,9 +894,6 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 100],
                 'realizado' => ['quantitativo' => 75],
-                'repeticao_ativa' => 0,
-                'repeticao_valor' => null,
-                'repeticao_unidade' => null,
                 'etiquetas' => '[]',
                 'situacao' => 'EM_ANDAMENTO',
                 'entrega_pai_id' => null,
@@ -926,10 +923,16 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ->and($linhas[0]['vinculo_entrega_superior'])->toBeFalse()
             ->and($linhas[0]['ponto_focal_nome'])->toBe('Ana Souza')
             ->and($linhas[0]['participantes'])->toHaveCount(2)
-            // Sem repetição ativa e sem etiquetas cadastradas.
-            ->and($linhas[0]['proxima_repeticao'])->toBeNull()
-            ->and($linhas[0]['ultima_repeticao'])->toBeFalse()
-            ->and($linhas[0]['etiquetas'])->toBe([]);
+            ->and($linhas[0]['etiquetas'])->toBe([])
+            ->and($linhas[0])->not->toHaveKeys([
+                'progresso_inicio',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+                'iniciar_automaticamente',
+                'proxima_repeticao',
+                'ultima_repeticao',
+            ]);
     });
 
     test('deriva situação complementar Finalização atrasada quando Em andamento e vencida', function () {
@@ -938,7 +941,6 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => null,
                 'data_inicio' => '2020-01-01', 'data_fim' => '2020-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'repeticao_ativa' => 0, 'repeticao_valor' => null, 'repeticao_unidade' => null,
                 'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
@@ -953,72 +955,6 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ->and($linhas[0]['participantes'])->toBe([]);
     });
 
-    test('entrega com repetição futura usa o início do 1º ciclo como próxima repetição', function () {
-        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
-            [
-                'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega futura',
-                'data_inicio' => '2030-01-01', 'data_fim' => '2030-01-31',
-                'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'repeticao_ativa' => 1, 'repeticao_valor' => 5, 'repeticao_unidade' => 'DIA',
-                'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
-                'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
-                'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
-            ],
-        ]);
-        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
-
-        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
-        $linhas = $this->service->buscarEntregasPorPlano($dto);
-
-        expect($linhas[0]['repeticao_ativa'])->toBeTrue()
-            ->and($linhas[0]['proxima_repeticao'])->toBe('2030-01-01')
-            ->and($linhas[0]['ultima_repeticao'])->toBeFalse();
-    });
-
-    test('entrega em curso com ciclos futuros retorna a próxima repetição', function () {
-        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
-            [
-                'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega em curso',
-                'data_inicio' => '2020-01-01', 'data_fim' => '2099-12-31',
-                'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'repeticao_ativa' => 1, 'repeticao_valor' => 1, 'repeticao_unidade' => 'SEMANA',
-                'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
-                'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
-                'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
-            ],
-        ]);
-        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
-
-        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
-        $linhas = $this->service->buscarEntregasPorPlano($dto);
-
-        // Período longo com ciclo semanal: ainda há ciclo seguinte após hoje.
-        expect($linhas[0]['proxima_repeticao'])->not->toBeNull()
-            ->and($linhas[0]['ultima_repeticao'])->toBeFalse();
-    });
-
-    test('entrega vencida sem ciclo seguinte indica última repetição sem data', function () {
-        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
-            [
-                'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega vencida',
-                'data_inicio' => '2020-01-01', 'data_fim' => '2020-01-10',
-                'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                // Ciclos de 5 dias em um período de 10 dias: 2 ciclos, ambos vencidos.
-                'repeticao_ativa' => 1, 'repeticao_valor' => 5, 'repeticao_unidade' => 'DIA',
-                'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
-                'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
-                'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
-            ],
-        ]);
-        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
-
-        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
-        $linhas = $this->service->buscarEntregasPorPlano($dto);
-
-        expect($linhas[0]['proxima_repeticao'])->toBeNull()
-            ->and($linhas[0]['ultima_repeticao'])->toBeTrue();
-    });
-
     test('linha com etiquetas decodifica o JSON para o array da entrega', function () {
         $etiquetas = json_encode([
             ['key' => 'prioridade', 'value' => 'Alta', 'icon' => 'bi-star-fill', 'color' => '#FF0000'],
@@ -1030,7 +966,6 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega com etiquetas',
                 'data_inicio' => '2026-01-01', 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'repeticao_ativa' => 0, 'repeticao_valor' => null, 'repeticao_unidade' => null,
                 'etiquetas' => $etiquetas, 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
@@ -1047,15 +982,12 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
         ]);
     });
 
-    test('linha sem etiquetas e sem dados de repetição usa padrões vazios', function () {
+    test('linha sem etiquetas usa lista vazia', function () {
         $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
             [
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega legada',
                 'data_inicio' => '2026-01-01', 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                // Repetição ativa sem valor/unidade (legado): sem ciclo calculável
-                // → sem próxima repetição e marcada como última.
-                'repeticao_ativa' => 1,
                 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
@@ -1066,8 +998,6 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
         $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
         $linhas = $this->service->buscarEntregasPorPlano($dto);
 
-        expect($linhas[0]['etiquetas'])->toBe([])
-            ->and($linhas[0]['proxima_repeticao'])->toBeNull()
-            ->and($linhas[0]['ultima_repeticao'])->toBeTrue();
+        expect($linhas[0]['etiquetas'])->toBe([]);
     });
 });

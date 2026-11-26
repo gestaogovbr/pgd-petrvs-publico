@@ -1053,27 +1053,25 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
     }
 
     /**
-     * O `FormValidityValidator` dos web components chama
-     * `getValidationState()` no elemento durante a renderização dos filtros. Os
-     * custom elements não são registrados no ambiente de teste (`test.ts` não
-     * chama `defineCustomElements()`), então o método não existe e o erro
-     * assíncrono derruba o Karma.
-     *
-     * Para este smoke — cujo alvo é o MARKUP gerado pelo template — basta marcar
-     * os elementos de formulário com a interface do validador nas classes que o
-     * `CUSTOM_ELEMENTS_SCHEMA` deixa passar como elementos desconhecidos.
+     * O `FormValidityValidator` dos web components chama `getValidationState()`
+     * nos elementos de formulário, que aqui não são registrados (`test.ts` não chama
+     * `defineCustomElements()`). O método é instalado em `HTMLElement.prototype` só
+     * durante este bloco: registrar stubs com `customElements.define` seria global e
+     * impediria outros specs de registrar os componentes reais.
      */
+    type ComValidacao = { getValidationState?: () => Promise<unknown> };
+    const prototipo = HTMLElement.prototype as unknown as ComValidacao;
+    let instalouValidacao = false;
+
     beforeAll(() => {
+      if (prototipo.getValidationState) return;
       const state = { valid: true, validationMessage: '', willValidate: true };
-      const tags = ['br-select', 'br-input', 'br-textarea', 'br-checkbox', 'br-switch', 'br-radio', 'br-radio-group', 'br-datetime-picker', 'br-upload', 'br-tag'];
+      prototipo.getValidationState = () => Promise.resolve(state);
+      instalouValidacao = true;
+    });
 
-      class ValidatableElement extends HTMLElement {
-        getValidationState(): Promise<typeof state> { return Promise.resolve(state); }
-      }
-
-      for (const tag of tags) {
-        if (!customElements.get(tag)) customElements.define(tag, class extends ValidatableElement {});
-      }
+    afterAll(() => {
+      if (instalouValidacao) delete prototipo.getValidationState;
     });
 
     it('usa br-table com as dez colunas esperadas, sem table nativa', () => {

@@ -1,13 +1,15 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { of } from 'rxjs';
+import { CUSTOM_ELEMENTS_SCHEMA, LOCALE_ID } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
+import { of, throwError } from 'rxjs';
+
+registerLocaleData(localePt);
 
 import { EntregaExecucaoModalComponent } from './entrega-execucao-modal.component';
-import { EntregaDetalhe, PlanoEntregaApiClient, RegistroExecucaoItem } from '../../infra/plano-entrega-api.client';
+import { EntregaDetalhe, PlanoEntregaApiClient, RegistroExecucaoV2Item } from '../../infra/plano-entrega-api.client';
 
-/**
- * Testes da Modal Execução da Entrega (RN05-52), escritos a partir das RNs.
- */
+// O template é substituído por '' (web components govbr-ds não são renderizados); valida-se a lógica do componente.
 describe('EntregaExecucaoModalComponent', () => {
   let component: EntregaExecucaoModalComponent;
   let fixture: ComponentFixture<EntregaExecucaoModalComponent>;
@@ -23,19 +25,14 @@ describe('EntregaExecucaoModalComponent', () => {
       nome: 'Entrega X',
       descricao: null,
       descricao_meta: null,
-      data_inicio: null,
-      data_fim: null,
+      data_inicio: '2026-08-01',
+      data_fim: '2026-12-31',
       tipo_meta: 'QUANTIDADE',
       meta_valor: 200,
-      progresso_inicio: 0,
       valor_atingido: 0,
       esforco_planejado: 0,
       esforco_realizado: 0,
       esforco_realizado_percentual: 0,
-      repeticao_ativa: false,
-      repeticao_valor: null,
-      repeticao_unidade: null,
-      iniciar_automaticamente: false,
       destinatario: null,
       unidade_id: 'unidade-1',
       unidade_sigla: null,
@@ -56,28 +53,30 @@ describe('EntregaExecucaoModalComponent', () => {
     };
   }
 
-  const registro = (over: Partial<RegistroExecucaoItem> = {}): RegistroExecucaoItem => ({
+  const registro = (over: Partial<RegistroExecucaoV2Item> = {}): RegistroExecucaoV2Item => ({
     id: 'r1',
-    data_referencia: '2026-09-01',
-    valor_atingido: 50,
+    periodo_inicio: '2026-09-01',
+    periodo_fim: '2026-09-10',
+    realizado_periodo: 50,
+    acumulado: 50,
     detalhamento: '',
-    registrado_em: '2026-09-01 10:00:00',
+    registrado_em: '2026-09-10 10:00:00',
     responsavel: 'Ana',
-    pode_editar_valor: true,
-    pode_editar_detalhamento: true,
+    pode_gerir: true,
     ...over,
   });
 
   beforeEach(async () => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
-      'listRegistrosExecucao', 'storeRegistroExecucao', 'updateRegistroExecucao',
+      'listRegistrosExecucaoV2', 'storeRegistroExecucaoV2', 'updateRegistroExecucaoV2', 'deleteRegistroExecucaoV2',
     ]);
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [EntregaExecucaoModalComponent],
       providers: [
         { provide: PlanoEntregaApiClient, useValue: apiSpy },
+        { provide: LOCALE_ID, useValue: 'pt' },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     })
@@ -96,463 +95,32 @@ describe('EntregaExecucaoModalComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('Valor anterior: usa o progresso inicial quando não há registro anterior', () => {
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 15 }));
-    // sem registros carregados e sem data definida → progresso inicial
-    expect(component.valorAnterior()).toBe(15);
+  it('carrega o histórico via listRegistrosExecucaoV2 ao abrir', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([registro(), registro({ id: 'r2' })]));
+    fixture.detectChanges();
+    tick();
+
+    expect(apiSpy.listRegistrosExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(component.registros().length).toBe(2);
+  }));
+
+  it('rótulos por tipo: Quantidade realizada/acumulada para QUANTIDADE', () => {
+    expect(component.rotuloRealizadoPeriodo('QUANTIDADE')).toBe('Quantidade realizada no período');
+    expect(component.rotuloAcumulado('QUANTIDADE')).toBe('Quantidade acumulada nesta entrega');
   });
 
-  it('Valor anterior: usa o último registro anterior à data de referência', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-10', valor_atingido: 80 }),
-    ]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 15 }));
-    fixture.detectChanges();
-    tick();
-
-    // data entre r1 e r2 → anterior é r1 (50)
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 5));
-    expect(component.valorAnterior()).toBe(50);
-
-    // data após r2 → anterior é r2 (80)
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 20));
-    expect(component.valorAnterior()).toBe(80);
-
-    // data antes de r1 → sem anterior → progresso inicial (15)
-    component.form.controls.data_referencia.setValue(new Date(2026, 7, 1));
-    expect(component.valorAnterior()).toBe(15);
-  }));
-
-  // ── Registro seguinte / Valor seguinte ───────────────────────────
-
-  it('registroSeguinte: null quando a data é igual ou posterior ao último registro', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    // data igual à do último → não há seguinte
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 20));
-    expect(component.registroSeguinte()).toBeNull();
-    expect(component.valorSeguinte()).toBeNull();
-
-    // data posterior ao último → não há seguinte
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 25));
-    expect(component.registroSeguinte()).toBeNull();
-  }));
-
-  it('registroSeguinte: devolve o próximo registro entre dois registros', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    // data entre r1 e r2 → seguinte é r2
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.registroSeguinte()?.id).toBe('r2');
-    expect(component.valorSeguinte()).toBe(80);
-  }));
-
-  it('registroSeguinte: devolve o primeiro registro quando a data é anterior a todos', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 7, 1)); // antes de r1
-    expect(component.registroSeguinte()?.id).toBe('r1');
-    expect(component.valorSeguinte()).toBe(50);
-  }));
-
-  it('registroSeguinte: escolhe a menor data posterior quando o histórico não está ordenado', fakeAsync(() => {
-    // registros fora de ordem: o "seguinte" de 10/09 deve ser 15/09, não 25/09
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r3', data_referencia: '2026-09-25', valor_atingido: 90 }),
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-15', valor_atingido: 70 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.registroSeguinte()?.id).toBe('r2');
-    expect(component.valorSeguinte()).toBe(70);
-  }));
-
-  it('dataValorAnterior: usa a data do registro vizinho anterior', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ data_inicio: '2026-08-01' }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.dataValorAnterior()).toBe('2026-09-01');
-
-    // depois de r2 → anterior é r2
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 25));
-    expect(component.dataValorAnterior()).toBe('2026-09-20');
-  }));
-
-  it('dataValorAnterior: cai para a data de início da Entrega quando não há anterior', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-    ]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ data_inicio: '2026-08-01', progresso_inicio: 15 }));
-    fixture.detectChanges();
-    tick();
-
-    // data antes do único registro → sem anterior → progresso inicial, rotulado pela data_inicio
-    component.form.controls.data_referencia.setValue(new Date(2026, 7, 1));
-    expect(component.registroAnterior()).toBeNull();
-    expect(component.valorAnterior()).toBe(15);
-    expect(component.dataValorAnterior()).toBe('2026-08-01');
-  }));
-
-  it('dataValorAnterior: null quando não há anterior nem data de início da Entrega', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ data_inicio: null }));
-    fixture.detectChanges();
-    tick();
-
-    expect(component.dataValorAnterior()).toBeNull();
-  }));
-
-  it('dataValorSeguinte: usa a data do registro vizinho seguinte', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.dataValorSeguinte()).toBe('2026-09-20');
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 25));
-    expect(component.dataValorSeguinte()).toBeNull();
-  }));
-
-  // ── Validação: Valor Atingido ≤ Valor seguinte ───────────────────
-
-  it('cumulativa: Valor Atingido maior que o Valor seguinte gera erro e desabilita Salvar', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    // data retroativa (entre r1 e r2) com valor acima do seguinte (80)
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    component.form.controls.valor_atingido.setValue('90');
-
-    expect(component.valorSeguinte()).toBe(80);
-    expect(component.erroValorMaiorQueSeguinte()).toBeTrue();
-    expect(component.isSalvarDesabilitado).toBeTrue();
-    expect(component.getErroValor()).toBe('O Valor Atingido deve ser menor ou igual ao Valor seguinte.');
-  }));
-
-  it('cumulativa: Valor Atingido igual ou menor que o Valor seguinte não gera erro', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-
-    // igual ao seguinte (80) é permitido
-    component.form.controls.valor_atingido.setValue('80');
-    expect(component.erroValorMaiorQueSeguinte()).toBeFalse();
-    expect(component.getErroValor()).toBe('');
-
-    // menor que o seguinte é permitido
-    component.form.controls.valor_atingido.setValue('60');
-    expect(component.erroValorMaiorQueSeguinte()).toBeFalse();
-    expect(component.getErroValor()).toBe('');
-
-    // e o Salvar fica habilitado (o valor mudou em relação ao anterior)
-    expect(component.isSalvarDesabilitado).toBeFalse();
-  }));
-
-  it('cumulativa: com repeticao_ativa a validação contra o Valor seguinte é ignorada', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ repeticao_ativa: true }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    component.form.controls.valor_atingido.setValue('90'); // > seguinte (80), mas repetição é livre
-
-    expect(component.valorSeguinte()).toBe(80); // o vizinho continua sendo exibido
-    expect(component.erroValorMaiorQueSeguinte()).toBeFalse();
-    expect(component.getErroValor()).toBe('');
-  }));
-
-  it('cumulativa: sem Valor seguinte não há erro de valor maior que o seguinte', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    // data posterior ao único registro (o default é hoje) → sem seguinte
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 25));
-    component.form.controls.valor_atingido.setValue('999');
-
-    expect(component.valorSeguinte()).toBeNull();
-    expect(component.erroValorMaiorQueSeguinte()).toBeFalse();
-    expect(component.getErroValor()).toBe('');
-  }));
-
-  it('cumulativa: Valor Atingido vazio (igual ao anterior) não gera erro contra o seguinte', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    component.form.controls.valor_atingido.setValue(''); // vazio = igual ao anterior (50)
-
-    expect(component.erroValorMaiorQueSeguinte()).toBeFalse();
-    expect(component.getErroValor()).toBe('');
-  }));
-
-  it('cumulativa: ao mudar a data para retroativa, o erro acompanha a nova vizinhança', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue('90');
-
-    // data depois do último registro → sem seguinte → sem erro
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 25));
-    expect(component.erroValorMaiorQueSeguinte()).toBeFalse();
-    expect(component.isSalvarDesabilitado).toBeFalse();
-
-    // data retroativa (entre r1 e r2) → seguinte = 80 → 90 passa a ser inválido
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.erroValorMaiorQueSeguinte()).toBeTrue();
-    expect(component.isSalvarDesabilitado).toBeTrue();
-  }));
-
-  it('abre com o Valor Atingido vazio (sem default)', fakeAsync(() => {    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    fixture.detectChanges();
-    tick();
-
-    expect(component.form.controls.valor_atingido.value).toBe('');
-  }));
-
-  it('ao mudar a data, mantém o Valor Atingido informado', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue('80'); // usuário informou
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 20));
-
-    expect(component.form.controls.valor_atingido.value).toBe('80'); // preservado
-  }));
-
-  it('cumulativa: Valor Atingido menor que o Valor anterior desabilita Salvar', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 30 }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue('20'); // < progresso inicial (30)
-    expect(component.erroValorMenorQueAnterior()).toBeTrue();
-    expect(component.isSalvarDesabilitado).toBeTrue();
-
-    component.form.controls.valor_atingido.setValue('30'); // igual é permitido
-    expect(component.erroValorMenorQueAnterior()).toBeFalse();
-  }));
-
-  it('repetição: não valida o Valor Atingido contra o anterior (valor livre)', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ repeticao_ativa: true, progresso_inicio: 30 }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue('20'); // < inicial, mas repetição é livre
-    expect(component.erroValorMenorQueAnterior()).toBeFalse();
-  }));
-
-  it('RN14/RN31: valor igual ao anterior exige Detalhamento', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 30 }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue('30'); // igual ao Valor anterior (30)
-    expect(component.erroValorIgualSemDetalhamento()).toBeTrue();
-    expect(component.isSalvarDesabilitado).toBeTrue();
-
-    // o erro só aparece depois que o Detalhamento é tocado (padrão dos demais campos)
-    expect(component.getErroDetalhamento()).toBe('');
-    component.form.controls.detalhamento.markAsTouched();
-    expect(component.getErroDetalhamento()).toContain('Detalhamento da Execução é obrigatório');
-    expect(component.getErroValor()).toBe(''); // o erro não aparece mais no Valor Atingido
-
-    component.form.controls.detalhamento.setValue('justificativa'); // agrega informação
-    expect(component.erroValorIgualSemDetalhamento()).toBeFalse();
-    expect(component.getErroDetalhamento()).toBe('');
-    expect(component.isSalvarDesabilitado).toBeFalse();
-  }));
-
-  it('RN14/RN31: Valor Atingido vazio comporta-se como igual ao Valor anterior', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 30 }),
-    ]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ progresso_inicio: 10 }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue(''); // vazio
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 20)); // anterior é r1 (30)
-
-    // vazio = igual ao anterior → sem Detalhamento, inválido
-    expect(component.erroValorIgualSemDetalhamento()).toBeTrue();
-    expect(component.isSalvarDesabilitado).toBeTrue();
-
-    component.form.controls.detalhamento.setValue('mantendo o valor corrente'); // agrega informação
-    expect(component.erroValorIgualSemDetalhamento()).toBeFalse();
-    expect(component.getErroValor()).toBe('');
-    expect(component.isSalvarDesabilitado).toBeFalse();
-
-    // ao salvar, o Valor anterior (30) é enviado — o Valor Atingido não muda
-    apiSpy.storeRegistroExecucao.and.returnValue(of([]));
-    component.onSalvar();
-    component.confirmarInclusao();
-    tick();
-
-    expect(apiSpy.storeRegistroExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1', {
-      valor_atingido: 30,
-      data_referencia: '2026-09-20',
-      detalhamento: 'mantendo o valor corrente',
-    });
-  }));
-
-  it('RN44-47: editar com Valor Atingido vazio preserva o valor atual', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    fixture.detectChanges();
-    tick();
-
-    component.iniciarEdicao(component.registros()[0]);
-    component.editValor.set(''); // usuário limpa o campo
-    apiSpy.updateRegistroExecucao.and.returnValue(of([registro({ valor_atingido: 50 })]));
-    component.salvarEdicao(component.registros()[0]);
-    tick();
-
-    expect(apiSpy.updateRegistroExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1', 'r1', {
-      valor_atingido: 50,
-      detalhamento: null,
-    });
-  }));
-
-  it('RN31: Salvar desabilitado sem alteração de valor nem detalhamento', fakeAsync(() => {
-    fixture.detectChanges();
-    tick();
-
-    expect(component.isSalvarDesabilitado).toBeTrue();
-
-    // Valor Atingido é obrigatório: habilita o Salvar ao informar um valor válido.
-    component.form.controls.valor_atingido.setValue('10');
-    expect(component.isSalvarDesabilitado).toBeFalse();
-  }));
-
-  it('RN33-34: inclusão com registros existentes pede confirmação prévia', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([registro()]));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.valor_atingido.setValue('60'); // > último (50)
-    component.form.controls.detalhamento.setValue('novo');
-    component.onSalvar();
-
-    expect(component.confirmandoInclusao()).toBeTrue();
-    expect(apiSpy.storeRegistroExecucao).not.toHaveBeenCalled();
-
-    apiSpy.storeRegistroExecucao.and.returnValue(of([registro()]));
-    component.confirmarInclusao();
-    tick();
-
-    expect(apiSpy.storeRegistroExecucao).toHaveBeenCalled();
-  }));
-
-  it('erro de data duplicada só aparece após interação do usuário com o campo', fakeAsync(() => {
-    const hoje = new Date();
-    const mesmoDiaISO = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ data_referencia: mesmoDiaISO }),
-    ]));
-    fixture.detectChanges();
-    tick();
-
-    // Data duplicada, porém untouched (estado do form recém-resetado): a
-    // mensagem NÃO aparece — evita dar a impressão de falha logo após salvar.
-    component.form.controls.data_referencia.setValue(new Date(hoje));
-    expect(component.erroDataDuplicada()).toBeTrue();
-    expect(component.mostrarErroDataDuplicada()).toBeFalse();
-
-    component.form.controls.data_referencia.markAsTouched();
-
-    expect(component.mostrarErroDataDuplicada()).toBeTrue();
-  }));
-
-  it('não permite dois registros para o mesmo dia', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([registro({ data_referencia: '2026-09-10', valor_atingido: 50 })]));
-    fixture.detectChanges();
-    tick();
-
-    // mesma data de um registro existente → bloqueia
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.erroDataDuplicada()).toBeTrue();
-    expect(component.isSalvarDesabilitado).toBeTrue();
-
-    // outra data → liberado
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 11));
-    expect(component.erroDataDuplicada()).toBeFalse();
-  }));
-
-  it('RN11: texto de descarte exato', () => {
-    expect(component.textoDescarte).toBe('As informações não salvas serão descartadas. Deseja continuar?');
+  it('rótulos por tipo: Percentual realizado/acumulado para PORCENTAGEM', () => {
+    fixture.componentRef.setInput('entrega', entregaDetalhe({ tipo_meta: 'PORCENTAGEM' }));
+    expect(component.rotuloRealizadoPeriodo('PORCENTAGEM')).toBe('Percentual realizado no período');
+    expect(component.rotuloAcumulado('PORCENTAGEM')).toBe('Percentual acumulado nesta entrega');
+    expect(component.formatarValorExibicao(50)).toBe('50 %');
   });
 
-  it('RN34: texto de confirmação de inclusão exato', () => {
-    expect(component.textoPreInclusao).toBe(
-      'Atenção! Após a inclusão deste Registro de Execução, o Registro anterior não poderá mais ter o Valor Atingido alterado. Deseja confirmar?',
-    );
+  it('formatarValorExibicao: número com vírgula decimal para QUANTIDADE', () => {
+    expect(component.formatarValorExibicao(50.5)).toBe('50,5');
   });
 
-  it('RN04: sem permissão de gerir os registros de execução, os controles ficam desabilitados', () => {
-    fixture.componentRef.setInput(
-      'entrega',
-      entregaDetalhe({ permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false } }),
-    );
-    expect(component.controlesHabilitados()).toBeFalse();
-  });
-
-  it('RN01-04: Ponto Focal (pode_gerir_registro_execucao sem pode_gerir) tem os controles habilitados', () => {
+  it('controlesHabilitados: habilitado para quem pode gerir (inclui Ponto Focal)', () => {
     fixture.componentRef.setInput(
       'entrega',
       entregaDetalhe({ permissoes: { pode_gerir: false, pode_gerir_registro_execucao: true } }),
@@ -560,9 +128,371 @@ describe('EntregaExecucaoModalComponent', () => {
     expect(component.controlesHabilitados()).toBeTrue();
   });
 
-  it('RN51: Entrega Finalizada desabilita os controles', () => {
+  it('controlesHabilitados: desabilitado sem permissão de gerir os registros', () => {
+    fixture.componentRef.setInput(
+      'entrega',
+      entregaDetalhe({ permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false } }),
+    );
+    expect(component.controlesHabilitados()).toBeFalse();
+  });
+
+  it('controlesHabilitados: desabilitado quando a Entrega está Finalizada', () => {
     fixture.componentRef.setInput('entrega', entregaDetalhe({ situacao: 'FINALIZADA' }));
     expect(component.controlesHabilitados()).toBeFalse();
+    expect(component.finalizada()).toBeTrue();
+  });
+
+  it('cálculo automático: informar o realizado calcula o acumulado (sem registros anteriores)', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: null, end: new Date(2026, 8, 10) });
+    component.onValorInput('realizado_periodo', { target: { value: '30' } } as unknown as Event);
+
+    expect(component.form.controls.realizado_periodo.value).toBe('30');
+    expect(component.form.controls.acumulado.value).toBe('30'); // 0 anterior + 30
+  }));
+
+  it('cálculo automático: informar o realizado soma ao acumulado anterior (último registro)', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([
+      registro({ id: 'r1', periodo_fim: '2026-09-10', acumulado: 50 }),
+    ]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: null, end: new Date(2026, 9, 10) }); // após r1
+    component.onValorInput('realizado_periodo', { target: { value: '20' } } as unknown as Event);
+
+    expect(component.form.controls.acumulado.value).toBe('70'); // 50 + 20
+  }));
+
+  it('cálculo automático: informar o acumulado deriva o realizado (anterior 50)', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([
+      registro({ id: 'r1', periodo_fim: '2026-09-10', acumulado: 50 }),
+    ]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: null, end: new Date(2026, 9, 10) });
+    component.onValorInput('acumulado', { target: { value: '80' } } as unknown as Event);
+
+    expect(component.form.controls.acumulado.value).toBe('80'); // preservado
+    expect(component.form.controls.realizado_periodo.value).toBe('30'); // 80 - 50
+  }));
+
+  it('cálculo automático: acumulado menor que o anterior limpa o realizado (não escreve negativo) e mantém o erro', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([registro({ acumulado: 50 })]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: null, end: new Date(2026, 9, 10) });
+    component.onValorInput('acumulado', { target: { value: '80' } } as unknown as Event);
+    expect(component.form.controls.realizado_periodo.value).toBe('30');
+
+    component.onValorInput('acumulado', { target: { value: '20' } } as unknown as Event);
+
+    expect(component.form.controls.acumulado.value).toBe('20'); // preservado
+    expect(component.form.controls.realizado_periodo.value).toBe(''); // limpo
+    expect(component.erroAcumuladoMenorQueAnterior()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+
+    component.onValorInput('acumulado', { target: { value: '50' } } as unknown as Event);
+    expect(component.form.controls.realizado_periodo.value).toBe('0'); // igual ao anterior: 0, não limpo
+  }));
+
+  it('cálculo automático: entrada inválida não recalcula o outro campo', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.onValorInput('realizado_periodo', { target: { value: 'abc' } } as unknown as Event);
+
+    expect(component.form.controls.acumulado.value).toBe('');
+  }));
+
+  it('cálculo automático: usa o acumulado do registro anterior ao período em edição', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([
+      registro({ id: 'r1', periodo_fim: '2026-09-10', acumulado: 50 }),
+      registro({ id: 'r2', periodo_inicio: '2026-09-11', periodo_fim: '2026-09-20', realizado_periodo: 30, acumulado: 80 }),
+    ]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarEdicao(component.registros()[1]); // r2 (acumulado anterior: r1 = 50)
+    component.onValorInput('realizado_periodo', { target: { value: '10' } } as unknown as Event);
+
+    expect(component.form.controls.acumulado.value).toBe('60'); // 50 + 10
+  }));
+
+  it('validação: período invertido (início > fim) desabilita Salvar', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 20), end: new Date(2026, 8, 10) });
+    component.form.controls.realizado_periodo.setValue('10');
+    component.form.controls.detalhamento.setValue('detalhe');
+
+    expect(component.erroPeriodoInvertido()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+  }));
+
+  it('validação: período fora do prazo da Entrega desabilita Salvar', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 6, 1), end: new Date(2026, 8, 10) }); // antes da data_inicio
+    component.form.controls.realizado_periodo.setValue('10');
+    component.form.controls.detalhamento.setValue('detalhe');
+
+    expect(component.erroPeriodoForaPrazo()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+  }));
+
+  it('validação: realizado 0 sem Detalhamento desabilita Salvar', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.realizado_periodo.setValue('0');
+
+    expect(component.erroRealizadoZeroSemDetalhamento()).toBeTrue();
+    expect(component.isSalvarDesabilitado).toBeTrue();
+
+    component.form.controls.detalhamento.setValue('mantendo o valor');
+    expect(component.erroRealizadoZeroSemDetalhamento()).toBeFalse();
+    expect(component.isSalvarDesabilitado).toBeFalse();
+  }));
+
+  it('validação: realizado 0 derivado do acumulado também exige Detalhamento', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([
+      registro({ id: 'r1', periodo_fim: '2026-09-10', acumulado: 50 }),
+    ]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: null, end: new Date(2026, 9, 10) });
+    component.onValorInput('acumulado', { target: { value: '50' } } as unknown as Event); // realizado = 0
+
+    expect(component.erroRealizadoZeroSemDetalhamento()).toBeTrue();
+  }));
+
+  it('validação: Salvar habilitado com formulário válido', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.realizado_periodo.setValue('10');
+    component.form.controls.detalhamento.setValue('primeiro registro');
+
+    expect(component.isSalvarDesabilitado).toBeFalse();
+  }));
+
+  it('validação: Salvar desabilitado sem nenhuma entrada', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+
+    expect(component.isSalvarDesabilitado).toBeTrue();
+  }));
+
+  it('payload: salva pelo realizado quando informado', fakeAsync(() => {
+    apiSpy.storeRegistroExecucaoV2.and.returnValue(of([]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.realizado_periodo.setValue('30');
+    component.form.controls.detalhamento.setValue('novo');
+    component.onSalvar();
+    tick();
+
+    expect(apiSpy.storeRegistroExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1', {
+      periodo_inicio: '2026-09-01',
+      periodo_fim: '2026-09-10',
+      realizado_periodo: 30,
+      detalhamento: 'novo',
+    });
+  }));
+
+  it('payload: salva pelo acumulado quando só ele é informado', fakeAsync(() => {
+    apiSpy.storeRegistroExecucaoV2.and.returnValue(of([]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.acumulado.setValue('80');
+    component.onSalvar();
+    tick();
+
+    expect(apiSpy.storeRegistroExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1', {
+      periodo_inicio: '2026-09-01',
+      periodo_fim: '2026-09-10',
+      acumulado: 80,
+      detalhamento: null,
+    });
+  }));
+
+  it('payload: sem valor informado envia realizado 0 (back-end exige Detalhamento)', fakeAsync(() => {
+    apiSpy.storeRegistroExecucaoV2.and.returnValue(of([]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.detalhamento.setValue('mantendo o valor');
+    component.onSalvar();
+    tick();
+
+    expect(apiSpy.storeRegistroExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1', {
+      periodo_inicio: '2026-09-01',
+      periodo_fim: '2026-09-10',
+      realizado_periodo: 0,
+      detalhamento: 'mantendo o valor',
+    });
+  }));
+
+  it('edição: updateRegistroExecucaoV2 com o id do registro em edição', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([registro()]));
+    apiSpy.updateRegistroExecucaoV2.and.returnValue(of([registro()]));
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarEdicao(component.registros()[0]);
+    expect(component.editandoId()).toBe('r1');
+    expect(component.form.controls.periodo.value?.start).toEqual(new Date(2026, 8, 1));
+    expect(component.form.controls.realizado_periodo.value).toBe('50');
+
+    component.form.controls.realizado_periodo.setValue('60');
+    component.onSalvar();
+    tick();
+
+    expect(apiSpy.updateRegistroExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1', 'r1', jasmine.objectContaining({
+      realizado_periodo: 60,
+    }));
+    expect(component.editandoId()).toBeNull(); // formulário resetado após salvar
+  }));
+
+  it('exibe a mensagem do back-end (período fora do prazo) em erro', fakeAsync(() => {
+    apiSpy.storeRegistroExecucaoV2.and.returnValue(
+      throwError(() => ({ error: { error: 'O período do registro deve estar dentro do período da Entrega.' } })),
+    );
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.realizado_periodo.setValue('10');
+    component.form.controls.detalhamento.setValue('x');
+    component.onSalvar();
+    tick();
+
+    expect(component.erro()).toBe('O período do registro deve estar dentro do período da Entrega.');
+  }));
+
+  it('exibe a mensagem do back-end (sobreposição, valor menor, detalhamento) em erro', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.iniciarInclusao();
+    component.exibirErroBackend(
+      { error: { message: 'Já existe registro cadastrado para este período.' } },
+      'fallback',
+    );
+    expect(component.erro()).toBe('Já existe registro cadastrado para este período.');
+
+    component.exibirErroBackend({ error: { error: 'O valor inserido deve ser maior que o anterior.' } }, 'fallback');
+    expect(component.erro()).toBe('O valor inserido deve ser maior que o anterior.');
+
+    component.exibirErroBackend(
+      { error: { error: 'O Detalhamento da Execução é obrigatório quando o realizado do período é 0.' } },
+      'fallback',
+    );
+    expect(component.erro()).toBe('O Detalhamento da Execução é obrigatório quando o realizado do período é 0.');
+
+    component.exibirErroBackend({}, 'Não foi possível salvar o Registro de Execução.');
+    expect(component.erro()).toBe('Não foi possível salvar o Registro de Execução.');
+  }));
+
+  it('limpa o erro ao iniciar inclusão/edição/exclusão', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.erro.set('erro anterior');
+    component.iniciarInclusao();
+    expect(component.erro()).toBeNull();
+
+    component.erro.set('erro anterior');
+    component.iniciarEdicao(registro());
+    expect(component.erro()).toBeNull();
+
+    component.erro.set('erro anterior');
+    component.pedirExclusao(registro());
+    expect(component.erro()).toBeNull();
+  }));
+
+  it('exclusão: pede confirmação antes de chamar deleteRegistroExecucaoV2', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([registro()]));
+    apiSpy.deleteRegistroExecucaoV2.and.returnValue(of([]));
+    fixture.detectChanges();
+    tick();
+
+    component.pedirExclusao(component.registros()[0]);
+    expect(component.confirmandoExclusao()).not.toBeNull();
+    expect(apiSpy.deleteRegistroExecucaoV2).not.toHaveBeenCalled();
+
+    component.confirmarExclusao();
+    tick();
+
+    expect(apiSpy.deleteRegistroExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1', 'r1');
+    expect(component.confirmandoExclusao()).toBeNull();
+  }));
+
+  it('exclusão: cancelar não chama o back-end', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+
+    component.pedirExclusao(registro());
+    component.cancelarExclusao();
+
+    expect(component.confirmandoExclusao()).toBeNull();
+    expect(apiSpy.deleteRegistroExecucaoV2).not.toHaveBeenCalled();
+  }));
+
+  it('exclusão: erro do back-end é exibido em erro', fakeAsync(() => {
+    apiSpy.deleteRegistroExecucaoV2.and.returnValue(
+      throwError(() => ({ error: { error: 'Não é possível excluir Registros de Execução em uma Entrega Finalizada.' } })),
+    );
+    fixture.detectChanges();
+    tick();
+
+    component.pedirExclusao(registro());
+    component.confirmarExclusao();
+    tick();
+
+    expect(component.erro()).toBe('Não é possível excluir Registros de Execução em uma Entrega Finalizada.');
+  }));
+
+  it('texto de confirmação de exclusão exato', () => {
+    expect(component.textoExclusao).toBe(
+      'Atenção! Após a exclusão deste Registro de Execução, os valores dos registros posteriores serão recalculados. Deseja confirmar?',
+    );
+  });
+
+  it('RN10: texto de descarte exato', () => {
+    expect(component.textoDescarte).toBe('As informações não salvas serão descartadas. Deseja continuar?');
   });
 
   it('RN10: fechar sem alterações emite modalClosed sem pedir confirmação', fakeAsync(() => {
@@ -582,75 +512,41 @@ describe('EntregaExecucaoModalComponent', () => {
     fixture.detectChanges();
     tick();
 
+    component.iniciarInclusao();
     component.form.controls.detalhamento.setValue('rascunho');
     component.onVoltar();
 
     expect(component.confirmandoVoltar()).toBeTrue();
   }));
 
-  it('carrega o histórico ao abrir (RN37)', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([registro(), registro({ id: 'r2' })]));
+  it('RN10: fechar com edição em andamento pede confirmação', fakeAsync(() => {
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([registro()]));
     fixture.detectChanges();
     tick();
 
-    expect(apiSpy.listRegistrosExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1');
-    expect(component.registros().length).toBe(2);
+    component.iniciarEdicao(component.registros()[0]);
+    component.onVoltar();
+
+    expect(component.confirmandoVoltar()).toBeTrue();
   }));
 
-  // ── Exibição do bloco "Valor anterior | Valor Atingido | Valor seguinte" ──
-  //
-  // A UI é validada pela lógica que a alimenta (os `computed` do componente),
-  // seguindo a convenção do módulo de não renderizar os web components govbr-ds
-  // no Karma (o template é substituído por '' no beforeEach). A formatação
-  // visual (data dd/MM/yyyy e MetaValorPipe) é exercitada nos pipes/HTML.
-
-  it('exibição: em data retroativa, há "Valor seguinte" e o "Valor anterior" aponta o vizinho', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-      registro({ id: 'r2', data_referencia: '2026-09-20', valor_atingido: 80 }),
-    ]));
+  it('modalClosed informa houveAlteracao após salvar com sucesso', fakeAsync(() => {
+    apiSpy.storeRegistroExecucaoV2.and.returnValue(of([registro()]));
     fixture.detectChanges();
     tick();
 
-    // data retroativa (entre r1 e r2) → o bloco "Valor seguinte" é exibido
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.registroSeguinte()).not.toBeNull();
-    expect(component.valorAnterior()).toBe(50);
-    expect(component.dataValorAnterior()).toBe('2026-09-01');
-    expect(component.valorSeguinte()).toBe(80);
-    expect(component.dataValorSeguinte()).toBe('2026-09-20');
-
-    // data posterior ao último registro → o bloco "Valor seguinte" some
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 25));
-    expect(component.registroSeguinte()).toBeNull();
-    expect(component.valorSeguinte()).toBeNull();
-    expect(component.dataValorSeguinte()).toBeNull();
-    expect(component.valorAnterior()).toBe(80);
-    expect(component.dataValorAnterior()).toBe('2026-09-20');
-  }));
-
-  it('exibição: o "Valor anterior" é rotulado pela data de início quando não há registro anterior', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([
-      registro({ id: 'r1', data_referencia: '2026-09-01', valor_atingido: 50 }),
-    ]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ data_inicio: '2026-08-01', progresso_inicio: 15 }));
-    fixture.detectChanges();
+    component.iniciarInclusao();
+    component.form.controls.periodo.setValue({ start: new Date(2026, 8, 1), end: new Date(2026, 8, 10) });
+    component.form.controls.realizado_periodo.setValue('10');
+    component.form.controls.detalhamento.setValue('x');
+    component.onSalvar();
     tick();
 
-    component.form.controls.data_referencia.setValue(new Date(2026, 7, 1)); // antes do único registro
-    expect(component.registroAnterior()).toBeNull();
-    expect(component.valorAnterior()).toBe(15);
-    expect(component.dataValorAnterior()).toBe('2026-08-01');
-  }));
+    const spy = jasmine.createSpy('closed');
+    component.modalClosed.subscribe(spy);
+    component.onVoltar();
+    component.confirmarVoltar();
 
-  it('exibição: sem registro anterior e sem data de início, o rótulo fica sem data', fakeAsync(() => {
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
-    fixture.componentRef.setInput('entrega', entregaDetalhe({ data_inicio: null, progresso_inicio: 15 }));
-    fixture.detectChanges();
-    tick();
-
-    component.form.controls.data_referencia.setValue(new Date(2026, 8, 10));
-    expect(component.valorAnterior()).toBe(15);
-    expect(component.dataValorAnterior()).toBeNull(); // template omite os parênteses
+    expect(spy).toHaveBeenCalledWith({ houveAlteracao: true });
   }));
 });

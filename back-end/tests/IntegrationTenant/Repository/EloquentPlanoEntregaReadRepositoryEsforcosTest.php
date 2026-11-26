@@ -126,10 +126,12 @@ class EloquentPlanoEntregaReadRepositoryEsforcosTest extends DatabaseTenantTestC
         $this->assertEqualsWithDelta($resumoB->esforcoPlanejado, $porId[$entregaB->id]['esforco_planejado'], 0.001);
         $this->assertEqualsWithDelta($resumoB->esforcoRealizado, $porId[$entregaB->id]['esforco_realizado'], 0.001);
 
-        // Colunas de etiquetas e repetição (Tela Específica v2) presentes na linha.
+        // Coluna de etiquetas (Tela Específica v2) presente na linha.
         $this->assertArrayHasKey('etiquetas', $porId[$entregaA->id]);
-        $this->assertArrayHasKey('repeticao_valor', $porId[$entregaA->id]);
-        $this->assertArrayHasKey('repeticao_unidade', $porId[$entregaA->id]);
+
+        foreach (['progresso_inicio', 'repeticao_ativa', 'repeticao_valor', 'repeticao_unidade'] as $coluna) {
+            $this->assertArrayNotHasKey($coluna, $porId[$entregaA->id]);
+        }
     }
 
     public function testEsforcosPorPlanoIgnoraContribuicaoSoftDeletada(): void

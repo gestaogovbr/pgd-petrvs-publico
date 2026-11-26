@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
-use App\Enums\RepeticaoUnidade;
 use App\Exceptions\NotFoundException;
 use App\Models\Entrega;
 use App\Models\PlanoEntregaEntrega;
@@ -68,9 +67,7 @@ function storeDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
 {
     $defaults = [
         'meta_valor' => 20.0,
-        'repeticao_ativa' => false,
-        'repeticao_valor' => null,
-        'repeticao_unidade' => null,
+        'data_inicio' => '2026-01-01',
     ];
     $data = array_merge($defaults, $overrides);
 
@@ -78,16 +75,11 @@ function storeDTO(array $overrides = []): PlanoEntregaEntregaStoreDTO
         planoEntregaId: 'plano-1',
         descricaoEntrega: 'Relatório elaborado',
         descricao: 'Descrição',
-        dataInicio: '2026-01-01',
+        dataInicio: $data['data_inicio'],
         dataFim: '2026-06-30',
-        iniciarAutomaticamente: false,
         tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
         metaValor: $data['meta_valor'],
-        progressoInicio: 0.0,
         descricaoMeta: 'Descrição da meta',
-        repeticaoAtiva: $data['repeticao_ativa'],
-        repeticaoValor: $data['repeticao_valor'],
-        repeticaoUnidade: $data['repeticao_unidade'],
         demandanteId: 'unidade-1',
         destinatario: 'Diretoria',
     );
@@ -102,14 +94,9 @@ function updateDTO(): PlanoEntregaEntregaUpdateDTO
         descricao: 'Nova descrição',
         dataInicio: '2026-01-01',
         dataFim: '2026-06-30',
-        iniciarAutomaticamente: false,
         tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
         metaValor: 30.0,
-        progressoInicio: 0.0,
         descricaoMeta: 'Meta revisada',
-        repeticaoAtiva: false,
-        repeticaoValor: null,
-        repeticaoUnidade: null,
         demandanteId: 'unidade-1',
         destinatario: 'Diretoria',
     );
@@ -136,6 +123,11 @@ describe('PlanoEntregaEntregaService::store', function () {
             ->with(Mockery::on(function (array $data) {
                 return $data['entrega_id'] === 'catalogo-1'
                     && $data['realizado'] === ['quantitativo' => 0]
+                    && $data['iniciar_automaticamente'] === true
+                    && !array_key_exists('progresso_inicio', $data)
+                    && !array_key_exists('repeticao_ativa', $data)
+                    && !array_key_exists('repeticao_valor', $data)
+                    && !array_key_exists('repeticao_unidade', $data)
                     && !array_key_exists('homologado', $data)
                     && !array_key_exists('progresso_esperado', $data)
                     && !array_key_exists('progresso_realizado', $data);
@@ -224,7 +216,7 @@ describe('PlanoEntregaEntregaService::store', function () {
             ->with(Mockery::on(function (array $data) {
                 return $data['entrega_id'] === 'catalogo-pct'
                     && $data['meta'] === ['porcentagem' => 80.0]
-                    && $data['progresso_inicio'] === ['porcentagem' => 0.0]
+                    && !array_key_exists('progresso_inicio', $data)
                     && $data['realizado'] === ['porcentagem' => 0];
             }))
             ->andReturn($entrega);
@@ -237,14 +229,9 @@ describe('PlanoEntregaEntregaService::store', function () {
             descricao: 'Descrição',
             dataInicio: '2026-01-01',
             dataFim: '2026-06-30',
-            iniciarAutomaticamente: false,
             tipoMeta: \App\Enums\TipoMeta::PORCENTAGEM,
             metaValor: 80.0,
-            progressoInicio: 0.0,
             descricaoMeta: 'Descrição da meta',
-            repeticaoAtiva: false,
-            repeticaoValor: null,
-            repeticaoUnidade: null,
             demandanteId: 'unidade-1',
             destinatario: 'Diretoria',
         );
@@ -275,7 +262,14 @@ describe('PlanoEntregaEntregaService::update', function () {
         $atualizada = Mockery::mock(PlanoEntregaEntrega::class);
 
         $this->entregaRepository->shouldReceive('update')
-            ->once()->with('entrega-1', Mockery::type('array'))->andReturn($atualizada);
+            ->once()
+            ->with('entrega-1', Mockery::on(fn (array $dados) => $dados['meta'] === ['quantitativo' => 30.0]
+                && !array_key_exists('iniciar_automaticamente', $dados)
+                && !array_key_exists('progresso_inicio', $dados)
+                && !array_key_exists('repeticao_ativa', $dados)
+                && !array_key_exists('repeticao_valor', $dados)
+                && !array_key_exists('repeticao_unidade', $dados)))
+            ->andReturn($atualizada);
 
         expect($this->service->update(updateDTO()))->toBe($atualizada);
     });
@@ -293,7 +287,6 @@ describe('PlanoEntregaEntregaService::update', function () {
         $entrega->unidade_id = 'unidade-1';
         $entrega->ponto_focal_id = null;
         $entrega->meta = ['quantitativo' => 20];
-        $entrega->progresso_inicio = ['quantitativo' => 0];
         $entrega->descricao_meta = 'Meta original';
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
@@ -314,13 +307,14 @@ describe('PlanoEntregaEntregaService::update', function () {
         $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
         $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
 
-        // Entrega atual já com os MESMOS valores de meta do updateDTO() (30 / 0 / 'Meta revisada').
+        // Entrega atual com os MESMOS valores de meta do updateDTO() (30 / 'Meta revisada');
+        // progresso_inicio diferente não caracteriza alteração de meta.
         $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
         $entrega->ponto_focal_id = null;
         $entrega->meta = ['quantitativo' => 30];
-        $entrega->progresso_inicio = ['quantitativo' => 0];
+        $entrega->progresso_inicio = ['quantitativo' => 12];
         $entrega->descricao_meta = 'Meta revisada';
 
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
@@ -391,14 +385,9 @@ describe('PlanoEntregaEntregaService::update', function () {
             descricao: 'x',
             dataInicio: '2026-01-01',
             dataFim: '2026-06-30',
-            iniciarAutomaticamente: false,
             tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
             metaValor: 1.0,
-            progressoInicio: 0.0,
             descricaoMeta: 'x',
-            repeticaoAtiva: false,
-            repeticaoValor: null,
-            repeticaoUnidade: null,
             demandanteId: 'unidade-1',
             destinatario: 'Diretoria',
         );
@@ -428,9 +417,11 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
         $entrega->data_fim = '2026-10-31';
         $entrega->meta = ['quantitativo' => 100];
         $entrega->realizado = ['quantitativo' => 75];
-        $entrega->repeticao_ativa = false;
-        $entrega->repeticao_valor = null;
-        $entrega->repeticao_unidade = null;
+        $entrega->iniciar_automaticamente = true;
+        $entrega->progresso_inicio = ['quantitativo' => 10];
+        $entrega->repeticao_ativa = true;
+        $entrega->repeticao_valor = 1;
+        $entrega->repeticao_unidade = 'MES';
         $entrega->destinatario = 'Unidades';
         $entrega->ponto_focal_id = null;
         $entrega->situacao = \App\Enums\EntregaSituacao::EM_ANDAMENTO;
@@ -489,7 +480,16 @@ describe('PlanoEntregaEntregaService::detalhe', function () {
             ->and($arr['vinculo_planejamento'])->toBeTrue()
             ->and($arr['vinculo_cadeia_valor'])->toBeFalse()
             ->and($arr['permissoes']['pode_gerir'])->toBeTrue()
-            ->and($arr['permissoes']['pode_gerir_registro_execucao'])->toBeTrue();
+            ->and($arr['permissoes']['pode_gerir_registro_execucao'])->toBeTrue()
+            ->and($arr)->not->toHaveKeys([
+                'progresso_inicio',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+                'iniciar_automaticamente',
+                'proxima_repeticao',
+                'ultima_repeticao',
+            ]);
 
         // #2431 RN90-95: Incluir (registrado no store) + transições, em ordem
         expect($arr['historico'])->toHaveCount(3)
@@ -754,52 +754,9 @@ describe('registrosExecucaoIndividuais (#2676 RN01-RN17)', function () {
     })->throws(NotFoundException::class, 'Entrega não encontrada.');
 });
 
-describe('PlanoEntregaEntregaService - Iniciar Automaticamente (RN19/RN20/RN36/RN37.B)', function () {
+describe('PlanoEntregaEntregaService - sem início imediato na criação/edição', function () {
 
-    function storeDTOInicioAutomatico(bool $iniciarAutomaticamente, string $dataInicio): PlanoEntregaEntregaStoreDTO
-    {
-        return new PlanoEntregaEntregaStoreDTO(
-            planoEntregaId: 'plano-1',
-            descricaoEntrega: 'Entrega',
-            descricao: 'Descrição',
-            dataInicio: $dataInicio,
-            dataFim: '2099-12-31',
-            iniciarAutomaticamente: $iniciarAutomaticamente,
-            tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
-            metaValor: 10.0,
-            progressoInicio: 0.0,
-            descricaoMeta: 'Meta',
-            repeticaoAtiva: false,
-            repeticaoValor: null,
-            repeticaoUnidade: null,
-            demandanteId: 'unidade-1',
-            destinatario: 'Diretoria',
-        );
-    }
-
-    function updateDTOInicioAutomatico(bool $iniciarAutomaticamente, string $dataInicio): PlanoEntregaEntregaUpdateDTO
-    {
-        return new PlanoEntregaEntregaUpdateDTO(
-            planoEntregaId: 'plano-1',
-            entregaId: 'entrega-1',
-            descricaoEntrega: 'Entrega',
-            descricao: 'Descrição',
-            dataInicio: $dataInicio,
-            dataFim: '2099-12-31',
-            iniciarAutomaticamente: $iniciarAutomaticamente,
-            tipoMeta: \App\Enums\TipoMeta::QUANTIDADE,
-            metaValor: 10.0,
-            progressoInicio: 0.0,
-            descricaoMeta: 'Meta',
-            repeticaoAtiva: false,
-            repeticaoValor: null,
-            repeticaoUnidade: null,
-            demandanteId: 'unidade-1',
-            destinatario: 'Diretoria',
-        );
-    }
-
-    test('RN20 - store com toggle habilitado e data prevista passada inicia a entrega imediatamente', function () {
+    test('store em plano Em Execução com data de início passada apenas registra a inclusão', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $plano->status = 'ATIVO';
@@ -813,74 +770,12 @@ describe('PlanoEntregaEntregaService - Iniciar Automaticamente (RN19/RN20/RN36/R
         $entrega->data_inicio = now()->subDay()->format('Y-m-d');
         $this->entregaRepository->shouldReceive('create')->once()->andReturn($entrega);
 
-        // Inclusão + início (EM_ANDAMENTO) devem ser registrados.
         $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
-        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'EM_ANDAMENTO', 'Entrega iniciada.');
 
-        $this->service->store(storeDTOInicioAutomatico(true, now()->subDay()->format('Y-m-d')));
+        expect($this->service->store(storeDTO(['data_inicio' => now()->subDay()->format('Y-m-d')])))->toBe($entrega);
     });
 
-    test('RN37 - store com toggle habilitado e data prevista futura NÃO inicia imediatamente', function () {
-        Auth::shouldReceive('id')->andReturn('usuario-1');
-        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
-        $plano->status = 'ATIVO';
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
-        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
-        $this->storeValidator->shouldReceive('validar')->once();
-
-        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
-        $entrega->iniciar_automaticamente = true;
-        $entrega->situacao = \App\Enums\EntregaSituacao::INCLUIDA;
-        $entrega->data_inicio = now()->addDays(5)->format('Y-m-d');
-        $this->entregaRepository->shouldReceive('create')->once()->andReturn($entrega);
-
-        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
-        $this->statusService->shouldNotReceive('atualizaStatus')->with($entrega, 'EM_ANDAMENTO', Mockery::any());
-
-        $this->service->store(storeDTOInicioAutomatico(true, now()->addDays(5)->format('Y-m-d')));
-    });
-
-    test('store com toggle desabilitado NÃO inicia, mesmo com data passada', function () {
-        Auth::shouldReceive('id')->andReturn('usuario-1');
-        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
-        $plano->status = 'ATIVO';
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
-        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
-        $this->storeValidator->shouldReceive('validar')->once();
-
-        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
-        $entrega->iniciar_automaticamente = false;
-        $entrega->situacao = \App\Enums\EntregaSituacao::INCLUIDA;
-        $entrega->data_inicio = now()->subDay()->format('Y-m-d');
-        $this->entregaRepository->shouldReceive('create')->once()->andReturn($entrega);
-
-        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
-        $this->statusService->shouldNotReceive('atualizaStatus')->with($entrega, 'EM_ANDAMENTO', Mockery::any());
-
-        $this->service->store(storeDTOInicioAutomatico(false, now()->subDay()->format('Y-m-d')));
-    });
-
-    test('store com toggle habilitado e plano fora de execução NÃO inicia', function () {
-        Auth::shouldReceive('id')->andReturn('usuario-1');
-        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
-        $plano->status = 'INCLUIDO';
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
-        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
-        $this->storeValidator->shouldReceive('validar')->once();
-
-        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
-        $entrega->iniciar_automaticamente = true;
-        $entrega->situacao = \App\Enums\EntregaSituacao::INCLUIDA;
-        $entrega->data_inicio = now()->subDay()->format('Y-m-d');
-        $this->entregaRepository->shouldReceive('create')->once()->andReturn($entrega);
-
-        $this->statusService->shouldReceive('atualizaStatus')->once()->with($entrega, 'INCLUIDO', 'Entrega incluída.');
-        $this->statusService->shouldNotReceive('atualizaStatus')->with($entrega, 'EM_ANDAMENTO', Mockery::any());
-
-        $this->service->store(storeDTOInicioAutomatico(true, now()->subDay()->format('Y-m-d')));
-    });
-
-    test('RN36 - update habilitando toggle com data passada inicia entrega ainda Incluída', function () {
+    test('update em plano Em Execução com data de início passada não altera a situação', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
         $plano->status = 'ATIVO';
@@ -891,9 +786,8 @@ describe('PlanoEntregaEntregaService - Iniciar Automaticamente (RN19/RN20/RN36/R
         $entrega->id = 'entrega-1';
         $entrega->unidade_id = 'unidade-1';
         $entrega->ponto_focal_id = null;
-        $entrega->meta = ['quantitativo' => 10];
-        $entrega->progresso_inicio = ['quantitativo' => 0];
-        $entrega->descricao_meta = 'Meta';
+        $entrega->meta = ['quantitativo' => 30];
+        $entrega->descricao_meta = 'Meta revisada';
         $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
         $this->updateValidator->shouldReceive('validar')->once();
 
@@ -903,36 +797,8 @@ describe('PlanoEntregaEntregaService - Iniciar Automaticamente (RN19/RN20/RN36/R
         $atualizada->data_inicio = now()->subDay()->format('Y-m-d');
         $this->entregaRepository->shouldReceive('update')->once()->andReturn($atualizada);
 
-        $this->statusService->shouldReceive('atualizaStatus')->once()->with($atualizada, 'EM_ANDAMENTO', 'Entrega iniciada.');
+        $this->statusService->shouldNotReceive('atualizaStatus');
 
-        $this->service->update(updateDTOInicioAutomatico(true, now()->subDay()->format('Y-m-d')));
-    });
-
-    test('RN37.B - update NÃO altera a situação de entrega já iniciada', function () {
-        Auth::shouldReceive('id')->andReturn('usuario-1');
-        $plano = Mockery::mock(\App\Models\PlanoEntrega::class)->makePartial();
-        $plano->status = 'ATIVO';
-        $this->authorizationValidator->shouldReceive('validar')->once()->andReturn($plano);
-        $this->authorizationValidator->shouldReceive('autorizarCicloVida')->once();
-
-        $entrega = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
-        $entrega->id = 'entrega-1';
-        $entrega->unidade_id = 'unidade-1';
-        $entrega->ponto_focal_id = null;
-        $entrega->meta = ['quantitativo' => 10];
-        $entrega->progresso_inicio = ['quantitativo' => 0];
-        $entrega->descricao_meta = 'Meta';
-        $this->entregaRepository->shouldReceive('findByIdAndPlano')->once()->andReturn($entrega);
-        $this->updateValidator->shouldReceive('validar')->once();
-
-        $atualizada = Mockery::mock(PlanoEntregaEntrega::class)->makePartial();
-        $atualizada->iniciar_automaticamente = true;
-        $atualizada->situacao = \App\Enums\EntregaSituacao::EM_ANDAMENTO;
-        $atualizada->data_inicio = now()->subDay()->format('Y-m-d');
-        $this->entregaRepository->shouldReceive('update')->once()->andReturn($atualizada);
-
-        $this->statusService->shouldNotReceive('atualizaStatus')->with($atualizada, 'EM_ANDAMENTO', Mockery::any());
-
-        $this->service->update(updateDTOInicioAutomatico(true, now()->subDay()->format('Y-m-d')));
+        expect($this->service->update(updateDTO()))->toBe($atualizada);
     });
 });

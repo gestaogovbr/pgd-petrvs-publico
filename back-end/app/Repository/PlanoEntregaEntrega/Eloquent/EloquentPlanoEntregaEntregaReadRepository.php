@@ -221,6 +221,15 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->first();
     }
 
+    public function findByIdForUpdate(string $id): ?Model
+    {
+        /** @var \App\Models\PlanoEntregaEntrega|null */
+        return $this->query()
+            ->where('id', $id)
+            ->lockForUpdate()
+            ->first();
+    }
+
     /**
      * Resumo escalar da entrega em uma única consulta: esforço planejado/realizado
      * (soma ponderada dos PTs vinculados, fórmula canônica do PGD via

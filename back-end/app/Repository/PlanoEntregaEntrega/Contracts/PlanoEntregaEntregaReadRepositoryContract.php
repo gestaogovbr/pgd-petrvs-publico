@@ -39,6 +39,13 @@ interface PlanoEntregaEntregaReadRepositoryContract
      */
     public function findByIdAndPlanoComTipoIndicador(string $id, string $planoEntregaId): ?Model;
 
+    /**
+     * lockForUpdate, para uso dentro de transações.
+     *
+     * @return \App\Models\PlanoEntregaEntrega|null
+     */
+    public function findByIdForUpdate(string $id): ?Model;
+
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO;
 
     /**

@@ -1,11 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   ElementRef,
+  LOCALE_ID,
+  OnInit,
+  computed,
   inject,
   input,
-  OnInit,
   output,
   signal,
   viewChild,
@@ -13,28 +14,47 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
+import { BrTableCustomEvent, TableActionClickDetail } from '@govbr-ds/webcomponents';
 import { finalize } from 'rxjs';
 import {
   EntregaDetalhe,
   PlanoEntregaApiClient,
-  RegistroExecucaoItem,
+  RegistroExecucaoV2Item,
+  RegistroExecucaoV2Payload,
 } from '../../infra/plano-entrega-api.client';
-import { MetaValorPipe } from '../meta-valor.pipe';
+import {
+  formatarValorRegistro,
+  preCalcularRegistro,
+  rotuloAcumulado,
+  rotuloRealizadoPeriodo,
+} from '../../application/registros-execucao-rotulos';
 import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
+import { BrDatetimePickerRangeFixDirective, limparPickerRange } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-range-fix.directive';
 import { EntregaCabecalhoComponent } from './entrega-cabecalho.component';
 
-interface InclusaoFormControls {
-  valor_atingido: FormControl<string>;
-  data_referencia: FormControl<Date | string | null>;
+type CampoValor = 'realizado_periodo' | 'acumulado';
+
+type PeriodoRange = { start: Date | null; end: Date | null } | null;
+
+interface RegistroFormControls {
+  periodo: FormControl<PeriodoRange>;
+  realizado_periodo: FormControl<string>;
+  acumulado: FormControl<string>;
   detalhamento: FormControl<string>;
 }
 
+// Mesma precisão do back-end: vírgula decimal, até duas casas.
+const PADRAO_VALOR = /^\d+(,\d{1,2})?$/;
+
+export const DETALHAMENTO_MAX_CARACTERES = 1000;
+
+export const TEXTO_DESCARTE = 'As informações não salvas serão descartadas. Deseja continuar?';
+export const TEXTO_EXCLUSAO =
+  'Atenção! Após a exclusão deste Registro de Execução, os valores dos registros posteriores serão recalculados. Deseja confirmar?';
+
 /**
- * Modal Execução da Entrega (Registros de Execução — RN05-52).
- *
- * Cabeçalho com identificador (link para a Tela da Entrega), nome e barra de
- * progresso; bloco de inclusão de novo registro; e histórico (timeline) dos
- * registros com edição inline conforme permissão.
+ * Registros de Execução da Entrega por período. O usuário informa o realizado ou o
+ * acumulado e o outro é pré-calculado; o servidor recalcula a cadeia ao salvar.
  */
 @Component({
   selector: 'app-entrega-execucao-modal',
@@ -44,8 +64,8 @@ interface InclusaoFormControls {
     CommonModule,
     ReactiveFormsModule,
     WebcomponentsAngularModule,
-    MetaValorPipe,
     BrDatetimePickerDisplayFixDirective,
+    BrDatetimePickerRangeFixDirective,
     EntregaCabecalhoComponent,
   ],
   templateUrl: './entrega-execucao-modal.component.html',
@@ -54,397 +74,348 @@ interface InclusaoFormControls {
 export class EntregaExecucaoModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PlanoEntregaApiClient);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /**
-   * Referência ao `<form>` nativo do bloco de inclusão. Usado para disparar
-   * `reset()`, que aciona o `formResetCallback` dos br-input (form-associated)
-   * e reescreve o valor exibido no shadow DOM.
-   */
-  private readonly formRef = viewChild<ElementRef<HTMLFormElement>>('formRef');
-
-  /** ID do plano de entregas ao qual a entrega pertence. */
   readonly planoEntregaId = input.required<string>();
 
-  /** Detalhe da entrega (nome, meta, situação, permissões). */
   readonly entrega = input.required<EntregaDetalhe>();
 
-  /** Emitido quando o modal é fechado. Informa se houve alteração persistida. */
   readonly modalClosed = output<{ houveAlteracao: boolean }>();
 
-  readonly registros = signal<RegistroExecucaoItem[]>([]);
+  readonly registros = signal<RegistroExecucaoV2Item[]>([]);
   readonly carregando = signal(false);
   readonly salvando = signal(false);
+  readonly excluindo = signal(false);
 
-  /** Confirmação de descarte ao sair com alterações não salvas (RN10-11). */
-  readonly confirmandoVoltar = signal(false);
-  /** Confirmação prévia à inclusão de um novo registro (RN33-34). */
-  readonly confirmandoInclusao = signal(false);
+  readonly erro = signal<string | null>(null);
 
-  /** Edição inline: id do registro em edição e campo alvo. */
+  readonly incluirAtivo = signal(false);
   readonly editandoId = signal<string | null>(null);
-  readonly editValor = signal<string>('');
-  readonly editDetalhamento = signal<string>('');
 
-  /** Indica se algum registro foi criado/editado desde a abertura (RN35-36). */
+  readonly confirmandoVoltar = signal(false);
+  readonly confirmandoExclusao = signal<RegistroExecucaoV2Item | null>(null);
+
   private houveAlteracao = false;
 
-  static readonly TEXTO_DESCARTE = 'As informações não salvas serão descartadas. Deseja continuar?';
-  static readonly TEXTO_PRE_INCLUSAO =
-    'Atenção! Após a inclusão deste Registro de Execução, o Registro anterior não poderá mais ter o Valor Atingido alterado. Deseja confirmar?';
+  // Último campo de valor digitado: base do cálculo do outro.
+  private campoBase: CampoValor | null = null;
 
-  readonly textoDescarte = EntregaExecucaoModalComponent.TEXTO_DESCARTE;
-  readonly textoPreInclusao = EntregaExecucaoModalComponent.TEXTO_PRE_INCLUSAO;
+  readonly textoDescarte = TEXTO_DESCARTE;
+  readonly textoExclusao = TEXTO_EXCLUSAO;
+  readonly detalhamentoMaxCaracteres = DETALHAMENTO_MAX_CARACTERES;
 
-  readonly form: FormGroup<InclusaoFormControls> = this.fb.group({
-    // RN14/RN31: Valor Atingido vazio é tratado como igual ao Valor anterior —
-    // por isso o campo não é required (o pattern valida apenas quando preenchido).
-    valor_atingido: this.fb.nonNullable.control('', [Validators.pattern(/^\d+(,\d)?$/)]),
-    data_referencia: this.fb.control<Date | string | null>(null, [Validators.required]),
-    detalhamento: this.fb.nonNullable.control('', [Validators.maxLength(1000)]),
+  readonly form: FormGroup<RegistroFormControls> = this.fb.group({
+    periodo: this.fb.control<PeriodoRange>(null, [Validators.required]),
+    realizado_periodo: this.fb.nonNullable.control('', [Validators.pattern(PADRAO_VALOR)]),
+    acumulado: this.fb.nonNullable.control('', [Validators.pattern(PADRAO_VALOR)]),
+    detalhamento: this.fb.nonNullable.control('', [Validators.maxLength(DETALHAMENTO_MAX_CARACTERES)]),
   });
 
-  /**
-   * RN04/RN51: inclusão e edição só quando pode gerir os Registros de Execução e a
-   * Entrega não está Finalizada. Usa `pode_gerir_registro_execucao` (RN01-04) porque
-   * a gestão dos registros também contempla o Ponto Focal, diferentemente do ciclo
-   * de vida da Entrega (`pode_gerir`).
-   */
+  readonly rotuloRealizadoPeriodo = rotuloRealizadoPeriodo;
+  readonly rotuloAcumulado = rotuloAcumulado;
+
+  private readonly pickerRange = viewChild<ElementRef<HTMLBrDatetimePickerElement>>('pickerRange');
+
+  // O status do plano (Em Execução) e o gate de gestão vêm do back-end, via `pode_gerir`.
   readonly podeGerir = computed(() => this.entrega().permissoes?.pode_gerir_registro_execucao ?? false);
   readonly finalizada = computed(() => this.entrega().situacao === 'FINALIZADA');
   readonly controlesHabilitados = computed(() => this.podeGerir() && !this.finalizada());
-
-  /** Espelha a data de referência como signal, para recalcular o "Valor anterior". */
-  private readonly dataReferenciaValue = signal<Date | string | null>(null);
-
-  /**
-   * Registro vizinho anterior: o de maior data de referência estritamente menor
-   * que a data informada. `null` quando não há anterior (usa-se o progresso inicial).
-   */
-  readonly registroAnterior = computed(() => this.registroAnteriorA(this.dataReferenciaValue()));
-
-  /**
-   * Registro vizinho seguinte: o de menor data de referência estritamente maior
-   * que a data informada. `null` quando não há seguinte (data igual/posterior ao
-   * último registro).
-   */
-  readonly registroSeguinte = computed(() => this.registroSeguinteA(this.dataReferenciaValue()));
-
-  /**
-   * "Valor anterior": valor do último registro com data de referência anterior à
-   * data informada; na ausência de anterior, o progresso inicial da Entrega.
-   * Somente leitura — serve de referência ao lado do Valor Atingido.
-   */
-  readonly valorAnterior = computed(() => {
-    const anterior = this.registroAnterior();
-    if (anterior) return anterior.valor_atingido;
-    return this.entrega().progresso_inicio ?? 0;
-  });
-
-  /**
-   * "Valor seguinte": valor do registro imediatamente posterior à data informada,
-   * ou `null` quando não existe (limite superior do Valor Atingido).
-   */
-  readonly valorSeguinte = computed<number | null>(() => this.registroSeguinte()?.valor_atingido ?? null);
-
-  /**
-   * Data que rotula o "Valor anterior": a data de referência do registro vizinho
-   * anterior ou, quando não há anterior, a data de início da Entrega (o valor
-   * exibido é o progresso inicial). `null` quando a Entrega não tem data de início.
-   */
-  readonly dataValorAnterior = computed<string | null>(() => {
-    const anterior = this.registroAnterior();
-    if (anterior) return anterior.data_referencia;
-    return this.entrega().data_inicio;
-  });
-
-  /** Data que rotula o "Valor seguinte": a data do registro vizinho seguinte. */
-  readonly dataValorSeguinte = computed<string | null>(() => this.registroSeguinte()?.data_referencia ?? null);
+  readonly isMetaPercentual = computed(() => this.entrega().tipo_meta === 'PORCENTAGEM');
 
   constructor() {
-    // Mantém o signal da data sincronizado com o control, recalculando o "Valor anterior".
-    // O Valor Atingido NÃO é mais apagado ao mudar a data de referência.
-    this.form.controls.data_referencia.valueChanges.subscribe((data) => this.dataReferenciaValue.set(data ?? null));
+    // O fim do período define o "acumulado anterior": recalcula o campo derivado.
+    this.form.controls.periodo.valueChanges.subscribe(() => this.recalcularDerivado());
   }
 
-  /**
-   * O componente é criado sob demanda pelo pai (`@if`), já com os inputs
-   * definidos. Carrega o histórico e, só então, prepara o formulário — o valor
-   * default do "Valor Atingido" depende dos registros carregados (RN15-16).
-   * Roda em ngOnInit (não no constructor) porque `planoEntregaId` e `entrega`
-   * são inputs obrigatórios e ainda não têm valor durante a construção.
-   */
   ngOnInit(): void {
     this.houveAlteracao = false;
-    this.carregarHistorico(() => this.prepararFormulario());
+    this.carregarHistorico();
   }
 
-  // ── Formulário de inclusão ────────────────────────────────────────
-
-  /** Valor Atingido informado convertido para número (vírgula decimal — RN19), ou null. */
-  private valorInformado(): number | null {
-    return this.parseValor(this.form.controls.valor_atingido.value);
+  formatarValorExibicao(valor: number): string {
+    return formatarValorRegistro(valor, this.entrega().tipo_meta, this.locale);
   }
 
-  /**
-   * Valor Atingido efetivo: o informado ou, quando o campo está vazio, o Valor
-   * anterior — vazio comporta-se como "igual ao Valor anterior" (RN14/RN31).
-   */
-  private valorEfetivo(): number {
-    return this.valorInformado() ?? this.valorAnterior();
+  iniciarInclusao(): void {
+    if (!this.controlesHabilitados()) return;
+
+    this.erro.set(null);
+    this.editandoId.set(null);
+    this.limparFormulario();
+    const inicio = this.inicioSugerido();
+    if (inicio !== null) {
+      this.form.controls.periodo.setValue({ start: inicio, end: null });
+    }
+    this.incluirAtivo.set(true);
   }
 
-  /** Converte a string do campo (vírgula decimal) em número, ou null se vazio/inválido. */
-  private parseValor(valor: string | null | undefined): number | null {
-    const raw = valor?.trim();
-    if (!raw) return null;
-    const normalizado = Number(raw.replace(',', '.'));
-    return Number.isFinite(normalizado) ? normalizado : null;
+  cancelarFormulario(): void {
+    this.incluirAtivo.set(false);
+    this.erro.set(null);
+    this.limparFormulario();
   }
 
-  /**
-   * Registro com a maior data de referência estritamente anterior à data informada.
-   * Retorna null quando não há registro anterior (usa-se então o progresso inicial).
-   */
-  private registroAnteriorA(data: Date | string | null): RegistroExecucaoItem | null {
-    const limite = this.paraDia(data);
-    if (limite === null) return null;
-
-    let anterior: RegistroExecucaoItem | null = null;
+  // Dia seguinte ao maior `periodo_fim` ou, sem registros, o início da Entrega.
+  private inicioSugerido(): Date | null {
+    let maiorFim: Date | null = null;
     for (const registro of this.registros()) {
-      const ref = this.paraDia(registro.data_referencia);
-      if (ref === null || ref >= limite) continue;
-      if (anterior === null || this.paraDia(anterior.data_referencia)! < ref) {
-        anterior = registro;
-      }
+      const fim = this.paraData(registro.periodo_fim);
+      if (fim !== null && (maiorFim === null || fim > maiorFim)) maiorFim = fim;
     }
-    return anterior;
-  }
-
-  /**
-   * Registro com a menor data de referência estritamente posterior à data
-   * informada. Retorna null quando a data é igual ou posterior ao último registro.
-   */
-  private registroSeguinteA(data: Date | string | null): RegistroExecucaoItem | null {
-    const limite = this.paraDia(data);
-    if (limite === null) return null;
-
-    let seguinte: RegistroExecucaoItem | null = null;
-    for (const registro of this.registros()) {
-      const ref = this.paraDia(registro.data_referencia);
-      if (ref === null || ref <= limite) continue;
-      if (seguinte === null || this.paraDia(seguinte.data_referencia)! > ref) {
-        seguinte = registro;
-      }
+    if (maiorFim !== null) {
+      return new Date(maiorFim.getFullYear(), maiorFim.getMonth(), maiorFim.getDate() + 1);
     }
-    return seguinte;
+    return this.paraData(this.entrega().data_inicio);
   }
 
-  /** Converte uma data (Date/string 'YYYY-MM-DD...') para o timestamp do início do dia. */
-  private paraDia(valor: Date | string | null): number | null {
-    if (!valor) return null;
-    if (valor instanceof Date) return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate()).getTime();
-    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return null;
-    const [, ano, mes, dia] = match;
-    return new Date(Number(ano), Number(mes) - 1, Number(dia)).getTime();
-  }
+  // `rowIndex` conta só as linhas do corpo, na mesma ordem de `registros()` (a linha de inclusão vem por último).
+  onAcaoLinha(event: BrTableCustomEvent<TableActionClickDetail>): void {
+    const rowIndex = event.detail?.rowIndex;
+    if (rowIndex === undefined || rowIndex < 0) return;
 
-  /** RN31: habilita Salvar quando há alteração do Valor ou preenchimento do Detalhamento. */
-  get isSalvarDesabilitado(): boolean {
-    if (!this.controlesHabilitados()) return true;
-    if (this.form.invalid) return true;
-    if (this.salvando()) return true;
-    if (this.erroDataDuplicada()) return true;
-    if (this.erroValorMenorQueAnterior()) return true;
-    if (this.erroValorMaiorQueSeguinte()) return true;
-    if (this.erroValorIgualSemDetalhamento()) return true;
-    return !this.temAlteracaoInclusao();
-  }
+    const registro = this.registros()[rowIndex];
+    if (!registro || !this.controlesHabilitados()) return;
 
-  /** Não é permitido incluir dois Registros de Execução para o mesmo dia. */
-  erroDataDuplicada(): boolean {
-    const dia = this.paraDia(this.form.controls.data_referencia.value);
-    if (dia === null) return false;
-    return this.registros().some((r) => this.paraDia(r.data_referencia) === dia);
-  }
-
-  /**
-   * A mensagem de data duplicada só deve aparecer após o usuário interagir com o
-   * campo. O form recém-resetado (pós-salvar) é untouched — se a data padrão
-   * colidir com um registro existente, a mensagem não aparece ao salvar, apenas
-   * após interação com o campo.
-   */
-  mostrarErroDataDuplicada(): boolean {
-    return this.form.controls.data_referencia.touched && this.erroDataDuplicada();
-  }
-
-  /**
-   * Meta cumulativa (repeticao_ativa = false): o Valor Atingido deve ser maior ou
-   * igual ao Valor anterior (vizinho anterior por data ou progresso inicial). Na
-   * Repetição da Meta o valor é livre (sem validação).
-   *
-   * Valor Atingido vazio é tratado como igual ao Valor anterior (RN14/RN31) —
-   * logo, nunca é "menor que o anterior".
-   */
-  erroValorMenorQueAnterior(): boolean {
-    if (this.entrega().repeticao_ativa) return false;
-    return this.valorEfetivo() < this.valorAnterior();
-  }
-
-  /**
-   * Meta cumulativa (repeticao_ativa = false): o Valor Atingido não pode ultrapassar
-   * o "Valor seguinte" (registro imediatamente posterior por data) — o registro não
-   * pode ficar acima do valor já registrado depois dele. A regra só se aplica quando
-   * existe Valor seguinte; na Repetição da Meta o valor é livre (sem validação).
-   *
-   * Valor igual ao seguinte é permitido, desde que informado o Detalhamento
-   * (RN14/RN31). Valor Atingido vazio vale como igual ao Valor anterior.
-   */
-  erroValorMaiorQueSeguinte(): boolean {
-    if (this.entrega().repeticao_ativa) return false;
-    const seguinte = this.valorSeguinte();
-    if (seguinte === null) return false;
-    return this.valorEfetivo() > seguinte;
-  }
-
-  /**
-   * RN14/RN31: um registro só é válido se agrega informação. Se o Valor Atingido
-   * for igual ao Valor anterior — inclusive quando o campo está vazio —, é
-   * obrigatório informar o Detalhamento da Execução.
-   */
-  erroValorIgualSemDetalhamento(): boolean {
-    const temDetalhamento = this.form.controls.detalhamento.value.trim() !== '';
-    return this.valorEfetivo() === this.valorAnterior() && !temDetalhamento;
-  }
-
-  private temAlteracaoInclusao(): boolean {
-    const valorPreenchido = this.form.controls.valor_atingido.value.trim() !== '';
-    const detalhamentoPreenchido = this.form.controls.detalhamento.value.trim() !== '';
-    return valorPreenchido || detalhamentoPreenchido;
-  }
-
-  /** RN10: houve entrada não salva no formulário de inclusão? */
-  get isDirty(): boolean {
-    return this.temAlteracaoInclusao() || this.editandoId() !== null;
-  }
-
-  private prepararFormulario(): void {
-    // ORDEM IMPORTANTE: o reset nativo vem primeiro. Ele dispara o
-    // `formResetCallback` dos web components, que restaura o `initialValue`
-    // capturado na criação do elemento (vazio). Se rodasse depois, apagaria os
-    // defaults definidos abaixo — foi o que fazia a data de referência sumir.
-    this.formRef()?.nativeElement.reset();
-
-    // Depois o reset do form reativo, com os defaults do domínio (data = hoje).
-    this.form.reset({
-      valor_atingido: '',
-      data_referencia: new Date(),
-      detalhamento: '',
-    });
-    this.dataReferenciaValue.set(new Date());
-  }
-
-  onSalvar(): void {
-    if (this.isSalvarDesabilitado) return;
-    // RN33-34: confirmação prévia quando já existe registro (o anterior será travado).
-    if (this.registros().length > 0) {
-      this.confirmandoInclusao.set(true);
-      return;
+    switch (event.detail?.label) {
+      case 'Editar': if (registro.pode_gerir) this.iniciarEdicao(registro); break;
+      case 'Excluir': if (registro.pode_gerir) this.pedirExclusao(registro); break;
+      default: break;
     }
-    this.executarInclusao();
   }
 
-  confirmarInclusao(): void {
-    this.confirmandoInclusao.set(false);
-    this.executarInclusao();
-  }
-
-  cancelarInclusao(): void {
-    this.confirmandoInclusao.set(false);
-  }
-
-  private executarInclusao(): void {
-    this.salvando.set(true);
-
-    // RN14/RN31: Valor Atingido vazio é tratado como igual ao Valor anterior —
-    // o valor efetivo (informado ou anterior) é enviado sem mudança de contrato.
-    const valor = this.valorEfetivo();
-    const detalhamento = this.form.controls.detalhamento.value.trim();
-
-    this.api.storeRegistroExecucao(this.planoEntregaId(), this.entrega().id, {
-      valor_atingido: valor,
-      data_referencia: this.formatarData(this.form.controls.data_referencia.value),
-      detalhamento: detalhamento !== '' ? detalhamento : null,
-    })
-      .pipe(finalize(() => this.salvando.set(false)))
-      .subscribe({
-        next: (registros) => {
-          this.registros.set(registros);
-          this.houveAlteracao = true;
-          setTimeout(() => this.prepararFormulario()); // RN32-VI: mantém a modal para novos registros
-        },
-        error: () => {}, // o toast de erro é exibido pelo errorInterceptor (v2)
-      });
-  }
-
-  // ── Edição inline (timeline) ──────────────────────────────────────
-
-  iniciarEdicao(registro: RegistroExecucaoItem): void {
+  iniciarEdicao(registro: RegistroExecucaoV2Item): void {
+    this.erro.set(null);
+    this.incluirAtivo.set(false);
+    this.campoBase = null;
     this.editandoId.set(registro.id);
-    this.editValor.set(this.formatarValor(registro.valor_atingido));
-    this.editDetalhamento.set(registro.detalhamento);
+
+    this.form.reset({
+      periodo: {
+        start: this.paraData(registro.periodo_inicio),
+        end: this.paraData(registro.periodo_fim),
+      },
+      realizado_periodo: this.formatarValorEntrada(registro.realizado_periodo),
+      acumulado: this.formatarValorEntrada(registro.acumulado),
+      detalhamento: registro.detalhamento ?? '',
+    });
   }
 
   cancelarEdicao(): void {
     this.editandoId.set(null);
+    this.erro.set(null);
+    this.limparFormulario();
   }
 
-  onEditValor(event: Event): void {
-    this.editValor.set((event.target as HTMLInputElement)?.value ?? '');
-  }
+  onValorInput(campo: CampoValor, event: Event): void {
+    const bruto = ((event.target as HTMLInputElement | null)?.value ?? '').trim();
+    const outro: CampoValor = campo === 'realizado_periodo' ? 'acumulado' : 'realizado_periodo';
 
-  onEditDetalhamento(event: Event): void {
-    this.editDetalhamento.set((event.target as HTMLTextAreaElement)?.value ?? '');
-  }
+    this.form.controls[campo].setValue(bruto, { emitEvent: false, emitModelToViewChange: false });
 
-  /**
-   * Valor final na edição: o informado quando o registro permite editar o valor;
-   * senão o atual (inalterado). Campo vazio não é editado — mantém o valor atual
-   * (comporta-se como igual ao Valor anterior, RN14/RN31).
-   */
-  private valorFinalEdicao(registro: RegistroExecucaoItem): number | null {
-    if (!registro.pode_editar_valor) {
-      return registro.valor_atingido;
+    if (bruto === '') {
+      this.campoBase = null;
+      this.escreverDerivado(outro, '');
+      return;
     }
-    return this.parseValor(this.editValor()) ?? registro.valor_atingido;
+
+    this.campoBase = campo;
+    this.recalcularDerivado();
   }
 
-  salvarEdicao(registro: RegistroExecucaoItem): void {
-    if (this.salvando()) return;
+  private recalcularDerivado(): void {
+    const campo = this.campoBase;
+    if (campo === null) return;
+
+    const valor = this.parseValor(this.form.controls[campo].value);
+    if (valor === null) return;
+
+    const calculo = preCalcularRegistro(
+      campo === 'realizado_periodo' ? { realizado_periodo: valor } : { acumulado: valor },
+      this.acumuladoAnterior(),
+    );
+
+    if (campo === 'realizado_periodo') {
+      this.escreverDerivado('acumulado', this.formatarValorEntrada(calculo.acumulado));
+    } else {
+      // Realizado negativo (acumulado menor que o anterior) não é exibido; o erro vem de erroAcumuladoMenorQueAnterior().
+      const negativo = calculo.realizado_periodo !== null && calculo.realizado_periodo < 0;
+      this.escreverDerivado('realizado_periodo', negativo ? '' : this.formatarValorEntrada(calculo.realizado_periodo));
+    }
+  }
+
+  // Workaround govbr-ds 2.6.0: o <input> nativo do br-input mantém o texto digitado mesmo após setValue; reescreve-o.
+  private escreverDerivado(campo: CampoValor, valor: string): void {
+    this.form.controls[campo].setValue(valor);
+
+    const host = this.el.nativeElement.querySelector<HTMLBrInputElement>(`br-input[data-campo="${campo}"]`);
+    if (!host) return;
+    void host.componentOnReady().then(() => {
+      const nativo = host.shadowRoot?.querySelector('input');
+      if (nativo && nativo.value !== valor) nativo.value = valor;
+    });
+  }
+
+  // Acumulado do registro com maior `periodo_fim` < fim informado (exceto o em edição); 0 sem anterior.
+  private acumuladoAnterior(): number {
+    const idEmEdicao = this.editandoId();
+    const fim = this.paraDia(this.form.controls.periodo.value?.end ?? null);
+
+    let anterior: RegistroExecucaoV2Item | null = null;
+    let anteriorFim = -Infinity;
+    for (const registro of this.registros()) {
+      if (registro.id === idEmEdicao) continue;
+      const registroFim = this.paraDia(registro.periodo_fim);
+      if (registroFim === null) continue;
+      if (fim !== null && registroFim >= fim) continue;
+      if (registroFim > anteriorFim) {
+        anterior = registro;
+        anteriorFim = registroFim;
+      }
+    }
+    return anterior?.acumulado ?? 0;
+  }
+
+  // O campo base ou, sem base, o realizado e depois o acumulado preenchidos.
+  private entradaEfetiva(): { campo: CampoValor; valor: number } | null {
+    const candidatos: CampoValor[] = this.campoBase !== null ? [this.campoBase] : ['realizado_periodo', 'acumulado'];
+    for (const campo of candidatos) {
+      const valor = this.parseValor(this.form.controls[campo].value);
+      if (valor !== null) return { campo, valor };
+    }
+    return null;
+  }
+
+  private realizadoEfetivo(): number | null {
+    const entrada = this.entradaEfetiva();
+    if (entrada === null) return null;
+    if (entrada.campo === 'realizado_periodo') return entrada.valor;
+    return preCalcularRegistro({ acumulado: entrada.valor }, this.acumuladoAnterior()).realizado_periodo;
+  }
+
+  erroPeriodoInvertido(): boolean {
+    const { start, end } = this.rangeAtual();
+    const inicio = this.paraDia(start);
+    const fim = this.paraDia(end);
+    return inicio !== null && fim !== null && inicio > fim;
+  }
+
+  erroPeriodoForaPrazo(): boolean {
+    const { start, end } = this.rangeAtual();
+    const inicio = this.paraDia(start);
+    const fim = this.paraDia(end);
+    const prazoInicio = this.paraDia(this.entrega().data_inicio);
+    const prazoFim = this.paraDia(this.entrega().data_fim);
+
+    if (inicio !== null && prazoInicio !== null && inicio < prazoInicio) return true;
+    if (fim !== null && prazoFim !== null && fim > prazoFim) return true;
+    return false;
+  }
+
+  // Realizado 0 (informado ou derivado do acumulado) exige Detalhamento.
+  erroRealizadoZeroSemDetalhamento(): boolean {
+    const realizado = this.realizadoEfetivo();
+    if (realizado === null || realizado !== 0) return false;
+    return this.form.controls.detalhamento.value.trim() === '';
+  }
+
+  erroAcumuladoMenorQueAnterior(): boolean {
+    if (this.entradaEfetiva()?.campo !== 'acumulado') return false;
+    const realizado = this.realizadoEfetivo();
+    return realizado !== null && realizado < 0;
+  }
+
+  private temEntrada(): boolean {
+    const { realizado_periodo, acumulado, detalhamento } = this.form.controls;
+    return [realizado_periodo.value, acumulado.value, detalhamento.value].some((v) => v.trim() !== '');
+  }
+
+  get isSalvarDesabilitado(): boolean {
+    if (!this.controlesHabilitados()) return true;
+    if (this.salvando()) return true;
+    if (this.form.invalid) return true;
+    if (this.erroPeriodoInvertido() || this.erroPeriodoForaPrazo()) return true;
+    if (this.erroRealizadoZeroSemDetalhamento() || this.erroAcumuladoMenorQueAnterior()) return true;
+    return !this.temEntrada();
+  }
+
+  get isDirty(): boolean {
+    return this.editandoId() !== null || (this.incluirAtivo() && this.temEntrada());
+  }
+
+  onSalvar(): void {
+    if (this.isSalvarDesabilitado) return;
+
+    const payload = this.montarPayload();
+    const idEdicao = this.editandoId();
+
+    this.erro.set(null);
     this.salvando.set(true);
 
-    // Envia sempre o ESTADO FINAL completo (valor + detalhamento), simplificando a
-    // validação no back-end. Registros que não permitem editar o valor reenviam o
-    // valor atual (inalterado).
-    const detalhe = this.editDetalhamento().trim();
-    const payload: { valor_atingido: number | null; detalhamento: string | null } = {
-      valor_atingido: this.valorFinalEdicao(registro),
-      detalhamento: detalhe !== '' ? detalhe : null,
-    };
+    const requisicao = idEdicao !== null
+      ? this.api.updateRegistroExecucaoV2(this.planoEntregaId(), this.entrega().id, idEdicao, payload)
+      : this.api.storeRegistroExecucaoV2(this.planoEntregaId(), this.entrega().id, payload);
 
-    this.api.updateRegistroExecucao(this.planoEntregaId(), this.entrega().id, registro.id, payload)
+    requisicao
       .pipe(finalize(() => this.salvando.set(false)))
       .subscribe({
         next: (registros) => {
           this.registros.set(registros);
           this.houveAlteracao = true;
           this.editandoId.set(null);
+          this.incluirAtivo.set(false);
+          this.limparFormulario();
         },
-        error: () => {}, // o toast de erro é exibido pelo errorInterceptor (v2)
+        error: (err) => this.exibirErroBackend(err, 'Não foi possível salvar o Registro de Execução.'),
       });
   }
 
-  // ── Navegação / fechamento ────────────────────────────────────────
+  // Exatamente um entre realizado e acumulado; sem valor, envia realizado 0 (exige Detalhamento).
+  private montarPayload(): RegistroExecucaoV2Payload {
+    const detalhamento = this.form.controls.detalhamento.value.trim();
+    const { start, end } = this.rangeAtual();
+    const base: RegistroExecucaoV2Payload = {
+      periodo_inicio: this.formatarData(start),
+      periodo_fim: this.formatarData(end),
+      detalhamento: detalhamento !== '' ? detalhamento : null,
+    };
+
+    const entrada = this.entradaEfetiva();
+    if (entrada === null) return { ...base, realizado_periodo: 0 };
+    return entrada.campo === 'realizado_periodo'
+      ? { ...base, realizado_periodo: entrada.valor }
+      : { ...base, acumulado: entrada.valor };
+  }
+
+  pedirExclusao(registro: RegistroExecucaoV2Item): void {
+    this.erro.set(null);
+    this.confirmandoExclusao.set(registro);
+  }
+
+  cancelarExclusao(): void {
+    this.confirmandoExclusao.set(null);
+  }
+
+  confirmarExclusao(): void {
+    const registro = this.confirmandoExclusao();
+    if (registro === null || this.excluindo()) return;
+
+    this.excluindo.set(true);
+    this.api.deleteRegistroExecucaoV2(this.planoEntregaId(), this.entrega().id, registro.id)
+      .pipe(finalize(() => this.excluindo.set(false)))
+      .subscribe({
+        next: (registros) => {
+          this.registros.set(registros);
+          this.houveAlteracao = true;
+          this.confirmandoExclusao.set(null);
+          if (this.editandoId() === registro.id) this.cancelarEdicao();
+        },
+        error: (err) => {
+          this.confirmandoExclusao.set(null);
+          this.exibirErroBackend(err, 'Não foi possível excluir o Registro de Execução.');
+        },
+      });
+  }
 
   onVoltar(): void {
     if (this.isDirty) {
@@ -465,64 +436,83 @@ export class EntregaExecucaoModalComponent implements OnInit {
 
   private fechar(): void {
     this.editandoId.set(null);
+    this.incluirAtivo.set(false);
     this.modalClosed.emit({ houveAlteracao: this.houveAlteracao });
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────
+  // Usa `error`, `message` ou o primeiro item de `errors` do corpo; senão, o fallback.
+  exibirErroBackend(err: unknown, fallback: string): void {
+    const corpo = (err as { error?: { error?: unknown; message?: unknown; errors?: unknown } } | null)?.error;
 
-  getErroValor(): string {
-    const control = this.form.controls.valor_atingido;
-    if (control.touched && control.errors) {
-      if (control.errors['pattern']) return 'Use vírgula como separador e no máximo uma casa decimal.';
-      return 'Valor inválido.';
+    let mensagem: string | null = null;
+    if (typeof corpo?.error === 'string') {
+      mensagem = corpo.error;
+    } else if (typeof corpo?.message === 'string') {
+      mensagem = corpo.message;
+    } else if (corpo?.errors && typeof corpo.errors === 'object') {
+      const primeira = Object.values(corpo.errors as Record<string, unknown>)[0];
+      const texto = Array.isArray(primeira) ? primeira[0] : primeira;
+      mensagem = typeof texto === 'string' ? texto : null;
     }
-    if (this.erroValorMenorQueAnterior()) {
-      return 'O Valor Atingido deve ser maior ou igual ao Valor anterior.';
-    }
-    if (this.erroValorMaiorQueSeguinte()) {
-      return 'O Valor Atingido deve ser menor ou igual ao Valor seguinte.';
-    }
-    return '';
+
+    this.erro.set(mensagem && mensagem.trim() !== '' ? mensagem : fallback);
   }
 
-  /**
-   * RN14/RN31: quando o Valor Atingido não muda em relação ao Valor anterior —
-   * inclusive quando o campo está vazio —, o Detalhamento da Execução torna-se
-   * obrigatório (o registro precisa agregar algo).
-   */
-  getErroDetalhamento(): string {
-    if (!this.form.controls.detalhamento.touched) return '';
-    if (this.erroValorIgualSemDetalhamento()) {
-      return 'O Detalhamento da Execução é obrigatório quando não há alteração no Valor Atingido.';
-    }
-    return '';
-  }
-
-  private carregarHistorico(onCarregado?: () => void): void {
+  private carregarHistorico(): void {
     this.carregando.set(true);
-    this.api.listRegistrosExecucao(this.planoEntregaId(), this.entrega().id)
+    this.api.listRegistrosExecucaoV2(this.planoEntregaId(), this.entrega().id)
       .pipe(finalize(() => this.carregando.set(false)))
       .subscribe({
-        next: (registros) => {
-          this.registros.set(registros);
-          onCarregado?.();
-        },
-        error: () => {}, // o toast de erro é exibido pelo errorInterceptor (v2)
+        next: (registros) => this.registros.set(registros),
+        error: (err) => this.exibirErroBackend(err, 'Não foi possível carregar os Registros de Execução.'),
       });
   }
 
-  private formatarValor(valor: number): string {
-    return valor.toString().replace('.', ',');
+  private limparFormulario(): void {
+    this.campoBase = null;
+    this.form.reset({
+      periodo: null,
+      realizado_periodo: '',
+      acumulado: '',
+      detalhamento: '',
+    });
+
+    // Workaround govbr-ds 2.6.0: reset() não limpa o picker em range; só setRange(null, null) limpa (ver BrDatetimePickerRangeFixDirective).
+    void limparPickerRange(this.pickerRange()?.nativeElement ?? null);
+  }
+
+  private rangeAtual(): { start: Date | null; end: Date | null } {
+    return this.form.controls.periodo.value ?? { start: null, end: null };
+  }
+
+  private parseValor(valor: string | null | undefined): number | null {
+    const bruto = valor?.trim();
+    if (!bruto) return null;
+    const numero = Number(bruto.replace(',', '.'));
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  private formatarValorEntrada(valor: number | null): string {
+    return valor === null ? '' : String(valor).replace('.', ',');
+  }
+
+  // Parse manual de 'YYYY-MM-DD' para Date local (evita o deslocamento de fuso do parse UTC).
+  private paraData(valor: Date | string | null | undefined): Date | null {
+    if (!valor) return null;
+    if (valor instanceof Date) return isNaN(valor.getTime()) ? null : valor;
+    const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+
+  private paraDia(valor: Date | string | null | undefined): number | null {
+    const data = this.paraData(valor);
+    return data === null ? null : new Date(data.getFullYear(), data.getMonth(), data.getDate()).getTime();
   }
 
   private formatarData(valor: Date | string | null): string {
-    if (!valor) return '';
-    if (typeof valor === 'string') {
-      const match = valor.match(/^(\d{4}-\d{2}-\d{2})/);
-      if (match) return match[1];
-    }
-    const data = valor instanceof Date ? valor : new Date(valor);
-    if (isNaN(data.getTime())) return '';
+    const data = this.paraData(valor);
+    if (data === null) return '';
     const ano = data.getFullYear();
     const mes = String(data.getMonth() + 1).padStart(2, '0');
     const dia = String(data.getDate()).padStart(2, '0');

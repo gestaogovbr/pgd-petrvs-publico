@@ -327,7 +327,6 @@
                         @if (e.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
                         @if (e.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
                         @if (e.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
-                        @if (e.repeticao_ativa) { <span title="Repetição da Meta">🔄</span> }
                       </div>
                       @if (e.ponto_focal_nome) {
                         <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ e.ponto_focal_nome }}</small>
@@ -348,7 +347,7 @@
                   <div class="barra-meta">
                     <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento. -->
                     <div class="barra-valor">
-                      @if (e.valor_atingido > e.progresso_inicio) {
+                      @if (e.valor_atingido > 0) {
                         <small class="text-weight-semi-bold" [style.left.%]="preenchimento">
                           {{ e.valor_atingido | metaValor:e.tipo_meta }}
                         </small>
@@ -358,19 +357,9 @@
                       [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)">
                       <div class="barra-progresso-preenchimento" [style.width.%]="preenchimento"></div>
                     </div>
-                    <!-- Rótulos sob a barra: progresso inicial (esq) e meta (dir). -->
-                    <div class="d-flex justify-content-between mt-1">
-                      <small class="text-muted">{{ e.progresso_inicio | metaValor:e.tipo_meta }}</small>
+                    <div class="d-flex justify-content-end mt-1">
                       <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
                     </div>
-                    <!-- #2461 RN52/RN53: próxima repetição; "Última repetição" quando não há ciclo seguinte. -->
-                    @if (e.repeticao_ativa && e.proxima_repeticao) {
-                      <small class="d-block text-muted mt-1" title="Próxima repetição">
-                        🔄 {{ (e.proxima_repeticao | date:'dd/MM/yyyy') }}
-                      </small>
-                    } @else if (e.repeticao_ativa && e.ultima_repeticao) {
-                      <small class="d-block text-muted mt-1">Última repetição</small>
-                    }
                   </div>
                 </br-table-cell>
                 <br-table-cell horizontal-alignment="start">

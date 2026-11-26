@@ -35,14 +35,6 @@ class PlanoEntregaEntregaUpdateValidator
         // RN23-RN27: validação de datas contra os Planos de Trabalho com contribuição
         // vinculada, apenas quando as datas mudam em relação ao valor salvo.
         $this->validarAlteracaoDatas($dto, $entrega);
-
-        PlanoEntregaEntregaStoreValidator::validarRepeticaoPeriodica(
-            $dto->repeticaoAtiva,
-            $dto->repeticaoValor,
-            $dto->repeticaoUnidade,
-            $dto->dataInicio,
-            $dto->dataFim,
-        );
     }
 
     /**

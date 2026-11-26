@@ -41,6 +41,7 @@ Route::patch('plano-entrega/{planoEntregaId}/entrega/{entregaId}/cancelar-finali
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao', [RegistroExecucaoV2::class, 'index'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::post('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao', [RegistroExecucaoV2::class, 'store'])->whereUuid('planoEntregaId')->whereUuid('entregaId');
 Route::put('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao/{registroId}', [RegistroExecucaoV2::class, 'update'])->whereUuid('planoEntregaId')->whereUuid('entregaId')->whereUuid('registroId');
+Route::delete('plano-entrega/{planoEntregaId}/entrega/{entregaId}/registro-execucao/{registroId}', [RegistroExecucaoV2::class, 'destroy'])->whereUuid('planoEntregaId')->whereUuid('entregaId')->whereUuid('registroId');
 
 // #2495: Modal de Gerenciamento de Vínculos da Entrega.
 Route::get('plano-entrega/{planoEntregaId}/entrega/{entregaId}/vinculos', [VinculoV2::class, 'index'])->whereUuid('planoEntregaId')->whereUuid('entregaId');

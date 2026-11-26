@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
-use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
 use App\Exceptions\ValidateException;
 use App\Models\PlanoEntregaEntrega;
@@ -33,15 +32,8 @@ function criarUpdateValidator(
     );
 }
 
-function criarUpdateDTO(array $overrides = []): PlanoEntregaEntregaUpdateDTO
+function criarUpdateDTO(array $data = []): PlanoEntregaEntregaUpdateDTO
 {
-    $defaults = [
-        'repeticao_ativa' => false,
-        'repeticao_valor' => null,
-        'repeticao_unidade' => null,
-    ];
-    $data = array_merge($defaults, $overrides);
-
     return new PlanoEntregaEntregaUpdateDTO(
         planoEntregaId: 'plano-1',
         entregaId: 'entrega-1',
@@ -49,14 +41,9 @@ function criarUpdateDTO(array $overrides = []): PlanoEntregaEntregaUpdateDTO
         descricao: 'Nova descrição',
         dataInicio: $data['data_inicio'] ?? '2026-01-01',
         dataFim: $data['data_fim'] ?? '2026-06-30',
-        iniciarAutomaticamente: false,
         tipoMeta: TipoMeta::QUANTIDADE,
         metaValor: 30.0,
-        progressoInicio: 0.0,
         descricaoMeta: 'Meta revisada',
-        repeticaoAtiva: $data['repeticao_ativa'],
-        repeticaoValor: $data['repeticao_valor'],
-        repeticaoUnidade: $data['repeticao_unidade'],
         demandanteId: 'unidade-1',
         destinatario: 'Diretoria',
     );
@@ -239,19 +226,4 @@ describe('PlanoEntregaEntregaUpdateValidator (RN23-RN27)', function () {
             expect($e->getMessage())->toBe('Não é possível alterar as datas da Entrega porque existem contribuições vinculadas a Planos de Trabalho concluídos ou a períodos avaliativos que estão aguardando avaliação ou já foram avaliados.');
         }
     });
-
-    test('repetição periódica continua sendo validada', function () {
-        $repo = mockRepoComPts([]);
-        $validator = criarUpdateValidator($repo);
-        $dto = criarUpdateDTO([
-            'data_inicio' => '2027-01-01',
-            'data_fim' => '2027-06-30',
-            'repeticao_ativa' => true,
-            'repeticao_valor' => 0,
-            'repeticao_unidade' => RepeticaoUnidade::DIA,
-        ]);
-        $entrega = criarEntregaSalva();
-
-        $validator->validar($dto, $entrega);
-    })->throws(ValidateException::class);
 });
