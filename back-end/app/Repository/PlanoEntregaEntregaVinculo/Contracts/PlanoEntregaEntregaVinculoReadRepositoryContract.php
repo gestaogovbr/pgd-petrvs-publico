@@ -33,4 +33,24 @@ interface PlanoEntregaEntregaVinculoReadRepositoryContract
      * @return list<array{id: string, entrega_vinculada_id: string}>
      */
     public function listarVinculosEntregaVinculados(string $entregaId): array;
+
+    /**
+     * IDs das entregas SUPERIORES à entrega informada, cobrindo as duas representações:
+     * - X é a dona vinculando entrega de unidade superior (modal RN37 e hierarquia: filho → pai);
+     * - X é a vinculada apontada por uma dona de unidade subordinada (representação invertida).
+     * Ordenados por created_at, sem duplicatas; vínculos removidos (soft delete) são ignorados.
+     *
+     * @return list<string>
+     */
+    public function listarEntregaSuperiorIds(string $entregaId): array;
+
+    /**
+     * IDs das entregas SUBORDINADAS à entrega informada, cobrindo as duas representações:
+     * - X é a vinculada apontada por uma filha (hierarquia: filha → pai, direcao SUPERIOR);
+     * - X é a dona que vinculou entrega de unidade subordinada (modal RN38).
+     * Sem duplicatas; vínculos removidos (soft delete) são ignorados.
+     *
+     * @return list<string>
+     */
+    public function listarEntregaSubordinadaIds(string $entregaId): array;
 }

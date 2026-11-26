@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntregaVinculo\Eloquent;
 
+use App\Enums\DirecaoVinculoEntrega;
 use App\Models\PlanoEntregaEntregaObjetivo;
 use App\Models\PlanoEntregaEntregaProcesso;
 use App\Models\PlanoEntregaEntregaVinculo;
@@ -57,5 +58,61 @@ class EloquentPlanoEntregaEntregaVinculoReadRepository extends AbstractEloquentR
                 'entrega_vinculada_id' => (string) $v->entrega_vinculada_id,
             ])
             ->all();
+    }
+
+    /** @return list<string> IDs das entregas SUPERIORES à entrega, ordenados por created_at, sem duplicatas */
+    public function listarEntregaSuperiorIds(string $entregaId): array
+    {
+        return $this->model->newQuery()
+            ->whereNull('deleted_at')
+            ->where(function ($q) use ($entregaId) {
+                $q->where(function ($qq) use ($entregaId) {
+                    $qq->where('entrega_id', $entregaId)
+                        ->where('direcao', DirecaoVinculoEntrega::SUPERIOR->value);
+                })->orWhere(function ($qq) use ($entregaId) {
+                    $qq->where('entrega_vinculada_id', $entregaId)
+                        ->where('direcao', DirecaoVinculoEntrega::SUBORDINADA->value);
+                });
+            })
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (PlanoEntregaEntregaVinculo $v): string => $this->ladoOposto($v, $entregaId))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * O "outro lado" da row de vínculo em relação à entrega pesquisada:
+     * se a entrega é a dona, o outro lado é a vinculada; se é a vinculada, é a dona.
+     */
+    public function listarEntregaSubordinadaIds(string $entregaId): array
+    {
+        return $this->model->newQuery()
+            ->whereNull('deleted_at')
+            ->where(function ($q) use ($entregaId) {
+                $q->where(function ($qq) use ($entregaId) {
+                    $qq->where('entrega_vinculada_id', $entregaId)
+                        ->where('direcao', DirecaoVinculoEntrega::SUPERIOR->value);
+                })->orWhere(function ($qq) use ($entregaId) {
+                    $qq->where('entrega_id', $entregaId)
+                        ->where('direcao', DirecaoVinculoEntrega::SUBORDINADA->value);
+                });
+            })
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (PlanoEntregaEntregaVinculo $v): string => $this->ladoOposto($v, $entregaId))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * O "outro lado" da row de vínculo em relação à entrega pesquisada:
+     * se a entrega é a dona, o outro lado é a vinculada; se é a vinculada, é a dona.
+     */
+    private function ladoOposto(PlanoEntregaEntregaVinculo $v, string $entregaId): string
+    {
+        return (string) ($v->entrega_id === $entregaId ? $v->entrega_vinculada_id : $v->entrega_id);
     }
 }

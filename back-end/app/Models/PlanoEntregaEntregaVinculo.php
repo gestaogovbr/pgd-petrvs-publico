@@ -23,6 +23,7 @@ class PlanoEntregaEntregaVinculo extends ModelBase
   public $fillable = [ /* TYPE; NULL?; DEFAULT?; */ // COMMENT
     'entrega_id', /* char(36); NOT NULL; */
     'entrega_vinculada_id', /* char(36); NOT NULL; */
+    'direcao', /* varchar(20); NULL; */ // SUPERIOR, SUBORDINADA, MESMA_UNIDADE, INDEFINIDA
     //'deleted_at', /* timestamp; */
   ];
 

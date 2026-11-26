@@ -6,7 +6,8 @@ namespace App\V2\PlanoEntrega\Entrega\DTOs;
 
 /**
  * Dados da Entrega que existiam na v1 e não são tratados pelas telas v2.
- * Exibidos somente para entregas de planos criados na v1.
+ * Exibidos somente para entregas de planos criados na v1. A entrega superior NÃO
+ * faz parte dos dados legados: a hierarquia vive em planos_entregas_entregas_vinculos.
  */
 class EntregaLegadoDTO
 {
@@ -25,10 +26,6 @@ class EntregaLegadoDTO
         public readonly ?float $progressoEsperado,
         public readonly ?float $progressoRealizado,
         public readonly bool $homologado,
-        public readonly ?string $entregaSuperiorNome,
-        public readonly ?string $entregaSuperiorUnidadeSigla,
-        public readonly ?int $entregaSuperiorPlanoNumero,
-        public readonly ?string $entregaSuperiorPlanoNome,
         public readonly array $produtos,
         public readonly array $comentarios,
     ) {}
@@ -46,10 +43,6 @@ class EntregaLegadoDTO
             'progresso_esperado' => $this->progressoEsperado,
             'progresso_realizado' => $this->progressoRealizado,
             'homologado' => $this->homologado,
-            'entrega_superior_nome' => $this->entregaSuperiorNome,
-            'entrega_superior_unidade_sigla' => $this->entregaSuperiorUnidadeSigla,
-            'entrega_superior_plano_numero' => $this->entregaSuperiorPlanoNumero,
-            'entrega_superior_plano_nome' => $this->entregaSuperiorPlanoNome,
             'produtos' => $this->produtos,
             'comentarios' => $this->comentarios,
         ];

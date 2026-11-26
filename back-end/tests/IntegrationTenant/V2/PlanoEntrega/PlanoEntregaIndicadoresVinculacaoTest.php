@@ -41,6 +41,20 @@ class PlanoEntregaIndicadoresVinculacaoTest extends DatabaseTenantTestCase
             ->create($attributes);
     }
 
+    /**
+     * Cria o vínculo de hierarquia na tabela planos_entregas_entregas_vinculos:
+     * entrega_id = filha, entrega_vinculada_id = entrega superior (pai).
+     */
+    private function vincularEntregaSuperior(PlanoEntregaEntrega $filha, PlanoEntregaEntrega $superior): void
+    {
+        DB::table('planos_entregas_entregas_vinculos')->insert([
+            'id' => (string) Str::uuid(),
+            'entrega_id' => $filha->id,
+            'entrega_vinculada_id' => $superior->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
     private function vincularObjetivo(string $entregaId): void
     {
         $planejamentoId = (string) Str::uuid();
@@ -116,7 +130,7 @@ class PlanoEntregaIndicadoresVinculacaoTest extends DatabaseTenantTestCase
     public function test_entregas_com_hierarquia_contam_em_outras(): void
     {
         $pai = $this->novaEntrega();
-        $this->novaEntrega(['entrega_pai_id' => $pai->id]);
+        $this->vincularEntregaSuperior($this->novaEntrega(), $pai);
 
         $dto = $this->indicadores();
 
@@ -157,7 +171,7 @@ class PlanoEntregaIndicadoresVinculacaoTest extends DatabaseTenantTestCase
     {
         $pai = $this->novaEntrega();
         $this->vincularObjetivo($pai->id);
-        $this->novaEntrega(['entrega_pai_id' => $pai->id]);
+        $this->vincularEntregaSuperior($this->novaEntrega(), $pai);
 
         $dto = $this->indicadores();
 

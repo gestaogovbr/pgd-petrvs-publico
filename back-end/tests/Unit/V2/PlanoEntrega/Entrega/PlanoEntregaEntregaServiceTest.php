@@ -541,10 +541,6 @@ describe('PlanoEntregaEntregaService::legado', function () {
             progressoEsperado: 50.0,
             progressoRealizado: 25.0,
             homologado: true,
-            entregaSuperiorNome: null,
-            entregaSuperiorUnidadeSigla: null,
-            entregaSuperiorPlanoNumero: null,
-            entregaSuperiorPlanoNome: null,
             produtos: [],
             comentarios: [],
         );

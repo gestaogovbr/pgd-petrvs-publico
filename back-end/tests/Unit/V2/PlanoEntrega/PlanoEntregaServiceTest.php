@@ -141,19 +141,22 @@ describe('PlanoEntregaService::store', function () {
 
         $pai = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
         $pai->id = 'ent-pai';
-        $pai->entrega_pai_id = null;
         $pai->unidade_id = 'unidade-1';
         $pai->descricao = 'Pai';
         $pai->setRelation('objetivos', new Collection());
         $pai->setRelation('processos', new Collection());
+        $pai->setRelation('vinculosEntregas', new Collection());
 
         $filho = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
         $filho->id = 'ent-filho';
-        $filho->entrega_pai_id = 'ent-pai';
         $filho->unidade_id = 'unidade-1';
         $filho->descricao = 'Filho';
         $filho->setRelation('objetivos', new Collection());
         $filho->setRelation('processos', new Collection());
+        $vinuloPai = Mockery::mock(\App\Models\PlanoEntregaEntregaVinculo::class)->makePartial();
+        $vinuloPai->entrega_vinculada_id = 'ent-pai';
+        $vinuloPai->deleted_at = null;
+        $filho->setRelation('vinculosEntregas', new Collection([$vinuloPai]));
 
         $this->entregaRepository->shouldReceive('findAllByPlanoComVinculos')->once()
             ->with('pe-origem')->andReturn(new Collection([$filho, $pai]));
@@ -163,21 +166,21 @@ describe('PlanoEntregaService::store', function () {
         $novoFilho = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
         $novoFilho->id = 'novo-filho';
 
-        // Pai criado primeiro (entrega_pai_id null), depois filho remapeado para o novo id do pai.
+        // Vinculada (pai) criada primeiro, depois a filha com o vínculo remapeado na tabela de vínculos.
         $this->entregaRepository->shouldReceive('createForPlano')->once()
             ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Pai'
-                && $a['entrega_pai_id'] === null
                 && $a['data_inicio'] === '2027-01-01'
                 && $a['data_fim'] === null
                 && $a['situacao'] === 'INCLUIDO'))
             ->andReturn($novoPai);
 
         $this->entregaRepository->shouldReceive('createForPlano')->once()
-            ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Filho'
-                && $a['entrega_pai_id'] === 'novo-pai'))
+            ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Filho'))
             ->andReturn($novoFilho);
 
         $this->entregaRepository->shouldReceive('createVinculos')->twice();
+        $this->entregaRepository->shouldReceive('createVinculosEntregas')->with('novo-filho', ['novo-pai']);
+        $this->entregaRepository->shouldReceive('createVinculosEntregas')->with('novo-pai', []);
 
         $result = $this->service->store($data);
 
@@ -896,7 +899,7 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'realizado' => ['quantitativo' => 75],
                 'etiquetas' => '[]',
                 'situacao' => 'EM_ANDAMENTO',
-                'entrega_pai_id' => null,
+                'vinculo_entrega_superior' => 0,
                 'ponto_focal_nome' => 'Ana Souza',
                 'esforco_planejado' => 40.0,
                 'esforco_realizado' => 10.0,
@@ -941,7 +944,8 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => null,
                 'data_inicio' => '2020-01-01', 'data_fim' => '2020-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
+                'repeticao_ativa' => 0, 'repeticao_valor' => null, 'repeticao_unidade' => null,
+                'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'vinculo_entrega_superior' => 0,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
             ],
@@ -966,7 +970,8 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega com etiquetas',
                 'data_inicio' => '2026-01-01', 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'etiquetas' => $etiquetas, 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
+                'repeticao_ativa' => 0, 'repeticao_valor' => null, 'repeticao_unidade' => null,
+                'etiquetas' => $etiquetas, 'situacao' => 'EM_ANDAMENTO', 'vinculo_entrega_superior' => 0,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
             ],
@@ -988,7 +993,10 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega legada',
                 'data_inicio' => '2026-01-01', 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
+                // Repetição ativa sem valor/unidade (legado): sem ciclo calculável
+                // → sem próxima repetição e marcada como última.
+                'repeticao_ativa' => 1,
+                'situacao' => 'EM_ANDAMENTO', 'vinculo_entrega_superior' => 0,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
             ],

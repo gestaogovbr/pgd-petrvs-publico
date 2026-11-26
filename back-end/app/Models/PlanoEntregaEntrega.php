@@ -69,7 +69,6 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
     'ponto_focal_id', /* char(36); NULL; */ // Participante responsável (Ponto Focal) pela entrega
     'plano_entrega_id', /* char(36); NOT NULL; */
     'entrega_id', /* char(36); */
-    'entrega_pai_id', /* char(36); */
     'etiquetas', /* json; */ // Etiquetas da entrega
     'checklist', /* json; */ // Checklist da entrega
     'descricao_meta', /* longtext */ // Descrição da meta da entrega
@@ -153,10 +152,14 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
     return $this->hasMany(StatusJustificativa::class, 'plano_entrega_entrega_id');
   }
 
-  public function entregaPai(): BelongsTo
+  /**
+   * Rows da tabela de vínculos onde esta entrega é a vinculada (entrega_vinculada_id) —
+   * as entregas que apontam para ela (hierarquia: filhas; #2495: donas ad-hoc).
+   */
+  public function vinculosComoVinculada(): HasMany
   {
-    return $this->belongsTo(PlanoEntregaEntrega::class, 'entrega_pai_id');
-  }        //nullable
+    return $this->hasMany(PlanoEntregaEntregaVinculo::class, 'entrega_vinculada_id');
+  }
 
   /** #2495: vínculos desta entrega com entregas de unidades superiores/subordinadas. */
   public function vinculosEntregas(): HasMany
@@ -167,11 +170,6 @@ class PlanoEntregaEntrega extends ModelBase implements HasStatusHistory
   public function produtos()
   {
     return $this->hasMany(PlanoEntregaEntregaProduto::class, 'entrega_id');
-  }
-
-  public function setEntregaPaiIdAttribute($value)
-  {
-    $this->attributes['entrega_pai_id'] = empty($value) ? null : $value;
   }
 
   public function setPontoFocalIdAttribute($value)

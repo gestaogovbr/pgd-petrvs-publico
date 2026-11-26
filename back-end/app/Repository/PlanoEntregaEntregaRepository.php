@@ -196,6 +196,17 @@ class PlanoEntregaEntregaRepository
     }
 
     /**
+     * #2498 RN87-IV: replica os vínculos de hierarquia (planos_entregas_entregas_vinculos)
+     * para a Entrega clonada: entrega_id = nova entrega, entrega_vinculada_id = pai.
+     *
+     * @param array<int, string> $entregaVinculadaIds ids das entregas vinculadas
+     */
+    public function createVinculosEntregas(string $entregaId, array $entregaVinculadaIds): void
+    {
+        $this->writeRepository->createVinculosEntregas($entregaId, $entregaVinculadaIds);
+    }
+
+    /**
      * RN71/RN72: exclui (soft delete) a Entrega e as informações a ela diretamente
      * vinculadas (comentários, reações, progressos, produtos). Preserva o histórico.
      */
