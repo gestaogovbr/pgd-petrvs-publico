@@ -116,9 +116,9 @@ class EloquentRelatorioEntregaReadRepository implements RelatorioEntregaReadRepo
                     INNER JOIN '.self::TABELA_PROCESSO.' item
                         ON item.id = p.'.self::COLUNA_PROCESSO.' AND item.deleted_at IS NULL
                     WHERE p.entrega_id = pee.id AND p.deleted_at IS NULL) as qtd_cadeia_valor'),
-                DB::raw('(SELECT COUNT(*) FROM planos_entregas_entregas oe
-                    WHERE oe.deleted_at IS NULL
-                    AND (oe.entrega_pai_id = pee.id OR oe.id = pee.entrega_pai_id)) as qtd_outras_entregas'),
+                DB::raw('(SELECT COUNT(*) FROM planos_entregas_entregas_vinculos ov
+                    WHERE ov.deleted_at IS NULL
+                    AND (ov.entrega_vinculada_id = pee.id OR ov.entrega_id = pee.id)) as qtd_outras_entregas'),
                 DB::raw("(SELECT COUNT(DISTINCT pt.usuario_id)
                     FROM planos_trabalhos_entregas pte
                     INNER JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id AND pt.deleted_at IS NULL AND pt.status <> 'CANCELADO'

@@ -272,14 +272,21 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->orderBy('pee.descricao')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, cat.tipo_indicador, pee.etiquetas, pee.situacao, pee.entrega_pai_id,
+                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa,
+                pee.repeticao_valor, pee.repeticao_unidade, pee.etiquetas, pee.situacao,
                 COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
                 WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_processos pep
                 WHERE pep.entrega_id = pee.id AND pep.deleted_at IS NULL) as vinculo_cadeia_valor')
-            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas filhas
-                WHERE filhas.entrega_pai_id = pee.id AND filhas.deleted_at IS NULL) as vinculo_entrega_subordinada')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_vinculos sup
+                WHERE sup.deleted_at IS NULL
+                  AND ((sup.entrega_id = pee.id AND sup.direcao = \'SUPERIOR\')
+                    OR (sup.entrega_vinculada_id = pee.id AND sup.direcao = \'SUBORDINADA\'))) as vinculo_entrega_superior')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_vinculos filhas
+                WHERE filhas.deleted_at IS NULL
+                  AND ((filhas.entrega_vinculada_id = pee.id AND filhas.direcao = \'SUPERIOR\')
+                    OR (filhas.entrega_id = pee.id AND filhas.direcao = \'SUBORDINADA\'))) as vinculo_entrega_subordinada')
             ->get();
 
         return $rows->map(fn ($r) => $this->completaLinhaComEsforcos((array) $r, $esforcos))->all();
@@ -506,25 +513,32 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
              ->distinct()
              ->count('pee.id');
 
-         // "Outras entregas": vínculo com outra Entrega — é filha de uma Entrega superior
-         // (entrega_pai_id preenchido) ou é pai de alguma Entrega subordinada. Não é
-         // mutuamente exclusivo com Planejamento Institucional/Cadeia de Valor.
+         // "Outras entregas": vínculo com outra Entrega — é a vinculada de uma entrega
+         // superior (row como filha) ou vinculou alguma Entrega subordinada (row como
+         // vinculada) na tabela planos_entregas_entregas_vinculos. Não é mutuamente
+         // exclusivo com Planejamento Institucional/Cadeia de Valor.
          $vinculadasOutras = DB::table('planos_entregas_entregas as pee')
              ->where('pee.plano_entrega_id', $planoEntregaId)
              ->whereNull('pee.deleted_at')
              ->where(function ($query) {
-                 $query->whereNotNull('pee.entrega_pai_id')
+                 $query->whereExists(function ($sub) {
+                         $sub->selectRaw('1')
+                             ->from('planos_entregas_entregas_vinculos as sup')
+                             ->whereColumn('sup.entrega_id', 'pee.id')
+                             ->whereNull('sup.deleted_at');
+                     })
                      ->orWhereExists(function ($sub) {
                          $sub->selectRaw('1')
-                             ->from('planos_entregas_entregas as filhas')
-                             ->whereColumn('filhas.entrega_pai_id', 'pee.id')
+                             ->from('planos_entregas_entregas_vinculos as filhas')
+                             ->whereColumn('filhas.entrega_vinculada_id', 'pee.id')
                              ->whereNull('filhas.deleted_at');
                      });
              })
              ->distinct()
              ->count('pee.id');
 
-         // "Sem vinculação": sem objetivo, sem processo, sem Entrega superior e sem subordinadas.
+         // "Sem vinculação": sem objetivo, sem processo, sem vínculo com outra Entrega
+         // (nem como filha, nem como vinculada).
          $semVinculacao = DB::table('planos_entregas_entregas as pee')
              ->leftJoin('planos_entregas_entregas_objetivos as peeo', function ($join) {
                  $join->on('peeo.entrega_id', '=', 'pee.id')->whereNull('peeo.deleted_at');
@@ -534,14 +548,16 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
              })
              ->where('pee.plano_entrega_id', $planoEntregaId)
              ->whereNull('pee.deleted_at')
-             ->whereNull('pee.entrega_pai_id')
              ->whereNull('peeo.id')
              ->whereNull('peep.id')
              ->whereNotExists(function ($sub) {
                  $sub->selectRaw('1')
-                     ->from('planos_entregas_entregas as filhas')
-                     ->whereColumn('filhas.entrega_pai_id', 'pee.id')
-                     ->whereNull('filhas.deleted_at');
+                     ->from('planos_entregas_entregas_vinculos as vinc')
+                     ->where(function ($q) {
+                         $q->whereColumn('vinc.entrega_id', 'pee.id')
+                             ->orWhereColumn('vinc.entrega_vinculada_id', 'pee.id');
+                     })
+                     ->whereNull('vinc.deleted_at');
              })
              ->distinct()
              ->count('pee.id');

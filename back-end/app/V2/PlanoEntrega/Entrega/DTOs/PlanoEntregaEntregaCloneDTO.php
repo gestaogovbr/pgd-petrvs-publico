@@ -12,8 +12,9 @@ use App\Models\PlanoEntregaEntrega;
  * de um Plano de Entregas.
  *
  * Copia (RN87): metas, repetição da meta, etiquetas, checklist (resetado), vínculos
- * (objetivos/processos), descrições, destinatário, ponto focal, unidade, catálogo de
- * entrega e a hierarquia (entrega_pai_id original, remapeada no service).
+ * (objetivos/processos e entregas vinculadas), descrições, destinatário, ponto focal,
+ * unidade, catálogo de entrega e a hierarquia (entregas vinculadas, remapeadas no
+ * service via planos_entregas_entregas_vinculos).
  *
  * NÃO copia (RN85/RN86): datas (data_inicio/data_fim), e tudo derivado de vínculo de
  * Planos de Trabalho — realizado, progresso_inicio/esperado/realizado, homologado,
@@ -27,10 +28,10 @@ class PlanoEntregaEntregaCloneDTO
      * @param array<int, array<string, mixed>>|null $checklist
      * @param array<int, string> $objetivosIds planejamento_objetivo_id dos vínculos de planejamento
      * @param array<int, string> $processosIds cadeia_processo_id dos vínculos de cadeia de valor
+     * @param array<int, string> $vinculadasIds ids das entregas vinculadas (hierarquia) desta entrega
      */
     public function __construct(
         public readonly ?string $entregaIdOriginal,
-        public readonly ?string $entregaPaiIdOriginal,
         public readonly string $unidadeId,
         public readonly ?string $entregaId,
         public readonly ?string $pontoFocalId,
@@ -47,13 +48,13 @@ class PlanoEntregaEntregaCloneDTO
         public readonly ?string $repeticaoUnidade,
         public readonly array $objetivosIds,
         public readonly array $processosIds,
+        public readonly array $vinculadasIds = [],
     ) {}
 
     public static function fromEntrega(PlanoEntregaEntrega $entrega): self
     {
         return new self(
             entregaIdOriginal: $entrega->id,
-            entregaPaiIdOriginal: $entrega->entrega_pai_id,
             unidadeId: $entrega->unidade_id,
             entregaId: $entrega->entrega_id,
             pontoFocalId: $entrega->ponto_focal_id,
@@ -74,6 +75,13 @@ class PlanoEntregaEntregaCloneDTO
             processosIds: $entrega->relationLoaded('processos')
                 ? $entrega->processos->pluck('cadeia_processo_id')->all()
                 : [],
+            vinculadasIds: $entrega->relationLoaded('vinculosEntregas')
+                ? $entrega->vinculosEntregas
+                    ->whereNull('deleted_at')
+                    ->pluck('entrega_vinculada_id')
+                    ->map(static fn ($id): string => (string) $id)
+                    ->all()
+                : [],
         );
     }
 
@@ -84,12 +92,11 @@ class PlanoEntregaEntregaCloneDTO
      *
      * @return array<string, mixed>
      */
-    public function toArray(string $dataInicioPlano, ?string $entregaPaiIdNovo): array
+    public function toArray(string $dataInicioPlano): array
     {
         return [
             'unidade_id' => $this->unidadeId,
             'entrega_id' => $this->entregaId,
-            'entrega_pai_id' => $entregaPaiIdNovo,
             'ponto_focal_id' => $this->pontoFocalId,
             'descricao' => $this->descricao,
             'descricao_entrega' => $this->descricaoEntrega,

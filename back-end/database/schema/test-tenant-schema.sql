@@ -1650,9 +1650,11 @@ CREATE TABLE `planos_entregas_entregas_vinculos` (
   `deleted_at` timestamp NULL DEFAULT NULL,
   `entrega_id` char(36) NOT NULL COMMENT 'Entrega "dona" do vínculo (planos_entregas_entregas)',
   `entrega_vinculada_id` char(36) NOT NULL COMMENT 'Entrega vinculada, de unidade superior ou subordinada (planos_entregas_entregas)',
+  `direcao` varchar(20) DEFAULT NULL COMMENT 'Direção hierárquica da vinculação: SUPERIOR, SUBORDINADA, MESMA_UNIDADE ou INDEFINIDA',
   PRIMARY KEY (`id`),
   KEY `idx_pee_vinc_entrega_id` (`entrega_id`),
   KEY `idx_pee_vinc_entrega_vinc_id` (`entrega_vinculada_id`),
+  KEY `idx_pee_vinc_direcao` (`direcao`),
   CONSTRAINT `fk_pee_vinc_entrega_id` FOREIGN KEY (`entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_pee_vinc_entrega_vinc_id` FOREIGN KEY (`entrega_vinculada_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

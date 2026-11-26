@@ -48,7 +48,24 @@ class EloquentPlanoEntregaEntregaVinculoWriteRepository extends AbstractEloquent
     {
         $desejados = array_values(array_unique($desejadosIds));
 
-        return DB::transaction(function () use ($secao, $entregaId, $desejados): array {
+        // Para vínculos Entrega-Entrega, deriva e persiste a direção hierárquica
+        // (SUPERIOR/SUBORDINADA/MESMA_UNIDADE/INDEFINIDA) no momento da criação.
+        $derivadorDirecao = $secao->tipo->isEntrega()
+            ? function (string $entregaDonaId, string $entregaVinculadaId): string {
+                $dona = \App\Models\PlanoEntregaEntrega::find($entregaDonaId);
+                $vinculada = \App\Models\PlanoEntregaEntrega::find($entregaVinculadaId);
+
+                if ($dona === null || $vinculada === null) {
+                    return \App\Enums\DirecaoVinculoEntrega::INDEFINIDA->value;
+                }
+
+                return app(\App\V2\PlanoEntrega\Entrega\Vinculo\DerivadorDirecaoVinculo::class)
+                    ->derivar($dona, $vinculada)
+                    ->value;
+            }
+            : null;
+
+        return DB::transaction(function () use ($secao, $entregaId, $desejados, $derivadorDirecao): array {
             $atuais = $this->queryDaEntrega($secao, $entregaId)
                 ->pluck($secao->coluna)
                 ->map(static fn ($v): string => (string) $v)
@@ -58,7 +75,7 @@ class EloquentPlanoEntregaEntregaVinculoWriteRepository extends AbstractEloquent
             $remover = array_values(array_diff($atuais, $desejados));
 
             foreach ($incluir as $elementoId) {
-                VinculoEntregaFactory::criar($secao, $entregaId, $elementoId);
+                VinculoEntregaFactory::criar($secao, $entregaId, $elementoId, $derivadorDirecao);
             }
 
             if ($remover !== []) {

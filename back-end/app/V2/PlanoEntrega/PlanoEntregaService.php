@@ -68,7 +68,8 @@ class PlanoEntregaService
     /**
      * #2498 RN81-90: cria o novo PE a partir de um PE de origem, copiando as Entregas
      * (metas, repetição, etiquetas, vínculos, checklist resetado) e preservando a
-     * hierarquia (entrega_pai_id remapeada). Datas e dados derivados de PT não são
+     * hierarquia (vínculos remapeados na tabela planos_entregas_entregas_vinculos).
+     * Datas e dados derivados de PT não são
      * copiados. O novo PE nasce em Rascunho (INCLUIDO) e a origem fica intacta.
      */
     private function clonar(PlanoEntregaStoreDTO $dto): PlanoEntrega
@@ -89,7 +90,7 @@ class PlanoEntregaService
 
     /**
      * #2498 RN85/RN87: clona as Entregas do PE de origem para o novo PE, remapeando a
-     * hierarquia (entrega_pai_id) dos ids antigos para os novos.
+     * hierarquia (vínculos) dos ids antigos para os novos.
      */
     private function clonarEntregas(string $planoOrigemId, PlanoEntrega $clone, string $dataInicioPlano): void
     {
@@ -98,9 +99,9 @@ class PlanoEntregaService
     }
 
     /**
-     * Processa as Entregas em ordem de hierarquia (pais antes dos filhos), criando cada
-     * uma no novo PE e registrando o mapeamento id antigo -> novo para remapear
-     * entrega_pai_id das filhas.
+     * Processa as Entregas em ordem de hierarquia (vinculadas antes das donas), criando cada
+     * uma no novo PE e registrando o mapeamento id antigo -> novo para remapear os vínculos
+     * de hierarquia das filhas (planos_entregas_entregas_vinculos).
      *
      * @param Collection<int, PlanoEntregaEntrega> $entregas
      */
@@ -114,22 +115,29 @@ class PlanoEntregaService
             $progrediu = false;
 
             foreach ($pendentes as $chave => $entregaDTO) {
-                $paiOriginal = $entregaDTO->entregaPaiIdOriginal;
+                $vinculadas = $entregaDTO->vinculadasIds;
 
-                if ($paiOriginal !== null && !array_key_exists($paiOriginal, $mapaIds)) {
+                if ($vinculadas !== [] && array_filter(
+                    $vinculadas,
+                    static fn (string $id): bool => !array_key_exists($id, $mapaIds),
+                ) !== []) {
                     continue;
                 }
 
-                $paiNovo = $paiOriginal !== null ? $mapaIds[$paiOriginal] : null;
                 $nova = $this->planoEntregaEntregaRepository->createForPlano(
                     $clone->id,
-                    $entregaDTO->toArray($dataInicioPlano, $paiNovo),
+                    $entregaDTO->toArray($dataInicioPlano),
                 );
 
                 $this->planoEntregaEntregaRepository->createVinculos(
                     $nova->id,
                     $entregaDTO->objetivosIds,
                     $entregaDTO->processosIds,
+                );
+
+                $this->planoEntregaEntregaRepository->createVinculosEntregas(
+                    $nova->id,
+                    array_map(static fn (string $id): string => $mapaIds[$id], $vinculadas),
                 );
 
                 if ($entregaDTO->entregaIdOriginal !== null) {
@@ -141,7 +149,7 @@ class PlanoEntregaService
             }
 
             if (!$progrediu) {
-                // #2498: pai órfão (fora do plano) — cria as restantes como raiz.
+                // #2498: vinculação órfã (fora do plano) — cria as restantes como raiz.
                 $pendentes = $this->criarPendentesComoRaiz($pendentes, $clone, $dataInicioPlano, $mapaIds);
             }
         }
@@ -157,13 +165,22 @@ class PlanoEntregaService
         foreach ($pendentes as $entregaDTO) {
             $nova = $this->planoEntregaEntregaRepository->createForPlano(
                 $clone->id,
-                $entregaDTO->toArray($dataInicioPlano, null),
+                $entregaDTO->toArray($dataInicioPlano),
             );
 
             $this->planoEntregaEntregaRepository->createVinculos(
                 $nova->id,
                 $entregaDTO->objetivosIds,
                 $entregaDTO->processosIds,
+            );
+
+            // Vinculações já criadas no clone (as órfãs, fora do plano, são descartadas).
+            $this->planoEntregaEntregaRepository->createVinculosEntregas(
+                $nova->id,
+                array_values(array_filter(
+                    $entregaDTO->vinculadasIds,
+                    static fn (string $id): bool => array_key_exists($id, $mapaIds),
+                )),
             );
 
             if ($entregaDTO->entregaIdOriginal !== null) {
@@ -397,7 +414,7 @@ class PlanoEntregaService
             esforcoRealizado: round((float) $linha['esforco_realizado'], 1),
             vinculoPlanejamento: (bool) $linha['vinculo_planejamento'],
             vinculoCadeiaValor: (bool) $linha['vinculo_cadeia_valor'],
-            vinculoEntregaSuperior: $linha['entrega_pai_id'] !== null,
+            vinculoEntregaSuperior: (bool) $linha['vinculo_entrega_superior'],
             vinculoEntregaSubordinada: (bool) $linha['vinculo_entrega_subordinada'],
             pontoFocalNome: $linha['ponto_focal_nome'],
             situacao: $situacao->value,

@@ -88,13 +88,16 @@ describe('PlanoEntregaEntregaService::legado', function () {
 
         $pai = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->create(['descricao' => 'Entrega Superior']);
         $entrega = PlanoEntregaEntrega::factory()->forPlanoEntrega($plano)->forEntregaCatalogo($catalogo)->create([
-            'entrega_pai_id' => $pai->id,
             'meta' => ['valor' => 1000],
             'progresso_inicio' => ['valor' => 100],
             'realizado' => ['valor' => 250],
             'progresso_esperado' => 50,
             'progresso_realizado' => 25.5,
             'homologado' => true,
+        ]);
+        DB::table('planos_entregas_entregas_vinculos')->insert([
+            'id' => (string) Str::uuid(), 'entrega_id' => $entrega->id,
+            'entrega_vinculada_id' => $pai->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $produtoId = (string) Str::uuid();
@@ -128,8 +131,8 @@ describe('PlanoEntregaEntregaService::legado', function () {
             ->and($legado['progresso_esperado'])->toBe(50.0)
             ->and($legado['progresso_realizado'])->toBe(25.5)
             ->and($legado['homologado'])->toBeTrue()
-            ->and($legado['entrega_superior_nome'])->toBe('Entrega Superior')
-            ->and($legado['entrega_superior_plano_numero'])->toBe((int) $plano->fresh()->numero)
+            // A entrega superior não é dado legado: a hierarquia vive na tabela de vínculos
+            // e não é mais campo do DTO.
             ->and($legado['produtos'])->toBe([['nome' => 'Produto A', 'tipo' => 'produto']])
             ->and($legado['comentarios'])->toHaveCount(1)
             ->and($legado['comentarios'][0]['texto'])->toBe('Comentário público')
@@ -146,7 +149,6 @@ describe('PlanoEntregaEntregaService::legado', function () {
 
         expect($legado['formato_meta_legado'])->toBeFalse()
             ->and($legado['meta_original'])->toBeNull()
-            ->and($legado['entrega_superior_nome'])->toBeNull()
             ->and($legado['produtos'])->toBe([])
             ->and($legado['comentarios'])->toBe([]);
     });

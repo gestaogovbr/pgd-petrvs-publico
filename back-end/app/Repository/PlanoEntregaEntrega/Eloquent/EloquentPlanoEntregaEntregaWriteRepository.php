@@ -8,6 +8,7 @@ use App\Enums\EntregaSituacao;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaObjetivo;
 use App\Models\PlanoEntregaEntregaProcesso;
+use App\Models\PlanoEntregaEntregaVinculo;
 use App\Repository\Eloquent\AbstractEloquentWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use Illuminate\Database\Eloquent\Model;
@@ -67,6 +68,39 @@ class EloquentPlanoEntregaEntregaWriteRepository extends AbstractEloquentWriteRe
             PlanoEntregaEntregaProcesso::create([
                 'cadeia_processo_id' => $processoId,
                 'entrega_id' => $entregaId,
+            ]);
+        }
+    }
+
+    /**
+     * Cria os vínculos de hierarquia (planos_entregas_entregas_vinculos) de uma Entrega:
+     * entrega_id = esta entrega (filha), entrega_vinculada_id = entrega vinculada (pai).
+     * Persiste a direção hierárquica derivada no momento da criação.
+     *
+     * @param array<int, string> $entregaVinculadaIds
+     */
+    public function createVinculosEntregas(string $entregaId, array $entregaVinculadaIds): void
+    {
+        if ($entregaVinculadaIds === []) {
+            return;
+        }
+
+        $dona = PlanoEntregaEntrega::find($entregaId);
+        if ($dona === null) {
+            return;
+        }
+
+        $derivador = app(\App\V2\PlanoEntrega\Entrega\Vinculo\DerivadorDirecaoVinculo::class);
+
+        foreach ($entregaVinculadaIds as $entregaVinculadaId) {
+            $vinculada = PlanoEntregaEntrega::find($entregaVinculadaId);
+
+            PlanoEntregaEntregaVinculo::create([
+                'entrega_id' => $entregaId,
+                'entrega_vinculada_id' => $entregaVinculadaId,
+                'direcao' => $vinculada === null
+                    ? \App\Enums\DirecaoVinculoEntrega::INDEFINIDA->value
+                    : $derivador->derivar($dona, $vinculada)->value,
             ]);
         }
     }

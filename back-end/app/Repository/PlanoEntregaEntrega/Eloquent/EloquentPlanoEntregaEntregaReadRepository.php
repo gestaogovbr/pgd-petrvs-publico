@@ -74,21 +74,15 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
 
     /**
      * Dados da v1 que a tela v2 da Entrega não trata: catálogo e tipo de indicador originais
-     * (incluindo VALOR e QUALITATIVO), parcelas de progresso, homologação, entrega superior
-     * (entrega_pai_id), produtos e comentários públicos.
+     * (incluindo VALOR e QUALITATIVO), parcelas de progresso, homologação, produtos e
+     * comentários públicos. A entrega superior NÃO é devolvida aqui: a hierarquia vive
+     * em planos_entregas_entregas_vinculos e não é dado legado.
      */
     public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO
     {
         $row = DB::table('planos_entregas_entregas as pee')
             ->leftJoin('entregas as e', function ($join): void {
                 $join->on('e.id', '=', 'pee.entrega_id')->whereNull('e.deleted_at');
-            })
-            ->leftJoin('planos_entregas_entregas as pai', function ($join): void {
-                $join->on('pai.id', '=', 'pee.entrega_pai_id')->whereNull('pai.deleted_at');
-            })
-            ->leftJoin('unidades as un', 'un.id', '=', 'pai.unidade_id')
-            ->leftJoin('planos_entregas as pep', function ($join): void {
-                $join->on('pep.id', '=', 'pai.plano_entrega_id')->whereNull('pep.deleted_at');
             })
             ->where('pee.id', $entregaId)
             ->whereNull('pee.deleted_at')
@@ -101,10 +95,6 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 'pee.progresso_esperado',
                 'pee.progresso_realizado',
                 'pee.homologado',
-                'pai.descricao as pai_nome',
-                'un.sigla as pai_unidade_sigla',
-                'pep.numero as pai_plano_numero',
-                'pep.nome as pai_plano_nome',
             )
             ->first();
 
@@ -120,10 +110,6 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             progressoEsperado: isset($row->progresso_esperado) ? (float) $row->progresso_esperado : null,
             progressoRealizado: isset($row->progresso_realizado) ? (float) $row->progresso_realizado : null,
             homologado: (bool) ($row->homologado ?? false),
-            entregaSuperiorNome: $row?->pai_nome,
-            entregaSuperiorUnidadeSigla: $row?->pai_unidade_sigla,
-            entregaSuperiorPlanoNumero: isset($row->pai_plano_numero) ? (int) $row->pai_plano_numero : null,
-            entregaSuperiorPlanoNome: $row?->pai_plano_nome,
             produtos: $this->produtosDaEntrega($entregaId),
             comentarios: $this->comentariosPublicosDaEntrega($entregaId),
         );
@@ -184,7 +170,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     {
         return $this->query()
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['objetivos', 'processos'])
+            ->with(['objetivos', 'processos', 'vinculosEntregas'])
             ->orderBy('created_at')
             ->get();
     }

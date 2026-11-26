@@ -119,14 +119,17 @@ describe('PlanoEntregaService::store clone (#2498 RN81-90)', function () {
             'entrega_id' => $pai->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        // Entrega FILHA (hierarquia).
+        // Entrega FILHA (hierarquia) — vínculo criado na tabela planos_entregas_entregas_vinculos.
         $filha = PlanoEntregaEntrega::factory()->forPlanoEntrega($origem)->create([
             'descricao' => 'Entrega Filha',
-            'entrega_pai_id' => $pai->id,
             'meta' => ['quantitativo' => 20],
             'checklist' => null,
             'situacao' => EntregaSituacao::EM_ANDAMENTO->value,
             'homologado' => true,
+        ]);
+        DB::table('planos_entregas_entregas_vinculos')->insert([
+            'id' => (string) Str::uuid(), 'entrega_id' => $filha->id,
+            'entrega_vinculada_id' => $pai->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $novoInicio = now()->addMonths(6)->format('Y-m-d');
@@ -196,8 +199,12 @@ describe('PlanoEntregaService::store clone (#2498 RN81-90)', function () {
         expect(DB::table('planos_entregas_entregas_processos')
             ->where('entrega_id', $paiClone->id)->where('cadeia_processo_id', $processoId)->count())->toBe(1);
 
-        // RN87: hierarquia preservada e remapeada (filha aponta para o novo pai).
-        expect($filhaClone->entrega_pai_id)->toBe($paiClone->id);
+        // RN87: hierarquia preservada e remapeada (filha aponta para o novo pai) na tabela de vínculos.
+        expect(DB::table('planos_entregas_entregas_vinculos')
+            ->where('entrega_id', $filhaClone->id)
+            ->where('entrega_vinculada_id', $paiClone->id)
+            ->whereNull('deleted_at')
+            ->count())->toBe(1);
 
         // versao_tela: clone criado pela API v2 fica com versão 2; origem continua com 1.
         expect((int) $clone->versao_tela)->toBe(2)

@@ -15,14 +15,23 @@ class VinculoEntregaFactory
 {
     /**
      * Cria e persiste o registro de vínculo na tabela de junção da seção informada.
+     *
+     * @param callable|null $derivadorDirecao opcional: recebe a entrega dona e a vinculada
+     *                                        e devolve a direção (string) para vínculos Entrega-Entrega
      */
-    public static function criar(SecaoVinculoDTO $secao, string $entregaId, string $elementoId): Model
+    public static function criar(SecaoVinculoDTO $secao, string $entregaId, string $elementoId, ?callable $derivadorDirecao = null): Model
     {
-        /** @var Model $registro */
-        $registro = $secao->modelClass::create([
+        $atributos = [
             'entrega_id' => $entregaId,
             $secao->coluna => $elementoId,
-        ]);
+        ];
+
+        if ($derivadorDirecao !== null) {
+            $atributos['direcao'] = $derivadorDirecao($entregaId, $elementoId);
+        }
+
+        /** @var Model $registro */
+        $registro = $secao->modelClass::create($atributos);
 
         return $registro;
     }
