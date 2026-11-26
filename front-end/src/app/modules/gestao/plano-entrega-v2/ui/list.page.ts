@@ -17,7 +17,7 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { BrTableCustomEvent, TableActionClickDetail, TablePageChangeDetail, TableSortChangeDetail } from '@govbr-ds/webcomponents';
+import { BrTableCustomEvent, TableActionClickDetail, TableSortChangeDetail } from '@govbr-ds/webcomponents';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
@@ -27,6 +27,8 @@ import { MessageService } from 'src/app/v2/services/message.service';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
 import { SelectOption, TODOS_SENTINEL } from 'src/app/v2/domain/select-option';
 import { SelectTodosSentinelDirective } from 'src/app/v2/domain/select-todos-sentinel.directive';
+import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
+import { BrTablePageScrollDirective } from 'src/app/v2/components/br-table-page-scroll/br-table-page-scroll.directive';
 import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { mensagemAcao, TITULOS_ACAO } from '../application/plano-entrega-acoes.messages';
@@ -46,7 +48,7 @@ const EVENTO_ORDENACAO_HEADER = 'brInternalTableSortRequest';
   selector: 'app-plano-entrega-v2-list-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, BrInfoTooltipComponent, SelectTodosSentinelDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, BrInfoTooltipComponent, SelectTodosSentinelDirective, BrTablePageScrollDirective, PaginationV2Component],
   templateUrl: './list.page.html',
   styleUrl: './list.page.scss',
 })
@@ -425,8 +427,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     this.load();
   }
 
-  onPageChange(event: BrTableCustomEvent<TablePageChangeDetail>): void {
-    const page = event.detail?.page;
+  onPageChange(page: number): void {
     if (!Number.isInteger(page) || page < 1) return;
 
     this.paginaRestaurada.set(false);
@@ -777,7 +778,6 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
 
   /**
    * Ajustes no host novo, após a hidratação:
-   * - `currentPage`: definido aqui porque o binding estoura num host recém-criado.
    * - Indicador de ordenação: o br-table não aceita ordenação inicial, então o
    *   clique no cabeçalho é simulado (1x = asc, 2x = desc).
    */
@@ -788,8 +788,6 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     await tabela.componentOnReady();
     // A página pode ter sido destruída, ou outra carga recriado a tabela, nesse meio-tempo.
     if (this.destroyRef.destroyed || !tabela.isConnected || tabela !== this.tabela()?.nativeElement) return;
-
-    tabela.currentPage = this.page();
 
     void this.reativarTooltipsDoCabecalho(tabela);
     void this.reativarTooltipsDasAcoes(tabela);

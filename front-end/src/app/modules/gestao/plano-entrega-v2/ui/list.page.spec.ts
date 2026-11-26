@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Overlay } from '@angular/cdk/overlay';
-import { BrTableCustomEvent, TableActionClickDetail, TablePageChangeDetail, TableSortChangeDetail } from '@govbr-ds/webcomponents';
+import { BrTableCustomEvent, TableActionClickDetail, TableSortChangeDetail } from '@govbr-ds/webcomponents';
 import { of, Subject, throwError } from 'rxjs';
 
 import { PlanoEntregaV2ListPage } from './list.page';
@@ -25,11 +25,6 @@ function eventoSort(columnIndex: number, direction: 'asc' | 'desc'): BrTableCust
 /** Evento `brTableSortChange` com a ordenação limpa (terceiro clique na coluna). */
 function eventoSortLimpo(): BrTableCustomEvent<TableSortChangeDetail> {
   return { detail: { mode: 'single', sorting: [], rows: [] } } as unknown as BrTableCustomEvent<TableSortChangeDetail>;
-}
-
-/** Evento `brTablePageChange` do rodapé da tabela. */
-function eventoPage(page: number): BrTableCustomEvent<TablePageChangeDetail> {
-  return { detail: { page } } as unknown as BrTableCustomEvent<TablePageChangeDetail>;
 }
 
 /** Item de listagem mínimo para os testes de ação por linha. */
@@ -606,7 +601,7 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
 
     it('onSortChange zera a página, porque a nova ordem invalida a posição atual', () => {
       const page = criarEIniciar();
-      page.onPageChange(eventoPage(3));
+      page.onPageChange(3);
       apiSpy.listagem.calls.reset();
 
       page.onSortChange(eventoSort(0, 'asc'));
@@ -639,12 +634,12 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       expect(apiSpy.listagem.calls.mostRecent().args[0].orderBy).toBeUndefined();
     });
 
-    it('onPageChange recebe { page } e carrega a página pedida', () => {
+    it('onPageChange recebe o número da página e carrega a página pedida', () => {
       const page = criarEIniciar();
       apiSpy.listagem.and.returnValue(of(paginas(5, 3)));
       apiSpy.listagem.calls.reset();
 
-      page.onPageChange(eventoPage(3));
+      page.onPageChange(3);
 
       expect(page.page()).toBe(3);
       expect(apiSpy.listagem.calls.mostRecent().args[0].page).toBe(3);
@@ -655,7 +650,7 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       const page = criarEIniciar();
       apiSpy.listagem.calls.reset();
 
-      page.onPageChange(eventoPage(0));
+      page.onPageChange(0);
 
       expect(page.page()).toBe(1);
       expect(apiSpy.listagem).not.toHaveBeenCalled();
@@ -697,7 +692,7 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       const page = criarEIniciar();
 
       page.onSortChange(eventoSort(1, 'asc'));
-      page.onPageChange(eventoPage(4));
+      page.onPageChange(4);
       page.toggleAdvanced();
       page.filters.controls.nome.setValue('Antigo');
 
@@ -780,7 +775,7 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       apiSpy.listagem.and.returnValue(of(paginas(2, 1)));
       apiSpy.listagem.calls.reset();
 
-      page.onPageChange(eventoPage(2));
+      page.onPageChange(2);
 
       expect(apiSpy.listagem).toHaveBeenCalledTimes(1);
       expect(page.page()).toBe(1);
@@ -828,7 +823,7 @@ describe('PlanoEntregaV2ListPage (Filtros #2288)', () => {
       const page = criarEIniciar();
 
       page.onSortChange(eventoSort(1, 'asc'));
-      page.onPageChange(eventoPage(2));
+      page.onPageChange(2);
       page.toggleAdvanced();
       page.onToggleChange('vigentes', true);
       page.onConsultar();

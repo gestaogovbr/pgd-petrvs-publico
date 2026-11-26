@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { BrTablePageScrollDirective } from 'src/app/v2/components/br-table-page-scroll/br-table-page-scroll.directive';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -26,7 +27,7 @@ interface ErroAcaoGrupo {
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent, BrTablePageScrollDirective],
   templateUrl: './show.page.html',
   styleUrls: ['./show.page.scss'],
 })

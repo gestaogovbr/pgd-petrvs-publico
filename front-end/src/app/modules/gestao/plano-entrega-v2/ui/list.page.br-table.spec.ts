@@ -149,14 +149,14 @@ describe('PlanoEntregaV2ListPage com br-table real', () => {
     const { fixture, page } = montar();
     await estabilizar(fixture);
 
-    page.onPageChange({ detail: { page: 2 } } as never);
+    page.onPageChange(2);
     await estabilizar(fixture);
 
     expect(page.page()).toBe(2);
     expect(idsExibidos(fixture)).toEqual(['p-16', 'p-17', 'p-18']);
 
     // E volta: o host é recriado em cada carga.
-    page.onPageChange({ detail: { page: 1 } } as never);
+    page.onPageChange(1);
     await estabilizar(fixture);
     expect(idsExibidos(fixture).length).toBe(15);
   });
@@ -187,7 +187,7 @@ describe('PlanoEntregaV2ListPage com br-table real', () => {
 
     clicarOrdenacao(fixture, 'nome');
     await estabilizar(fixture);
-    page.onPageChange({ detail: { page: 2 } } as never);
+    page.onPageChange(2);
     await estabilizar(fixture);
 
     expect(direcao(fixture, 'nome')).toBe('asc');
@@ -207,19 +207,13 @@ describe('PlanoEntregaV2ListPage com br-table real', () => {
     expect(direcao(fixture, 'nome')).toBe('desc');
   });
 
-  it('renderiza o rodapé de paginação do br-table', async () => {
+  it('usa a paginação externa (app-v2-pagination) e não o rodapé do br-table', async () => {
     const { fixture } = montar();
     await estabilizar(fixture);
 
-    expect(tabela(fixture).shadowRoot?.querySelector('br-table-footer')).not.toBeNull();
+    expect(tabela(fixture).shadowRoot?.querySelector('br-table-footer')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-v2-pagination')).not.toBeNull();
   });
-
-  /** Página exibida no rodapé (prop repassada pela tabela ao br-table-footer). */
-  function paginaNoRodape(fixture: ComponentFixture<PlanoEntregaV2ListPage>): unknown {
-    const host = tabela(fixture) as HTMLElement & { currentPage?: number };
-    const footer = host.shadowRoot?.querySelector('br-table-footer') as (HTMLElement & { currentPage?: number }) | null;
-    return { tabela: host.currentPage, footer: footer?.currentPage };
-  }
 
   /** Aguarda (com polling) até a condição valer ou estourar o tempo. */
   async function aguardar(fixture: ComponentFixture<PlanoEntregaV2ListPage>, condicao: () => boolean, timeoutMs = 2000): Promise<void> {
@@ -230,24 +224,23 @@ describe('PlanoEntregaV2ListPage com br-table real', () => {
     }
   }
 
-  it('o rodapé mostra a página carregada depois de trocar de página', async () => {
+  it('a paginação externa mostra a página carregada depois de trocar de página', async () => {
     const { fixture, page } = montar();
     await estabilizar(fixture);
 
-    page.onPageChange({ detail: { page: 2 } } as never);
+    page.onPageChange(2);
     await estabilizar(fixture);
-    await aguardar(fixture, () => (tabela(fixture) as HTMLElement & { currentPage?: number }).currentPage === 2);
 
-    expect(paginaNoRodape(fixture)).toEqual({ tabela: 2, footer: 2 });
+    expect(page.page()).toBe(2);
+    expect(fixture.nativeElement.querySelector('app-v2-pagination .pagination-info')?.textContent).toContain('Página 2 de 2');
   });
 
-  it('o rodapé mostra a página restaurada do storage', async () => {
+  it('a paginação externa mostra a página restaurada do storage', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ page: 2 }));
 
     const { fixture } = montar();
     await estabilizar(fixture);
-    await aguardar(fixture, () => (tabela(fixture) as HTMLElement & { currentPage?: number }).currentPage === 2);
 
-    expect(paginaNoRodape(fixture)).toEqual({ tabela: 2, footer: 2 });
+    expect(fixture.nativeElement.querySelector('app-v2-pagination .pagination-info')?.textContent).toContain('Página 2 de 2');
   });
 });
