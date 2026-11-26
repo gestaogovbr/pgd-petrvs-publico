@@ -30,7 +30,6 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
   beforeEach(() => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
       'getById',
-      'getLegado',
       'listEntregas',
       'excluirEntrega',
       'getNotasAvaliacao',
@@ -549,87 +548,4 @@ describe('PlanoEntregaV2ShowPage (Exclusão de Entrega)', () => {
     });
   });
 
-  describe('Seção "Dados legado" (planos criados na v1)', () => {
-    const legado = {
-      planejamento_nome: 'Planejamento 2024',
-      cadeia_valor_nome: 'Cadeia X',
-      plano_superior_numero: 12,
-      plano_superior_nome: 'PE superior',
-      criador_nome: 'Ana',
-    };
-
-    function renderizarComVersao(versaoTela: number): ComponentFixture<PlanoEntregaV2ShowPage> {
-      apiSpy.getById.and.returnValue(of({
-        plano: {
-          numero: 7, nome: 'PE Teste', status: 'ATIVO', versao_tela: versaoTela,
-          data_inicio: '2026-01-01', data_fim: '2026-12-31',
-          unidade: { id: 'u-1', nome: 'Unidade', sigla: 'UND' }, programa: { id: 'p-1', nome: 'PGD' },
-        },
-        indicadores: {
-          quantidade_entregas: 0, esforco_planejado: 0, esforco_realizado: 0,
-          quantidade_planos_trabalho_vinculados: 0, quantidade_participantes: 0,
-          entregas_vinculadas_planejamento: 0, entregas_vinculadas_cadeia_valor: 0,
-          entregas_vinculadas_outras: 0, entregas_sem_vinculacao: 0,
-        },
-        permissoes: { pode_gerir: false, pode_tramitar: false, pode_homologar_avaliar: false, pode_cancelar_avaliacao: false },
-      } as any));
-      apiSpy.getLegado.and.returnValue(of(legado));
-      const fixture = TestBed.createComponent(PlanoEntregaV2ShowPage);
-      fixture.detectChanges();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    it('exibe a seção somente para planos criados na v1', () => {
-      expect(renderizarComVersao(1).nativeElement.textContent).toContain('Dados legado');
-      expect(renderizarComVersao(2).nativeElement.textContent).not.toContain('Dados legado');
-    });
-
-    it('não busca os dados legado antes de expandir a seção', () => {
-      renderizarComVersao(1);
-
-      expect(apiSpy.getLegado).not.toHaveBeenCalled();
-    });
-
-    it('toggleLegado busca os dados apenas na primeira abertura', () => {
-      apiSpy.getLegado.and.returnValue(of(legado));
-      const page = criar();
-
-      page.toggleLegado();
-      page.toggleLegado();
-      page.toggleLegado();
-
-      expect(apiSpy.getLegado).toHaveBeenCalledOnceWith('plano-1');
-      expect(page.legadoExpandido()).toBeTrue();
-      expect(page.legado()).toEqual(legado);
-    });
-
-    it('renderiza os campos após expandir e usa "-" para valores vazios', () => {
-      const fixture = renderizarComVersao(1);
-      apiSpy.getLegado.and.returnValue(of({ ...legado, cadeia_valor_nome: null, plano_superior_numero: null, plano_superior_nome: null }));
-
-      fixture.componentInstance.toggleLegado();
-      fixture.detectChanges();
-
-      const valores = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.card-content .col-md-6 > span:not(.d-block)'))
-        .map(el => el.textContent?.trim());
-      expect(valores).toContain('Planejamento 2024');
-      expect(valores).toContain('Ana');
-      expect(valores.filter(v => v === '-').length).toBe(2);
-    });
-
-    it('exibe mensagem de erro quando o carregamento falha e permite tentar de novo ao reabrir', () => {
-      apiSpy.getLegado.and.returnValues(throwError(() => new Error('falha')), of(legado));
-      const page = criar();
-
-      page.toggleLegado();
-      expect(page.erroLegado()).toBe('Não foi possível carregar os dados legado.');
-      expect(page.legado()).toBeNull();
-
-      page.toggleLegado(); // fecha
-      page.toggleLegado(); // reabre: tenta novamente
-      expect(page.erroLegado()).toBeNull();
-      expect(page.legado()).toEqual(legado);
-    });
-  });
 });

@@ -56,20 +56,14 @@ describe('PlanoEntregaApiClient (SKIP_ERROR_MESSAGE)', () => {
     expect(resultado?.versao_tela).toBe(2);
   });
 
-  it('getLegado e getEntregaLegado consultam os endpoints de dados legado', () => {
-    let plano: unknown;
+  it('getEntregaLegado consulta o endpoint de dados legado da Entrega', () => {
     let entrega: unknown;
-    client.getLegado('pe-1').subscribe(r => (plano = r));
     client.getEntregaLegado('pe-1', 'ent-1').subscribe(r => (entrega = r));
 
-    const reqPlano = http.expectOne('https://servidor/api/v2/plano-entrega/pe-1/legado');
     const reqEntrega = http.expectOne('https://servidor/api/v2/plano-entrega/pe-1/entrega/ent-1/legado');
-    expect(reqPlano.request.method).toBe('GET');
     expect(reqEntrega.request.method).toBe('GET');
-    reqPlano.flush({ success: true, data: { criador_nome: 'Ana' } });
     reqEntrega.flush({ success: true, data: { catalogo_nome: 'Meta' } });
 
-    expect(plano).toEqual({ criador_nome: 'Ana' });
     expect(entrega).toEqual({ catalogo_nome: 'Meta' });
   });
 

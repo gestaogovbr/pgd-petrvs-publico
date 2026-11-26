@@ -409,51 +409,6 @@
     </div>
   </div>
 
-  <!-- BLOCO: DADOS LEGADO (somente planos criados na v1) — carregado sob demanda -->
-  @if (detalhe(); as d) {
-    @if (d.plano.versao_tela === 1) {
-      <div class="br-card mb-3">
-        <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleLegado()">
-          <span class="text-weight-semi-bold text-up-02">Dados legado</span>
-          <app-collapse-chevron [expanded]="legadoExpandido()" />
-        </div>
-        @if (legadoExpandido()) {
-          <div class="card-content">
-            @if (loadingLegado()) {
-              <div class="d-flex justify-content-center p-3">
-                <div class="br-loading" role="progressbar" aria-label="carregando dados legado"></div>
-              </div>
-            } @else if (erroLegado()) {
-              <br-message state="danger" [showIcon]="true">{{ erroLegado() }}</br-message>
-            } @else if (legado(); as l) {
-              <div class="row">
-                <div class="col-md-6 mb-3">
-                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Planejamento Institucional</span>
-                  <span>{{ l.planejamento_nome || '-' }}</span>
-                </div>
-                <div class="col-md-6 mb-3">
-                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Cadeia de Valor</span>
-                  <span>{{ l.cadeia_valor_nome || '-' }}</span>
-                </div>
-              </div>
-              <div class="row">
-                <div class="col-md-6 mb-3">
-                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Plano de Entregas superior</span>
-                  <span>
-                    @if (l.plano_superior_numero !== null) { #{{ l.plano_superior_numero }} - }{{ l.plano_superior_nome || '-' }}
-                  </span>
-                </div>
-                <div class="col-md-6 mb-3">
-                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Criado por</span>
-                  <span>{{ l.criador_nome || '-' }}</span>
-                </div>
-              </div>
-            }
-          </div>
-        }
-      </div>
-    }
-  }
 </div>
 
 @if (modalAberto()) {

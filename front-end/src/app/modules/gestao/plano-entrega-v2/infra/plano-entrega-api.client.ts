@@ -83,15 +83,6 @@ export interface PlanoEntrega {
   versao_tela: number;
 }
 
-/** Dados do plano que existiam na v1 e não são tratados pela v2 (somente planos criados na v1). */
-export interface PlanoEntregaLegado {
-  planejamento_nome: string | null;
-  cadeia_valor_nome: string | null;
-  plano_superior_numero: number | null;
-  plano_superior_nome: string | null;
-  criador_nome: string | null;
-}
-
 /** Dados da entrega que existiam na v1 e não são tratados pela v2 (somente planos criados na v1). */
 export interface EntregaLegado {
   /** Tipo de indicador não suportado pela v2 (VALOR/QUALITATIVO): só então catálogo, tipo e meta original são exibidos. */
@@ -530,13 +521,6 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
   getById(id: string): Observable<PlanoEntregaDetalhe> {
     return this.http
       .get<{ success: boolean; data: PlanoEntregaDetalhe }>(this.resourceUrl(`/${id}`))
-      .pipe(map(r => r.data));
-  }
-
-  /** Dados da v1 não tratados pela v2. Responde 404 para planos criados na v2. */
-  getLegado(id: string): Observable<PlanoEntregaLegado> {
-    return this.http
-      .get<{ success: boolean; data: PlanoEntregaLegado }>(this.resourceUrl(`/${id}/legado`))
       .pipe(map(r => r.data));
   }
 
