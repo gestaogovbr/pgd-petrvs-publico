@@ -28,7 +28,6 @@ import {
   rotuloAcumulado,
   rotuloRealizadoPeriodo,
 } from '../../application/registros-execucao-rotulos';
-import { BrDatetimePickerDisplayFixDirective } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-display-fix.directive';
 import { BrDatetimePickerRangeFixDirective, limparPickerRange } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-range-fix.directive';
 import { BrTableExpandedHeightFixDirective } from 'src/app/v2/components/br-table-expanded-fix/br-table-expanded-height-fix.directive';
 import { EntregaCabecalhoComponent } from './entrega-cabecalho.component';
@@ -65,7 +64,6 @@ export const TEXTO_EXCLUSAO =
     CommonModule,
     ReactiveFormsModule,
     WebcomponentsAngularModule,
-    BrDatetimePickerDisplayFixDirective,
     BrDatetimePickerRangeFixDirective,
     BrTableExpandedHeightFixDirective,
     EntregaCabecalhoComponent,

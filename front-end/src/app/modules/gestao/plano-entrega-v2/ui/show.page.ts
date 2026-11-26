@@ -14,7 +14,6 @@ import { PlanoEntregaAcao, PlanoEntregaAcoesPolicy } from '../application/plano-
 import { mensagemAcao as mensagemAcaoDe } from '../application/plano-entrega-acoes.messages';
 import { iconeEtiqueta } from '../application/etiqueta-icone';
 import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
-import { CollapseChevronComponent } from './components/collapse-chevron.component';
 import { AcompanhamentoEspecialApiClient } from '../../acompanhamento-especial/infra/acompanhamento-especial-api.client';
 
 /** Grupo de erros exibido no modal de ação: um título (ex.: a Entrega) e seus itens. */
@@ -27,7 +26,7 @@ interface ErroAcaoGrupo {
   selector: 'app-plano-entrega-v2-show-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent, CollapseChevronComponent],
+  imports: [CommonModule, RouterLink, WebcomponentsAngularModule, BreadcrumbComponent, EntregaDadosModalComponent, ContribuicoesModalComponent, MetaValorPipe, AvatarIniciaisComponent],
   templateUrl: './show.page.html',
   styleUrls: ['./show.page.scss'],
 })
