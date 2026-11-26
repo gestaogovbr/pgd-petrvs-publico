@@ -569,8 +569,8 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     }
 
     it('exibe a seção somente quando o plano foi criado na v1', () => {
-      expect(renderizarComVersao(1).nativeElement.textContent).toContain('Dados legado');
-      expect(renderizarComVersao(2).nativeElement.textContent).not.toContain('Dados legado');
+      expect(renderizarComVersao(1).nativeElement.textContent).toContain('Dados Legados');
+      expect(renderizarComVersao(2).nativeElement.textContent).not.toContain('Dados Legados');
     });
 
     it('renderiza os dados após expandir', () => {
@@ -584,6 +584,9 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       expect(texto).toContain('Meta de Valor');
       expect(texto).toContain('Produto A');
       expect(texto).toContain('Comentário antigo');
+      expect(texto).toContain('Os dados abaixo correspondem ao histórico da versão anterior');
+      expect(texto).toContain('Parcela esperada no plano');
+      expect(texto).toContain('Parcela realizada no plano');
       expect(texto).toContain('Entrega superior');
       expect(texto).toContain('Meta (formato original)');
     });
