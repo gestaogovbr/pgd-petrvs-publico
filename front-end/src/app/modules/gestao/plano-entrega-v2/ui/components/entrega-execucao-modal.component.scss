@@ -6,6 +6,12 @@
   max-width: 92vw;
 }
 
+// Teto da tabela de registros: cresce com o formulário (diretiva expanded-height-fix),
+// mas o scroll próprio da tabela volta quando o conteúdo passa deste limite.
+br-table[expanded-height-fix] {
+  --br-table-expanded-fix-max-height: 60vh;
+}
+
 br-table-row::part(expanded-content) {
   height: auto;
 }

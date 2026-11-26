@@ -24,9 +24,10 @@
       @for (tabela of [{ registros: registros(), incluir: incluirAtivo() }]; track tabela.registros === registros() && tabela.incluir === incluirAtivo()) {
         <br-table
           aria-label="Registros de Execução da Entrega"
-          density="large"
+          density="small"
           has-row-divider
           has-row-expansion
+          expanded-height-fix
           [visibleRows]="registros().length + (incluirAtivo() ? 1 : 0)"
           (brTableActionClick)="onAcaoLinha($event)">
           <br-table-header slot="header">
