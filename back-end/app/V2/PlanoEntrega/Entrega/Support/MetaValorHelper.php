@@ -13,6 +13,9 @@ namespace App\V2\PlanoEntrega\Entrega\Support;
  */
 final class MetaValorHelper
 {
+    /** tipo_indicador do catálogo sem valor numérico. */
+    public const TIPO_QUALITATIVO = 'QUALITATIVO';
+
     /**
      * @param array<string, mixed>|null $dados conteúdo do JSON meta/realizado já decodificado
      */

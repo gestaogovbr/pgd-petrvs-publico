@@ -148,6 +148,46 @@ class EloquentPlanoEntregaEntregaReadRepositoryDetalheTest extends DatabaseTenan
         $this->assertSame('Ana Silva', $participantes[0]['nome']);
     }
 
+    public function testParticipantesDaEntregaIgnoraPTCancelado(): void
+    {
+        $entrega = PlanoEntregaEntrega::factory()->create();
+        $usuario = Usuario::factory()->create(['nome' => 'Eduarda Ramos']);
+
+        // PT não cancelado (mais antigo) — o avatar deve apontar para ele.
+        $ptAtivo = $this->vincularPT($entrega, [
+            'usuario_id' => $usuario->id,
+            'data_inicio' => '2026-02-02',
+            'data_fim' => '2026-02-06',
+            'status' => 'ATIVO',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        // PT mais recente, porém CANCELADO — RN28/RN30: não deve ser contabilizado.
+        $this->vincularPT($entrega, [
+            'usuario_id' => $usuario->id,
+            'data_inicio' => '2026-06-01',
+            'data_fim' => '2026-06-05',
+            'status' => 'CANCELADO',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        $participantes = $this->repository->participantesDaEntrega($entrega->id);
+
+        $this->assertCount(1, $participantes);
+        $this->assertSame($ptAtivo->id, $participantes[0]['plano_trabalho_id']);
+    }
+
+    public function testParticipantesDaEntregaOmiteParticipanteQuandoTodosPTsCancelados(): void
+    {
+        $entrega = PlanoEntregaEntrega::factory()->create();
+        $usuario = Usuario::factory()->create(['nome' => 'Felipe Souza']);
+
+        $this->vincularPT($entrega, [
+            'usuario_id' => $usuario->id,
+            'status' => 'CANCELADO',
+        ], forcaTrabalho: 100, esforcoExecutado: 0);
+
+        $this->assertCount(0, $this->repository->participantesDaEntrega($entrega->id));
+    }
+
     public function testContribuicoesIndividuaisRetornaTodosOsPTsPactuadosDoParticipante(): void
     {
         $entrega = PlanoEntregaEntrega::factory()->create();

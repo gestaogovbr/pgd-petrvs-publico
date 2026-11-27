@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, of, Observable } from 'rxjs';
@@ -13,16 +13,19 @@ import {
   limparRegistrosIndividuaisEstado,
   registrosIndividuaisStorageKey,
 } from '../application/registros-individuais-estado';
+import { iconeEtiqueta } from '../application/etiqueta-icone';
 import { AgentePublicoSelectComponent, AgentePublicoSelectEvent } from 'src/app/modules/gestao/ocorrencia-v2/ui/components/agente-publico-select.component';
 import { MetaValorPipe } from './meta-valor.pipe';
+import { tipoMetaLabel } from './tipo-meta.label';
 import { EntregaDadosModalComponent } from './components/entrega-dados-modal.component';
 import { EntregaExecucaoModalComponent } from './components/entrega-execucao-modal.component';
 import { EntregaExecucaoGraficoComponent } from './components/entrega-execucao-grafico.component';
 import { EntregaVinculosModalComponent } from './components/entrega-vinculos-modal.component';
 import { EntregaRegistrosIndividuaisModalComponent } from './components/entrega-registros-individuais-modal.component';
 import { CollapseChevronComponent } from './components/collapse-chevron.component';
-import { EntregaDetalhe, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta, TipoVinculo, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, EntregaLegado, ElegivelPontoFocal, PlanoEntregaApiClient, PlanoEntregaEntregaResponse, RegistroExecucaoV2Item, TipoMeta, TipoVinculo, EntregaEtiqueta, EntregaEtapa } from '../infra/plano-entrega-api.client';
 import { Md5 } from 'ts-md5/dist/md5';
+import { formatarValorRegistro, rotuloAcumulado, rotuloRealizadoPeriodo } from '../application/registros-execucao-rotulos';
 import { PaginatedSelectComponent } from 'src/app/v2/components/paginated-select/paginated-select.component';
 import type { Page } from 'src/app/v2/domain/pagination';
 import { AvatarIniciaisComponent } from './components/avatar-iniciais.component';
@@ -44,6 +47,7 @@ const TIPOS_VINCULO: { tipo: TipoVinculo; rotulo: string; icone: string }[] = [
 })
 export class PlanoEntregaV2EntregaPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly locale = inject(LOCALE_ID);
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly router = inject(Router);
@@ -68,6 +72,12 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   readonly execucaoExpandido = signal(true);
   readonly contribuicoesExpandido = signal(true);
   readonly historicoExpandido = signal(true);
+
+  /** Seção "Dados legado" (entregas de planos criados na v1): recolhida e carregada sob demanda na 1ª abertura. */
+  readonly legadoExpandido = signal(false);
+  readonly legado = signal<EntregaLegado | null>(null);
+  readonly loadingLegado = signal(false);
+  readonly erroLegado = signal<string | null>(null);
   readonly modalAberto = signal(false);
   readonly execucaoModalAberto = signal(false);
   /** #2676 RN89: controla a Modal Consolidação dos Registros de Execução Individuais. */
@@ -83,15 +93,14 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     this.totalVinculos() === 0 ? 'Incluir Vínculos' : 'Gerenciar Vínculos',
   );
 
-  /** RN48-III/RN63: Registros de Execução da Entrega (base do gráfico e do último registro). */
-  readonly registros = signal<RegistroExecucaoItem[]>([]);
+  readonly registros = signal<RegistroExecucaoV2Item[]>([]);
 
-  /** RN63-RN68: Último Registro de Execução (maior data de referência); null se não houver. */
-  readonly ultimoRegistro = computed<RegistroExecucaoItem | null>(() => {
+  /** Registro com o maior fim de período; null se não houver. */
+  readonly ultimoRegistro = computed<RegistroExecucaoV2Item | null>(() => {
     const lista = this.registros();
     if (lista.length === 0) return null;
     return lista.reduce((maisRecente, atual) =>
-      atual.data_referencia.localeCompare(maisRecente.data_referencia) > 0 ? atual : maisRecente,
+      atual.periodo_fim.localeCompare(maisRecente.periodo_fim) > 0 ? atual : maisRecente,
     );
   });
 
@@ -141,18 +150,11 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
   /** Índice da etapa pendente de confirmação de remoção (-1 = sem confirmação). */
   readonly etapaRemoverIndex = signal(-1);
 
-  /** Percentual visual do preenchimento (valor atingido / meta), limitado a 100% (RN14). */
-  /**
-   * Preenchimento (%) do progresso DESTE plano: avanço de `progresso_inicio` até
-   * `valor_atingido` relativo ao intervalo [progresso_inicio, meta]. Limitado a 0–100%.
-   */
+  /** Preenchimento (%) da barra da meta: `valor_atingido / meta_valor`, limitado a 0–100% (meta <= 0 → 0). */
   readonly progressoVisual = computed(() => {
     const e = this.entrega();
-    if (!e) return 0;
-    const intervalo = e.meta_valor - e.progresso_inicio;
-    if (intervalo <= 0) return 0;
-    const avanco = e.valor_atingido - e.progresso_inicio;
-    return Math.min(Math.max((avanco / intervalo) * 100, 0), 100);
+    if (!e || e.meta_valor <= 0) return 0;
+    return Math.min(Math.max((e.valor_atingido / e.meta_valor) * 100, 0), 100);
   });
 
   /** #2499 - guards das ações do ciclo de vida da entrega, por situação principal. */
@@ -190,14 +192,9 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       descricao_entrega: e.descricao ?? '',
       data_inicio: e.data_inicio ?? '',
       data_fim: e.data_fim ?? '',
-      iniciar_automaticamente: e.iniciar_automaticamente,
       tipo_meta: e.tipo_meta,
       meta: e.tipo_meta === 'PORCENTAGEM' ? { porcentagem: e.meta_valor } : { quantitativo: e.meta_valor },
-      progresso_inicio: e.tipo_meta === 'PORCENTAGEM' ? { porcentagem: e.progresso_inicio } : { quantitativo: e.progresso_inicio },
       descricao_meta: e.descricao_meta ?? '',
-      repeticao_ativa: e.repeticao_ativa,
-      repeticao_valor: e.repeticao_valor,
-      repeticao_unidade: (e.repeticao_unidade as RepeticaoUnidade | null),
       unidade_id: e.unidade_id ?? '',
       unidade: e.unidade_id
         ? { id: e.unidade_id, sigla: e.unidade_sigla ?? '', nome: e.unidade_nome ?? '' }
@@ -228,17 +225,16 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return this.statusLabels[status] ?? status;
   }
 
-  /** Rótulo do Tipo de Meta (RN24-A), espelhando as opções do cadastro. */
+  /** Rótulo do Tipo de Meta (RN24-A), delega para a fonte única (tipo-meta.label). */
   tipoMetaLabel(tipo: TipoMeta | null | undefined): string {
-    const rotulos: Record<TipoMeta, string> = {
-      QUANTIDADE: 'Quantidade',
-      PORCENTAGEM: 'Percentual',
-    };
-    return tipo ? rotulos[tipo] ?? tipo : '-';
+    return tipoMetaLabel(tipo);
   }
 
-  isMetaPercentual(): boolean {
-    return this.tipoMetaLabel(this.entrega()?.tipo_meta) == 'Percentual';
+  readonly rotuloRealizadoPeriodo = rotuloRealizadoPeriodo;
+  readonly rotuloAcumulado = rotuloAcumulado;
+
+  formatarValorRegistro(valor: number, tipoMeta: TipoMeta): string {
+    return formatarValorRegistro(valor, tipoMeta, this.locale);
   }
 
   /**
@@ -251,33 +247,11 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
     return e.unidade_nome || e.unidade_sigla || '-';
   }
 
-  /** Rótulo da repetição da meta: "A cada N dia(s)/semana(s)/mês(es)". */
-  repeticaoLabel(valor: number | null, unidade: string | null): string {
-    if (!valor || !unidade) return '-';
-    const plural = valor > 1;
-    const unidades: Record<string, [string, string]> = {
-      DIA: ['dia', 'dias'],
-      SEMANA: ['semana', 'semanas'],
-      MES: ['mês', 'meses'],
-    };
-    const par = unidades[unidade];
-    const texto = par ? (plural ? par[1] : par[0]) : unidade.toLowerCase();
-    return `A cada ${valor} ${texto}`;
-  }
-
   /**
-   * Normaliza a classe do ícone da etiqueta. Os dados misturam Bootstrap Icons
-   * (`bi bi-*`) e Font Awesome (`fa-solid *`/`fas fa-*`). Se não houver prefixo
-   * reconhecido, assume Font Awesome solid.
+   * Normaliza a classe do ícone da etiqueta (Bootstrap Icons ou Font Awesome).
+   * Helper compartilhado com a Tela Específica do Plano de Entregas.
    */
-  iconeEtiqueta(icon: string | undefined | null): string | null {
-    if (!icon) return null;
-    const normalizado = icon.trim();
-    if (normalizado.includes('bi-') || normalizado.includes('fa-') || normalizado.startsWith('fas') || normalizado.startsWith('far')) {
-      return normalizado;
-    }
-    return `fas fa-${normalizado}`;
-  }
+  readonly iconeEtiqueta = iconeEtiqueta;
 
   toggleDados(): void {
     this.dadosExpandido.set(!this.dadosExpandido());
@@ -302,6 +276,25 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
 
   toggleHistorico(): void {
     this.historicoExpandido.set(!this.historicoExpandido());
+  }
+
+  toggleLegado(): void {
+    const abrindo = !this.legadoExpandido();
+    this.legadoExpandido.set(abrindo);
+    if (abrindo && this.legado() === null && !this.loadingLegado()) {
+      this.carregarLegado();
+    }
+  }
+
+  private carregarLegado(): void {
+    this.loadingLegado.set(true);
+    this.erroLegado.set(null);
+    this.api.getEntregaLegado(this.planoEntregaId, this.entregaId)
+      .pipe(finalize(() => this.loadingLegado.set(false)))
+      .subscribe({
+        next: legado => this.legado.set(legado),
+        error: () => this.erroLegado.set('Não foi possível carregar os dados legado.'),
+      });
   }
 
   /** searchFn do agente-publico-select: página de elegíveis a Ponto Focal (nome + paginação). */
@@ -751,9 +744,8 @@ export class PlanoEntregaV2EntregaPage implements OnInit {
       });
   }
 
-  /** RN48-III/RN63: carrega os Registros de Execução que alimentam o gráfico e o último registro. */
   private carregarRegistros(): void {
-    this.api.listRegistrosExecucao(this.planoEntregaId, this.entregaId).subscribe({
+    this.api.listRegistrosExecucaoV2(this.planoEntregaId, this.entregaId).subscribe({
       next: registros => this.registros.set(registros),
       error: () => this.registros.set([]),
     });

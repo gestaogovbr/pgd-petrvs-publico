@@ -31,6 +31,31 @@ class CadeiaValorProcessoController extends ControllerBase {
         }
     }
 
+    /**
+     * #2495 RN57: informa se algum dos processos informados (ou seus filhos,
+     * avaliados pelo chamador) está vinculado a alguma entrega
+     * (planos_entregas_entregas_processos). Usado no aviso de confirmação da
+     * exclusão.
+     */
+    public function possuiVinculosEntregas(Request $request) {
+        try {
+            $data = $request->validate([
+                'processoIds' => 'required|array',
+            ]);
+            return response()->json([
+                'success' => true,
+                'possui_vinculos' => $this->service->possuiVinculosEntregas($data['processoIds'])
+            ]);
+        }  catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()]);
+        }
+        catch (Throwable $e) {
+            $dataError = throwableToArrayLog($e);
+            Log::error($dataError);
+            return response()->json(['error' => "Codigo ".$dataError['code'].": Ocorreu um erro inesperado."]);
+        }
+    }
+
     public function checkPermissions($action, $request, $service, $unidade, $usuario) {
         switch ($action) {
             case 'STORE':

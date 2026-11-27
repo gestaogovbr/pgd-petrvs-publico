@@ -61,6 +61,8 @@
                         type="text"
                         inputmode="decimal"
                         [value]="valorCelula(e.id, p.id)"
+                        [state]="celulaInvalida(e.id, p.id) ? 'danger' : undefined"
+                        [attr.aria-invalid]="celulaInvalida(e.id, p.id)"
                         (input)="onCelulaInput(e.id, p.id, $event)"
                         aria-label="Percentual de contribuição">
                       </br-input>
@@ -100,6 +102,19 @@
       <div slot="footer">
         <br-button class="mx-1" emphasis="secondary" (click)="cancelarVoltar()">Cancelar</br-button>
         <br-button class="mx-1" emphasis="primary" (click)="confirmarVoltar()">Confirmar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}
+
+<!-- #2494 (RN12-1/RN22-2): confirmação ao salvar com valores preenchidos incorretamente -->
+@if (confirmandoSalvar()) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarSalvar()" (cancel)="$event.preventDefault()">
+      <p>Existe(m) valor(es) preenchido(s) incorretamente, as alterações realizadas não serão salvas. Deseja confirmar?</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarSalvar()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" (click)="confirmarSalvar()">Confirmar</br-button>
       </div>
     </br-modal>
   </br-scrim>

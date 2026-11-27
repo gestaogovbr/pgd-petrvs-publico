@@ -4,10 +4,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { PlanoEntregaV2EntregaPage } from './entrega.page';
-import { PlanoEntregaApiClient, RegistroExecucaoItem } from '../infra/plano-entrega-api.client';
+import { EntregaDetalhe, PlanoEntregaApiClient, RegistroExecucaoV2Item } from '../infra/plano-entrega-api.client';
+import { rotuloAcumulado, rotuloRealizadoPeriodo } from '../application/registros-execucao-rotulos';
 import { BreadcrumbService } from 'src/app/v2/components/breadcrumb/breadcrumb.service';
 import { VoltarNavegacaoService } from 'src/app/v2/services/voltar-navegacao.service';
 import { AuthService } from 'src/app/services/auth.service';
+import { GlobalsService } from 'src/app/services/globals.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
 import {
   REGISTROS_INDIVIDUAIS_KEY_PREFIX,
@@ -28,16 +30,17 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
   let filterStorage: FilterStorageService;
   let store: Record<string, string>;
 
-  function registro(data: string, over: Partial<RegistroExecucaoItem> = {}): RegistroExecucaoItem {
+  function registro(periodo_fim: string, over: Partial<RegistroExecucaoV2Item> = {}): RegistroExecucaoV2Item {
     return {
-      id: `r-${data}`,
-      data_referencia: data,
-      valor_atingido: 10,
-      detalhamento: '',
-      registrado_em: `${data} 09:00:00`,
+      id: `r-${periodo_fim}`,
+      periodo_inicio: periodo_fim,
+      periodo_fim,
+      realizado_periodo: 10,
+      acumulado: 10,
+      detalhamento: null,
+      registrado_em: `${periodo_fim} 09:00:00`,
       responsavel: 'Fulano',
-      pode_editar_valor: false,
-      pode_editar_detalhamento: false,
+      pode_gerir: false,
       ...over,
     };
   }
@@ -49,7 +52,8 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
   beforeEach(() => {
     apiSpy = jasmine.createSpyObj<PlanoEntregaApiClient>('PlanoEntregaApiClient', [
       'getEntregaDetalhe',
-      'listRegistrosExecucao',
+      'getEntregaLegado',
+      'listRegistrosExecucaoV2',
       'excluirEntrega',
       'getVinculos',
       'getEtiquetasDisponiveis',
@@ -57,14 +61,14 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       'sincronizarEtapas',
     ]);
     apiSpy.getEntregaDetalhe.and.returnValue(of({} as any));
-    apiSpy.listRegistrosExecucao.and.returnValue(of([]));
+    apiSpy.listRegistrosExecucaoV2.and.returnValue(of([]));
     apiSpy.excluirEntrega.and.returnValue(of(void 0));
     apiSpy.getVinculos.and.returnValue(of({ PLANEJAMENTO: [], CADEIA_VALOR: [], ENTREGA_SUPERIOR: [], ENTREGA_SUBORDINADA: [] }));
     apiSpy.getEtiquetasDisponiveis.and.returnValue(of({ disponiveis: [], aplicadas: [] }));
     apiSpy.getEtapas.and.returnValue(of([]));
     // Persistência imediata: devolve o conjunto enviado (eco), simulando o back.
     apiSpy.sincronizarEtapas.and.callFake((_p: string, _e: string, etapas: any) => of(etapas));
-    breadcrumbStub = { setDynamicParents: () => {}, setLastLabel: () => {} };
+    breadcrumbStub = { crumbs: (() => []) as any, setDynamicParents: () => {}, setLastLabel: () => {} };
     routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
     store = {};
@@ -86,6 +90,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
         { provide: VoltarNavegacaoService, useValue: { voltar: () => {} } },
         { provide: FilterStorageService, useValue: filterStorage },
         { provide: AuthService, useValue: { usuario: { id: 'user-1' } } },
+        { provide: GlobalsService, useValue: { goHome: () => {} } },
         { provide: ActivatedRoute, useValue: { snapshot: { params: { peId: 'plano-1', entregaId: 'entrega-1' }, queryParams: {} } } },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -113,25 +118,25 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
     const page = criar();
     page.abrirExecucao();
     apiSpy.getEntregaDetalhe.calls.reset();
-    apiSpy.listRegistrosExecucao.calls.reset();
+    apiSpy.listRegistrosExecucaoV2.calls.reset();
 
     page.onExecucaoModalClosed({ houveAlteracao: true });
 
     expect(page.execucaoModalAberto()).toBeFalse();
     expect(apiSpy.getEntregaDetalhe).toHaveBeenCalledWith('plano-1', 'entrega-1');
-    expect(apiSpy.listRegistrosExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(apiSpy.listRegistrosExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1');
   });
 
   it('ngOnInit carrega os registros de execução (RN49/RN63)', () => {
     const page = criar();
     page.ngOnInit();
-    expect(apiSpy.listRegistrosExecucao).toHaveBeenCalledWith('plano-1', 'entrega-1');
+    expect(apiSpy.listRegistrosExecucaoV2).toHaveBeenCalledWith('plano-1', 'entrega-1');
   });
 
-  it('ultimoRegistro retorna o de maior data de referência (RN63)', () => {
+  it('ultimoRegistro retorna o de maior fim de período (RN63)', () => {
     const page = criar();
     page.registros.set([registro('2026-02-01'), registro('2026-03-15'), registro('2026-01-10')]);
-    expect(page.ultimoRegistro()?.data_referencia).toBe('2026-03-15');
+    expect(page.ultimoRegistro()?.periodo_fim).toBe('2026-03-15');
   });
 
   it('ultimoRegistro é null quando não há registros (RN68)', () => {
@@ -160,7 +165,7 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
 
   it('tipoMetaLabel traduz os tipos de meta e trata vazio (Dados da Entrega)', () => {
     const page = criar();
-    expect(page.tipoMetaLabel('QUANTIDADE')).toBe('Quantidade');
+    expect(page.tipoMetaLabel('QUANTIDADE')).toBe('Quantitativa');
     expect(page.tipoMetaLabel('PORCENTAGEM')).toBe('Percentual');
     expect(page.tipoMetaLabel(null)).toBe('-');
     expect(page.tipoMetaLabel(undefined)).toBe('-');
@@ -494,6 +499,217 @@ describe('PlanoEntregaV2EntregaPage (Execução)', () => {
       const page = criar();
       page.abrirRegistrosIndividuais();
       expect(page.registrosIndividuaisModalAberto()).toBeTrue();
+    });
+  });
+
+  describe('Seção "Dados legado" (entregas de planos criados na v1)', () => {
+    const legado = {
+      formato_meta_legado: true,
+      catalogo_nome: 'Meta de Valor',
+      tipo_indicador: 'VALOR',
+      meta_original: '1000',
+      progresso_inicio_original: '0',
+      realizado_original: '250',
+      progresso_esperado: 50,
+      progresso_realizado: 25.5,
+      homologado: true,
+      entrega_superior_nome: 'Entrega superior',
+      entrega_superior_unidade_sigla: 'UND',
+      entrega_superior_plano_numero: 3,
+      entrega_superior_plano_nome: 'PE superior',
+      produtos: [{ nome: 'Produto A', tipo: 'produto' }],
+      comentarios: [{ texto: 'Comentário antigo', data_comentario: '2024-05-01 10:00:00', autor: 'Ana' }],
+    };
+
+    it('toggleLegado busca os dados apenas na primeira abertura', () => {
+      apiSpy.getEntregaLegado.and.returnValue(of(legado));
+      const page = criar();
+
+      page.toggleLegado();
+      page.toggleLegado();
+      page.toggleLegado();
+
+      expect(apiSpy.getEntregaLegado).toHaveBeenCalledOnceWith('plano-1', 'entrega-1');
+      expect(page.legadoExpandido()).toBeTrue();
+      expect(page.legado()).toEqual(legado);
+    });
+
+    it('não busca os dados legado antes de expandir a seção', () => {
+      const page = criar();
+
+      expect(page.legadoExpandido()).toBeFalse();
+      expect(apiSpy.getEntregaLegado).not.toHaveBeenCalled();
+    });
+
+    it('sinaliza erro quando o carregamento falha', () => {
+      apiSpy.getEntregaLegado.and.returnValue(throwError(() => new Error('falha')));
+      const page = criar();
+
+      page.toggleLegado();
+
+      expect(page.erroLegado()).toBe('Não foi possível carregar os dados legado.');
+      expect(page.loadingLegado()).toBeFalse();
+    });
+
+    function renderizarComVersao(versaoTela: number) {
+      apiSpy.getEntregaDetalhe.and.returnValue(of({
+        id: 'entrega-1', numero: 1, plano_entrega_id: 'plano-1', plano_entrega_numero: 1, plano_versao_tela: versaoTela,
+        nome: 'Entrega', descricao: null, descricao_meta: null, data_inicio: '2026-01-01', data_fim: '2026-06-30',
+        tipo_meta: 'QUANTIDADE', meta_valor: 10, valor_atingido: 0, esforco_planejado: 0,
+        esforco_realizado: 0, esforco_realizado_percentual: 0, destinatario: null, unidade_id: null,
+        unidade_sigla: null, unidade_nome: null, ponto_focal_id: null, ponto_focal_nome: null,
+        situacao: 'INCLUIDO', situacao_label: 'Incluída', situacao_complementar: null, etiquetas: [],
+        vinculo_planejamento: false, vinculo_cadeia_valor: false, participantes: [], contribuicoes: [], historico: [],
+        permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false },
+      } as any));
+      const fixture = TestBed.createComponent(PlanoEntregaV2EntregaPage);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('exibe a seção somente quando o plano foi criado na v1', () => {
+      expect(renderizarComVersao(1).nativeElement.textContent).toContain('Dados Legados');
+      expect(renderizarComVersao(2).nativeElement.textContent).not.toContain('Dados Legados');
+    });
+
+    it('renderiza os dados após expandir', () => {
+      apiSpy.getEntregaLegado.and.returnValue(of(legado));
+      const fixture = renderizarComVersao(1);
+
+      fixture.componentInstance.toggleLegado();
+      fixture.detectChanges();
+
+      const texto = fixture.nativeElement.textContent;
+      expect(texto).toContain('Meta de Valor');
+      expect(texto).toContain('Produto A');
+      expect(texto).toContain('Comentário antigo');
+      expect(texto).toContain('Os dados abaixo correspondem ao histórico da versão anterior');
+      expect(texto).toContain('Parcela esperada no plano');
+      expect(texto).toContain('Parcela realizada no plano');
+      expect(texto).toContain('Entrega superior');
+      expect(texto).toContain('Meta (formato original)');
+    });
+
+    it('oculta catálogo, tipo e meta original quando o tipo de indicador é suportado pela v2', () => {
+      apiSpy.getEntregaLegado.and.returnValue(of({
+        ...legado, formato_meta_legado: false, tipo_indicador: 'QUANTIDADE',
+        meta_original: null, progresso_inicio_original: null, realizado_original: null,
+      }));
+      const fixture = renderizarComVersao(1);
+
+      fixture.componentInstance.toggleLegado();
+      fixture.detectChanges();
+
+      const texto = fixture.nativeElement.textContent;
+      expect(texto).not.toContain('Entrega do catálogo');
+      expect(texto).not.toContain('Tipo de indicador original');
+      expect(texto).not.toContain('Meta (formato original)');
+      expect(texto).not.toContain('Progresso inicial (formato original)');
+      expect(texto).not.toContain('Realizado (formato original)');
+      expect(texto).toContain('Homologada');
+      expect(texto).toContain('Parcela esperada no plano');
+      expect(texto).toContain('Produto A');
+    });
+  });
+
+  describe('Último Registro de Execução (br-table web component)', () => {
+    function renderizar(tipoMeta: 'QUANTIDADE' | 'PORCENTAGEM' = 'QUANTIDADE') {
+      const detalhe: EntregaDetalhe = {
+        id: 'entrega-1', numero: 1, plano_entrega_id: 'plano-1', plano_entrega_numero: 1, plano_versao_tela: 2,
+        nome: 'Entrega', descricao: null, descricao_meta: null, data_inicio: '2026-01-01', data_fim: '2026-06-30',
+        tipo_meta: tipoMeta, meta_valor: 10, valor_atingido: 0, esforco_planejado: 0,
+        esforco_realizado: 0, esforco_realizado_percentual: 0, destinatario: null, unidade_id: null,
+        unidade_sigla: null, unidade_nome: null, ponto_focal_id: null, ponto_focal_nome: null,
+        situacao: 'EM_ANDAMENTO', situacao_label: 'Em andamento', situacao_complementar: null, etiquetas: [],
+        vinculo_planejamento: false, vinculo_cadeia_valor: false, participantes: [], contribuicoes: [], historico: [],
+        permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false },
+      };
+      apiSpy.getEntregaDetalhe.and.returnValue(of(detalhe));
+      const fixture = TestBed.createComponent(PlanoEntregaV2EntregaPage);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('sem registros exibe apenas a mensagem padrão, sem criar a br-table (RN68)', () => {
+      const raiz = renderizar().nativeElement as HTMLElement;
+      expect(raiz.textContent).toContain('Sem registro de execução');
+      expect(raiz.querySelector('br-table[aria-label="Último Registro de Execução"]')).toBeNull();
+    });
+
+    it('renderiza o último registro em br-table com rótulos dinâmicos e datas formatadas', () => {
+      apiSpy.listRegistrosExecucaoV2.and.returnValue(of([
+        registro('2026-02-01'),
+        registro('2026-03-15', { periodo_inicio: '2026-03-01', detalhamento: 'Feito', registrado_em: '2026-03-16 14:30:00' }),
+      ]));
+      const raiz = renderizar('PORCENTAGEM').nativeElement as HTMLElement;
+
+      const tabela = raiz.querySelector('br-table[aria-label="Último Registro de Execução"]');
+      expect(tabela).not.toBeNull();
+      expect(tabela!.getAttribute('density')).toBe('small');
+      const cabecalhos = Array.from(tabela!.querySelectorAll('br-table-header-cell')).map(c => c.textContent?.trim());
+      expect(cabecalhos).toEqual([
+        'Período', 'Data, Hora e Responsável', 'Detalhamento da Execução',
+        rotuloRealizadoPeriodo('PORCENTAGEM'), rotuloAcumulado('PORCENTAGEM'),
+      ]);
+
+      const linhas = tabela!.querySelectorAll('br-table-body br-table-row');
+      expect(linhas.length).toBe(1);
+      expect(linhas[0].querySelectorAll('br-table-cell').length).toBe(cabecalhos.length);
+      const texto = (linhas[0].textContent ?? '').replace(/\s+/g, ' ');
+      expect(texto).toContain('01/03/2026 – 15/03/2026');
+      expect(texto).toContain('16/03/2026 14:30');
+      expect(texto).toContain('Fulano');
+      expect(texto).toContain('Feito');
+      expect(texto).toContain('10 %');
+    });
+
+    it('detalhamento vazio exibe "Sem informação"', () => {
+      apiSpy.listRegistrosExecucaoV2.and.returnValue(of([registro('2026-02-01')]));
+      const raiz = renderizar().nativeElement as HTMLElement;
+      expect(raiz.querySelector('br-table-body br-table-row')?.textContent).toContain('Sem informação');
+    });
+  });
+
+  describe('Progresso da Meta (progressoVisual)', () => {
+    function criarCom(meta_valor: number, valor_atingido: number) {
+      apiSpy.getEntregaDetalhe.and.returnValue(of({
+        id: 'entrega-1', numero: 1, plano_entrega_id: 'plano-1', plano_entrega_numero: 1, plano_versao_tela: 2,
+        nome: 'Entrega', descricao: null, descricao_meta: null, data_inicio: '2026-01-01', data_fim: '2026-06-30',
+        tipo_meta: 'QUANTIDADE', meta_valor, valor_atingido, esforco_planejado: 0,
+        esforco_realizado: 0, esforco_realizado_percentual: 0, destinatario: null, unidade_id: null,
+        unidade_sigla: null, unidade_nome: null, ponto_focal_id: null, ponto_focal_nome: null,
+        situacao: 'EM_ANDAMENTO', situacao_label: 'Em andamento', situacao_complementar: null, etiquetas: [],
+        vinculo_planejamento: false, vinculo_cadeia_valor: false, participantes: [], contribuicoes: [], historico: [],
+        permissoes: { pode_gerir: false, pode_gerir_registro_execucao: false },
+      } as EntregaDetalhe));
+      const fixture = TestBed.createComponent(PlanoEntregaV2EntregaPage);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('é valor_atingido / meta_valor, limitado a 0–100%', () => {
+      expect(criarCom(200, 50).componentInstance.progressoVisual()).toBe(25);
+      expect(criarCom(10, 15).componentInstance.progressoVisual()).toBe(100);
+      expect(criarCom(10, -5).componentInstance.progressoVisual()).toBe(0);
+    });
+
+    it('retorna 0 quando a meta é zero ou negativa', () => {
+      expect(criarCom(0, 5).componentInstance.progressoVisual()).toBe(0);
+      expect(criarCom(-1, 5).componentInstance.progressoVisual()).toBe(0);
+    });
+
+    it('não exibe repetição, Iniciar Automaticamente nem Progresso ao início', () => {
+      const fixture = criarCom(10, 5);
+      expect(fixture.componentInstance.dadosExpandido()).toBeTrue();
+      const raiz = fixture.nativeElement as HTMLElement;
+      const texto = raiz.textContent ?? '';
+      expect(texto).not.toContain('🔄');
+      expect(texto).not.toContain('Repetir Periodicamente');
+      expect(texto).not.toContain('Iniciar Automaticamente');
+      expect(texto).not.toContain('Progresso ao início');
     });
   });
 });

@@ -7,6 +7,7 @@ namespace App\Repository\AcompanhamentoEspecial\Eloquent;
 use App\Models\AcompanhamentoEspecialCategoria;
 use App\Models\AcompanhamentoEspecialEntrega;
 use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialReadRepositoryContract;
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\RegistroExecucaoSqlSupport;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -107,6 +108,19 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                     ->whereNull('cat.deleted_at');
             })
             ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
+            ->leftJoin('planos_entregas_entregas_registros_execucao as ultimo_re', function ($join): void {
+                $join->whereRaw('ultimo_re.id = (' . RegistroExecucaoSqlSupport::ULTIMO_REGISTRO_ID_SQL . ')');
+            })
+            ->leftJoin('planos_entregas_entregas_progressos as ultimo_prog', function ($join): void {
+                $join->whereRaw('ultimo_prog.id = (
+                    SELECT p2.id
+                    FROM planos_entregas_entregas_progressos p2
+                    WHERE p2.plano_entrega_entrega_id = pee.id
+                      AND p2.deleted_at IS NULL
+                    ORDER BY p2.data_progresso DESC, p2.created_at DESC
+                    LIMIT 1
+                )');
+            })
             ->select([
                 'pee.id',
                 // Unidade executora do Plano de Entrega (unidade do plano), não a demandante da entrega.
@@ -118,7 +132,15 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 'pee.progresso_inicio',
                 'pee.repeticao_ativa',
                 'pee.situacao',
-                'pee.entrega_pai_id',
+                'ultimo_prog.meta as progresso_meta',
+                DB::raw('COALESCE(ultimo_re.acumulado, ultimo_prog.realizado) as progresso_realizado'),
+                'pee.meta as cadastro_meta',
+                'pee.realizado as cadastro_realizado',
+                DB::raw("(SELECT IF(COUNT(*) > 0, COUNT(*),
+                        (SELECT COUNT(*) FROM planos_entregas_entregas_progressos p
+                            WHERE p.plano_entrega_entrega_id = pee.id AND p.deleted_at IS NULL))
+                    FROM planos_entregas_entregas_registros_execucao re
+                    WHERE re.plano_entrega_entrega_id = pee.id AND re.deleted_at IS NULL) as qtd_registros_execucao"),
                 'pe.id as plano_id',
                 'pe.numero as plano_numero',
                 'pe.nome as plano_nome',
@@ -148,8 +170,13 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_processos pep
                 WHERE pep.entrega_id = pee.id AND pep.deleted_at IS NULL) as vinculo_cadeia_valor')
-            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas filhas
-                WHERE filhas.entrega_pai_id = pee.id AND filhas.deleted_at IS NULL) as vinculo_entrega_subordinada')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_vinculos sup
+                WHERE sup.deleted_at IS NULL
+                  AND sup.entrega_id = pee.id AND sup.direcao = \'SUPERIOR\') as vinculo_entrega_superior')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_vinculos filhas
+                WHERE filhas.deleted_at IS NULL
+                  AND ((filhas.entrega_vinculada_id = pee.id AND filhas.direcao = \'SUPERIOR\')
+                    OR (filhas.entrega_id = pee.id AND filhas.direcao = \'SUBORDINADA\'))) as vinculo_entrega_subordinada')
             ->where('aee.usuario_id', $usuarioId)
             ->where('aee.marcado', true);
 

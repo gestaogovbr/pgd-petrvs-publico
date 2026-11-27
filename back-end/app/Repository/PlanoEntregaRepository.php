@@ -11,6 +11,7 @@ use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaWriteRepositoryContract;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
@@ -58,6 +59,11 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO
     {
         return $this->readRepository->buscarAvaliacao($planoEntregaId);
+    }
+
+    public function buscarDadosLegado(string $planoEntregaId): PlanoEntregaLegadoDTO
+    {
+        return $this->readRepository->buscarDadosLegado($planoEntregaId);
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -219,6 +225,14 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
         return $this->readRepository->resumoEntregasPorPlano($planoEntregaId);
     }
 
+    /**
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO>
+     */
+    public function esforcosPorPlano(string $planoEntregaId): array
+    {
+        return $this->readRepository->esforcosPorPlano($planoEntregaId);
+    }
+
     /** @return array<string, array<int, array{nome: string}>> */
     public function participantesPorPlano(string $planoEntregaId): array
     {
@@ -236,17 +250,20 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     }
 
     /**
+     * #2461 RN38/RN39: esforço planejado/realizado por Plano de Entrega, em lote,
+     * na MESMA fórmula canônica de `esforcosPorPlano`.
+     *
      * @param array<string> $planosEntregaIds
-     * @return array<string, float>
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO> [plano_entrega_id => esforcos]
      */
-    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
+    public function esforcosPorPlanosEntrega(array $planosEntregaIds): array
     {
-        return $this->readRepository->esforcoTotalPorPlanosEntrega($planosEntregaIds);
+        return $this->readRepository->esforcosPorPlanosEntrega($planosEntregaIds);
     }
 
     /**
      * @param array<string> $planosEntregaIds
-     * @return array<string, array{propria_unidade: int, outras_unidades: int}>
+     * @return array<string, array{da_unidade: int, de_outras_unidades: int}>
      */
     public function participantesPorPlanosEntrega(array $planosEntregaIds): array
     {
@@ -260,15 +277,6 @@ class PlanoEntregaRepository implements EnvioRepositoryInterface
     public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array
     {
         return $this->readRepository->planosTrabalhoCountPorPlanosEntrega($planosEntregaIds);
-    }
-
-    /**
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float>
-     */
-    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        return $this->readRepository->esforcoRealizadoPorPlanosEntrega($planosEntregaIds);
     }
 
     public function countPlanosEntregaHomologacao(array $unidadesIds): int

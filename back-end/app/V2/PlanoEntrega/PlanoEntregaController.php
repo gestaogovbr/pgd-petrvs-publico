@@ -105,6 +105,18 @@ class PlanoEntregaController extends Controller
         }
     }
 
+    public function legado(string $id): JsonResponse
+    {
+        try {
+            return response()->json(['success' => true, 'data' => $this->service->legado($id)]);
+        } catch (IBaseException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getCode());
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
     public function avaliacaoPendente(Request $request): JsonResponse
     {
         try {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\PlanoEntregaEntrega\Contracts;
 
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
@@ -37,6 +38,13 @@ interface PlanoEntregaEntregaReadRepositoryContract
      * @return \App\Models\PlanoEntregaEntrega|null
      */
     public function findByIdAndPlanoComTipoIndicador(string $id, string $planoEntregaId): ?Model;
+
+    /**
+     * lockForUpdate, para uso dentro de transações.
+     *
+     * @return \App\Models\PlanoEntregaEntrega|null
+     */
+    public function findByIdForUpdate(string $id): ?Model;
 
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO;
 
@@ -71,6 +79,17 @@ interface PlanoEntregaEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function contribuicoesIndividuais(string $entregaId): array;
 
+    /**
+     * RN23-RN27: Planos de Trabalho (não cancelados e não excluídos) com contribuição
+     * vinculada à entrega (planos_trabalhos_entregas.plano_entrega_entrega_id), com
+     * status do PT, vigência e flag de período avaliativo enviado à avaliação
+     * (consolidação CONCLUIDO/AVALIADO relacionada à contribuição da entrega),
+     * para a validação de alteração de datas da Entrega.
+     *
+     * @return list<\App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO>
+     */
+    public function ptsComContribuicaoParaValidacaoDatas(string $entregaId): array;
+
     /** @return array<int, array<string, mixed>> */
     public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array;
 
@@ -84,6 +103,9 @@ interface PlanoEntregaEntregaReadRepositoryContract
 
     /** @return array<int, array{codigo: string, justificativa: ?string, data_hora: ?string, responsavel: ?string}> */
     public function historicoEntrega(string $entregaId): array;
+
+    /** Dados da entrega que existiam na v1 e não são tratados pelas telas v2. */
+    public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO;
 
     /**
      * #2498 RN85/RN87: Entregas de um plano com os vínculos (objetivos/processos)

@@ -4,33 +4,4 @@
     height: 300px;
     width: 100%;
   }
-
-  .legenda-item {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .legenda-ponto {
-    display: inline-block;
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 50%;
-    margin-right: 0.25rem;
-  }
-
-  .legenda-serie {
-    background: #1351b4;
-  }
-
-  .legenda-inicial {
-    background: #ff9800;
-  }
-
-  .legenda-marcador {
-    display: inline-block;
-    width: 0;
-    height: 0.9rem;
-    margin-right: 0.35rem;
-    border-left: 2px dashed #9c27b0;
-  }
 }

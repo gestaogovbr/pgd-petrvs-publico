@@ -31,6 +31,10 @@ use App\Repository\PlanoEntregaEntregaProgresso\Contracts\PlanoEntregaEntregaPro
 use App\Repository\PlanoEntregaEntregaProgresso\Contracts\PlanoEntregaEntregaProgressoWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntregaProgresso\Eloquent\EloquentPlanoEntregaEntregaProgressoReadRepository;
 use App\Repository\PlanoEntregaEntregaProgresso\Eloquent\EloquentPlanoEntregaEntregaProgressoWriteRepository;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Contracts\PlanoEntregaEntregaRegistroExecucaoReadRepositoryContract;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Contracts\PlanoEntregaEntregaRegistroExecucaoWriteRepositoryContract;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Eloquent\EloquentPlanoEntregaEntregaRegistroExecucaoReadRepository;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Eloquent\EloquentPlanoEntregaEntregaRegistroExecucaoWriteRepository;
 use App\Repository\Afastamento\Contracts\AfastamentoReadRepositoryContract;
 
 use App\Repository\Afastamento\Contracts\AfastamentoWriteRepositoryContract;
@@ -702,6 +706,16 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             PlanoEntregaEntregaProgressoWriteRepositoryContract::class,
             EloquentPlanoEntregaEntregaProgressoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaRegistroExecucaoReadRepositoryContract::class,
+            EloquentPlanoEntregaEntregaRegistroExecucaoReadRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaRegistroExecucaoWriteRepositoryContract::class,
+            EloquentPlanoEntregaEntregaRegistroExecucaoWriteRepository::class,
         );
 
         $this->app->bind(

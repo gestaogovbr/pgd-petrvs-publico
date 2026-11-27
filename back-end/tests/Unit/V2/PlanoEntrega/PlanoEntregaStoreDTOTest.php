@@ -60,7 +60,21 @@ describe('PlanoEntregaStoreDTO', function () {
             'criacao_usuario_id' => 'criador-1',
             'planejamento_id' => 'planejamento-1',
             'cadeia_valor_id' => null,
+            'versao_tela' => 2,
         ]);
+    });
+
+    test('toArray grava versao_tela = 2 mesmo quando o payload envia versao_tela: 1', function () {
+        $dto = PlanoEntregaStoreDTO::fromArray([
+            'nome' => 'Plano E',
+            'unidade_id' => 'unidade-1',
+            'programa_id' => 'programa-1',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+            'versao_tela' => 1,
+        ], 'criador-1');
+
+        expect($dto->toArray()['versao_tela'])->toBe(2);
     });
 
     test('isClone é false quando clone_de ausente', function () {

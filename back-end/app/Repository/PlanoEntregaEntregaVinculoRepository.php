@@ -40,6 +40,28 @@ class PlanoEntregaEntregaVinculoRepository
         return $this->readRepository->listarVinculosEntregaVinculados($entregaId);
     }
 
+    /**
+     * IDs das entregas SUPERIORES à entrega informada (as duas representações
+     * de hierarquia), ordenados por created_at, sem duplicatas (RN37/RN45).
+     *
+     * @return list<string>
+     */
+    public function listarEntregaSuperiorIds(string $entregaId): array
+    {
+        return $this->readRepository->listarEntregaSuperiorIds($entregaId);
+    }
+
+    /**
+     * IDs das entregas SUBORDINADAS à entrega informada (as duas representações
+     * de hierarquia), sem duplicatas (RN38/RN45).
+     *
+     * @return list<string>
+     */
+    public function listarEntregaSubordinadaIds(string $entregaId): array
+    {
+        return $this->readRepository->listarEntregaSubordinadaIds($entregaId);
+    }
+
     // -------- Sincronização (diff) --------
 
     /**

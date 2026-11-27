@@ -7,6 +7,7 @@ namespace App\Repository\CadeiaValor\Eloquent;
 use App\Models\CadeiaValor;
 use App\Models\CadeiaValorProcesso;
 use App\Repository\CadeiaValor\Contracts\CadeiaValorReadRepositoryContract;
+use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -119,9 +120,22 @@ class EloquentCadeiaValorReadRepository implements CadeiaValorReadRepositoryCont
         return array_map(static fn (\stdClass $row): string => (string) $row->id, $rows);
     }
 
-    public function listarCadeias(): array
+    public function listarCadeias(?CarbonPeriod $periodo = null): array
     {
+        // RN30: com o período da Entrega informado, apenas Cadeias de Valor com
+        // pelo menos 1 dia em comum (data_inicio <= fim do período E data_fim >= início).
+        $dataFim = $periodo?->getEndDate();
+        $dataInicio = $periodo?->getStartDate();
+
         return CadeiaValor::query()
+            ->when(
+                $dataFim !== null,
+                static fn ($q) => $q->where('data_inicio', '<=', $dataFim),
+            )
+            ->when(
+                $dataInicio !== null,
+                static fn ($q) => $q->where('data_fim', '>=', $dataInicio),
+            )
             ->orderBy('nome')
             ->get(['id', 'nome'])
             ->map(static fn (CadeiaValor $c): array => ['id' => (string) $c->id, 'nome' => (string) $c->nome])

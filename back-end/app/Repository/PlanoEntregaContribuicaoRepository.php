@@ -48,4 +48,15 @@ class PlanoEntregaContribuicaoRepository
     {
         $this->writeRepository->substituirDoPlano($planoEntregaId, $linhas);
     }
+
+    /**
+     * RN25: substitui apenas as contribuições do usuário no plano, preservando
+     * as células dos demais participantes.
+     *
+     * @param array<int, array{plano_entrega_entrega_id: string, usuario_id: string, percentual: float}> $linhas
+     */
+    public function substituirDoPlanoParaUsuario(string $planoEntregaId, string $usuarioId, array $linhas): void
+    {
+        $this->writeRepository->substituirDoPlanoParaUsuario($planoEntregaId, $usuarioId, $linhas);
+    }
 }

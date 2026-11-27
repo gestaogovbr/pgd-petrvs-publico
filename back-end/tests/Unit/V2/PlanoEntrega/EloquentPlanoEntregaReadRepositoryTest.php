@@ -7,86 +7,51 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
-describe('EloquentPlanoEntregaReadRepository::esforcoTotalPorPlanosEntrega', function () {
+describe('EloquentPlanoEntregaReadRepository::esforcosPorPlanosEntrega', function () {
 
     test('retorna array vazio quando IDs é vazio', function () {
         $model = Mockery::mock(PlanoEntrega::class)->makePartial();
         $repository = new EloquentPlanoEntregaReadRepository($model);
 
-        $result = $repository->esforcoTotalPorPlanosEntrega([]);
+        $result = $repository->esforcosPorPlanosEntrega([]);
 
         expect($result)->toBe([]);
     });
 
-    test('retorna mapa de esforço total por plano de entrega', function () {
+    test('retorna mapa de esforcos (DTO) por plano de entrega', function () {
         $model = Mockery::mock(PlanoEntrega::class)->makePartial();
         $repository = new EloquentPlanoEntregaReadRepository($model);
 
         $fakeResults = collect([
-            (object) ['plano_entrega_id' => 'pe-1', 'esforco_total' => '120.50'],
-            (object) ['plano_entrega_id' => 'pe-2', 'esforco_total' => '80.00'],
+            (object) ['chave' => 'pe-1', 'planejado' => '120.55', 'realizado' => '40.00'],
+            (object) ['chave' => 'pe-2', 'planejado' => '80.00', 'realizado' => '0'],
         ]);
 
-        $builder = Mockery::mock();
-        $builder->shouldReceive('join')
-            ->with('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
-            ->andReturnSelf();
-        $builder->shouldReceive('join')
-            ->with('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->andReturnSelf();
-        $builder->shouldReceive('whereIn')
-            ->with('pee.plano_entrega_id', ['pe-1', 'pe-2'])
-            ->andReturnSelf();
-        $builder->shouldReceive('whereNull')
-            ->with('pee.deleted_at')
-            ->andReturnSelf();
-        $builder->shouldReceive('whereNull')
-            ->with('pte.deleted_at')
-            ->andReturnSelf();
-        $builder->shouldReceive('whereNull')
-            ->with('pt.deleted_at')
-            ->andReturnSelf();
-        $builder->shouldReceive('groupBy')
-            ->with('pee.plano_entrega_id')
-            ->andReturnSelf();
-        $builder->shouldReceive('select')
-            ->andReturnSelf();
-        $builder->shouldReceive('get')
+        DB::shouldReceive('select')
+            ->once()
+            ->withArgs(function (string $sql, array $bindings) {
+                return str_contains($sql, 'pee.plano_entrega_id IN (?, ?)')
+                    && str_contains($sql, 'GROUP BY pee.plano_entrega_id')
+                    && $bindings === ['pe-1', 'pe-2'];
+            })
             ->andReturn($fakeResults);
 
-        DB::shouldReceive('table')
-            ->with('planos_entregas_entregas as pee')
-            ->andReturn($builder);
+        $result = $repository->esforcosPorPlanosEntrega(['pe-1', 'pe-2']);
 
-        DB::shouldReceive('raw')
-            ->with('SUM(pt.carga_horaria * pte.forca_trabalho / 100) as esforco_total')
-            ->andReturn('SUM(pt.carga_horaria * pte.forca_trabalho / 100) as esforco_total');
-
-        $result = $repository->esforcoTotalPorPlanosEntrega(['pe-1', 'pe-2']);
-
-        expect($result)->toBe(['pe-1' => 120.5, 'pe-2' => 80.0]);
+        expect($result)->toHaveKey('pe-1')
+            ->and($result['pe-1']->planejado)->toBe(120.55)
+            ->and($result['pe-1']->realizado)->toBe(40.0)
+            ->and($result['pe-2']->planejado)->toBe(80.0)
+            ->and($result['pe-2']->realizado)->toBe(0.0);
     });
 
     test('retorna array vazio quando nenhum PE tem entregas vinculadas', function () {
         $model = Mockery::mock(PlanoEntrega::class)->makePartial();
         $repository = new EloquentPlanoEntregaReadRepository($model);
 
-        $builder = Mockery::mock();
-        $builder->shouldReceive('join')->andReturnSelf();
-        $builder->shouldReceive('join')->andReturnSelf();
-        $builder->shouldReceive('whereIn')->andReturnSelf();
-        $builder->shouldReceive('whereNull')->andReturnSelf();
-        $builder->shouldReceive('groupBy')->andReturnSelf();
-        $builder->shouldReceive('select')->andReturnSelf();
-        $builder->shouldReceive('get')->andReturn(collect([]));
+        DB::shouldReceive('select')->once()->andReturn(collect([]));
 
-        DB::shouldReceive('table')
-            ->with('planos_entregas_entregas as pee')
-            ->andReturn($builder);
-
-        DB::shouldReceive('raw')->andReturn('');
-
-        $result = $repository->esforcoTotalPorPlanosEntrega(['pe-99']);
+        $result = $repository->esforcosPorPlanosEntrega(['pe-99']);
 
         expect($result)->toBe([]);
     });

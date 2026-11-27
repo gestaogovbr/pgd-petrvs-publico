@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\DTOs;
 
-use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
 use App\Models\PlanoEntregaEntrega;
 use Carbon\Carbon;
@@ -17,14 +16,9 @@ class PlanoEntregaEntregaStoreDTO
         public readonly string $descricao,
         public readonly string $dataInicio,
         public readonly string $dataFim,
-        public readonly bool $iniciarAutomaticamente,
         public readonly TipoMeta $tipoMeta,
         public readonly float $metaValor,
-        public readonly float $progressoInicio,
         public readonly string $descricaoMeta,
-        public readonly bool $repeticaoAtiva,
-        public readonly ?int $repeticaoValor,
-        public readonly ?RepeticaoUnidade $repeticaoUnidade,
         public readonly string $demandanteId,
         public readonly string $destinatario,
     ) {}
@@ -37,14 +31,9 @@ class PlanoEntregaEntregaStoreDTO
             descricao: $data['descricao'],
             dataInicio: $data['data_inicio'],
             dataFim: $data['data_fim'],
-            iniciarAutomaticamente: (bool) ($data['iniciar_automaticamente'] ?? false),
             tipoMeta: TipoMeta::from($data['tipo_meta']),
             metaValor: (float) $data['meta_valor'],
-            progressoInicio: (float) $data['progresso_inicio'],
-            descricaoMeta: $data['descricao_meta'],
-            repeticaoAtiva: (bool) ($data['repeticao_ativa'] ?? false),
-            repeticaoValor: isset($data['repeticao_valor']) ? (int) $data['repeticao_valor'] : null,
-            repeticaoUnidade: isset($data['repeticao_unidade']) ? RepeticaoUnidade::from($data['repeticao_unidade']) : null,
+            descricaoMeta: $data['descricao_meta'] ?? '',
             demandanteId: $data['demandante_id'],
             destinatario: $data['destinatario'],
         );
@@ -61,14 +50,11 @@ class PlanoEntregaEntregaStoreDTO
             'descricao' => $this->descricao,
             'data_inicio' => Carbon::parse($this->dataInicio)->format('Y-m-d'),
             'data_fim' => Carbon::parse($this->dataFim)->format('Y-m-d'),
-            'iniciar_automaticamente' => $this->iniciarAutomaticamente,
+            // Sem o campo na tela, a Entrega continua iniciando na data prevista pelo job diário.
+            'iniciar_automaticamente' => true,
             'meta' => [$chave => $this->metaValor],
             'realizado' => [$chave => 0],
-            'progresso_inicio' => [$chave => $this->progressoInicio],
             'descricao_meta' => $this->descricaoMeta,
-            'repeticao_ativa' => $this->repeticaoAtiva,
-            'repeticao_valor' => $this->repeticaoAtiva ? $this->repeticaoValor : null,
-            'repeticao_unidade' => $this->repeticaoAtiva ? $this->repeticaoUnidade?->value : null,
             'unidade_id' => $this->demandanteId,
             'destinatario' => $this->destinatario,
             'situacao' => \App\Enums\EntregaSituacao::INCLUIDA->value,
@@ -87,7 +73,6 @@ class PlanoEntregaEntregaStoreDTO
     public static function dadosParaValidacao(PlanoEntregaEntrega $entrega): array
     {
         $meta = self::jsonParaArray($entrega->meta);
-        $progressoInicio = self::jsonParaArray($entrega->progresso_inicio);
         $tipoMeta = array_key_exists('porcentagem', $meta) ? TipoMeta::PORCENTAGEM : TipoMeta::QUANTIDADE;
         $chave = $tipoMeta->chaveValor();
 
@@ -96,14 +81,9 @@ class PlanoEntregaEntregaStoreDTO
             'descricao_entrega' => $entrega->descricao_entrega,
             'data_inicio' => $entrega->data_inicio,
             'data_fim' => $entrega->data_fim,
-            'iniciar_automaticamente' => (bool) $entrega->iniciar_automaticamente,
             'tipo_meta' => $tipoMeta->value,
             'meta_valor' => $meta[$chave] ?? null,
-            'progresso_inicio' => $progressoInicio[$chave] ?? null,
             'descricao_meta' => $entrega->descricao_meta,
-            'repeticao_ativa' => (bool) $entrega->repeticao_ativa,
-            'repeticao_valor' => $entrega->repeticao_valor,
-            'repeticao_unidade' => $entrega->repeticao_unidade,
             'demandante_id' => $entrega->unidade_id,
             'destinatario' => $entrega->destinatario,
         ];

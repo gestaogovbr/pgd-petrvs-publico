@@ -1,30 +1,56 @@
-import { ChangeDetectionStrategy, Component, OnInit, OnDestroy, Injector, inject, signal, computed } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  OnDestroy,
+  Injector,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { BrTableCustomEvent, TableActionClickDetail, TableSortChangeDetail } from '@govbr-ds/webcomponents';
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from 'src/app/v2/components/breadcrumb/breadcrumb.component';
 import { BrInfoTooltipComponent } from 'src/app/v2/components/br-info-tooltip/br-info-tooltip.component';
-import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
 import { AuthService } from 'src/app/services/auth.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
 import { MessageService } from 'src/app/v2/services/message.service';
 import { UnidadeService, UnidadeResumo } from 'src/app/v2/services/unidade.service';
 import { SelectOption, TODOS_SENTINEL } from 'src/app/v2/domain/select-option';
 import { SelectTodosSentinelDirective } from 'src/app/v2/domain/select-todos-sentinel.directive';
-import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaPage, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
+import { PaginationV2Component } from 'src/app/v2/components/pagination/pagination.component';
+import { BrTablePageScrollDirective } from 'src/app/v2/components/br-table-page-scroll/br-table-page-scroll.directive';
+import { PlanoEntregaApiClient, PlanoEntregaListItem, PlanoEntregaOrigem } from '../infra/plano-entrega-api.client';
 import { PlanoEntregaLogsModalComponent } from './components/plano-entrega-logs-modal.component';
 import { mensagemAcao, TITULOS_ACAO } from '../application/plano-entrega-acoes.messages';
 import { debounceTime, distinctUntilChanged, finalize, Subject, Subscription, takeUntil } from 'rxjs';
+
+/** Colunas ordenáveis, na ordem do cabeçalho: traduz o `columnIndex` do `brTableSortChange` para o campo do back-end. */
+const COLUNAS_ORDENAVEIS = ['numero', 'nome'] as const;
+
+/**
+ * Evento interno (`@internal`, br-table 2.6.0) que o cabeçalho emite ao clicar em
+ * ordenar. É a única forma de restaurar o indicador num host novo; se mudar numa
+ * atualização do GovBR-DS, `list.page.br-table.spec.ts` acusa.
+ */
+const EVENTO_ORDENACAO_HEADER = 'brInternalTableSortRequest';
 
 @Component({
   selector: 'app-plano-entrega-v2-list-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, BrInfoTooltipComponent, PaginationV2Component, SelectTodosSentinelDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, WebcomponentsAngularModule, BreadcrumbComponent, BrInfoTooltipComponent, SelectTodosSentinelDirective, BrTablePageScrollDirective, PaginationV2Component],
   templateUrl: './list.page.html',
+  styleUrl: './list.page.scss',
 })
 export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly api = inject(PlanoEntregaApiClient);
@@ -39,6 +65,20 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   private readonly filterStorage = inject(FilterStorageService);
   private readonly destroy$ = new Subject<void>();
   private logsOverlayRef: OverlayRef | null = null;
+
+  /** Tamanho da página aceito pelo back-end (fixo). */
+  readonly TAMANHO_PAGINA = 15;
+
+  /** Linhas para o `heightRows`; nunca 0, que quebra o br-table na hidratação. */
+  readonly linhasDaPagina = computed(() => Math.max(1, this.items().length));
+
+  /** Host do `<br-table>` atual. */
+  private readonly tabela = viewChild<string, ElementRef<HTMLBrTableElement>>('tabela', { read: ElementRef<HTMLBrTableElement> });
+
+  /** Evita que o clique simulado na restauração do indicador dispare outra carga. */
+  private restaurandoOrdenacao = false;
+
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Subscription da listagem em curso. É cancelada a cada novo `load()` para que
@@ -124,7 +164,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
       { value: 'INCLUIDO', label: 'Rascunho' },
       { value: 'HOMOLOGANDO', label: 'Aguardando Homologação' },
       { value: 'ATIVO', label: 'Em Execução' },
-      { value: 'CONCLUIDO', label: 'Concluído' },
+      { value: 'CONCLUIDO', label: 'Aguardando Avaliação' },
       { value: 'AVALIADO', label: 'Avaliado' },
       { value: 'CANCELADO', label: 'Cancelado' },
     ].map((o) => ({ ...o, selected: o.value === atual }));
@@ -134,7 +174,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     INCLUIDO: 'Rascunho',
     HOMOLOGANDO: 'Aguardando Homologação',
     ATIVO: 'Em Execução',
-    CONCLUIDO: 'Concluído',
+    CONCLUIDO: 'Aguardando Avaliação',
     AVALIADO: 'Avaliado',
     CANCELADO: 'Cancelado',
   };
@@ -215,11 +255,8 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }
 
   /**
-   * Grava o estado atual (formulário, painel avançado, ordenação e página) para
-   * que ele sobreviva à navegação para a tela de um plano.
-   *
-   * A chamada é centralizada em {@link load} — qualquer gatilho de recarga
-   * persiste o estado —, exceto no modo `?origem=` (não passa por aqui).
+   * Grava formulário, painel avançado, ordenação e página para sobreviver à
+   * navegação. Chamado por {@link load}, exceto no modo `?origem=`.
    */
   private saveState(): void {
     this.filterStorage.save(this.filterStorageKey, {
@@ -236,6 +273,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
    * aplicadas, com os tipos esperados, e `vigentes`/`arquivados` nunca ficam
    * simultaneamente verdadeiros (invariante mantido por
    * {@link onToggleChange}). JSON inválido ou valores inesperados são ignorados.
+   * `orderBy` só é aceito se for uma coluna ordenável.
    */
   private restoreState(): void {
     const saved = this.filterStorage.load<unknown>(this.filterStorageKey);
@@ -248,12 +286,14 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
 
     if (state['advanced'] === true) this.advanced.set(true);
 
-    if (typeof state['orderBy'] === 'string' && state['orderBy'].length > 0) {
-      this.orderBy.set(state['orderBy']);
+    const orderBy = state['orderBy'];
+    if (typeof orderBy === 'string' && (COLUNAS_ORDENAVEIS as readonly string[]).includes(orderBy)) {
+      this.orderBy.set(orderBy);
+      if (state['orderDir'] === 'asc' || state['orderDir'] === 'desc') {
+        this.orderDir.set(state['orderDir']);
+      }
     }
-    if (state['orderDir'] === 'asc' || state['orderDir'] === 'desc') {
-      this.orderDir.set(state['orderDir']);
-    }
+
     if (this.isPaginaValida(state['page'])) {
       this.page.set(state['page']);
       this.paginaRestaurada.set(true);
@@ -388,19 +428,33 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
   }
 
   onPageChange(page: number): void {
+    if (!Number.isInteger(page) || page < 1) return;
+
     this.paginaRestaurada.set(false);
     this.page.set(page);
     this.load();
   }
 
-  onSort(field: string): void {
+  /**
+   * Ordenação no servidor (`sort-strategy="manual"`: a tabela só mostra o
+   * indicador). `sorting` vazio = ordenação limpa. Volta sempre à página 1.
+   */
+  onSortChange(event: BrTableCustomEvent<TableSortChangeDetail>): void {
+    if (this.restaurandoOrdenacao) return;
+
+    const criterio = event.detail?.sorting?.[0];
+    const campo = criterio ? COLUNAS_ORDENAVEIS[criterio.columnIndex] : undefined;
+
     this.paginaRestaurada.set(false);
-    if (this.orderBy() === field) {
-      this.orderDir.set(this.orderDir() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.orderBy.set(field);
+
+    if (!campo) {
+      this.orderBy.set(undefined);
       this.orderDir.set('asc');
+    } else {
+      this.orderBy.set(campo);
+      this.orderDir.set(criterio!.direction === 'desc' ? 'desc' : 'asc');
     }
+
     this.page.set(1);
     this.load();
   }
@@ -502,7 +556,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
         this.load();
       },
       // Em erro, o errorInterceptor já exibe a mensagem específica do backend (toast).
-      error: () => {},
+      error: () => { },
     });
   }
 
@@ -540,6 +594,58 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     return ['CONCLUIDO', 'AVALIADO'].includes(p.status) && !p.data_arquivamento;
   }
 
+  podeEditar(p: PlanoEntregaListItem): boolean {
+    return p.status === 'INCLUIDO';
+  }
+
+  podeExcluir(p: PlanoEntregaListItem): boolean {
+    return p.status === 'INCLUIDO';
+  }
+
+  podeHomologar(p: PlanoEntregaListItem): boolean {
+    return p.status === 'HOMOLOGANDO';
+  }
+
+  podeDesarquivar(p: PlanoEntregaListItem): boolean {
+    return !!p.data_arquivamento;
+  }
+
+  /** Ação de `br-table-action` (direta ou do menu "Mais ações"), identificada pelo rótulo. */
+  onAcaoLinha(event: BrTableCustomEvent<TableActionClickDetail>): void {
+    const plano = this.planoDaLinha(event);
+    if (!plano) return;
+
+    switch (event.detail?.label) {
+      case 'Editar': this.editar(plano); break;
+      case 'Excluir': this.excluir(plano); break;
+      case 'Homologar': this.homologar(plano); break;
+      case 'Arquivar': this.arquivar(plano); break;
+      case 'Desarquivar': this.desarquivar(plano); break;
+      case 'Clonar': this.clonar(plano); break;
+      case 'Logs': this.logs(plano); break;
+      default: break;
+    }
+  }
+
+  editar(p: PlanoEntregaListItem): void {
+    if (!this.podeEditar(p)) return;
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'editar', p.id]);
+  }
+
+  /** Resolve o PE pelo `data-plano-id` da linha em `rowIndex` (que conta só as linhas do corpo). */
+  private planoDaLinha(event: BrTableCustomEvent<TableActionClickDetail>): PlanoEntregaListItem | undefined {
+    const rowIndex = event.detail?.rowIndex;
+    if (rowIndex === undefined || rowIndex < 0) return undefined;
+
+    // O br-table emite o evento no próprio host.
+    const linhas = event.target.querySelectorAll('br-table-body br-table-row');
+    const id = linhas[rowIndex]?.getAttribute('data-plano-id');
+    if (!id) return undefined;
+
+    return this.items().find(p => p.id === id);
+  }
+
+
   novoPlano(): void {
     this.router.navigate(['gestao', 'plano-entrega-v2', 'novo']);
   }
@@ -564,6 +670,17 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     const raw = this.filters.getRawValue();
     const result: Record<string, unknown> = {};
 
+    // #2288 RN-id: com #ID preenchido, a busca despreza os demais filtros da tela
+    // (unidade, período, subordinadas, Plano do dia, arquivados, nome, status) e
+    // busca somente pelo ID — o back-end mantém o escopo de permissões do usuário.
+    // Os valores dos outros filtros permanecem na tela; basta limpar o #ID para
+    // eles voltarem a valer.
+    const numero = raw.numero.trim();
+    if (numero) {
+      result['numero'] = numero;
+      return result;
+    }
+
     if (raw.data_inicio) result['data_inicio'] = raw.data_inicio;
     if (raw.data_fim) result['data_fim'] = raw.data_fim;
     if (raw.subordinadas) result['subordinadas'] = true;
@@ -579,9 +696,6 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
 
     const nome = raw.nome.trim();
     if (nome) result['nome'] = nome;
-
-    const numero = raw.numero.trim();
-    if (numero) result['numero'] = numero;
 
     if (raw.status) result['status'] = raw.status;
 
@@ -601,14 +715,14 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
     const clamping = !origem && this.paginaRestaurada();
 
     const request$ = origem
-      ? this.api.listagemPorOrigem(origem, this.page(), 15)
+      ? this.api.listagemPorOrigem(origem, this.page(), this.TAMANHO_PAGINA)
       : this.api.listagem({
-          page: this.page(),
-          size: 15,
-          orderBy: this.orderBy(),
-          orderDir: this.orderDir(),
-          filters: this.buildFilters(),
-        });
+        page: this.page(),
+        size: this.TAMANHO_PAGINA,
+        orderBy: this.orderBy(),
+        orderDir: this.orderDir(),
+        filters: this.buildFilters(),
+      });
 
     // Descarta a requisição anterior: se ela responder depois desta, não deve
     // sobrescrever o estado (ver `listagemSub`).
@@ -638,6 +752,7 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
         this.total.set(result.total);
         this.lastPage.set(result.last_page);
         this.page.set(result.current_page);
+        this.renovarTabela();
 
         // A página restaurada pode não existir mais (os dados mudaram). Nesse
         // caso, recarrega uma única vez na última página — a guarda
@@ -653,5 +768,76 @@ export class PlanoEntregaV2ListPage implements OnInit, OnDestroy {
         this.erro.set('Não foi possível carregar os planos de entregas.');
       },
     });
+  }
+
+  /** Depois que o `<br-table>` novo é montado, sincroniza página, ordenação e tooltips. */
+  private renovarTabela(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(() => { void this.sincronizarTabela(); }, { injector: this.injector });
+  }
+
+  /**
+   * Ajustes no host novo, após a hidratação:
+   * - Indicador de ordenação: o br-table não aceita ordenação inicial, então o
+   *   clique no cabeçalho é simulado (1x = asc, 2x = desc).
+   */
+  private async sincronizarTabela(): Promise<void> {
+    const tabela = this.tabela()?.nativeElement;
+    if (!tabela) return;
+
+    await tabela.componentOnReady();
+    // A página pode ter sido destruída, ou outra carga recriado a tabela, nesse meio-tempo.
+    if (this.destroyRef.destroyed || !tabela.isConnected || tabela !== this.tabela()?.nativeElement) return;
+
+    void this.reativarTooltipsDoCabecalho(tabela);
+    void this.reativarTooltipsDasAcoes(tabela);
+
+    const campo = this.orderBy();
+    const cabecalho = campo ? tabela.querySelector(`br-table-header-cell[data-coluna="${campo}"]`) : null;
+    if (!cabecalho) return;
+
+    const cliques = this.orderDir() === 'desc' ? 2 : 1;
+    this.restaurandoOrdenacao = true;
+    try {
+      for (let i = 0; i < cliques; i++) {
+        cabecalho.dispatchEvent(new CustomEvent(EVENTO_ORDENACAO_HEADER, { bubbles: true, composed: true }));
+      }
+    } finally {
+      this.restaurandoOrdenacao = false;
+    }
+  }
+
+  /**
+   * Reativa o hover dos "i" do cabeçalho. O br-table move o cabeçalho na
+   * montagem, e o `br-tooltip` movido perde os listeners de hover (só o clique
+   * continuaria abrindo). `setTriggerElement(null)` os registra de novo.
+   */
+  private async reativarTooltipsDoCabecalho(tabela: HTMLBrTableElement): Promise<void> {
+    const tooltips = Array.from(tabela.querySelectorAll<HTMLBrTooltipElement>('br-table-header br-tooltip'));
+    await Promise.all(tooltips.map(async tooltip => {
+      await tooltip.componentOnReady();
+      if (tooltip.isConnected) await tooltip.setTriggerElement(null);
+    }));
+  }
+
+  /**
+   * Reativa o hover dos tooltips das ações das células. Cada `br-table-action`
+   * de célula (shape circular) carrega um `br-tooltip` próprio no shadow DOM,
+   * que não abre no hover até que `setTriggerElement` registre o gatilho —
+   * o mesmo problema já resolvido nos tooltips do cabeçalho. O gatilho é o
+   * próprio elemento anfitrião (br-table-action), como o DS faz para os
+   * botões de menu: o botão interno do tooltip está no shadow DOM dele.
+   */
+  private async reativarTooltipsDasAcoes(tabela: HTMLBrTableElement): Promise<void> {
+    const acoes = Array.from(tabela.querySelectorAll<HTMLBrTableActionElement>('br-table-cell br-table-action'));
+    await Promise.all(acoes.map(async acao => {
+      await acao.componentOnReady();
+      if (!acao.isConnected || this.destroyRef.destroyed) return;
+      const tooltip = acao.shadowRoot?.querySelector<HTMLBrTooltipElement>('br-tooltip');
+      if (!tooltip) return;
+      await tooltip.componentOnReady();
+      if (!tooltip.isConnected || this.destroyRef.destroyed) return;
+      await tooltip.setTriggerElement(acao);
+    }));
   }
 }

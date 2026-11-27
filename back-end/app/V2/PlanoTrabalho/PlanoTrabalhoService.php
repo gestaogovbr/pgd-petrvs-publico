@@ -330,8 +330,9 @@ class PlanoTrabalhoService
     }
 
     /**
-     * #2461 RN27/RN31: ao criar o PT com o toggle ativo, cria as entregas a partir
-     * das contribuições definidas pela chefia para o participante e a unidade do PT,
+     * #2461 RN25/RN27/RN31: ao criar o PT com o toggle ativo, cria as entregas a
+     * partir das contribuições definidas pela chefia (apenas de PE Em execução —
+     * ATIVO — para o participante e a unidade do PT),
      * restritas às entregas com interseção de período com a vigência do PT. A
      * inexistência de contribuições (ou de interseção) não impede a criação (RN31).
      */

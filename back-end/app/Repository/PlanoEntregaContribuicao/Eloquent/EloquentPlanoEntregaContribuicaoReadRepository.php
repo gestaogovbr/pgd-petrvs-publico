@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaContribuicao\Eloquent;
 
+use App\Enums\StatusEnum;
+use App\Enums\UsuarioSituacaoSiape;
 use App\Models\PlanoEntregaContribuicao;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaContribuicao\Contracts\PlanoEntregaContribuicaoReadRepositoryContract;
@@ -42,6 +44,9 @@ class EloquentPlanoEntregaContribuicaoReadRepository extends AbstractEloquentRea
             ->join('planos_entregas_entregas as pee', 'pee.id', '=', 'pec.plano_entrega_entrega_id')
             ->where('pec.usuario_id', $usuarioId)
             ->where('pe.unidade_id', $unidadeId)
+            // RN25: só contribuições de Plano de Entregas Em execução (ATIVO)
+            // ficam disponíveis ao PT (toggle e criação das entregas).
+            ->where('pe.status', StatusEnum::ATIVO->value)
             ->whereNull('pec.deleted_at')
             ->whereNull('pe.deleted_at')
             ->whereNull('pee.deleted_at')
@@ -71,6 +76,7 @@ class EloquentPlanoEntregaContribuicaoReadRepository extends AbstractEloquentRea
             ->where('ui.unidade_id', $unidadeId)
             ->whereIn('uia.atribuicao', ['LOTADO', 'COLABORADOR'])
             ->where('u.participa_pgd', 'sim')
+            ->where('u.situacao_siape', '!=', UsuarioSituacaoSiape::INATIVO->value)
             ->whereNull('ui.deleted_at')
             ->whereNull('uia.deleted_at')
             ->whereNull('u.deleted_at')

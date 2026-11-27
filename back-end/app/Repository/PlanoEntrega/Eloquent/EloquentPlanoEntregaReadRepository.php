@@ -13,12 +13,15 @@ use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\VigentesPEBuscaDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO;
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,6 +39,8 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     private const PLANO_ENTREGA_PK_COLUMN = 'planos_entregas_entregas.id';
     private const PROGRESSOS_TABLE = 'planos_entregas_entregas_progressos';
     private const PROGRESSO_FK_COLUMN = 'planos_entregas_entregas_progressos.plano_entrega_entrega_id';
+    private const REGISTROS_EXECUCAO_TABLE = 'planos_entregas_entregas_registros_execucao';
+    private const REGISTROS_EXECUCAO_FK_COLUMN = 'planos_entregas_entregas_registros_execucao.plano_entrega_entrega_id';
     private const TOTAL_SEM_PROGRESSO_ALIAS = 'total_sem_progresso';
     private const PLANO_ENTREGA_SELECT_FIELDS = ['id', 'numero', 'nome'];
 
@@ -248,47 +253,152 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     }
 
     /**
-     * #2461 RN43: resumo consolidado das entregas de um plano para a tabela da Tela
-     * Específica. Traz por entrega: datas, meta/realizado, esforço ponderado dos PTs
-     * vinculados, flags de vínculo (planejamento/cadeia de valor/superior/subordinada),
-     * ponto focal e situação. Uma linha por entrega (esforços via subquery correlacionada).
-     *
-     * A ordem de retorno é a ordem padrão da tabela na Tela Específica: por nome
-     * (`pee.descricao`) e, como desempate, pela data de início.
+     * #2461 RN43: resumo das entregas de um plano para a tabela da Tela Específica
+     * (datas, meta, vínculos, ponto focal, situação e esforço por entrega). Ordenado
+     * por nome (`pee.descricao`) e, como desempate, pela data de início.
      *
      * @return array<int, array<string, mixed>>
      */
     public function resumoEntregasPorPlano(string $planoEntregaId): array
     {
+        $esforcos = $this->esforcosPorPlano($planoEntregaId);
+
         $rows = DB::table('planos_entregas_entregas as pee')
             ->leftJoin('usuarios as pf', 'pf.id', '=', 'pee.ponto_focal_id')
             ->leftJoin('entregas as cat', 'cat.id', '=', 'pee.entrega_id')
             ->where('pee.plano_entrega_id', $planoEntregaId)
             ->whereNull('pee.deleted_at')
-            // Tela Específica v2: a ordem padrão é por nome (descricao); a data de
-            // início é apenas desempate. A collation utf8mb4_unicode_ci torna a
-            // comparação insensível a caixa e a acentos.
+            // Ordem padrão por nome; a collation unicode_ci ignora caixa e acentos.
             ->orderBy('pee.descricao')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa, pee.situacao, pee.entrega_pai_id, COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
-            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0)
-                FROM planos_trabalhos_entregas pte
-                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
-                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_planejado')
-            ->selectRaw('(SELECT COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0)
-                FROM planos_trabalhos_entregas pte
-                JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id
-                WHERE pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL AND pt.deleted_at IS NULL) as esforco_realizado')
+                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa,
+                pee.repeticao_valor, pee.repeticao_unidade, pee.etiquetas, pee.situacao,
+                COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
                 WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_processos pep
                 WHERE pep.entrega_id = pee.id AND pep.deleted_at IS NULL) as vinculo_cadeia_valor')
-            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas filhas
-                WHERE filhas.entrega_pai_id = pee.id AND filhas.deleted_at IS NULL) as vinculo_entrega_subordinada')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_vinculos sup
+                WHERE sup.deleted_at IS NULL
+                  AND ((sup.entrega_id = pee.id AND sup.direcao = \'SUPERIOR\')
+                    OR (sup.entrega_vinculada_id = pee.id AND sup.direcao = \'SUBORDINADA\'))) as vinculo_entrega_superior')
+            ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_vinculos filhas
+                WHERE filhas.deleted_at IS NULL
+                  AND ((filhas.entrega_vinculada_id = pee.id AND filhas.direcao = \'SUPERIOR\')
+                    OR (filhas.entrega_id = pee.id AND filhas.direcao = \'SUBORDINADA\'))) as vinculo_entrega_subordinada')
             ->get();
 
-        return $rows->map(fn ($r) => (array) $r)->all();
+        return $rows->map(fn ($r) => $this->completaLinhaComEsforcos((array) $r, $esforcos))->all();
+    }
+
+    /**
+     * #2461 RN43: esforço planejado/realizado por Entrega do plano, na mesma fórmula
+     * canônica de `resumoEscalarEntrega` ({@see EsforcoPlanoTrabalhoSqlSupport}).
+     * Entregas sem PT vinculado não aparecem no mapa (contam 0 no consumidor).
+     *
+     * @return array<string, EsforcosEntregaDTO> [entrega_id => esforcos]
+     */
+    public function esforcosPorPlano(string $planoEntregaId): array
+    {
+        return $this->esforcosAgrupados([$planoEntregaId], 'pte.plano_entrega_entrega_id');
+    }
+
+    /**
+     * #2461 RN38/RN39: esforço planejado/realizado por Plano de Entrega, em lote,
+     * na MESMA fórmula canônica de `esforcosPorPlano` ({@see EsforcoPlanoTrabalhoSqlSupport},
+     * com dias úteis e períodos avaliativos CONCLUIDO/AVALIADO). Planos sem PT
+     * vinculado não aparecem no mapa (contam 0 no consumidor).
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, EsforcosEntregaDTO> [plano_entrega_id => esforcos]
+     */
+    public function esforcosPorPlanosEntrega(array $planosEntregaIds): array
+    {
+        if ($planosEntregaIds === []) {
+            return [];
+        }
+
+        return $this->esforcosAgrupados($planosEntregaIds, 'pee.plano_entrega_id');
+    }
+
+    /**
+     * Consulta base do esforço (fórmula canônica), parametrizável pelo agrupamento:
+     * por Entrega (`pte.plano_entrega_entrega_id`, tela específica) ou por PE
+     * (`pee.plano_entrega_id`, listagem v2). Fonte única das duas telas.
+     *
+     * @param array<string> $planosEntregaIds
+     * @return array<string, EsforcosEntregaDTO> [chave_agrupamento => esforcos]
+     */
+    private function esforcosAgrupados(array $planosEntregaIds, string $groupByColumn): array
+    {
+        $esforcoPlanejadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
+
+        $placeholders = implode(', ', array_fill(0, count($planosEntregaIds), '?'));
+
+        $rows = DB::select(
+            <<<SQL
+            SELECT
+                {$groupByColumn} AS chave,
+                COALESCE(SUM({$esforcoPlanejadoHoras}), 0) AS planejado,
+                COALESCE(SUM({$esforcoExecutadoHoras}), 0) AS realizado
+            FROM planos_trabalhos_entregas pte
+            INNER JOIN planos_trabalhos pt ON pt.id = pte.plano_trabalho_id AND pt.deleted_at IS NULL
+            INNER JOIN planos_entregas_entregas pee
+                ON pee.id = pte.plano_entrega_entrega_id AND pee.deleted_at IS NULL
+            {$esforcoExecutadoJoin}
+            WHERE pee.plano_entrega_id IN ({$placeholders})
+              AND pte.deleted_at IS NULL
+            GROUP BY {$groupByColumn}
+            SQL,
+            $planosEntregaIds,
+        );
+
+        $mapa = [];
+        foreach ($rows as $row) {
+            $mapa[$row->chave] = new EsforcosEntregaDTO(
+                planejado: (float) $row->planejado,
+                realizado: (float) $row->realizado,
+            );
+        }
+
+        return $mapa;
+    }
+
+    /**
+     * Preenche o esforço da linha; entrega sem PT vinculado conta 0.
+     *
+     * @param array<string, mixed> $linha
+     * @param array<string, EsforcosEntregaDTO> $esforcos
+     * @return array<string, mixed>
+     */
+    private function completaLinhaComEsforcos(array $linha, array $esforcos): array
+    {
+        $esforcosEntrega = $esforcos[$linha['id']] ?? null;
+        $linha['esforco_planejado'] = $esforcosEntrega?->planejado ?? 0.0;
+        $linha['esforco_realizado'] = $esforcosEntrega?->realizado ?? 0.0;
+
+        return $linha;
+    }
+
+    /**
+     * Soma o esforço planejado/realizado de um mapa por entrega.
+     *
+     * @param array<string, EsforcosEntregaDTO> $esforcos
+     */
+    private function somaEsforcos(array $esforcos): EsforcosEntregaDTO
+    {
+        $planejado = 0.0;
+        $realizado = 0.0;
+
+        foreach ($esforcos as $esforco) {
+            $planejado += $esforco->planejado;
+            $realizado += $esforco->realizado;
+        }
+
+        return new EsforcosEntregaDTO(planejado: $planejado, realizado: $realizado);
     }
 
     /**
@@ -374,18 +484,16 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->distinct()
             ->count('pt.usuario_id');
 
-        // #2461 RN38/RN39: somatório do esforço planejado/realizado das Entregas do
-        // plano (mesma fórmula por-entrega usada no resumo: carga_horaria * % / 100).
-        // #2461 RN35-V: quantidade de Planos de Trabalho distintos vinculados.
-        $esforcos = DB::table('planos_entregas_entregas as pee')
+        // #2461 RN38/RN39: esforço do plano = soma dos esforços por entrega (mesma
+        // fórmula da Tela de Entrega). RN35-V: PTs distintos vinculados.
+        $totais = $this->somaEsforcos($this->esforcosPorPlano($planoEntregaId));
+        $planosTrabalho = DB::table('planos_entregas_entregas as pee')
             ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
             ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
             ->where('pee.plano_entrega_id', $planoEntregaId)
             ->whereNull('pee.deleted_at')
             ->whereNull('pte.deleted_at')
             ->whereNull('pt.deleted_at')
-            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.forca_trabalho / 100), 0) as esforco_planejado')
-            ->selectRaw('COALESCE(SUM(pt.carga_horaria * pte.esforco_executado / 100), 0) as esforco_realizado')
             ->selectRaw('COUNT(DISTINCT pt.id) as planos_trabalho')
             ->first();
 
@@ -397,59 +505,68 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->distinct()
             ->count('pee.id');
 
-        $vinculadasCadeiaValor = DB::table('planos_entregas_entregas as pee')
-            ->join('planos_entregas_entregas_processos as peep', 'peep.entrega_id', '=', 'pee.id')
-            ->where('pee.plano_entrega_id', $planoEntregaId)
-            ->whereNull('pee.deleted_at')
-            ->whereNull('peep.deleted_at')
-            ->distinct()
-            ->count('pee.id');
+         $vinculadasCadeiaValor = DB::table('planos_entregas_entregas as pee')
+             ->join('planos_entregas_entregas_processos as peep', 'peep.entrega_id', '=', 'pee.id')
+             ->where('pee.plano_entrega_id', $planoEntregaId)
+             ->whereNull('pee.deleted_at')
+             ->whereNull('peep.deleted_at')
+             ->distinct()
+             ->count('pee.id');
 
-        // "Outras entregas": vínculo com outra Entrega — é filha de uma Entrega superior
-        // (entrega_pai_id preenchido) ou é pai de alguma Entrega subordinada. Não é
-        // mutuamente exclusivo com Planejamento Institucional/Cadeia de Valor.
-        $vinculadasOutras = DB::table('planos_entregas_entregas as pee')
-            ->where('pee.plano_entrega_id', $planoEntregaId)
-            ->whereNull('pee.deleted_at')
-            ->where(function ($query) {
-                $query->whereNotNull('pee.entrega_pai_id')
-                    ->orWhereExists(function ($sub) {
-                        $sub->selectRaw('1')
-                            ->from('planos_entregas_entregas as filhas')
-                            ->whereColumn('filhas.entrega_pai_id', 'pee.id')
-                            ->whereNull('filhas.deleted_at');
-                    });
-            })
-            ->distinct()
-            ->count('pee.id');
+         // "Outras entregas": vínculo com outra Entrega — é a vinculada de uma entrega
+         // superior (row como filha) ou vinculou alguma Entrega subordinada (row como
+         // vinculada) na tabela planos_entregas_entregas_vinculos. Não é mutuamente
+         // exclusivo com Planejamento Institucional/Cadeia de Valor.
+         $vinculadasOutras = DB::table('planos_entregas_entregas as pee')
+             ->where('pee.plano_entrega_id', $planoEntregaId)
+             ->whereNull('pee.deleted_at')
+             ->where(function ($query) {
+                 $query->whereExists(function ($sub) {
+                         $sub->selectRaw('1')
+                             ->from('planos_entregas_entregas_vinculos as sup')
+                             ->whereColumn('sup.entrega_id', 'pee.id')
+                             ->whereNull('sup.deleted_at');
+                     })
+                     ->orWhereExists(function ($sub) {
+                         $sub->selectRaw('1')
+                             ->from('planos_entregas_entregas_vinculos as filhas')
+                             ->whereColumn('filhas.entrega_vinculada_id', 'pee.id')
+                             ->whereNull('filhas.deleted_at');
+                     });
+             })
+             ->distinct()
+             ->count('pee.id');
 
-        // "Sem vinculação": sem objetivo, sem processo, sem Entrega superior e sem subordinadas.
-        $semVinculacao = DB::table('planos_entregas_entregas as pee')
-            ->leftJoin('planos_entregas_entregas_objetivos as peeo', function ($join) {
-                $join->on('peeo.entrega_id', '=', 'pee.id')->whereNull('peeo.deleted_at');
-            })
-            ->leftJoin('planos_entregas_entregas_processos as peep', function ($join) {
-                $join->on('peep.entrega_id', '=', 'pee.id')->whereNull('peep.deleted_at');
-            })
-            ->where('pee.plano_entrega_id', $planoEntregaId)
-            ->whereNull('pee.deleted_at')
-            ->whereNull('pee.entrega_pai_id')
-            ->whereNull('peeo.id')
-            ->whereNull('peep.id')
-            ->whereNotExists(function ($sub) {
-                $sub->selectRaw('1')
-                    ->from('planos_entregas_entregas as filhas')
-                    ->whereColumn('filhas.entrega_pai_id', 'pee.id')
-                    ->whereNull('filhas.deleted_at');
-            })
-            ->distinct()
-            ->count('pee.id');
+         // "Sem vinculação": sem objetivo, sem processo, sem vínculo com outra Entrega
+         // (nem como filha, nem como vinculada).
+         $semVinculacao = DB::table('planos_entregas_entregas as pee')
+             ->leftJoin('planos_entregas_entregas_objetivos as peeo', function ($join) {
+                 $join->on('peeo.entrega_id', '=', 'pee.id')->whereNull('peeo.deleted_at');
+             })
+             ->leftJoin('planos_entregas_entregas_processos as peep', function ($join) {
+                 $join->on('peep.entrega_id', '=', 'pee.id')->whereNull('peep.deleted_at');
+             })
+             ->where('pee.plano_entrega_id', $planoEntregaId)
+             ->whereNull('pee.deleted_at')
+             ->whereNull('peeo.id')
+             ->whereNull('peep.id')
+             ->whereNotExists(function ($sub) {
+                 $sub->selectRaw('1')
+                     ->from('planos_entregas_entregas_vinculos as vinc')
+                     ->where(function ($q) {
+                         $q->whereColumn('vinc.entrega_id', 'pee.id')
+                             ->orWhereColumn('vinc.entrega_vinculada_id', 'pee.id');
+                     })
+                     ->whereNull('vinc.deleted_at');
+             })
+             ->distinct()
+             ->count('pee.id');
 
         return new PlanoEntregaIndicadoresDTO(
             quantidadeEntregas: (int) ($entregas->total ?? 0),
-            esforcoPlanejado: round((float) ($esforcos->esforco_planejado ?? 0), 1),
-            esforcoRealizado: round((float) ($esforcos->esforco_realizado ?? 0), 1),
-            quantidadePlanosTrabalhoVinculados: (int) ($esforcos->planos_trabalho ?? 0),
+            esforcoPlanejado: round($totais->planejado, 1),
+            esforcoRealizado: round($totais->realizado, 1),
+            quantidadePlanosTrabalhoVinculados: (int) ($planosTrabalho->planos_trabalho ?? 0),
             quantidadeParticipantes: $participantes,
             entregasVinculadasPlanejamento: $vinculadasPlanejamento,
             entregasVinculadasCadeiaValor: $vinculadasCadeiaValor,
@@ -484,6 +601,39 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             justificativa: $row->justificativa,
             dataAvaliacao: $row->data_avaliacao,
             avaliador: $row->avaliador,
+        );
+    }
+
+    public function buscarDadosLegado(string $planoEntregaId): PlanoEntregaLegadoDTO
+    {
+        $row = DB::table('planos_entregas as pe')
+            ->leftJoin('planejamentos as pl', function ($join): void {
+                $join->on('pl.id', '=', 'pe.planejamento_id')->whereNull('pl.deleted_at');
+            })
+            ->leftJoin('cadeias_valores as cv', function ($join): void {
+                $join->on('cv.id', '=', 'pe.cadeia_valor_id')->whereNull('cv.deleted_at');
+            })
+            ->leftJoin('planos_entregas as sup', function ($join): void {
+                $join->on('sup.id', '=', 'pe.plano_entrega_id')->whereNull('sup.deleted_at');
+            })
+            ->leftJoin('usuarios as u', 'u.id', '=', 'pe.criacao_usuario_id')
+            ->where('pe.id', $planoEntregaId)
+            ->whereNull('pe.deleted_at')
+            ->select(
+                'pl.nome as planejamento_nome',
+                'cv.nome as cadeia_valor_nome',
+                'sup.numero as plano_superior_numero',
+                'sup.nome as plano_superior_nome',
+                DB::raw('COALESCE(u.nome_social, u.nome) as criador_nome'),
+            )
+            ->first();
+
+        return new PlanoEntregaLegadoDTO(
+            planejamentoNome: $row?->planejamento_nome,
+            cadeiaValorNome: $row?->cadeia_valor_nome,
+            planoSuperiorNumero: isset($row->plano_superior_numero) ? (int) $row->plano_superior_numero : null,
+            planoSuperiorNome: $row?->plano_superior_nome,
+            criadorNome: $row?->criador_nome,
         );
     }
 
@@ -598,68 +748,6 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
         }
 
         $query->where('nome', 'LIKE', '%' . $nome . '%');
-    }
-
-    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        if (empty($planosEntregaIds)) {
-            return [];
-        }
-
-        $results = DB::table('planos_entregas_entregas as pee')
-            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
-            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
-            ->whereNull('pee.deleted_at')
-            ->whereNull('pte.deleted_at')
-            ->whereNull('pt.deleted_at')
-            ->groupBy('pee.plano_entrega_id')
-            ->select(
-                'pee.plano_entrega_id',
-                DB::raw('SUM(pt.carga_horaria * pte.forca_trabalho / 100) as esforco_total')
-            )
-            ->get();
-
-        $map = [];
-        foreach ($results as $row) {
-            $map[$row->plano_entrega_id] = (float) $row->esforco_total;
-        }
-
-        return $map;
-    }
-
-    /**
-     * Calcula o esforço realizado (soma de carga_horaria * esforco_executado / 100) por PE.
-     *
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float> [plano_entrega_id => esforco_realizado]
-     */
-    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array
-    {
-        if (empty($planosEntregaIds)) {
-            return [];
-        }
-
-        $results = DB::table('planos_entregas_entregas as pee')
-            ->join('planos_trabalhos_entregas as pte', 'pte.plano_entrega_entrega_id', '=', 'pee.id')
-            ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
-            ->whereIn('pee.plano_entrega_id', $planosEntregaIds)
-            ->whereNull('pee.deleted_at')
-            ->whereNull('pte.deleted_at')
-            ->whereNull('pt.deleted_at')
-            ->groupBy('pee.plano_entrega_id')
-            ->select(
-                'pee.plano_entrega_id',
-                DB::raw('SUM(pt.carga_horaria * pte.esforco_executado / 100) as esforco_realizado')
-            )
-            ->get();
-
-        $map = [];
-        foreach ($results as $row) {
-            $map[$row->plano_entrega_id] = (float) $row->esforco_realizado;
-        }
-
-        return $map;
     }
 
     /**
@@ -872,8 +960,10 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     /**
      * Aplica o filtro "entrega sem nenhum registro de progresso".
      *
+     * A entrega só é "sem progresso" sem registro na tabela nova nem na de progressos legados.
+     *
      * A subquery é bruta (não passa pelo model), então o global scope de SoftDeletes
-     * não é aplicado — filtra-se `deleted_at` explicitamente para que progressos
+     * não é aplicado — filtra-se `deleted_at` explicitamente para que registros
      * soft-deleted não sejam considerados progresso existente.
      */
     private function aplicarEntregaSemProgresso($query): void
@@ -883,6 +973,11 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
                 ->from(self::PROGRESSOS_TABLE)
                 ->whereColumn(self::PROGRESSO_FK_COLUMN, self::PLANO_ENTREGA_PK_COLUMN)
                 ->whereNull(self::PROGRESSOS_TABLE . '.deleted_at');
+        })->whereNotExists(function ($sub) {
+            $sub->selectRaw('1')
+                ->from(self::REGISTROS_EXECUCAO_TABLE)
+                ->whereColumn(self::REGISTROS_EXECUCAO_FK_COLUMN, self::PLANO_ENTREGA_PK_COLUMN)
+                ->whereNull(self::REGISTROS_EXECUCAO_TABLE . '.deleted_at');
         });
     }
 }

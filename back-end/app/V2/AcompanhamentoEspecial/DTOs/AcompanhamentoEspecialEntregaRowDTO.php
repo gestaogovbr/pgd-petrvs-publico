@@ -91,7 +91,7 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
             repeticao_ativa: (bool) ($row->repeticao_ativa ?? false),
             vinculo_planejamento: (bool) ($row->vinculo_planejamento ?? false),
             vinculo_cadeia_valor: (bool) ($row->vinculo_cadeia_valor ?? false),
-            vinculo_entrega_superior: ($row->entrega_pai_id ?? null) !== null,
+            vinculo_entrega_superior: (bool) ($row->vinculo_entrega_superior ?? false),
             vinculo_entrega_subordinada: (bool) ($row->vinculo_entrega_subordinada ?? false),
             ponto_focal_nome: self::nullableString($row->ponto_focal_nome ?? null),
             situacao: $situacao->value,

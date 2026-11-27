@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repository\PlanoEntregaEntrega\Eloquent;
 
+use App\Enums\ComentarioPrivacidadeEnum;
 use App\Enums\EntregaSituacao;
 use App\Enums\PlanoEntregaStatus;
 use App\Enums\StatusEnum;
 use App\Models\PlanoEntregaEntrega;
+use App\Models\PlanoTrabalho;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -22,6 +26,12 @@ use Illuminate\Support\Facades\DB;
  */
 class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepository implements PlanoEntregaEntregaReadRepositoryContract
 {
+    /** Chave do JSON meta/realizado (formato EntregaValor da v1) para os tipos que a v2 não trata. */
+    private const CHAVE_META_POR_TIPO_LEGADO = [
+        'VALOR' => 'valor',
+        'QUALITATIVO' => 'qualitativo',
+    ];
+
     public function __construct(PlanoEntregaEntrega $model)
     {
         $this->model = $model;
@@ -62,11 +72,105 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         ])->all();
     }
 
+    /**
+     * Dados da v1 que a tela v2 da Entrega não trata: catálogo e tipo de indicador originais
+     * (incluindo VALOR e QUALITATIVO), parcelas de progresso, homologação, produtos e
+     * comentários públicos. A entrega superior NÃO é devolvida aqui: a hierarquia vive
+     * em planos_entregas_entregas_vinculos e não é dado legado.
+     */
+    public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO
+    {
+        $row = DB::table('planos_entregas_entregas as pee')
+            ->leftJoin('entregas as e', function ($join): void {
+                $join->on('e.id', '=', 'pee.entrega_id')->whereNull('e.deleted_at');
+            })
+            ->where('pee.id', $entregaId)
+            ->whereNull('pee.deleted_at')
+            ->select(
+                'e.nome as catalogo_nome',
+                'e.tipo_indicador',
+                'pee.meta',
+                'pee.progresso_inicio',
+                'pee.realizado',
+                'pee.progresso_esperado',
+                'pee.progresso_realizado',
+                'pee.homologado',
+            )
+            ->first();
+
+        $tipo = $row?->tipo_indicador;
+
+        return new EntregaLegadoDTO(
+            formatoMetaLegado: array_key_exists((string) $tipo, self::CHAVE_META_POR_TIPO_LEGADO),
+            catalogoNome: $row?->catalogo_nome,
+            tipoIndicador: $tipo,
+            metaOriginal: $this->valorOriginal($row?->meta, $tipo),
+            progressoInicioOriginal: $this->valorOriginal($row?->progresso_inicio, $tipo),
+            realizadoOriginal: $this->valorOriginal($row?->realizado, $tipo),
+            progressoEsperado: isset($row->progresso_esperado) ? (float) $row->progresso_esperado : null,
+            progressoRealizado: isset($row->progresso_realizado) ? (float) $row->progresso_realizado : null,
+            homologado: (bool) ($row->homologado ?? false),
+            produtos: $this->produtosDaEntrega($entregaId),
+            comentarios: $this->comentariosPublicosDaEntrega($entregaId),
+        );
+    }
+
+    /**
+     * Valor no formato original da v1 para os tipos que a v2 não trata (VALOR e QUALITATIVO).
+     * Para os demais tipos retorna null: a v2 já exibe o valor.
+     */
+    private function valorOriginal(?string $json, ?string $tipoIndicador): ?string
+    {
+        $chave = self::CHAVE_META_POR_TIPO_LEGADO[$tipoIndicador] ?? null;
+
+        if ($chave === null || $json === null) {
+            return null;
+        }
+
+        $decoded = json_decode($json, true);
+        $valor = is_array($decoded) ? ($decoded[$chave] ?? null) : null;
+
+        return $valor === null ? null : (string) $valor;
+    }
+
+    /** @return list<array{nome: string, tipo: ?string}> */
+    private function produtosDaEntrega(string $entregaId): array
+    {
+        return DB::table('planos_entregas_entregas_produtos as pp')
+            ->join('produtos as p', 'p.id', '=', 'pp.produto_id')
+            ->where('pp.entrega_id', $entregaId)
+            ->whereNull('pp.deleted_at')
+            ->whereNull('p.deleted_at')
+            ->orderBy('p.nome')
+            ->get(['p.nome', 'p.tipo'])
+            ->map(static fn ($r): array => ['nome' => (string) $r->nome, 'tipo' => $r->tipo])
+            ->all();
+    }
+
+    /** @return list<array{texto: string, data_comentario: ?string, autor: ?string}> */
+    private function comentariosPublicosDaEntrega(string $entregaId): array
+    {
+        return DB::table('comentarios as c')
+            ->leftJoin('usuarios as u', 'u.id', '=', 'c.usuario_id')
+            ->where('c.plano_entrega_entrega_id', $entregaId)
+            ->where('c.privacidade', ComentarioPrivacidadeEnum::PUBLICO->value)
+            ->whereNull('c.deleted_at')
+            ->orderBy('c.data_comentario')
+            ->select('c.texto', 'c.data_comentario', DB::raw('COALESCE(u.nome_social, u.nome) as autor'))
+            ->get()
+            ->map(static fn ($r): array => [
+                'texto' => (string) $r->texto,
+                'data_comentario' => $r->data_comentario,
+                'autor' => $r->autor,
+            ])
+            ->all();
+    }
+
     public function findAllByPlanoComVinculos(string $planoEntregaId): \Illuminate\Database\Eloquent\Collection
     {
         return $this->query()
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['objetivos', 'processos'])
+            ->with(['objetivos', 'processos', 'vinculosEntregas'])
             ->orderBy('created_at')
             ->get();
     }
@@ -89,7 +193,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         return $this->query()
             ->where('id', $id)
             ->where('plano_entrega_id', $planoEntregaId)
-            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero', 'pontoFocal:id,nome,nome_social', 'entrega:id,tipo_indicador'])
+            ->with(['unidade:id,sigla,nome', 'planoEntrega:id,numero,versao_tela', 'pontoFocal:id,nome,nome_social', 'entrega:id,tipo_indicador'])
             ->first();
     }
 
@@ -100,6 +204,15 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->where('id', $id)
             ->where('plano_entrega_id', $planoEntregaId)
             ->with('entrega:id,tipo_indicador')
+            ->first();
+    }
+
+    public function findByIdForUpdate(string $id): ?Model
+    {
+        /** @var \App\Models\PlanoEntregaEntrega|null */
+        return $this->query()
+            ->where('id', $id)
+            ->lockForUpdate()
             ->first();
     }
 
@@ -115,15 +228,14 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
      */
     public function resumoEscalarEntrega(string $entregaId): ResumoEntregaDTO
     {
-        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
-        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoPlanejadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
         $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
         $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
 
         $row = DB::selectOne(
             <<<SQL
             SELECT
-                COALESCE(SUM(({$chd}) * {$diasPeriodo} * (pte.forca_trabalho / 100.0)), 0) AS planejado,
+                COALESCE(SUM({$esforcoPlanejadoHoras}), 0) AS planejado,
                 COALESCE(SUM({$esforcoExecutadoHoras}), 0) AS realizado,
                 EXISTS(
                     SELECT 1 FROM planos_entregas_entregas_objetivos peo
@@ -152,11 +264,17 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
 
     /**
      * Participantes com contribuição vinculada à entrega (avatares do resumo executivo).
+     * RN28/RN30: um participante por usuário, apontando para o último Plano de
+     * Trabalho NÃO cancelado pactuado com a entrega — o avatar de participante cujo
+     * PT foi cancelado deixa de ser contabilizado (a tela da entrega não deve
+     * exibir avatar nem o ID de PT cancelado).
      *
      * @return array<int, array{usuario_id: string, nome: string, plano_trabalho_id: string}>
      */
     public function participantesDaEntrega(string $entregaId): array
     {
+        $cancelado = StatusEnum::CANCELADO->value;
+
         $rows = DB::table('planos_trabalhos_entregas as pte')
             ->join('planos_trabalhos as pt', 'pt.id', '=', 'pte.plano_trabalho_id')
             ->join('usuarios as u', 'u.id', '=', 'pt.usuario_id')
@@ -170,9 +288,10 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 AND pte2.plano_entrega_entrega_id = ?
                 AND pt2.deleted_at IS NULL
                 AND pte2.deleted_at IS NULL
+                AND pt2.status <> ?
                 ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
                 LIMIT 1
-            )', [$entregaId])
+            )', [$entregaId, $cancelado])
             ->orderBy('u.nome')
             ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'), 'pt.id as plano_trabalho_id', 'pt.numero as plano_trabalho_numero')
             ->distinct()
@@ -264,6 +383,44 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     }
 
     /**
+     * RN23-RN27: Planos de Trabalho com contribuição vinculada à entrega (mesmo
+     * critério de contribuicoesIndividuais(): vínculo em planos_trabalhos_entregas
+     * por plano_entrega_entrega_id, sem soft delete e sem PT cancelado), com status,
+     * vigência e flag de período avaliativo enviado à avaliação.
+     *
+     * A flag vem da contagem de consolidações (sem soft delete) CONCLUIDO
+     * (Aguardando Avaliação) ou AVALIADO relacionadas à contribuição da entrega
+     * (linha em planos_trabalhos_consolidacoes_contribuicoes com
+     * plano_entrega_entrega_id igual à entrega).
+     *
+     * @return list<\App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO>
+     */
+    public function ptsComContribuicaoParaValidacaoDatas(string $entregaId): array
+    {
+        $cancelado = StatusEnum::CANCELADO->value;
+        $consolidacaoEnviada = StatusEnum::consolidacaoFinalizada();
+
+        // Mesmo critério de contribuicoesIndividuais(): vínculo em
+        // planos_trabalhos_entregas por plano_entrega_entrega_id, sem soft delete
+        // (os models usam SoftDeletes) e sem PT cancelado.
+        $pts = PlanoTrabalho::query()
+            ->whereHas('entregas', fn ($q) => $q->where('plano_entrega_entrega_id', $entregaId))
+            ->where('status', '!=', $cancelado)
+            ->select('id', 'status', 'data_inicio', 'data_fim')
+            ->withCount(['consolidacoes as possui_periodo_avaliativo_enviado' => fn ($q) => $q
+                // RN23.II: período avaliativo relacionado à contribuição da entrega
+                // (linha em planos_trabalhos_consolidacoes_contribuicoes com
+                // plano_entrega_entrega_id igual à entrega), Aguardando Avaliação
+                // (CONCLUIDO) ou Avaliado (AVALIADO).
+                ->whereIn('status', $consolidacaoEnviada)
+                ->whereHas('contribuicoes', fn ($c) => $c->where('plano_entrega_entrega_id', $entregaId)),
+            ])
+            ->get();
+
+        return $pts->map(fn (PlanoTrabalho $pt) => PlanoTrabalhoValidacaoDatasDTO::fromPlanoTrabalho($pt))->all();
+    }
+
+    /**
      * #2676 RN04/RN13-17: Registros de Execução Individuais de uma entrega — as
      * contribuições de execução (planos_trabalhos_consolidacoes_contribuicoes) de
      * todos os PTs que possuem ou possuíram contribuição vinculada à entrega.
@@ -271,9 +428,14 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
      * Considera apenas contribuições efetivamente registradas (registrado_at != null)
      * e preserva o histórico (withTrashed na entrega do planejamento) — RN05.
      *
-     * Esforço realizado = pt.carga_horaria * ptcc.esforco_executado / 100 (por período).
-     * Esforço planejado = pt.carga_horaria * pte.forca_trabalho / 100; null quando a
-     * contribuição não tem entrega de planejamento de origem (executada sem planejamento).
+     * Lista apenas registros de PAs (consolidações) com status CONCLUIDO/AVALIADO —
+     * a mesma lista contabilizada no esforço executado das demais telas de entrega
+     * (paStatusExecucaoContabilizada()).
+     *
+     * Esforço realizado = CHD × dias úteis do PA × ptcc.esforco_executado / 100.
+     * Esforço planejado = CHD × dias úteis do PA × pte.forca_trabalho / 100; null
+     * quando a contribuição não tem entrega de planejamento de origem (executada sem
+     * planejamento). CHD segue chdPtSql() (8 h quando carga_horaria = 0).
      *
      * @return array<int, array<string, mixed>>
      */
@@ -288,7 +450,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNull('ptcc.deleted_at')
             ->whereNotNull('ptcc.registrado_at')
             ->whereNull('cons.deleted_at')
-            ->whereNull('pt.deleted_at');
+            ->whereNull('pt.deleted_at')
+            ->whereIn('cons.status', EsforcoPlanoTrabalhoSqlSupport::paStatusExecucaoContabilizada());
 
         if ($participanteId !== null) {
             $query->where('pt.usuario_id', $participanteId);
@@ -311,6 +474,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 'ptcc.registrado_at',
                 'ptcc.plano_trabalho_entrega_id',
                 DB::raw('COALESCE(u.nome_social, u.nome) as participante'),
+                DB::raw(EsforcoPlanoTrabalhoSqlSupport::chdPtSql() . ' as chd'),
+                DB::raw(EsforcoPlanoTrabalhoSqlSupport::diasPeriodoSql('cons.data_fim', 'cons.data_inicio') . ' as dias_pa'),
                 'pt.id as plano_trabalho_id',
                 'pt.numero as plano_trabalho_numero',
                 'pt.carga_horaria',
@@ -323,10 +488,10 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->get();
 
         return $rows->map(function ($r) {
-            $cargaHoraria = (float) $r->carga_horaria;
-            $realizado = round($cargaHoraria * (float) $r->esforco_executado / 100, 1);
+            $esforcoBase = (float) $r->chd * (float) $r->dias_pa;
+            $realizado = round($esforcoBase * (float) $r->esforco_executado / 100, 1);
             $planejado = $r->plano_trabalho_entrega_id !== null
-                ? round($cargaHoraria * (float) $r->forca_trabalho / 100, 1)
+                ? round($esforcoBase * (float) $r->forca_trabalho / 100, 1)
                 : null;
 
             return [
@@ -349,6 +514,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     /**
      * #2676 RN08/RN09: participantes que possuem ou possuíram contribuição de execução
      * registrada vinculada à entrega — alimenta o filtro por Participante da modal.
+     * Mesmo filtro de status de PA de registrosExecucaoIndividuais (CONCLUIDO/AVALIADO),
+     * para listar apenas quem tem algum registro visível no modal.
      *
      * @return array<int, array{usuario_id: string, nome: string}>
      */
@@ -363,6 +530,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNotNull('ptcc.registrado_at')
             ->whereNull('cons.deleted_at')
             ->whereNull('pt.deleted_at')
+            ->whereIn('cons.status', EsforcoPlanoTrabalhoSqlSupport::paStatusExecucaoContabilizada())
             ->orderBy('u.nome')
             ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()

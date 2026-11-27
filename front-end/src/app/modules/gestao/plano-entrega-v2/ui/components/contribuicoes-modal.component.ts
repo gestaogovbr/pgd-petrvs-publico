@@ -21,6 +21,8 @@ import {
   PlanoEntregaApiClient,
 } from '../../infra/plano-entrega-api.client';
 import { AvatarIniciaisComponent } from './avatar-iniciais.component';
+import { ContribuicaoPercentualPolicy } from '../../application/contribuicao-percentual.policy';
+import { AuthService } from 'src/app/services/auth.service';
 
 /**
  * O label do br-table-header-cell fica no shadow DOM sem `part` e com
@@ -49,6 +51,7 @@ const CSS_CABECALHO_CENTRALIZADO = '.br-table-header-cell .br-table-header-cell-
 export class ContribuicoesModalComponent implements OnInit {
   private readonly api = inject(PlanoEntregaApiClient);
   private readonly locale = inject(LOCALE_ID);
+  private readonly auth = inject(AuthService);
 
   readonly planoEntregaId = input.required<string>();
 
@@ -61,9 +64,21 @@ export class ContribuicoesModalComponent implements OnInit {
   readonly salvando = signal(false);
   readonly erro = signal<string | null>(null);
   readonly confirmandoVoltar = signal(false);
+  /** #2494: confirmação ao salvar com células preenchidas incorretamente. */
+  readonly confirmandoSalvar = signal(false);
 
   readonly entregas = signal<ContribuicaoMatrizEntrega[]>([]);
   readonly participantes = signal<ContribuicaoMatrizParticipante[]>([]);
+
+  /**
+   * RN25: escopo de acesso retornado pelo back-end. PROPRIA_COLUNA (participante)
+   * exibe e salva apenas as células da própria coluna; COMPLETO (chefia) exibe
+   * e salva a matriz inteira.
+   */
+  readonly escopo = signal<'COMPLETO' | 'PROPRIA_COLUNA'>('COMPLETO');
+
+  /** RN25: modo participante — apenas a própria coluna, editável. */
+  readonly ehPropriaColuna = computed(() => this.escopo() === 'PROPRIA_COLUNA');
 
   /** Estado editável das células: mapa "entregaId::usuarioId" => percentual (string do input). */
   readonly valores = signal<Record<string, string>>({});
@@ -81,6 +96,16 @@ export class ContribuicoesModalComponent implements OnInit {
       }
     }
     return false;
+  });
+
+  /** #2494: há ao menos uma célula da matriz com valor inválido. */
+  readonly temValoresInvalidos = computed(() => {
+    const mapa = this.valores();
+    return this.entregas().some(entrega =>
+      this.participantes().some(participante =>
+        ContribuicaoPercentualPolicy.invalido(mapa[this.chaveCelula(entrega.id, participante.id)])
+      )
+    );
   });
 
   readonly matrizVazia = computed(() =>
@@ -132,6 +157,10 @@ export class ContribuicoesModalComponent implements OnInit {
     return this.valores()[this.chaveCelula(entregaId, usuarioId)] ?? '';
   }
 
+  celulaInvalida(entregaId: string, usuarioId: string): boolean {
+    return ContribuicaoPercentualPolicy.invalido(this.valorCelula(entregaId, usuarioId));
+  }
+
   onCelulaInput(entregaId: string, usuarioId: string, event: Event): void {
     const valor = (event.target as HTMLInputElement).value ?? '';
     this.valores.update(mapa => ({ ...mapa, [this.chaveCelula(entregaId, usuarioId)]: valor }));
@@ -167,7 +196,32 @@ export class ContribuicoesModalComponent implements OnInit {
     this.confirmandoVoltar.set(false);
   }
 
+  /**
+   * #2494: com valores inválidos, pede confirmação antes de salvar. Se o
+   * usuário confirmar, salva só os valores válidos e o modal fecha (RN12-1);
+   * se cancelar, o modal continua aberto com o que foi digitado (RN22-2).
+   */
   salvar(): void {
+    if (this.salvando()) {
+      return;
+    }
+    if (this.temValoresInvalidos()) {
+      this.confirmandoSalvar.set(true);
+      return;
+    }
+    this.enviar();
+  }
+
+  confirmarSalvar(): void {
+    this.confirmandoSalvar.set(false);
+    this.enviar();
+  }
+
+  cancelarSalvar(): void {
+    this.confirmandoSalvar.set(false);
+  }
+
+  private enviar(): void {
     if (this.salvando()) {
       return;
     }
@@ -225,6 +279,7 @@ export class ContribuicoesModalComponent implements OnInit {
         next: matriz => {
           this.entregas.set(matriz.entregas);
           this.participantes.set(matriz.participantes);
+          this.escopo.set(matriz.escopo ?? 'COMPLETO');
 
           const estado: Record<string, string> = {};
           for (const celula of matriz.contribuicoes) {
@@ -238,11 +293,15 @@ export class ContribuicoesModalComponent implements OnInit {
       });
   }
 
-  /** RN15: células sem valor são omitidas (equivalem a 0%). */
+  /** RN15: células sem valor são omitidas (equivalem a 0%). No modo participante
+   *  (RN25), o payload contém apenas as células da própria coluna. */
   private montarPayload(): { plano_entrega_entrega_id: string; usuario_id: string; percentual: number }[] {
     const payload: { plano_entrega_entrega_id: string; usuario_id: string; percentual: number }[] = [];
     for (const entrega of this.entregas()) {
       for (const participante of this.participantes()) {
+        if (this.ehPropriaColuna() && participante.id !== this.auth.usuario?.id) {
+          continue;
+        }
         const valor = this.normalizar(this.valorCelula(entrega.id, participante.id));
         if (valor > 0) {
           payload.push({
@@ -256,18 +315,15 @@ export class ContribuicoesModalComponent implements OnInit {
     return payload;
   }
 
+  /** Valor numérico da célula; vazio e inválido valem 0 (não entram no total nem no payload). */
   private normalizar(valor: string | undefined): number {
-    if (valor === undefined || valor === '') {
-      return 0;
-    }
-    const numero = Number(valor.replace(',', '.'));
-    return Number.isFinite(numero) && numero > 0 ? numero : 0;
+    return ContribuicaoPercentualPolicy.interpretar(valor).numero;
   }
 
   /**
    * Valor para popular o campo editável no padrão pt-BR (separador vírgula),
    * coerente com o que o usuário digita. A conversão para número ocorre em
-   * normalizar(), que aceita vírgula ou ponto.
+   * normalizar(), via ContribuicaoPercentualPolicy (aceita vírgula ou ponto).
    */
   private valorBrutoInput(valor: number): string {
     const comDuasCasas = Number.isInteger(valor) ? String(valor) : String(Number(valor.toFixed(2)));

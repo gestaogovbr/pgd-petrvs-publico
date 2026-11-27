@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\V2\PlanoEntrega\Entrega;
 
-use App\Enums\RepeticaoUnidade;
 use App\Enums\TipoMeta;
 use App\Models\PlanoEntregaEntrega;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
@@ -15,8 +14,7 @@ uses(TestCase::class);
 
 /**
  * Testes de mapeamento dos DTOs da Modal Dados da Entrega.
- * Baseados nas regras RN03 (campos), RN17/RN29 (defaults dos toggles),
- * RN22/RN24 (Meta e Tipo de meta) e RN31-35 (Repetição).
+ * Baseados nas regras RN03 (campos) e RN22/RN24 (Meta e Tipo de meta).
  */
 
 function dadosEntregaRequest(array $overrides = []): array
@@ -26,14 +24,9 @@ function dadosEntregaRequest(array $overrides = []): array
         'descricao_entrega' => 'Descrição da entrega',
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
-        'iniciar_automaticamente' => false,
         'tipo_meta' => 'QUANTIDADE',
         'meta_valor' => 20.0,
-        'progresso_inicio' => 5.0,
         'descricao_meta' => 'Descrição da meta',
-        'repeticao_ativa' => false,
-        'repeticao_valor' => null,
-        'repeticao_unidade' => null,
         'demandante_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
         'destinatario' => 'Diretoria',
     ], $overrides);
@@ -55,34 +48,34 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
             ->and($dto->destinatario)->toBe('Diretoria');
     });
 
-    test('RN17 - Iniciar Automaticamente assume falso por padrão quando ausente', function () {
-        $dados = dadosEntregaRequest();
-        unset($dados['iniciar_automaticamente']);
+    test('store grava iniciar_automaticamente como verdadeiro', function () {
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 
-        $dto = PlanoEntregaEntregaStoreDTO::fromArray($dados, 'plano-1');
-
-        expect($dto->iniciarAutomaticamente)->toBeFalse();
+        expect($dto->toModelArray()['iniciar_automaticamente'])->toBeTrue();
     });
 
-    test('RN29 - Repetir Periodicamente assume falso por padrão quando ausente', function () {
-        $dados = dadosEntregaRequest();
-        unset($dados['repeticao_ativa']);
-
-        $dto = PlanoEntregaEntregaStoreDTO::fromArray($dados, 'plano-1');
-
-        expect($dto->repeticaoAtiva)->toBeFalse();
-    });
-
-    test('RN31-35 - mapeia repetição quando ativa', function () {
+    test('store ignora iniciar_automaticamente, progresso_inicio e repetição enviados na requisição', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest([
+            'iniciar_automaticamente' => false,
+            'progresso_inicio' => 5.0,
             'repeticao_ativa' => true,
             'repeticao_valor' => 2,
             'repeticao_unidade' => 'SEMANA',
         ]), 'plano-1');
 
-        expect($dto->repeticaoAtiva)->toBeTrue()
-            ->and($dto->repeticaoValor)->toBe(2)
-            ->and($dto->repeticaoUnidade)->toBe(RepeticaoUnidade::SEMANA);
+        $model = $dto->toModelArray();
+
+        expect($model['iniciar_automaticamente'])->toBeTrue()
+            ->and($model)->not->toHaveKeys(['progresso_inicio', 'repeticao_ativa', 'repeticao_valor', 'repeticao_unidade']);
+    });
+
+    test('RN25 - descricao_meta ausente não quebra o mapeamento (opcional)', function () {
+        $dados = dadosEntregaRequest();
+        unset($dados['descricao_meta']);
+
+        $dto = PlanoEntregaEntregaStoreDTO::fromArray($dados, 'plano-1');
+
+        expect($dto->descricaoMeta)->toBe('');
     });
 
     test('RN22/RN24-A - meta é persistida na sub-chave conforme o tipo (QUANTIDADE)', function () {
@@ -110,18 +103,6 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
             ->and($dto->toModelArray()['meta'])->toBe(['quantitativo' => 20.5]);
     });
 
-    test('RN24-C - progresso ao início é persistido em coluna própria na unidade da meta', function () {
-        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest([
-            'tipo_meta' => 'PORCENTAGEM',
-            'progresso_inicio' => 12.5,
-        ]), 'plano-1');
-
-        $model = $dto->toModelArray();
-
-        expect($dto->progressoInicio)->toBe(12.5)
-            ->and($model['progresso_inicio'])->toBe(['porcentagem' => 12.5]);
-    });
-
     test('realizado (valor atingido) inicia zerado; será sincronizado pelos registros de execução', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 
@@ -143,20 +124,6 @@ describe('PlanoEntregaEntregaStoreDTO - mapeamento', function () {
         $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest(), 'plano-1');
 
         expect($dto->toModelArray()['situacao'])->toBe('INCLUIDO');
-    });
-
-    test('RN31 - repetição inativa não persiste valor/unidade', function () {
-        $dto = PlanoEntregaEntregaStoreDTO::fromArray(dadosEntregaRequest([
-            'repeticao_ativa' => false,
-            'repeticao_valor' => 5,
-            'repeticao_unidade' => 'DIA',
-        ]), 'plano-1');
-
-        $model = $dto->toModelArray();
-
-        expect($model['repeticao_ativa'])->toBeFalse()
-            ->and($model['repeticao_valor'])->toBeNull()
-            ->and($model['repeticao_unidade'])->toBeNull();
     });
 
     test('formata datas em Y-m-d no modelo (contrato ISO do front-end)', function () {
@@ -186,18 +153,31 @@ describe('PlanoEntregaEntregaUpdateDTO - mapeamento', function () {
             ->and($dto->demandanteId)->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
     });
 
-    test('RN31 - update com repetição ativa persiste valor/unidade', function () {
+    test('update não grava iniciar_automaticamente, progresso_inicio nem repetição, mesmo se enviados', function () {
         $dto = PlanoEntregaEntregaUpdateDTO::fromArray(dadosEntregaRequest([
+            'iniciar_automaticamente' => false,
+            'progresso_inicio' => 3,
             'repeticao_ativa' => true,
             'repeticao_valor' => 1,
             'repeticao_unidade' => 'MES',
         ]), 'plano-1', 'entrega-1');
 
-        $model = $dto->toModelArray();
+        expect($dto->toModelArray())->not->toHaveKeys([
+            'iniciar_automaticamente',
+            'progresso_inicio',
+            'repeticao_ativa',
+            'repeticao_valor',
+            'repeticao_unidade',
+        ]);
+    });
 
-        expect($model['repeticao_ativa'])->toBeTrue()
-            ->and($model['repeticao_valor'])->toBe(1)
-            ->and($model['repeticao_unidade'])->toBe('MES');
+    test('RN25 - update com descricao_meta ausente não quebra o mapeamento (opcional)', function () {
+        $dados = dadosEntregaRequest();
+        unset($dados['descricao_meta']);
+
+        $dto = PlanoEntregaEntregaUpdateDTO::fromArray($dados, 'plano-1', 'entrega-1');
+
+        expect($dto->descricaoMeta)->toBe('');
     });
 });
 
@@ -302,29 +282,32 @@ describe('PlanoEntregaEntregaStoreDTO::dadosParaValidacao', function () {
             ->and($dados['data_fim'])->toBe('2026-06-30 00:00:00')
             ->and($dados['tipo_meta'])->toBe('QUANTIDADE')
             ->and($dados['meta_valor'])->toBe(20)
-            ->and($dados['progresso_inicio'])->toBe(5)
+            ->and($dados['descricao_meta'])->toBe('Descrição da meta')
             ->and($dados['demandante_id'])->toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
-            ->and($dados['destinatario'])->toBe('Diretoria');
+            ->and($dados['destinatario'])->toBe('Diretoria')
+            ->and($dados)->not->toHaveKeys([
+                'iniciar_automaticamente',
+                'progresso_inicio',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+            ]);
     });
 
     test('RN24-B - infere o tipo PORCENTAGEM a partir da sub-chave do JSON', function () {
         $dados = PlanoEntregaEntregaStoreDTO::dadosParaValidacao(entregaPersistida([
             'meta' => ['porcentagem' => 12.5],
-            'progresso_inicio' => ['porcentagem' => 0],
         ]));
 
         expect($dados['tipo_meta'])->toBe('PORCENTAGEM')
-            ->and($dados['meta_valor'])->toBe(12.5)
-            ->and($dados['progresso_inicio'])->toBe(0);
+            ->and($dados['meta_valor'])->toBe(12.5);
     });
 
-    test('preserva meta/progresso ausentes como nulo para acionar as regras required', function () {
+    test('preserva meta ausente como nulo para acionar as regras required', function () {
         $dados = PlanoEntregaEntregaStoreDTO::dadosParaValidacao(entregaPersistida([
             'meta' => [],
-            'progresso_inicio' => null,
         ]));
 
-        expect($dados['meta_valor'])->toBeNull()
-            ->and($dados['progresso_inicio'])->toBeNull();
+        expect($dados['meta_valor'])->toBeNull();
     });
 });

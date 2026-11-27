@@ -46,6 +46,7 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
       numero: 7,
       plano_entrega_id: 'plano-1',
       plano_entrega_numero: 1,
+      plano_versao_tela: 2,
       nome: 'Entrega X',
       descricao: null,
       descricao_meta: null,
@@ -53,15 +54,10 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
       data_fim: null,
       tipo_meta: 'QUANTIDADE',
       meta_valor: 200,
-      progresso_inicio: 0,
       valor_atingido: 0,
       esforco_planejado: 0,
       esforco_realizado: 0,
       esforco_realizado_percentual: 0,
-      repeticao_ativa: false,
-      repeticao_valor: null,
-      repeticao_unidade: null,
-      iniciar_automaticamente: false,
       destinatario: null,
       unidade_id: 'unidade-1',
       unidade_sigla: null,
@@ -618,7 +614,7 @@ describe('EntregaRegistrosIndividuaisModalComponent', () => {
         'Filtre os Registros de Execução Individuais de acordo com o período de vigência do respectivo Plano de Trabalho.'
       );
       expect(EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_PLANEJADO).toBe(
-        'Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano.'
+        'Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível no Período Avaliativo.'
       );
       expect(EntregaRegistrosIndividuaisModalComponent.TOOLTIP_ESFORCO_REALIZADO).toContain(
         'Apresenta o percentual de contribuição atribuído para a Entrega na execução do Plano de Trabalho'

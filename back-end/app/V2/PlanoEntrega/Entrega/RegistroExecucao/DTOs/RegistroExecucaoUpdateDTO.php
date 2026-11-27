@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoEntrega\Entrega\RegistroExecucao\DTOs;
 
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\Dominio\RegistroExecucaoDominio;
+use Carbon\Carbon;
+
 /**
- * Estado final de um Registro de Execução após edição (RN41-47).
- *
- * O payload sempre traz o estado final completo (Valor Atingido + Detalhamento),
- * simplificando a validação: o back-end valida o resultado, sem consultar o valor
- * anterior. As restrições (valor só no último registro, cumulativa/repetição,
- * registro que agrega informação) são verificadas no UpdateValidator/Policy.
+ * Estado final completo de um Registro de Execução editado. O valor vem por realizado_periodo OU por acumulado.
  */
 class RegistroExecucaoUpdateDTO
 {
@@ -18,7 +16,10 @@ class RegistroExecucaoUpdateDTO
         public readonly string $planoEntregaId,
         public readonly string $entregaId,
         public readonly string $registroId,
-        public readonly ?float $valorAtingido,
+        public readonly string $periodoInicio,
+        public readonly string $periodoFim,
+        public readonly ?float $realizadoPeriodo,
+        public readonly ?float $acumulado,
         public readonly ?string $detalhamento,
     ) {}
 
@@ -29,18 +30,11 @@ class RegistroExecucaoUpdateDTO
             planoEntregaId: $planoEntregaId,
             entregaId: $entregaId,
             registroId: $registroId,
-            valorAtingido: isset($data['valor_atingido']) && $data['valor_atingido'] !== null ? (float) $data['valor_atingido'] : null,
+            periodoInicio: Carbon::parse($data['periodo_inicio'])->format(RegistroExecucaoDominio::DATA_FORMATO),
+            periodoFim: Carbon::parse($data['periodo_fim'])->format(RegistroExecucaoDominio::DATA_FORMATO),
+            realizadoPeriodo: isset($data['realizado_periodo']) ? (float) $data['realizado_periodo'] : null,
+            acumulado: isset($data['acumulado']) ? (float) $data['acumulado'] : null,
             detalhamento: isset($data['detalhamento']) && $data['detalhamento'] !== '' ? (string) $data['detalhamento'] : null,
         );
-    }
-
-    public function temValorAtingido(): bool
-    {
-        return $this->valorAtingido !== null;
-    }
-
-    public function temDetalhamento(): bool
-    {
-        return $this->detalhamento !== null && trim($this->detalhamento) !== '';
     }
 }

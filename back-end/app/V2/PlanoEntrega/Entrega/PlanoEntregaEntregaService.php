@@ -6,7 +6,6 @@ namespace App\V2\PlanoEntrega\Entrega;
 
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
-use App\Enums\EntregaSituacao;
 use App\Enums\TipoMeta;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
@@ -16,6 +15,7 @@ use App\V2\PlanoEntrega\Ciencia\PlanoEntregaCienciaRegistrar;
 use App\V2\PlanoEntrega\Entrega\DTOs\DefinirPontoFocalDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EntregaDetalheDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\HistoricoEntregaLinhaDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaStoreDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\PlanoEntregaEntregaUpdateDTO;
@@ -26,7 +26,6 @@ use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaStoreValidator;
 use App\V2\PlanoEntrega\Entrega\Validators\PlanoEntregaEntregaUpdateValidator;
 use App\V2\PlanoEntrega\PlanoEntregaStatusPolicy;
 use App\V2\PlanoEntrega\Validators\PlanoEntregaAuthorizationValidator;
-use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -71,10 +70,6 @@ class PlanoEntregaEntregaService
 
             // #2431 RN92: registra a Inclusão no histórico (responsável = usuário logado).
             StatusTemplate::incluida($entrega);
-
-            // RN19/RN20: com o toggle habilitado, se a data prevista de início já ocorreu
-            // (e o plano está Em execução), a Entrega é iniciada imediatamente após a criação.
-            $this->aplicarInicioAutomaticoImediato($dto->iniciarAutomaticamente, $entrega, $plano);
 
             // #2461 RN28-RN31: inclusão de Entrega em plano Em Execução gera ciência
             // para a chefia da unidade imediatamente superior.
@@ -121,14 +116,8 @@ class PlanoEntregaEntregaService
                 throw new NotFoundException('Entrega não encontrada.');
             }
 
-            // RN36/RN37.B: se o toggle Iniciar Automaticamente for habilitado durante a
-            // edição de uma Entrega ainda não iniciada e a data prevista de início já
-            // tiver ocorrido, inicia imediatamente após o salvamento. Entregas já
-            // iniciadas não são afetadas (o guard de situação Incluída garante RN37.B).
-            $this->aplicarInicioAutomaticoImediato($dto->iniciarAutomaticamente, $atualizada, $plano);
-
-            // #2461 RN28-RN31: alteração dos campos de meta (Tipo da Meta, Meta,
-            // Progresso ao início e Descrição da Meta) em plano Em Execução gera ciência
+            // #2461 RN28-RN31: alteração dos campos de meta (Tipo da Meta, Meta e
+            // Descrição da Meta) em plano Em Execução gera ciência
             // para a chefia da unidade imediatamente superior.
             if ($metaAlterada && $this->planoEmExecucao($plano)) {
                 $this->cienciaRegistrar->registrarAlteracaoMetaEntrega($plano, $atualizada);
@@ -181,6 +170,27 @@ class PlanoEntregaEntregaService
             $podeGerir,
             $podeGerirRegistroExecucao,
         );
+    }
+
+    /**
+     * Dados da v1 não tratados pelas telas v2 para a Entrega. Disponível somente para
+     * entregas de planos criados na v1.
+     */
+    public function legado(string $planoEntregaId, string $entregaId): EntregaLegadoDTO
+    {
+        $plano = $this->planoAuthorizationValidator->autorizarLeitura($planoEntregaId, (string) Auth::id());
+
+        if (!$plano->isCriadoNaV1()) {
+            throw new NotFoundException('A Entrega não possui dados legados.');
+        }
+
+        $entrega = $this->planoEntregaEntregaRepository->findByIdAndPlano($entregaId, $planoEntregaId);
+
+        if ($entrega === null) {
+            throw new NotFoundException('Entrega não encontrada.');
+        }
+
+        return $this->planoEntregaEntregaRepository->buscarDadosLegado($entrega->id);
     }
 
     /**
@@ -307,45 +317,10 @@ class PlanoEntregaEntregaService
         return $this->statusPolicy->isEmExecucao((string) $plano->status);
     }
 
-    /**
-     * RN19/RN20/RN36: dispara o início imediato da Entrega quando o toggle Iniciar
-     * Automaticamente está habilitado, a Entrega ainda está Incluída (RN37.B), a data
-     * prevista de início já ocorreu e o Plano de Entregas está Em execução. Caso a data
-     * prevista seja futura, nada ocorre aqui — o início será feito pelo disparo agendado
-     * (RN19/RN37) na data prevista. Usa o fluxo normal de transição (com histórico),
-     * pois há usuário autenticado no contexto da requisição.
-     */
-    private function aplicarInicioAutomaticoImediato(bool $iniciarAutomaticamente, PlanoEntregaEntrega $entrega, PlanoEntrega $plano): void
-    {
-        if (!$iniciarAutomaticamente) {
-            return;
-        }
-
-        if (!$this->planoEmExecucao($plano)) {
-            return;
-        }
-
-        if ($entrega->situacao !== EntregaSituacao::INCLUIDA) {
-            return;
-        }
-
-        if ($entrega->data_inicio === null) {
-            return;
-        }
-
-        $dataPrevista = Carbon::parse($entrega->data_inicio)->startOfDay();
-
-        if ($dataPrevista->greaterThan(Carbon::now()->startOfDay())) {
-            return;
-        }
-
-        StatusTemplate::iniciada($entrega);
-    }
 
     /**
      * #2461 RN28-RN31: indica se algum campo de meta foi alterado em relação ao estado
-     * atual da Entrega. Campos considerados: Tipo da Meta, Meta, Progresso ao início
-     * deste plano e Descrição da Meta.
+     * atual da Entrega. Campos considerados: Tipo da Meta, Meta e Descrição da Meta.
      */
     private function metaFoiAlterada(PlanoEntregaEntrega $entrega, PlanoEntregaEntregaUpdateDTO $dto): bool
     {
@@ -357,10 +332,6 @@ class PlanoEntregaEntregaService
         }
 
         if ($this->valorMeta($entrega->meta, $chaveAtual) !== $dto->metaValor) {
-            return true;
-        }
-
-        if ($this->valorMeta($entrega->progresso_inicio, $chaveAtual) !== $dto->progressoInicio) {
             return true;
         }
 

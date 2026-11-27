@@ -5,9 +5,8 @@ import {
   computed,
   inject,
   input,
-  signal,
 } from '@angular/core';
-import { CommonModule, formatDate, formatNumber } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { BaseChartDirective } from 'ng2-charts';
 import {
   Chart,
@@ -19,361 +18,323 @@ import {
   PointElement,
   Tooltip,
   Legend,
+  LegendItem,
+  Plugin,
 } from 'chart.js';
-import annotationPlugin, { AnnotationOptions } from 'chartjs-plugin-annotation';
-import { EntregaDetalhe, RegistroExecucaoItem, RepeticaoUnidade, TipoMeta } from '../../infra/plano-entrega-api.client';
-import { RepeticaoMetaPolicy } from '../../application/repeticao-meta.policy';
+import annotationPlugin from 'chartjs-plugin-annotation';
+import ChartDataLabels from 'chartjs-plugin-datalabels';
+import type { Context } from 'chartjs-plugin-datalabels';
+import { EntregaDetalhe, RegistroExecucaoV2Item } from '../../infra/plano-entrega-api.client';
+import { MetaValorPipe } from '../meta-valor.pipe';
+import { rotuloAcumulado, rotuloRealizadoPeriodo } from '../../application/registros-execucao-rotulos';
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Legend, annotationPlugin);
 
-/** Modo de visualização do gráfico (RN52). */
-export type ModoGrafico = 'TODOS' | 'MENSAL';
-
-/**
- * Ponto plotado no gráfico. O eixo X é temporal (timestamp em ms), de modo que a
- * posição horizontal reflita a data real da atualização (RN53), e não apenas a
- * ordem dos registros.
- */
-interface PontoGrafico {
-  /** Timestamp (ms) usado como coordenada X — espaçamento temporal real. */
-  x: number;
-  /** Valor Atingido (coordenada Y). null representa uma quebra de linha (início de repetição). */
-  y: number | null;
-  /** true quando o ponto representa o progresso inicial (baseline), não um registro (RN49/RN68). */
-  inicial: boolean;
+// O canvas não lê variáveis CSS: os tokens do govbr-ds são resolvidos em runtime, com fallback.
+function valorToken(token: string, fallback: string): string {
+  const valor = typeof document === 'undefined'
+    ? ''
+    : getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return valor || fallback;
 }
 
-/** Nomes abreviados dos meses (pt-BR), para o modo "Agrupar por mês". */
-const MESES_ABREVIADOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+// Tokens numéricos (ex.: '16.8px', '600'); valor não numérico cai no fallback.
+function numeroToken(token: string, fallback: number): number {
+  const valor = parseFloat(valorToken(token, ''));
+  return Number.isNaN(valor) ? fallback : valor;
+}
 
-/** Cor do ponto/baseline do progresso inicial (distinta da série de execução). */
-const COR_PROGRESSO_INICIAL = '#FF9800';
-/** Cor da série de Valores Atingidos. */
-const COR_SERIE = '#1351b4';
-/** Cor dos marcadores de repetição (RN56). */
-const COR_MARCADOR_REPETICAO = '#9C27B0';
+export const TRACEJADO = [6, 4];
+const TRACEJADO_META = [2, 2];
+// Sem token equivalente no @govbr-ds/core 3.7.0.
+const COR_META = '#e52265';
+// Espaço mínimo (px) entre o ponto e a borda do gráfico para caber o rótulo.
+const ESPACO_ROTULO = 22;
 
-/** Raio (px) da área sensível ao hover das linhas de repetição, além da espessura. */
-const HIT_TOLERANCE_PX = 8;
+interface PontoSerie {
+  x: number; // timestamp (ms)
+  y: number;
+  registro: boolean; // fim de período com registro (recebe bolinha)
+  lacuna: boolean; // segmento que chega a este ponto é tracejado
+}
 
 /**
- * Gráfico de Evolução da Execução da Meta (RN49-RN58).
- *
- * Exibe a evolução dos Valores Atingidos ao longo da execução da Entrega. O
- * progresso ao início do plano é plotado como ponto especial (cor distinta), e a
- * meta aparece como teto sugerido. O percentual de alcance NÃO é exibido — o
- * conceito foi removido do fluxo v2 (tipo de meta percentual + progresso inicial).
- *
- * O eixo X é linear por timestamp, garantindo o espaçamento temporal correto
- * (RN53). Modos (RN52): Todos os registros (data exata) e Agrupar por mês (um
- * ponto por mês, o último valor registrado no mês — RN54/RN55).
+ * Evolução da execução da meta: séries "realizado no período" e "acumulado", com
+ * períodos registrados em linha contínua, lacunas tracejadas e a meta como teto.
  */
 @Component({
   selector: 'app-entrega-execucao-grafico',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, BaseChartDirective],
+  providers: [MetaValorPipe],
   templateUrl: './entrega-execucao-grafico.component.html',
   styleUrl: './entrega-execucao-grafico.component.scss',
 })
 export class EntregaExecucaoGraficoComponent {
   private readonly locale = inject(LOCALE_ID);
+  private readonly metaValor = inject(MetaValorPipe);
 
-  /** Detalhe da entrega (meta, progresso inicial, tipo de meta, repetição, datas). */
+  readonly cores = {
+    realizado: valorToken('--blue-warm-vivid-70', '#1351b4'),
+    acumulado: valorToken('--green-cool-vivid-50', '#168821'),
+    periodo: valorToken('--gray-60', '#636363'),
+    legenda: valorToken('--gray-80', '#333333'),
+    meta: COR_META,
+  };
+
+  readonly fonteLegenda = {
+    family: valorToken('--font-family-base', 'Rawline, Raleway, sans-serif'),
+    size: numeroToken('--font-size-scale-down-01', 16.8),
+    weight: numeroToken('--font-weight-light', 600),
+  };
+
+  // Registrado só neste gráfico (via `[plugins]`) para não afetar os demais.
+  readonly chartPlugins: Plugin<'line'>[] = [ChartDataLabels as Plugin<'line'>];
+
   readonly entrega = input.required<EntregaDetalhe>();
 
-  /** Registros de execução da entrega (ordem arbitrária; o componente ordena por data). */
-  readonly registros = input<RegistroExecucaoItem[]>([]);
+  readonly registros = input<RegistroExecucaoV2Item[]>([]);
 
-  /** Modo de visualização corrente (RN52). */
-  readonly modo = signal<ModoGrafico>('TODOS');
-
-  /** true quando não há registro de execução (apenas o baseline do progresso inicial). */
   readonly semRegistros = computed(() => this.registros().length === 0);
 
-  /** Baseline: progresso ao início do plano, plotado na data_inicio da Entrega (RN49). */
-  private readonly pontoInicial = computed<PontoGrafico | null>(() => {
-    const e = this.entrega();
-    if (!e.data_inicio) return null;
-    return { x: this.timestamp(e.data_inicio), y: e.progresso_inicio ?? 0, inicial: true };
+  readonly rotuloSerieRealizado = computed(() => rotuloRealizadoPeriodo(this.entrega().tipo_meta));
+
+  readonly rotuloSerieAcumulado = computed(() => rotuloAcumulado(this.entrega().tipo_meta));
+
+  private readonly registrosOrdenados = computed<RegistroExecucaoV2Item[]>(() =>
+    [...this.registros()].sort(
+      (a, b) => a.periodo_inicio.localeCompare(b.periodo_inicio) || a.periodo_fim.localeCompare(b.periodo_fim),
+    ),
+  );
+
+  private readonly tsInicio = computed<number | null>(() => {
+    const inicio = this.entrega().data_inicio;
+    return inicio ? this.timestamp(inicio) : null;
   });
 
-  /** Pontos de execução ordenados por data de referência (crescente — RN53). */
-  private readonly pontosExecucao = computed<PontoGrafico[]>(() =>
-    this.registros()
-      .map((r) => ({ x: this.timestamp(r.data_referencia), y: r.valor_atingido, inicial: false }))
-      .sort((a, b) => a.x - b.x),
+  private readonly tsFim = computed<number | null>(() => {
+    const fim = this.entrega().data_fim;
+    return fim ? this.timestamp(fim) : null;
+  });
+
+  // Ticks do eixo X: início/fim da entrega, fim de cada registro e fim de cada lacuna.
+  readonly eixoX = computed<number[]>(() => {
+    const xs = new Set<number>();
+    const inicio = this.tsInicio();
+    if (inicio !== null) xs.add(inicio);
+    for (const p of this.serieRealizado()) {
+      if (p.registro || p.lacuna) xs.add(p.x);
+    }
+    const fim = this.tsFim();
+    if (fim !== null) xs.add(fim);
+    return [...xs].sort((a, b) => a - b);
+  });
+
+  // Parte do valor do registro anterior no início do período: a variação fica dentro do período, não na lacuna.
+  private readonly serieRealizado = computed<PontoSerie[]>(() =>
+    this.construirSerie(
+      (r) => r.realizado_periodo,
+      (anterior) => anterior?.realizado_periodo ?? 0,
+    ),
+  );
+
+  private readonly serieAcumulado = computed<PontoSerie[]>(() =>
+    this.construirSerie(
+      (r) => r.acumulado,
+      (anterior) => anterior?.acumulado ?? 0,
+    ),
   );
 
   /**
-   * Pontos do modo "Todos os registros": baseline do progresso inicial (RN49) +
-   * registros, no eixo temporal linear (espaçamento por data real — RN53).
+   * Percorre a vigência com o cursor `dataAtual`: registro que começa depois dele
+   * gera uma lacuna tracejada antes do período; o cursor avança para o dia seguinte
+   * ao fim (períodos inclusivos). Após o último registro, lacuna até o fim da entrega.
    */
-  private readonly pontos = computed<PontoGrafico[]>(() => {
-    const inicial = this.pontoInicial();
-    const execucao = this.pontosExecucao();
-    return inicial ? [inicial, ...execucao] : execucao;
-  });
+  private construirSerie(
+    valor: (r: RegistroExecucaoV2Item) => number,
+    valorInicio: (anterior: RegistroExecucaoV2Item | null) => number,
+  ): PontoSerie[] {
+    const pontos: PontoSerie[] = [];
+    const registros = this.registrosOrdenados();
+    const fimEntrega = this.tsFim();
+    let dataAtual: number | null = this.tsInicio();
+    let anterior: RegistroExecucaoV2Item | null = null;
 
-  /**
-   * Série do modo "Agrupar por mês": um ponto por mês (eixo categórico, meses
-   * igualmente espaçados), com o último Valor Atingido registrado no mês (RN54/RN55).
-   * O progresso inicial NÃO é considerado neste modo.
-   */
-  private readonly pontosMensais = computed<{ labels: string[]; valores: number[] }>(() => {
-    const porMes = new Map<string, number>();
-    for (const p of this.pontosExecucao()) {
-      if (p.y === null) continue; // pontos de execução sempre têm valor; guarda de tipo
-      porMes.set(this.chaveMes(p.x), p.y); // pontos já ordenados: o último do mês prevalece
-    }
-    const chaves = [...porMes.keys()].sort();
-    return {
-      labels: chaves.map((c) => this.rotuloMesChave(c)),
-      valores: chaves.map((c) => porMes.get(c)!),
-    };
-  });
+    for (const r of registros) {
+      const xIni = this.timestamp(r.periodo_inicio);
+      const xFim = this.timestamp(r.periodo_fim);
+      const yIni = valorInicio(anterior);
+      const ultimoX = pontos.length ? pontos[pontos.length - 1].x : null;
+      const comecaEmDataAtual = dataAtual === null || xIni <= dataAtual;
 
-  /** Timestamps programados para cada repetição da meta, como marcadores no eixo X (RN56). */
-  private readonly marcadoresRepeticao = computed<number[]>(() => {
-    const e = this.entrega();
-    if (!e.repeticao_ativa || !e.data_inicio || !e.repeticao_valor || !e.repeticao_unidade) {
-      return [];
+      if (!comecaEmDataAtual && ultimoX === null) {
+        pontos.push({ x: dataAtual as number, y: yIni, registro: false, lacuna: false });
+      }
+
+      // Sem ponto de início se coincidir com o fim ou sobrepor o anterior (X crescente).
+      if (xIni < xFim && (ultimoX === null || xIni > ultimoX)) {
+        pontos.push({ x: xIni, y: yIni, registro: false, lacuna: !comecaEmDataAtual });
+        pontos.push({ x: xFim, y: valor(r), registro: true, lacuna: false });
+      } else {
+        pontos.push({ x: xFim, y: valor(r), registro: true, lacuna: !comecaEmDataAtual });
+      }
+
+      const proximoDia = this.diaSeguinte(xFim);
+      dataAtual = dataAtual === null ? proximoDia : Math.max(dataAtual, proximoDia);
+      anterior = r;
     }
-    return this.calcularTimestampsRepeticao(e.data_inicio, e.data_fim, e.repeticao_valor, e.repeticao_unidade as RepeticaoUnidade);
-  });
+
+    if (anterior && dataAtual !== null && fimEntrega !== null && dataAtual <= fimEntrega) {
+      pontos.push({ x: fimEntrega, y: valor(anterior), registro: false, lacuna: true });
+    }
+
+    return pontos;
+  }
 
   readonly chartData = computed<ChartConfiguration<'line'>['data']>(() => {
-    return this.modo() === 'MENSAL' ? this.chartDataMensal() : this.chartDataTodos();
-  });
-
-  /** Dados do modo "Todos os registros": eixo temporal com baseline destacado. */
-  private chartDataTodos(): ChartConfiguration<'line'>['data'] {
-    // RN57/RN58: cada repetição ocupa uma seção própria do gráfico. Inserir um
-    // ponto {x: inicioRepeticao, y: null} entre os registros interrompe a linha no
-    // exato início do ciclo (spanGaps:false) — sem desenhar queda a zero.
-    const itens = this.pontosComQuebras();
+    const realizado = this.serieRealizado();
+    const acumulado = this.serieAcumulado();
+    const { realizado: corRealizado, acumulado: corAcumulado } = this.cores;
 
     return {
       datasets: [
         {
-          label: 'Valor Atingido',
-          data: itens.map((p) => ({ x: p.x, y: p.y })),
-          borderColor: COR_SERIE,
-          backgroundColor: COR_SERIE + '33',
-          pointBackgroundColor: itens.map((p) => (p.inicial ? COR_PROGRESSO_INICIAL : COR_SERIE)),
-          pointBorderColor: itens.map((p) => (p.inicial ? COR_PROGRESSO_INICIAL : COR_SERIE)),
-          pointRadius: itens.map((p) => (p.y === null ? 0 : p.inicial ? 6 : 4)),
+          label: this.rotuloSerieRealizado(),
+          data: realizado.map((p) => ({ x: p.x, y: p.y })),
+          borderColor: corRealizado,
+          pointBackgroundColor: realizado.map((p) => (p.registro ? corRealizado : 'transparent')),
+          pointBorderColor: realizado.map((p) => (p.registro ? corRealizado : 'transparent')),
+          pointRadius: realizado.map((p) => (p.registro ? 4 : 0)),
           fill: false,
           tension: 0,
-          spanGaps: false,
+          segment: {
+            borderDash: (ctx) => (realizado[ctx.p1DataIndex]?.lacuna ? TRACEJADO : undefined),
+          },
         },
-      ],
-    };
-  }
-
-  /**
-   * Pontos do modo "Todos os registros" acrescidos de um ponto nulo em cada início
-   * de repetição (RN57/RN58), tudo ordenado por data. O ponto nulo quebra a linha,
-   * isolando cada repetição em sua própria seção. Memoizado (lido no dataset e no
-   * tooltip de cada ponto).
-   */
-  private readonly pontosComQuebras = computed<PontoGrafico[]>(() => {
-    const quebras: PontoGrafico[] = this.marcadoresRepeticao().map((x) => ({ x, y: null, inicial: false }));
-    return [...this.pontos(), ...quebras].sort((a, b) => {
-      if (a.x !== b.x) return a.x - b.x;
-      // Mesma data: a quebra (y nulo) vem antes do registro, para que um registro no
-      // dia do início da repetição inicie a NOVA seção, não a anterior.
-      return this.ordemQuebra(a) - this.ordemQuebra(b);
-    });
-  });
-
-  /** Prioridade de ordenação em empate de data: quebra (0) antes de ponto com valor (1). */
-  private ordemQuebra(p: PontoGrafico): number {
-    return p.y === null ? 0 : 1;
-  }
-
-  /** Dados do modo "Agrupar por mês": eixo categórico, um ponto por mês (sem baseline). */
-  private chartDataMensal(): ChartConfiguration<'line'>['data'] {
-    const { labels, valores } = this.pontosMensais();
-
-    return {
-      labels,
-      datasets: [
         {
-          label: 'Valor Atingido',
-          data: valores,
-          borderColor: COR_SERIE,
-          backgroundColor: COR_SERIE + '33',
-          pointBackgroundColor: COR_SERIE,
-          pointBorderColor: COR_SERIE,
-          pointRadius: 4,
+          label: this.rotuloSerieAcumulado(),
+          data: acumulado.map((p) => ({ x: p.x, y: p.y })),
+          borderColor: corAcumulado,
+          pointBackgroundColor: acumulado.map((p) => (p.registro ? corAcumulado : 'transparent')),
+          pointBorderColor: acumulado.map((p) => (p.registro ? corAcumulado : 'transparent')),
+          pointRadius: acumulado.map((p) => (p.registro ? 4 : 0)),
           fill: false,
           tension: 0,
+          segment: {
+            borderDash: (ctx) => (acumulado[ctx.p1DataIndex]?.lacuna ? TRACEJADO : undefined),
+          },
         },
       ],
     };
-  }
+  });
 
   readonly chartOptions = computed<ChartConfiguration<'line'>['options']>(() => {
+    const series = [this.serieRealizado(), this.serieAcumulado()];
     const e = this.entrega();
     const tipo = e.tipo_meta;
     const meta = e.meta_valor;
-    const mensal = this.modo() === 'MENSAL';
+    const inicio = this.tsInicio();
+    const fim = this.tsFim();
+    const xs = this.eixoX();
+    const cores = this.cores;
+    const itensLegenda = this.itensLegenda(meta > 0);
 
     return {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { display: false },
-        // RN56/RN58: linhas verticais de início de repetição (somente no eixo
-        // temporal). O label aparece no hover da linha — recurso nativo do plugin.
+        legend: {
+          display: true,
+          position: 'top',
+          align: 'start',
+          // Itens fixos (séries, tipos de trecho e meta): o clique não oculta séries.
+          onClick: () => undefined,
+          labels: {
+            usePointStyle: true,
+            generateLabels: () => itensLegenda,
+            color: cores.legenda,
+            font: this.fonteLegenda,
+          },
+        },
+        datalabels: {
+          display: (ctx) => series[ctx.datasetIndex]?.[ctx.dataIndex]?.registro === true,
+          formatter: (valor: { y: number }) => this.metaValor.transform(valor.y, tipo),
+          align: (ctx) => this.alinharRotulo(ctx),
+          anchor: 'center',
+          offset: 6,
+          color: (ctx) => (ctx.datasetIndex === 0 ? cores.realizado : cores.acumulado),
+          font: { size: 11, weight: 'bold' },
+        },
         annotation: {
-          annotations: mensal ? {} : this.anotacoesRepeticao(),
+          annotations: {
+            ...(meta > 0
+              ? {
+                meta: {
+                  type: 'line' as const,
+                  yMin: meta,
+                  yMax: meta,
+                  borderColor: cores.meta,
+                  borderWidth: 1,
+                  borderDash: TRACEJADO_META,
+                },
+              }
+              : {}),
+          },
         },
         tooltip: {
           callbacks: {
-            // Título do tooltip: no modo mensal, o rótulo da categoria (mês); no
-            // modo "todos", a data exata do ponto.
-            title: (itens) => {
-              if (mensal) return String(itens[0]?.label ?? '');
-              return this.rotuloData(Number(itens[0]?.parsed?.x));
-            },
-            // RN50/RN51: "Valor Atingido / Meta" (sem percentual de alcance).
-            label: (ctx) => {
-              const valor = this.formatarValor(Number(ctx.parsed.y), tipo);
-              if (!mensal && this.pontosComQuebras()[ctx.dataIndex]?.inicial) {
-                return `Progresso inicial: ${valor}`;
-              }
-              return `Valor Atingido: ${valor} / Meta: ${this.formatarValor(meta, tipo)}`;
-            },
+            title: (itens) => this.rotuloData(Number(itens[0]?.parsed?.x)),
+            label: (ctx) => `${ctx.dataset.label}: ${this.metaValor.transform(Number(ctx.parsed.y), tipo)}`,
           },
         },
       },
       scales: {
-        x: mensal
-          ? {
-              // RN54: eixo categórico — um ponto por mês, meses igualmente espaçados.
-              type: 'category',
-              ticks: { maxRotation: 45, minRotation: 0 },
-            }
-          : {
-              // RN53: eixo temporal linear — a posição reflete a data real. Evita a
-              // dependência de um date-adapter mantendo os ticks como timestamps.
-              type: 'linear',
-              ticks: {
-                autoSkip: true,
-                maxRotation: 45,
-                minRotation: 0,
-                callback: (value) => this.rotuloData(Number(value)),
-              },
-            },
+        x: {
+          // Eixo linear de timestamps: posição pela data real, sem date-adapter.
+          type: 'linear',
+          min: inicio ?? undefined,
+          max: fim ?? undefined,
+          afterBuildTicks: (scale) => {
+            scale.ticks = xs.map((value) => ({ value }));
+          },
+          ticks: {
+            autoSkip: false,
+            maxRotation: 45,
+            minRotation: 0,
+            callback: (value) => this.rotuloData(Number(value), 'dd/MM'),
+          },
+        },
         y: {
-          // RN49: escala por valores absolutos (não fixa 0-100). Começa em 0 e
-          // sugere a meta como teto para dar contexto ao progresso.
           beginAtZero: true,
           suggestedMax: meta > 0 ? meta : undefined,
           ticks: {
-            callback: (value) => this.formatarValor(Number(value), tipo),
+            callback: (value) => this.metaValor.transform(Number(value), tipo),
           },
         },
       },
     };
   });
 
-  definirModo(modo: ModoGrafico): void {
-    this.modo.set(modo);
-  }
-
-  /**
-   * Anotações de linha vertical para cada início de repetição (RN56/RN58). O plugin
-   * chartjs-plugin-annotation desenha a linha e exibe o label (data) no hover —
-   * substitui o desenho manual e a detecção de mouse feitos antes.
-   */
-  private anotacoesRepeticao(): Record<string, AnnotationOptions> {
-    const anotacoes: Record<string, AnnotationOptions> = {};
-    this.marcadoresRepeticao().forEach((ts, i) => {
-      anotacoes[`repeticao-${i}`] = {
-        type: 'line',
-        scaleID: 'x',
-        value: ts,
-        borderColor: COR_MARCADOR_REPETICAO,
-        borderWidth: 1,
-        borderDash: [4, 4],
-        // Amplia a área sensível ao hover além da espessura da linha (RN56).
-        hitTolerance: HIT_TOLERANCE_PX,
-        label: {
-          display: false,
-          content: `Repetição: ${this.rotuloData(ts)}`,
-          position: 'start',
-          backgroundColor: COR_MARCADOR_REPETICAO,
-          color: '#fff',
-          font: { size: 11 },
-          padding: 4,
-        },
-        enter: ({ element }) => {
-          element.label!.options.display = true;
-          return true; // solicita re-render para exibir o label
-        },
-        leave: ({ element }) => {
-          element.label!.options.display = false;
-          return true;
-        },
-      };
+  private itensLegenda(comMeta: boolean): LegendItem[] {
+    const { realizado, acumulado, periodo, meta } = this.cores;
+    const ponto = (text: string, cor: string): LegendItem => ({
+      text, pointStyle: 'circle', fillStyle: cor, strokeStyle: cor, lineWidth: 1,
     });
-    return anotacoes;
+    const linha = (text: string, cor: string, lineDash: number[] = []): LegendItem => ({
+      text, pointStyle: 'line', strokeStyle: cor, lineWidth: 2, lineDash,
+    });
+
+    return [
+      ponto(this.rotuloSerieRealizado(), realizado),
+      ponto(this.rotuloSerieAcumulado(), acumulado),
+      linha('Período com registro de execução', periodo),
+      linha('Período sem registro de execução', periodo, TRACEJADO),
+      ...(comMeta ? [linha('Meta', meta, TRACEJADO_META)] : []),
+    ];
   }
 
-  // ── Agrupamento mensal ────────────────────────────────────────────
-
-  /** Chave de mês ("YYYY-MM") a partir de um timestamp, para agrupamento/ordenação. */
-  private chaveMes(ts: number): string {
-    const d = new Date(ts);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  }
-
-  /** Rótulo de mês ("mmm/aaaa") a partir de uma chave "YYYY-MM" (eixo categórico). */
-  private rotuloMesChave(chave: string): string {
-    const [ano, mes] = chave.split('-').map(Number);
-    return `${MESES_ABREVIADOS[mes - 1]}/${ano}`;
-  }
-
-  // ── Datas de repetição ────────────────────────────────────────────
-
-  /**
-   * Timestamps dos inícios de cada nova repetição (RN56/RN58). Reusa a
-   * RepeticaoMetaPolicy — a mesma regra do cadastro/edição (RN36): a conversão de
-   * unidade é em dias (DIA=1, SEMANA=7, MES=30) e cada ciclo tem `valor×dias` dias.
-   * O 1º ciclo começa na data_inicio (sem marcador); os marcadores correspondem ao
-   * início dos ciclos seguintes: data_inicio + k×diasPorPeriodo, k=1..numeroPeriodos-1.
-   */
-  private calcularTimestampsRepeticao(
-    dataInicio: string,
-    dataFim: string | null,
-    valor: number,
-    unidade: RepeticaoUnidade,
-  ): number[] {
-    if (!dataFim) return []; // sem vigência definida não há como projetar os ciclos
-
-    const inicio = this.paraData(dataInicio);
-    const calc = RepeticaoMetaPolicy.calcular(valor, unidade, inicio, this.paraData(dataFim));
-    if (calc === null) return [];
-
-    const datas: number[] = [];
-    for (let ciclo = 1; ciclo < calc.numeroPeriodos; ciclo++) {
-      const data = new Date(inicio);
-      data.setDate(data.getDate() + ciclo * calc.diasPorPeriodo);
-      datas.push(data.getTime());
-    }
-    return datas;
-  }
-
-  // ── Helpers de data/valor ─────────────────────────────────────────
-
-  /**
-   * Converte uma data ISO (YYYY-MM-DD...) para um Date no fuso local, à meia-noite.
-   * Faz o parse manual para evitar o `new Date('YYYY-MM-DD')`, que interpreta a
-   * string como UTC e desloca o dia em fusos negativos.
-   */
+  // Parse manual: `new Date('YYYY-MM-DD')` usa UTC e desloca o dia em fusos negativos.
   private paraData(valor: string): Date {
     const match = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!match) return new Date(valor);
@@ -381,19 +342,29 @@ export class EntregaExecucaoGraficoComponent {
     return new Date(Number(ano), Number(mes) - 1, Number(dia));
   }
 
-  /** Timestamp (ms) de uma data ISO, à meia-noite no fuso local. */
   private timestamp(valor: string): number {
     return this.paraData(valor).getTime();
   }
 
-  /** Rótulo de data exata (dd/MM/yyyy) a partir de um timestamp. */
-  private rotuloData(ts: number): string {
-    return Number.isFinite(ts) ? formatDate(ts, 'dd/MM/yyyy', this.locale) : '';
+  // Via Date (não +24h) para ser imune a horário de verão.
+  private diaSeguinte(ts: number): number {
+    const d = new Date(ts);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
   }
 
-  /** Formata o valor com até uma casa decimal e "%" quando a meta é percentual. */
-  private formatarValor(valor: number, tipo: TipoMeta): string {
-    const formatado = formatNumber(valor, this.locale, '1.0-1');
-    return tipo === 'PORCENTAGEM' ? `${formatado}\u00A0%` : formatado;
+  // Realizado abaixo e acumulado acima do ponto; inverte quando não cabe até a borda.
+  private alinharRotulo(ctx: Context): 'top' | 'bottom' {
+    const preferido = ctx.datasetIndex === 0 ? 'bottom' : 'top';
+    const escalaY = ctx.chart.scales['y'];
+    const ponto = ctx.dataset.data[ctx.dataIndex] as { y: number } | undefined;
+    if (!escalaY || !ponto) return preferido;
+    const px = escalaY.getPixelForValue(ponto.y);
+    if (preferido === 'bottom' && escalaY.bottom - px < ESPACO_ROTULO) return 'top';
+    if (preferido === 'top' && px - escalaY.top < ESPACO_ROTULO) return 'bottom';
+    return preferido;
+  }
+
+  private rotuloData(ts: number, formato = 'dd/MM/yyyy'): string {
+    return Number.isFinite(ts) ? formatDate(ts, formato, this.locale) : '';
   }
 }

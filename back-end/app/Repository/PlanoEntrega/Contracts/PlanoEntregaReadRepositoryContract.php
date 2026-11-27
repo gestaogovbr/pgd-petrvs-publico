@@ -7,6 +7,7 @@ namespace App\Repository\PlanoEntrega\Contracts;
 use App\Models\PlanoEntrega;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaAvaliacaoDTO;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
+use App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO;
 use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
@@ -31,6 +32,9 @@ interface PlanoEntregaReadRepositoryContract
     public function buscarIndicadores(string $planoEntregaId): \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO;
 
     public function buscarAvaliacao(string $planoEntregaId): ?PlanoEntregaAvaliacaoDTO;
+
+    /** Dados do plano que existiam na v1 e não são tratados pelas telas v2. */
+    public function buscarDadosLegado(string $planoEntregaId): PlanoEntregaLegadoDTO;
 
     /** @return array<int, array<string, mixed>> */
     public function buscarNotasAvaliacao(string $planoEntregaId): array;
@@ -87,6 +91,14 @@ interface PlanoEntregaReadRepositoryContract
     /** @return array<int, array<string, mixed>> */
     public function resumoEntregasPorPlano(string $planoEntregaId): array;
 
+    /**
+     * #2461 RN43: esforço planejado/realizado por Entrega do plano. Entregas sem PT
+     * vinculado não aparecem no mapa.
+     *
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO> [entrega_id => esforcos]
+     */
+    public function esforcosPorPlano(string $planoEntregaId): array;
+
     /** @return array<string, array<int, array{nome: string}>> */
     public function participantesPorPlano(string $planoEntregaId): array;
 
@@ -94,12 +106,14 @@ interface PlanoEntregaReadRepositoryContract
     public function findEntregaById(string $entregaId): ?\App\Models\PlanoEntregaEntrega;
 
     /**
-     * Calcula o esforço total (soma de carga_horaria * forca_trabalho / 100) por PE.
+     * #2461 RN38/RN39: esforço planejado/realizado por Plano de Entrega, em lote,
+     * na MESMA fórmula canônica de `esforcosPorPlano` ({@see \App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport}).
+     * Planos sem PT vinculado não aparecem no mapa (contam 0 no consumidor).
      *
      * @param array<string> $planosEntregaIds
-     * @return array<string, float> [plano_entrega_id => esforco_total]
+     * @return array<string, \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO> [plano_entrega_id => esforcos]
      */
-    public function esforcoTotalPorPlanosEntrega(array $planosEntregaIds): array;
+    public function esforcosPorPlanosEntrega(array $planosEntregaIds): array;
 
     /**
      * #2288 RN27-RN29: conta participantes distintos por PE, separados entre os da
@@ -118,12 +132,4 @@ interface PlanoEntregaReadRepositoryContract
      * @return array<string, int>
      */
     public function planosTrabalhoCountPorPlanosEntrega(array $planosEntregaIds): array;
-
-    /**
-     * Calcula o esforço realizado (soma de carga_horaria * esforco_executado / 100) por PE.
-     *
-     * @param array<string> $planosEntregaIds
-     * @return array<string, float>
-     */
-    public function esforcoRealizadoPorPlanosEntrega(array $planosEntregaIds): array;
 }

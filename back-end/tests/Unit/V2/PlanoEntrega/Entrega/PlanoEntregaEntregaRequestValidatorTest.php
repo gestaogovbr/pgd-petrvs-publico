@@ -29,14 +29,9 @@ function payloadEntregaValido(array $overrides = []): array
         'descricao' => 'Elaboração do relatório trimestral de acompanhamento.',
         'data_inicio' => '2026-01-01',
         'data_fim' => '2026-06-30',
-        'iniciar_automaticamente' => false,
         'tipo_meta' => 'QUANTIDADE',
         'meta_valor' => 20,
-        'progresso_inicio' => 5,
         'descricao_meta' => 'Percentual de servidores capacitados em relação ao total previsto.',
-        'repeticao_ativa' => false,
-        'repeticao_valor' => null,
-        'repeticao_unidade' => null,
         'demandante_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
         'destinatario' => 'Diretoria de Gestão de Pessoas',
     ], $overrides);
@@ -94,11 +89,13 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
             validarRequest($payload);
         })->throws(ValidationException::class);
 
-        test('RN04 - Descrição da Meta é obrigatória', function () {
+        test('RN04 - Descrição da Meta é opcional', function () {
             $payload = payloadEntregaValido();
             unset($payload['descricao_meta']);
-            validarRequest($payload);
-        })->throws(ValidationException::class);
+            $validado = validarRequest($payload);
+
+            expect($validado)->toBeArray();
+        });
 
         test('RN04 - Demandante é obrigatório', function () {
             $payload = payloadEntregaValido();
@@ -112,20 +109,22 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
             validarRequest($payload);
         })->throws(ValidationException::class);
 
-        test('RN04.I - Toggle Iniciar Automaticamente NÃO é obrigatório', function () {
-            $payload = payloadEntregaValido();
-            unset($payload['iniciar_automaticamente']);
-            $validado = validarRequest($payload);
+        test('não devolve iniciar_automaticamente, progresso_inicio nem repetição, mesmo se enviados', function () {
+            $validado = validarRequest(payloadEntregaValido([
+                'iniciar_automaticamente' => false,
+                'progresso_inicio' => -1,
+                'repeticao_ativa' => true,
+                'repeticao_valor' => 0,
+                'repeticao_unidade' => 'ANO',
+            ]));
 
-            expect($validado)->toBeArray();
-        });
-
-        test('RN04.II - Configuração de Repetição NÃO é obrigatória (toggle desligado)', function () {
-            $payload = payloadEntregaValido();
-            unset($payload['repeticao_ativa'], $payload['repeticao_valor'], $payload['repeticao_unidade']);
-            $validado = validarRequest($payload);
-
-            expect($validado)->toBeArray();
+            expect($validado)->not->toHaveKeys([
+                'iniciar_automaticamente',
+                'progresso_inicio',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+            ]);
         });
     });
 
@@ -242,7 +241,7 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
 
     // ── Meta (RN22, RN23) ───────────────────────────────────────────────
 
-    describe('RN22/RN23 - Meta (numérico positivo, até 1 casa decimal, sem %)', function () {
+    describe('RN22/RN23 - Meta (numérico positivo, até 2 casas decimais, sem %)', function () {
 
         test('RN22 - aceita inteiro positivo', function () {
             $validado = validarRequest(payloadEntregaValido(['meta_valor' => 20]));
@@ -254,8 +253,13 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
             expect((float) $validado['meta_valor'])->toBe(20.5);
         });
 
-        test('RN22 - rejeita duas casas decimais', function () {
-            validarRequest(payloadEntregaValido(['meta_valor' => 20.55]));
+        test('RN22 - aceita duas casas decimais', function () {
+            $validado = validarRequest(payloadEntregaValido(['meta_valor' => 20.55]));
+            expect((float) $validado['meta_valor'])->toBe(20.55);
+        });
+
+        test('RN22 - rejeita três casas decimais', function () {
+            validarRequest(payloadEntregaValido(['meta_valor' => 20.555]));
         })->throws(ValidationException::class);
 
         test('RN22 - rejeita valor zero (não positivo)', function () {
@@ -271,122 +275,36 @@ describe('PlanoEntregaEntregaRequestValidator - Modal Dados da Entrega', functio
         })->throws(ValidationException::class);
     });
 
-    // ── Progresso ao início deste plano (RN24-C/D) ──────────────────────
-
-    describe('RN24-C/D - Progresso ao início (numérico positivo, até 1 casa decimal)', function () {
-
-        test('RN24-D - aceita zero', function () {
-            $validado = validarRequest(payloadEntregaValido(['progresso_inicio' => 0]));
-            expect((float) $validado['progresso_inicio'])->toBe(0.0);
-        });
-
-        test('RN24-D - aceita uma casa decimal', function () {
-            $validado = validarRequest(payloadEntregaValido(['progresso_inicio' => 12.5]));
-            expect((float) $validado['progresso_inicio'])->toBe(12.5);
-        });
-
-        test('RN24-C - progresso ao início é obrigatório', function () {
-            $payload = payloadEntregaValido();
-            unset($payload['progresso_inicio']);
-            validarRequest($payload);
-        })->throws(ValidationException::class);
-
-        test('RN24-D - rejeita valor negativo', function () {
-            validarRequest(payloadEntregaValido(['progresso_inicio' => -1]));
-        })->throws(ValidationException::class);
-
-        test('RN24-D - rejeita duas casas decimais', function () {
-            validarRequest(payloadEntregaValido(['progresso_inicio' => 12.55]));
-        })->throws(ValidationException::class);
-    });
-
     // ── Descrição da Meta (RN25) ────────────────────────────────────────
 
-    describe('RN25 - Descrição da Meta (texto simples, multilinha, máx 200)', function () {
+    describe('RN25 - Descrição da Meta (opcional, texto simples, multilinha, máx 500)', function () {
 
-        test('RN25 - aceita exatamente 200 caracteres', function () {
-            $validado = validarRequest(payloadEntregaValido([
-                'descricao_meta' => str_repeat('a', 200),
-            ]));
+        test('RN25 - aceita ausente (opcional)', function () {
+            $payload = payloadEntregaValido();
+            unset($payload['descricao_meta']);
 
-            expect($validado['descricao_meta'])->toHaveLength(200);
+            $validado = validarRequest($payload);
+
+            expect($validado)->toBeArray();
         });
 
-        test('RN25 - rejeita 201 caracteres', function () {
-            validarRequest(payloadEntregaValido([
-                'descricao_meta' => str_repeat('a', 201),
-            ]));
-        })->throws(ValidationException::class);
-    });
+        test('RN25 - aceita null', function () {
+            $validado = validarRequest(payloadEntregaValido(['descricao_meta' => null]));
 
-    // ── Repetição da Meta (RN31-34) ─────────────────────────────────────
-
-    describe('RN31-34 - Configuração da Repetição da Meta', function () {
-
-        test('RN32 - valor de repetição obrigatório quando toggle ativo', function () {
-            validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => null,
-                'repeticao_unidade' => 'MES',
-            ]));
-        })->throws(ValidationException::class);
-
-        test('RN32 - unidade de repetição obrigatória quando toggle ativo', function () {
-            validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 1,
-                'repeticao_unidade' => null,
-            ]));
-        })->throws(ValidationException::class);
-
-        test('RN33 - valor de repetição deve ser inteiro positivo (rejeita zero)', function () {
-            validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 0,
-                'repeticao_unidade' => 'MES',
-            ]));
-        })->throws(ValidationException::class);
-
-        test('RN33 - valor de repetição rejeita decimal', function () {
-            validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 1.5,
-                'repeticao_unidade' => 'MES',
-            ]));
-        })->throws(ValidationException::class);
-
-        test('RN34 - aceita unidade DIA', function () {
-            $validado = validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 1,
-                'repeticao_unidade' => 'DIA',
-            ]));
-            expect($validado['repeticao_unidade'])->toBe('DIA');
+            expect($validado)->toBeArray();
         });
 
-        test('RN34 - aceita unidade SEMANA', function () {
+        test('RN25 - aceita exatamente 500 caracteres', function () {
             $validado = validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 1,
-                'repeticao_unidade' => 'SEMANA',
+                'descricao_meta' => str_repeat('a', 500),
             ]));
-            expect($validado['repeticao_unidade'])->toBe('SEMANA');
+
+            expect($validado['descricao_meta'])->toHaveLength(500);
         });
 
-        test('RN34 - aceita unidade MES', function () {
-            $validado = validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 1,
-                'repeticao_unidade' => 'MES',
-            ]));
-            expect($validado['repeticao_unidade'])->toBe('MES');
-        });
-
-        test('RN34 - rejeita unidade fora da lista (ex: ANO)', function () {
+        test('RN25 - rejeita 501 caracteres', function () {
             validarRequest(payloadEntregaValido([
-                'repeticao_ativa' => true,
-                'repeticao_valor' => 1,
-                'repeticao_unidade' => 'ANO',
+                'descricao_meta' => str_repeat('a', 501),
             ]));
         })->throws(ValidationException::class);
     });

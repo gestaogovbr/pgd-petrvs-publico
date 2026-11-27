@@ -21,7 +21,7 @@
     <br-input
       label="Nome da Entrega *"
       formControlName="descricao"
-      placeholder="Ex.: Relatório elaborado"
+      placeholder="Utilize a fórmula: OBJETO + VERBO NO PARTICÍPIO. Ex: Relatório elaborado"
       [maxlength]="200"
       [attr.state]="getState('descricao')"
       class="mb-3">
@@ -47,35 +47,39 @@
       }
     </br-textarea>
 
-    <!-- Demandante (RN44-46) -->
-    <div class="mb-3 campo-com-tooltip">
-      <br-info-tooltip
-        class="tooltip-do-campo"
-        [style.--tooltip-top]="posicaoTooltip.demandante.top"
-        [style.--tooltip-left]="posicaoTooltip.demandante.left"
-        [texto]="tooltips.demandante"></br-info-tooltip>
-      <unidade-select
-        label="Demandante *"
-        formControlName="demandante_id"
-        [unidadeSigla]="demandanteSigla()"
-        [unidadeNome]="demandanteNome()"
-        [state]="getState('demandante_id')"
-        (unidadeSelected)="onDemandanteSelected($event)">
-        @if (getErro('demandante_id')) {
-          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-            {{ getErro('demandante_id') }}
-          </br-message>
-        }
-      </unidade-select>
-    </div>
-
-    <!-- Início previsto + Fim previsto (lado a lado) (RN09-15) -->
     <div class="row mb-3">
       <div class="col-12 col-md-6">
-        <label for="data_inicio" class="br-field-label">
-          Início previsto para *
-          <br-info-tooltip [texto]="tooltips.data_inicio"></br-info-tooltip>
-        </label>
+        <unidade-select
+          label="Demandante *"
+          formControlName="demandante_id"
+          [unidadeSigla]="demandanteSigla()"
+          [unidadeNome]="demandanteNome()"
+          [state]="getState('demandante_id')"
+          (unidadeSelected)="onDemandanteSelected($event)">
+          @if (getErro('demandante_id')) {
+            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+              {{ getErro('demandante_id') }}
+            </br-message>
+          }
+        </unidade-select>
+      </div>
+      <div class="col-12 col-md-6">
+        <br-input
+          label="Destinatário *"
+          formControlName="destinatario"
+          placeholder="Informe o nome ou sigla"
+          [maxlength]="100"
+          [attr.state]="getState('destinatario')">
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('destinatario') }}
+          </br-message>
+        </br-input>
+      </div>
+    </div>
+
+    <div class="row mb-3">
+      <div class="col-12 col-md-6">
+        <label for="data_inicio" class="br-field-label">Início previsto para *</label>
         <br-datetime-picker
           customId="data_inicio"
           mode="date"
@@ -90,10 +94,7 @@
         </br-datetime-picker>
       </div>
       <div class="col-12 col-md-6">
-        <label for="data_fim" class="br-field-label">
-          Fim previsto para *
-          <br-info-tooltip [texto]="tooltips.data_fim"></br-info-tooltip>
-        </label>
+        <label for="data_fim" class="br-field-label">Fim previsto para *</label>
         <br-datetime-picker
           customId="data_fim"
           mode="date"
@@ -109,48 +110,27 @@
       </div>
     </div>
 
-    <!-- Toggle Iniciar Automaticamente (RN16-21) -->
-    <div class="mb-3">
-      <br-switch
-        formControlName="iniciar_automaticamente"
-        (change)="onToggleIniciarAutomaticamente($any($event.target).checked)">
-        <span class="switch-label">
-          Iniciar Automaticamente
-          <br-info-tooltip [texto]="tooltips.iniciar_automaticamente"></br-info-tooltip>
-        </span>
-      </br-switch>
-    </div>
-
-    <!-- Meta (RN22-27) -->
-    <!-- Grid no desktop (2 colunas):
-         Col 1: Tipo de meta, Progresso ao início, Toggle repetir.
-         Col 2: Meta (topo) e Descrição da Meta (abaixo).
-         Mobile: empilha na ordem do DOM. -->
-    <div class="meta-grid mb-3">
-      <div class="campo-tipo-meta">
-        <label class="br-field-label d-flex align-items-center">
-          Tipo de meta *
-          <br-info-tooltip [texto]="tooltips.tipo_meta"></br-info-tooltip>
-        </label>
+    <div class="row mb-3">
+      <div class="col-12 col-md-6">
         <br-select
+          label="Tipo de meta *"
           formControlName="tipo_meta"
           [options]="tipoMetaSelectOptions"
           class="w-100">
         </br-select>
       </div>
-
-      <div class="campo-meta">
+      <div class="col-12 col-md-6">
         <label for="meta_valor" class="br-field-label d-flex align-items-center">
-          Meta ao final deste plano *
+          Meta *
           <br-info-tooltip [texto]="tooltips.meta_valor"></br-info-tooltip>
         </label>
         <br-input
           customId="meta_valor"
           type="number"
           formControlName="meta_valor"
-          placeholder="Ex.: 20"
-          [step]="0.1"
-          [min]="0.1"
+          [placeholder]="isMetaPercentual ? 'Informe o percentual' : 'Informe a quantidade'"
+          [step]="metaStep"
+          [min]="metaMin"
           class="w-100"
           [attr.state]="getState('meta_valor')">
           @if (isMetaPercentual) {
@@ -161,125 +141,26 @@
           </br-message>
         </br-input>
       </div>
-
-      <div class="campo-progresso-inicio">
-        <label for="progresso_inicio" class="br-field-label d-flex align-items-center">
-          Progresso ao início deste plano *
-          <br-info-tooltip [texto]="tooltips.progresso_inicio"></br-info-tooltip>
-        </label>
-        <br-input
-          customId="progresso_inicio"
-          type="number"
-          formControlName="progresso_inicio"
-          placeholder="Ex.: 0"
-          [step]="0.1"
-          [min]="0"
-          class="w-100"
-          [attr.state]="getState('progresso_inicio')">
-          @if (isMetaPercentual) {
-            <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
-          }
-          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-            {{ getErro('progresso_inicio') }}
-          </br-message>
-        </br-input>
-      </div>
-
-      <div class="descricao-meta-campo">
-        <label for="descricao_meta" class="br-field-label d-flex align-items-center">
-          Descrição da Meta *
-          <br-info-tooltip [texto]="tooltips.descricao_meta"></br-info-tooltip>
-        </label>
-        <br-textarea
-          customId="descricao_meta"
-          formControlName="descricao_meta"
-          aria-label="Descrição da Meta"
-          placeholder="Descreva o que representa a meta e como o valor deverá ser interpretado"
-          [maxlength]="200"
-          [rows]="3"
-          show-counter
-          [attr.state]="getState('descricao_meta')"
-          class="w-100">
-          @if (getErro('descricao_meta')) {
-            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-              {{ getErro('descricao_meta') }}
-            </br-message>
-          }
-        </br-textarea>
-      </div>
-
-      <div class="repetir-toggle-campo">
-        <br-switch
-          formControlName="repeticao_ativa"
-          (change)="onToggleRepeticao($any($event.target).checked)">
-          <span class="switch-label">
-            Repetir Periodicamente
-            <br-info-tooltip [texto]="tooltips.repeticao_ativa"></br-info-tooltip>
-          </span>
-        </br-switch>
-      </div>
     </div>
 
-    <!-- Campos condicionais: Repetir a cada... (RN31-35) -->
-    @if (form.controls.repeticao_ativa.value) {
-      <label class="br-field-label">Repetir a cada *</label>
-      <div class="row mb-3 align-items-start">
-        <div class="col-12 col-md-6">
-          <br-input
-            formControlName="repeticao_valor"
-            type="number"
-            [step]="1"
-            placeholder="Valor"
-            class="w-100"
-            [attr.state]="getState('repeticao_valor')">
-            <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-              {{ getErro('repeticao_valor') }}
-            </br-message>
-          </br-input>
-        </div>
-        <div class="col-12 col-md-6">
-          <br-select
-            placeholder="Unidade de tempo"
-            formControlName="repeticao_unidade"
-            [options]="repeticaoUnidadeSelectOptions"
-            [class.select-danger]="!!getErro('repeticao_unidade')">
-            @if (getErro('repeticao_unidade')) {
-              <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-                {{ getErro('repeticao_unidade') }}
-              </br-message>
-            }
-          </br-select>
-        </div>
-      </div>
-      <!-- RN35-A: Data prevista para o fim da última repetição -->
-      @if (dataUltimaRepeticao) {
-        <p class="mt-2 mb-0"><strong>Última repetição termina em:</strong> {{ dataUltimaRepeticao }}</p>
-      }
-      @if (erroRepeticao) {
-        <br-message state="danger" [isFeedback]="true" [showIcon]="true" class="mt-2 mb-3">
-          {{ erroRepeticao }}
-        </br-message>
-      }
-    }
-
-    <!-- Destinatário (RN47-48) -->
-    <div class="campo-com-tooltip">
-      <br-info-tooltip
-        class="tooltip-do-campo"
-        [style.--tooltip-top]="posicaoTooltip.destinatario.top"
-        [style.--tooltip-left]="posicaoTooltip.destinatario.left"
-        [texto]="tooltips.destinatario"></br-info-tooltip>
-      <br-input
-        label="Destinatário *"
-        formControlName="destinatario"
-        placeholder="Ex.: Diretoria de Gestão de Pessoas"
-        [maxlength]="100"
-        [attr.state]="getState('destinatario')"
-        class="mb-3">
-        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-          {{ getErro('destinatario') }}
-        </br-message>
-      </br-input>
+    <div class="mb-3">
+      <label for="descricao_meta" class="br-field-label">Descrição da Meta</label>
+      <br-textarea
+        customId="descricao_meta"
+        formControlName="descricao_meta"
+        aria-label="Descrição da Meta"
+        placeholder="Descreva o que representa a meta e como o valor deverá ser interpretado"
+        [maxlength]="500"
+        [rows]="3"
+        show-counter
+        [attr.state]="getState('descricao_meta')"
+        class="w-100">
+        @if (getErro('descricao_meta')) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            {{ getErro('descricao_meta') }}
+          </br-message>
+        }
+      </br-textarea>
     </div>
 
   </form>

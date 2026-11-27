@@ -1,212 +1,225 @@
 <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
 <br-modal class="execucao-modal-principal" size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
 
-  <!-- Cabeçalho: identificador + nome da Entrega (RN05-I/II) -->
   <header slot="header">
-    <div class="d-flex align-items-baseline gap-2 flex-wrap">
-      <span class="text-secondary text-weight-semi-bold">#{{ entrega().numero }}</span>
-      <h2 class="mb-0">{{ entrega().nome }}</h2>
-    </div>
+    <h2 class="mb-0">Registros de Execução</h2>
   </header>
 
   <div class="execucao-modal-body">
 
-    <!-- Bloco de inclusão (RN12-31) — somente para quem pode gerir e Entrega não Finalizada -->
-    @if (controlesHabilitados()) {
-      <!--
-        <form> nativo + [formGroup]: o elemento nativo permite acionar `reset()`,
-        que dispara o `formResetCallback` dos br-input (form-associated) e reescreve
-        o `<input>` do shadow DOM. Necessário porque o `writeValue` do Angular não
-        limpa a exibição dos web components governados pelo Stencil — sem isso, o
-        formulário é resetado no modelo, mas os campos seguem preenchidos na tela
-        após salvar (RN32-VI mantém a modal aberta para novos registros).
-        ATENÇÃO: o reset restaura o `initialValue` capturado na criação do elemento;
-        só use quando o estado-alvo for o valor inicial (limpar).
-      -->
-      <form class="br-card mb-3" [formGroup]="form" #formRef>
-        <div class="card-header p-2x bg-gray-10">
-          <span class="text-weight-semi-bold">Novo Registro de Execução</span>
-        </div>
-        <div class="card-content">
-          <div class="mb-3">
-            <label for="data_referencia" class="br-field-label">Registro referente a... *</label>
-            <!-- O componente é criado sob demanda pelo pai (`@if`), então o
-                 br-datetime-picker é sempre recriado a cada abertura e lê o valor
-                 atual na inicialização. A exibição do texto inicial é garantida
-                 pela BrDatetimePickerDisplayFixDirective (seletor global). -->
-            <br-datetime-picker
-              customId="data_referencia"
-              mode="date"
-              formControlName="data_referencia">
-            </br-datetime-picker>
-            <!-- touched: o form recém-resetado (pós-salvar) é pristine/untouched —
-                 se a data padrão colidir com um registro existente, a mensagem
-                 só aparece após interação do usuário com o campo, não ao salvar. -->
-            @if (mostrarErroDataDuplicada()) {
-              <br-message state="danger" [isFeedback]="true" [showIcon]="true">
-                Já existe um Registro de Execução para a data informada.
-              </br-message>
-            }
-          </div>
+    <app-entrega-cabecalho [entrega]="entrega()" />
 
-          <div class="row">
-            <div [class]="registroSeguinte() ? 'col-12 col-md-4 mb-3' : 'col-12 col-md-6 mb-3'">
-              <label class="br-field-label">
-                Valor anterior @if (dataValorAnterior()) { ({{ dataValorAnterior() | date:'dd/MM/yyyy' }}) }
-              </label>
-              <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
-                {{ valorAnterior() | metaValor:entrega().tipo_meta }}
-              </p>
-            </div>
-
-            <div [class]="registroSeguinte() ? 'col-12 col-md-4 mb-3' : 'col-12 col-md-6 mb-3'">
-              <br-input
-                label="Valor Atingido"
-                formControlName="valor_atingido"
-                placeholder="Ex.: 10,5"
-                [attr.state]="getErroValor() ? 'danger' : undefined">
-                @if (entrega().tipo_meta === 'PORCENTAGEM') {
-                  <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
-                }
-                <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-                  {{ getErroValor() }}
-                </br-message>
-              </br-input>
-            </div>
-
-            <!-- Limite superior: só existe quando há registro posterior à data informada. -->
-            @if (registroSeguinte()) {
-              <div class="col-12 col-md-4 mb-3">
-                <label class="br-field-label">
-                  Valor seguinte @if (dataValorSeguinte()) { ({{ dataValorSeguinte() | date:'dd/MM/yyyy' }}) }
-                </label>
-                <p class="text-up-01 text-weight-semi-bold mb-0 mt-1">
-                  {{ valorSeguinte() | metaValor:entrega().tipo_meta }}
-                </p>
-              </div>
-            }
-          </div>
-
-          <br-textarea
-            label="Detalhamento da Execução"
-            formControlName="detalhamento"
-            placeholder="Descreva a execução (opcional)"
-            [maxlength]="1000"
-            [rows]="3"
-            show-counter
-            class="w-100"
-            [attr.state]="getErroDetalhamento() ? 'danger' : undefined">
-            @if (getErroDetalhamento()) {
-              <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
-                {{ getErroDetalhamento() }}
-              </br-message>
-            }
-          </br-textarea>
-
-          <div class="d-flex justify-content-end mt-3">
-            <br-button emphasis="primary" [disabled]="isSalvarDesabilitado" [isLoading]="salvando()" (click)="onSalvar()">
-              Salvar
-            </br-button>
-          </div>
-        </div>
-      </form>
-    } @else if (finalizada() && podeGerir()) {
-      <br-message state="info" class="mb-3" [showIcon]="true">
-        A Entrega está Finalizada. Os controles de inclusão e edição estão desabilitados.
-      </br-message>
+    @if (erro(); as msg) {
+      <br-message state="danger" class="mb-3" [showIcon]="true">{{ msg }}</br-message>
     }
-
-    <!-- Histórico dos Registros de Execução (timeline decrescente — RN37-40) -->
-    <h3 class="text-up-01 mb-2">Histórico dos Registros de Execução</h3>
 
     @if (carregando()) {
       <div class="d-flex justify-content-center p-4">
         <div class="br-loading" role="progressbar" aria-label="carregando"></div>
       </div>
-    } @else if (registros().length === 0) {
-      <p class="text-muted">Nenhum Registro de Execução até o momento.</p>
+    } @else if (registros().length === 0 && !incluirAtivo()) {
+      <p class="text-muted text-center py-3">Sem registro de execução</p>
     } @else {
-      <br-list class="execucao-timeline">
-        @for (r of registros(); track r.id) {
-          <br-item class="execucao-item" density="large">
-            <div class="d-flex flex-column w-100">
-              <!-- Linha 1: referência | valor (RN40) -->
-              <div class="d-flex flex-wrap gap-2 mb-1">
-                <span><strong>Registro referente a:</strong> {{ r.data_referencia | date:'dd/MM/yyyy' }}</span>
-                <span class="text-divider">|</span>
-                <span><strong>Valor Atingido:</strong> {{ r.valor_atingido | metaValor:entrega().tipo_meta }}</span>
-              </div>
+      <!-- O host é recriado quando muda a lista ou a inclusão: o br-table só lê as linhas na montagem e reaproveitá-lo quebra o @for (DOMException em insertBefore). -->
+      @for (tabela of [{ registros: registros(), incluir: incluirAtivo() }]; track tabela.registros === registros() && tabela.incluir === incluirAtivo()) {
+        <br-table
+          aria-label="Registros de Execução da Entrega"
+          density="small"
+          has-row-divider
+          has-row-expansion
+          expanded-height-fix
+          [visibleRows]="registros().length + (incluirAtivo() ? 1 : 0)"
+          (brTableActionClick)="onAcaoLinha($event)">
+          <br-table-header slot="header">
+            <br-table-row>
+              <br-table-header-cell column-width="content" horizontal-alignment="start">Período de referência</br-table-header-cell>
+              <br-table-header-cell column-width="fill" horizontal-alignment="start">{{ rotuloRealizadoPeriodo(entrega().tipo_meta) }}</br-table-header-cell>
+              <br-table-header-cell column-width="fill" horizontal-alignment="start">{{ rotuloAcumulado(entrega().tipo_meta) }}</br-table-header-cell>
+              <br-table-header-cell column-width="content" horizontal-alignment="end">Ações</br-table-header-cell>
+            </br-table-row>
+          </br-table-header>
 
-              <!-- Linha 2: detalhamento ou "Sem informação" (RN40-B) -->
-              <div class="mb-1">
+          <br-table-body slot="body">
+            @for (r of registros(); track r.id) {
+              <br-table-row [expanded]="editandoId() === r.id">
                 @if (editandoId() === r.id) {
-                  @if (r.pode_editar_valor) {
-                    <br-input
-                      label="Valor Atingido"
-                      [value]="editValor()"
-                      (input)="onEditValor($event)"
-                      placeholder="Ex.: 10,5"
-                      class="mb-2">
-                      @if (entrega().tipo_meta === 'PORCENTAGEM') {
-                        <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+                  <br-table-cell horizontal-alignment="start">
+                    <ng-container *ngTemplateOutlet="campoPeriodo" />
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    <ng-container *ngTemplateOutlet="campoRealizado" />
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    <ng-container *ngTemplateOutlet="campoAcumulado" />
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="end"></br-table-cell>
+                  <div class="d-flex flex-column w-100 text-break" slot="expanded-content">
+                    <ng-container *ngTemplateOutlet="camposDetalhamento; context: { edicao: true }" />
+                  </div>
+                } @else {
+                  <br-table-cell horizontal-alignment="start">
+                    {{ r.periodo_inicio | date:'dd/MM/yyyy' }} – {{ r.periodo_fim | date:'dd/MM/yyyy' }}
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    {{ formatarValorExibicao(r.realizado_periodo) }}
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    {{ formatarValorExibicao(r.acumulado) }}
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="end">
+                    @if (controlesHabilitados()) {
+                      @if (r.pode_gerir) {
+                        <br-table-action icon-name="fa-solid:pen" label="Editar"></br-table-action>
+                        <br-table-action icon-name="fa-solid:trash" label="Excluir"></br-table-action>
                       }
-                    </br-input>
-                  }
-                  @if (r.pode_editar_detalhamento) {
-                    <br-textarea
-                      label="Detalhamento da Execução"
-                      [value]="editDetalhamento()"
-                      (input)="onEditDetalhamento($event)"
-                      [maxlength]="1000"
-                      [rows]="3"
-                      show-counter
-                      class="w-100">
-                    </br-textarea>
-                  }
-                } @else {
-                  @if (r.detalhamento) {
-                    <span class="text-muted">{{ r.detalhamento }}</span>
-                  } @else {
-                    <span class="sem-informacao">Sem informação</span>
-                  }
+                    }
+                  </br-table-cell>
+                  <div class="d-flex flex-column w-100 text-break" slot="expanded-content">
+                    @if (r.detalhamento) {
+                      <span class="detalhamento-texto">{{ r.detalhamento }}</span>
+                    } @else {
+                      <span class="fst-italic text-muted">Sem informação</span>
+                    }
+                    <div class="text-down-01 text-secondary mt-1">
+                      Registrado em {{ r.registrado_em ? (r.registrado_em | date:"dd/MM/yyyy 'às' HH:mm") : '-' }} por {{ r.responsavel || 'Não identificado' }}
+                    </div>
+                  </div>
                 }
-              </div>
-
-              <!-- Linha 3: registrado em / responsável (RN40-C) -->
-              <div class="text-down-01 text-secondary">
-                Registrado em:
-                {{ r.registrado_em ? (r.registrado_em | date:'dd/MM/yyyy') : '—' }}
-                @if (r.registrado_em) { às {{ r.registrado_em | date:'HH:mm' }} }
-                por {{ r.responsavel || 'Não identificado' }}
-              </div>
-
-              @if (editandoId() === r.id) {
-                <div class="d-flex justify-content-center mt-2 w-100">
-                  <br-button density="small" emphasis="primary" (click)="salvarEdicao(r)" [isLoading]="salvando()">
-                      Salvar
-                  </br-button>
-                </div>
-              }
-            </div>
-
-            <!-- Ações (RN41-42): edição conforme permissão/regra -->
-            @if (controlesHabilitados() && (r.pode_editar_valor || r.pode_editar_detalhamento)) {
-              <div class="d-flex flex-column gap-2" slot="end">
-                @if (editandoId() === r.id) {
-                  <br-button shape="circle" density="small" emphasis="secondary" (click)="cancelarEdicao()" [disabled]="salvando()">
-                    <i class="fas fa-xmark"></i> 
-                  </br-button>
-                } @else {
-                  <br-button shape="circle" density="small" emphasis="secondary" (click)="iniciarEdicao(r)">
-                    <i class="fas fa-pen"></i> 
-                  </br-button>
-                }
-              </div>
+              </br-table-row>
             }
-          </br-item>
-        }
-      </br-list>
+
+            @if (incluirAtivo()) {
+              <!-- rowExpansion explícito: o has-row-expansion da tabela chega tarde e não re-renderiza a linha, que nasceria sem o Detalhamento. -->
+              <br-table-row rowExpansion="enabled" [expanded]="true">
+                <br-table-cell horizontal-alignment="start">
+                  <ng-container *ngTemplateOutlet="campoPeriodo" />
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">
+                  <ng-container *ngTemplateOutlet="campoRealizado" />
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">
+                  <ng-container *ngTemplateOutlet="campoAcumulado" />
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="end"></br-table-cell>
+                <div class="d-flex flex-column w-100 text-break" slot="expanded-content">
+                  <ng-container *ngTemplateOutlet="camposDetalhamento; context: { edicao: false }" />
+                </div>
+              </br-table-row>
+            }
+          </br-table-body>
+        </br-table>
+      }
     }
+
+    @if (!controlesHabilitados() && podeGerir()) {
+      <br-message state="info" class="mt-2" [showIcon]="true">
+        Os controles de inclusão, edição e exclusão estão desabilitados nesta situação.
+      </br-message>
+    } @else if (!incluirAtivo()) {
+      <div class="d-flex justify-content-end mt-2">
+        <br-button emphasis="primary" density="small" (click)="iniciarInclusao()">
+          Incluir Registro <i class="fas fa-plus ms-1" aria-hidden="true"></i>
+        </br-button>
+      </div>
+    }
+
+    <!-- Form externo: os controles da tabela o referenciam pelo atributo `form=` (form-associated). -->
+    @if (incluirAtivo() || editandoId() !== null) {
+      <form id="execucao-form-inclusao" class="d-none" [formGroup]="form"></form>
+    }
+
+    <!-- [formControl] (não formControlName): o <form> externo não é um FormGroupDirective. Sem labels: o thead e o aria-label cobrem. -->
+    <ng-template #campoPeriodo>
+      <!-- Range { start, end }; exibição inicial e limpeza corrigidas pela BrDatetimePickerRangeFixDirective. -->
+      <br-datetime-picker
+        #pickerRange
+        customId="periodo"
+        mode="date"
+        selection-mode="range"
+        aria-label="Período de referência (início e fim)"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.periodo">
+        <!-- Sem `state` no picker: todo conteúdo do slot feedback aparece, por isso as mensagens são condicionais. -->
+        @if (erroPeriodoInvertido()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            A data de início do período não pode ser posterior à data de fim.
+          </br-message>
+        } @else if (erroPeriodoForaPrazo()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            O período do registro deve estar dentro do período da Entrega.
+          </br-message>
+        }
+      </br-datetime-picker>
+    </ng-template>
+
+    <ng-template #campoRealizado>
+      <br-input
+        data-campo="realizado_periodo"
+        aria-label="{{ rotuloRealizadoPeriodo(entrega().tipo_meta) }}"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.realizado_periodo"
+        placeholder="Ex.: 10,5"
+        (input)="onValorInput('realizado_periodo', $event)"
+        [attr.state]="form.controls.realizado_periodo.touched && form.controls.realizado_periodo.errors ? 'danger' : undefined">
+        @if (isMetaPercentual()) {
+          <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+        }
+        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+          Use vírgula como separador e no máximo duas casas decimais.
+        </br-message>
+      </br-input>
+    </ng-template>
+
+    <ng-template #campoAcumulado>
+      <!-- O br-input exibe todas as mensagens do slot com o mesmo state: por isso são condicionais. -->
+      <br-input
+        data-campo="acumulado"
+        aria-label="{{ rotuloAcumulado(entrega().tipo_meta) }}"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.acumulado"
+        placeholder="Ex.: 50,25"
+        (input)="onValorInput('acumulado', $event)"
+        [attr.state]="(form.controls.acumulado.touched && form.controls.acumulado.errors) || erroAcumuladoMenorQueAnterior() ? 'danger' : undefined">
+        @if (isMetaPercentual()) {
+          <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+        }
+        @if (form.controls.acumulado.errors) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            Use vírgula como separador e no máximo duas casas decimais.
+          </br-message>
+        } @else if (erroAcumuladoMenorQueAnterior()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            O valor inserido deve ser maior que o anterior.
+          </br-message>
+        }
+      </br-input>
+    </ng-template>
+
+    <ng-template #camposDetalhamento let-edicao="edicao">
+      <br-textarea
+        aria-label="Detalhamento da Execução"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.detalhamento"
+        placeholder="Descreva o que foi realizado no período de referência."
+        [maxlength]="detalhamentoMaxCaracteres"
+        [rows]="3"
+        show-counter
+        class="w-100"
+        [attr.state]="erroRealizadoZeroSemDetalhamento() ? 'danger' : undefined">
+        @if (erroRealizadoZeroSemDetalhamento()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            O Detalhamento da Execução é obrigatório quando o realizado do período é 0.
+          </br-message>
+        }
+      </br-textarea>
+
+      <div class="d-flex justify-content-end gap-2 mt-2">
+        <br-button emphasis="tertiary" density="small" [disabled]="salvando()" (click)="edicao ? cancelarEdicao() : cancelarFormulario()">Cancelar</br-button>
+        <br-button emphasis="tertiary" density="small" [disabled]="isSalvarDesabilitado" [isLoading]="salvando()" (click)="onSalvar()">
+          Salvar
+        </br-button>
+      </div>
+    </ng-template>
 
   </div>
 
@@ -216,7 +229,6 @@
 </br-modal>
 </br-scrim>
 
-<!-- Confirmação: descarte de alterações não salvas (RN10-11) -->
 @if (confirmandoVoltar()) {
   <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
     <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarVoltar()" (cancel)="$event.preventDefault()">
@@ -229,14 +241,13 @@
   </br-scrim>
 }
 
-<!-- Confirmação prévia à inclusão (RN33-34) -->
-@if (confirmandoInclusao()) {
+@if (confirmandoExclusao(); as registro) {
   <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
-    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarInclusao()" (cancel)="$event.preventDefault()">
-      <p>{{ textoPreInclusao }}</p>
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarExclusao()" (cancel)="$event.preventDefault()">
+      <p>{{ textoExclusao }}</p>
       <div slot="footer">
-        <br-button class="mx-1" emphasis="secondary" (click)="cancelarInclusao()">Cancelar</br-button>
-        <br-button class="mx-1" emphasis="primary" (click)="confirmarInclusao()">Confirmar</br-button>
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarExclusao()" [disabled]="excluindo()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" [isLoading]="excluindo()" (click)="confirmarExclusao()">Confirmar</br-button>
       </div>
     </br-modal>
   </br-scrim>

@@ -11,8 +11,10 @@ use App\Models\PlanoTrabalhoEntrega;
 use App\Models\Programa;
 use App\Models\Unidade;
 use App\Models\Usuario;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     // A exclusão da Entrega dispara o hook deleting (marcações de acompanhamento
@@ -73,6 +75,59 @@ beforeEach(function () {
         'atribuicao' => 'GESTOR',
     ]);
 });
+
+/**
+ * Cria uma Entrega (2026-01-01 a 2026-06-30) com um PT ativo vinculado.
+ *
+ * @return array{0: PlanoEntregaEntrega, 1: PlanoTrabalhoEntrega, 2: PlanoTrabalho}
+ */
+function criarEntregaComPtAtivoVinculado($teste): array
+{
+    $catalogo = Entrega::factory()->create(['unidade_id' => $teste->unidade->id]);
+    $entrega = PlanoEntregaEntrega::factory()->create([
+        'plano_entrega_id' => $teste->plano->id,
+        'entrega_id' => $catalogo->id,
+        'unidade_id' => $teste->unidade->id,
+        'data_inicio' => '2026-01-01',
+        'data_fim' => '2026-06-30',
+    ]);
+    $pt = PlanoTrabalho::factory()->create([
+        'status' => 'ATIVO',
+        'data_inicio' => '2026-01-01',
+        'data_fim' => '2026-12-31',
+    ]);
+    $pte = PlanoTrabalhoEntrega::factory()->create([
+        'plano_trabalho_id' => $pt->id,
+        'plano_entrega_entrega_id' => $entrega->id,
+    ]);
+
+    return [$entrega, $pte, $pt];
+}
+
+/** Cria um período avaliativo (consolidação) com contribuição da Entrega. */
+function criarConsolidacaoComContribuicao(string $ptId, string $pteId, string $entregaId, string $status): void
+{
+    $consId = (string) Str::uuid();
+    DB::table('planos_trabalhos_consolidacoes')->insert([
+        'id' => $consId,
+        'plano_trabalho_id' => $ptId,
+        'status' => $status,
+        'data_inicio' => '2026-01-01',
+        'data_fim' => '2026-01-31',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('planos_trabalhos_consolidacoes_contribuicoes')->insert([
+        'id' => (string) Str::uuid(),
+        'plano_trabalho_consolidacao_id' => $consId,
+        'plano_trabalho_entrega_id' => $pteId,
+        'plano_entrega_entrega_id' => $entregaId,
+        'descricao' => 'Contribuição',
+        'esforco_executado' => 50.00,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
 
 afterEach(function () {
     \Mockery::close();
@@ -140,7 +195,16 @@ describe('GET /api/v2/plano-entrega/{id}/entrega (happy path)', function () {
         $data = $this->getJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega')
             ->json('data');
 
-        expect($data[0])->toHaveKeys(['id', 'nome', 'descricao', 'data_inicio', 'data_fim', 'meta_valor', 'esforco_planejado', 'situacao', 'situacao_label', 'participantes']);
+        expect($data[0])->toHaveKeys(['id', 'nome', 'descricao', 'data_inicio', 'data_fim', 'meta_valor', 'esforco_planejado', 'situacao', 'situacao_label', 'participantes'])
+            ->and($data[0])->not->toHaveKeys([
+                'progresso_inicio',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+                'iniciar_automaticamente',
+                'proxima_repeticao',
+                'ultima_repeticao',
+            ]);
     });
 
     test('não retorna entregas de outro plano', function () {
@@ -230,9 +294,7 @@ describe('GET /api/v2/plano-entrega/{id}/entrega (happy path)', function () {
     });
 });
 
-// ── store/update: tipo de meta e progresso ao início (RN22-RN24E) ──────
-
-describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso ao início)', function () {
+describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta)', function () {
 
     function payloadEntrega(array $overrides = []): array
     {
@@ -241,17 +303,14 @@ describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso 
             'descricao' => 'Descrição da entrega',
             'data_inicio' => '2026-01-01',
             'data_fim' => '2026-06-30',
-            'iniciar_automaticamente' => false,
             'tipo_meta' => 'QUANTIDADE',
             'meta_valor' => 20.5,
-            'progresso_inicio' => 5,
             'descricao_meta' => 'Descrição da meta',
-            'repeticao_ativa' => false,
             'destinatario' => 'Diretoria',
         ], $overrides);
     }
 
-    test('RN22/RN24-C - cria entrega QUANTIDADE com meta decimal e progresso ao início na unidade da meta', function () {
+    test('RN22 - cria entrega QUANTIDADE com meta decimal e iniciar_automaticamente verdadeiro', function () {
         $this->actingAs($this->usuario, 'web');
 
         $response = $this->postJson(
@@ -264,24 +323,48 @@ describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso 
         $entrega = PlanoEntregaEntrega::where('plano_entrega_id', $this->plano->id)->first();
         expect($entrega)->not->toBeNull()
             ->and((float) ((array) $entrega->meta)['quantitativo'])->toBe(20.5)
-            ->and((float) ((array) $entrega->progresso_inicio)['quantitativo'])->toBe(5.0)
-            ->and((float) ((array) $entrega->realizado)['quantitativo'])->toBe(0.0);
+            ->and((float) ((array) $entrega->realizado)['quantitativo'])->toBe(0.0)
+            ->and((bool) $entrega->iniciar_automaticamente)->toBeTrue();
     });
 
-    test('RN24-A/B - cria entrega PORCENTAGEM gravando meta e progresso em porcentagem', function () {
+    test('RN24-A/B - cria entrega PORCENTAGEM gravando a meta em porcentagem', function () {
         $this->actingAs($this->usuario, 'web');
 
         $response = $this->postJson(
             '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
-            payloadEntrega(['demandante_id' => $this->unidade->id, 'tipo_meta' => 'PORCENTAGEM', 'meta_valor' => 80, 'progresso_inicio' => 10])
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'tipo_meta' => 'PORCENTAGEM', 'meta_valor' => 80])
         );
 
         $response->assertStatus(201);
 
         $entrega = PlanoEntregaEntrega::where('plano_entrega_id', $this->plano->id)->first();
         expect((float) ((array) $entrega->meta)['porcentagem'])->toBe(80.0)
-            ->and((float) ((array) $entrega->progresso_inicio)['porcentagem'])->toBe(10.0)
             ->and($entrega->entrega->tipo_indicador)->toBe('PORCENTAGEM');
+    });
+
+    test('POST ignora iniciar_automaticamente, progresso_inicio e repetição enviados', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $response = $this->postJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
+            payloadEntrega([
+                'demandante_id' => $this->unidade->id,
+                'iniciar_automaticamente' => false,
+                'progresso_inicio' => 5,
+                'repeticao_ativa' => true,
+                'repeticao_valor' => 1,
+                'repeticao_unidade' => 'MES',
+            ])
+        );
+
+        $response->assertStatus(201);
+
+        $entrega = PlanoEntregaEntrega::where('plano_entrega_id', $this->plano->id)->first();
+        expect((bool) $entrega->iniciar_automaticamente)->toBeTrue()
+            ->and($entrega->progresso_inicio)->toBeNull()
+            ->and((bool) $entrega->repeticao_ativa)->toBeFalse()
+            ->and($entrega->repeticao_valor)->toBeNull()
+            ->and($entrega->repeticao_unidade)->toBeNull();
     });
 
     test('RN24-A - rejeita tipo de meta não cadastrável (VALOR) com 422', function () {
@@ -295,12 +378,37 @@ describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso 
         $response->assertStatus(422);
     });
 
-    test('RN22 - rejeita meta com duas casas decimais com 422', function () {
+    test('RN22 - aceita meta com duas casas decimais', function () {
         $this->actingAs($this->usuario, 'web');
 
         $response = $this->postJson(
             '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
             payloadEntrega(['demandante_id' => $this->unidade->id, 'meta_valor' => 20.55])
+        );
+
+        $response->assertStatus(201);
+
+        $entrega = PlanoEntregaEntrega::where('plano_entrega_id', $this->plano->id)->first();
+        expect((float) ((array) $entrega->meta)['quantitativo'])->toBe(20.55);
+    });
+
+    test('RN22 - rejeita meta com três casas decimais com 422', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $response = $this->postJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'meta_valor' => 20.555])
+        );
+
+        $response->assertStatus(422);
+    });
+
+    test('RN22 - rejeita meta quantitativa acima de 999999 com 422', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $response = $this->postJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega',
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'meta_valor' => 1000000])
         );
 
         $response->assertStatus(422);
@@ -320,15 +428,252 @@ describe('POST/PUT /api/v2/plano-entrega/{id}/entrega (tipo de meta e progresso 
 
         $response = $this->putJson(
             '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
-            payloadEntrega(['demandante_id' => $this->unidade->id, 'tipo_meta' => 'PORCENTAGEM', 'meta_valor' => 75, 'progresso_inicio' => 30])
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'tipo_meta' => 'PORCENTAGEM', 'meta_valor' => 75])
         );
 
         $response->assertStatus(200);
 
         $entrega->refresh();
         expect((float) ((array) $entrega->meta)['porcentagem'])->toBe(75.0)
-            ->and((float) ((array) $entrega->progresso_inicio)['porcentagem'])->toBe(30.0)
             ->and($entrega->entrega->tipo_indicador)->toBe('PORCENTAGEM');
+    });
+
+    test('PUT não altera iniciar_automaticamente, progresso_inicio nem repetição, mesmo se enviados', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogoQtd = \App\Models\Entrega::factory()->create(['unidade_id' => $this->unidade->id, 'tipo_indicador' => 'QUANTIDADE']);
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'entrega_id' => $catalogoQtd->id,
+            'unidade_id' => $this->unidade->id,
+            'meta' => ['quantitativo' => 10.0],
+            'progresso_inicio' => ['quantitativo' => 4.0],
+            'iniciar_automaticamente' => false,
+            'repeticao_ativa' => true,
+            'repeticao_valor' => 2,
+            'repeticao_unidade' => 'SEMANA',
+        ]);
+
+        $payload = payloadEntrega([
+            'demandante_id' => $this->unidade->id,
+            'tipo_meta' => 'QUANTIDADE',
+            'meta_valor' => 12,
+            'iniciar_automaticamente' => true,
+            'progresso_inicio' => 9,
+            'repeticao_ativa' => false,
+            'repeticao_valor' => 1,
+            'repeticao_unidade' => 'MES',
+        ]);
+
+        $this->putJson('/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id, $payload)
+            ->assertStatus(200);
+
+        $entrega->refresh();
+        expect((float) ((array) $entrega->meta)['quantitativo'])->toBe(12.0)
+            ->and((float) ((array) $entrega->progresso_inicio)['quantitativo'])->toBe(4.0)
+            ->and((bool) $entrega->iniciar_automaticamente)->toBeFalse()
+            ->and((bool) $entrega->repeticao_ativa)->toBeTrue()
+            ->and((int) $entrega->repeticao_valor)->toBe(2)
+            ->and($entrega->repeticao_unidade)->toBe('SEMANA');
+    });
+});
+
+// ── PUT: validação de datas vs Planos de Trabalho (RN23-RN27) ──────────
+
+describe('PUT /api/v2/plano-entrega/{id}/entrega/{entregaId} (datas vs PTs, RN23-RN27)', function () {
+
+    test('RN24 - bloqueia (422) alterar datas com contribuição em PT concluído', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogo = Entrega::factory()->create(['unidade_id' => $this->unidade->id]);
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'entrega_id' => $catalogo->id,
+            'unidade_id' => $this->unidade->id,
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ]);
+
+        $pt = PlanoTrabalho::factory()->create(['status' => 'CONCLUIDO']);
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'data_fim' => '2026-07-31'])
+        );
+
+        $response->assertStatus(422);
+        expect($response->json('error'))->toBe('Não é possível alterar as datas da Entrega porque existem contribuições vinculadas a Planos de Trabalho concluídos ou a períodos avaliativos que estão aguardando avaliação ou já foram avaliados.');
+    });
+
+    test('RN27 - bloqueia (422) novas datas sem interseção com a vigência do PT vinculado', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogo = Entrega::factory()->create(['unidade_id' => $this->unidade->id]);
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'entrega_id' => $catalogo->id,
+            'unidade_id' => $this->unidade->id,
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ]);
+
+        $pt = PlanoTrabalho::factory()->create([
+            'status' => 'ATIVO',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-03-31',
+        ]);
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'data_inicio' => '2026-04-01', 'data_fim' => '2026-07-31'])
+        );
+
+        $response->assertStatus(422);
+        expect($response->json('error'))->toBe('As novas datas da Entrega devem possuir pelo menos um dia de interseção com o período de vigência dos Planos de Trabalho que possuem contribuição vinculada à Entrega.');
+    });
+
+    test('RN26 - salva novas datas com ao menos 1 dia de interseção com a vigência do PT vinculado', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogo = Entrega::factory()->create(['unidade_id' => $this->unidade->id]);
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'entrega_id' => $catalogo->id,
+            'unidade_id' => $this->unidade->id,
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ]);
+
+        $pt = PlanoTrabalho::factory()->create([
+            'status' => 'ATIVO',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-03-31',
+        ]);
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'data_inicio' => '2026-02-01', 'data_fim' => '2026-07-31'])
+        );
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+
+        $entrega->refresh();
+        expect(substr((string) $entrega->data_inicio, 0, 10))->toBe('2026-02-01')
+            ->and(substr((string) $entrega->data_fim, 0, 10))->toBe('2026-07-31');
+    });
+
+    /**
+     * RN23.II: PT em execução (ATIVO) com período avaliativo relacionado à
+     * contribuição da Entrega em Aguardando Avaliação (CONCLUIDO) ou Avaliado.
+     */
+    dataset('rn23_status_periodo_avaliativo', [
+        'Aguardando Avaliação (CONCLUIDO)' => ['CONCLUIDO'],
+        'Avaliado (AVALIADO)' => ['AVALIADO'],
+    ]);
+
+    test('RN23.II - bloqueia (422) com a mensagem da RN24 quando PT ativo tem período avaliativo enviado', function (string $statusConsolidacao) {
+        $this->actingAs($this->usuario, 'web');
+
+        [$entrega, $pte, $pt] = criarEntregaComPtAtivoVinculado($this);
+        criarConsolidacaoComContribuicao($pt->id, $pte->id, $entrega->id, $statusConsolidacao);
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'data_fim' => '2026-07-31'])
+        );
+
+        $response->assertStatus(422);
+        expect($response->json('error'))->toBe('Não é possível alterar as datas da Entrega porque existem contribuições vinculadas a Planos de Trabalho concluídos ou a períodos avaliativos que estão aguardando avaliação ou já foram avaliados.');
+
+        $entrega->refresh();
+        expect(substr((string) $entrega->data_fim, 0, 10))->toBe('2026-06-30');
+    })->with('rn23_status_periodo_avaliativo');
+
+    test('RN23.II - não bloqueia quando o período avaliativo do PT ativo ainda não foi enviado (INCLUIDO)', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        [$entrega, $pte, $pt] = criarEntregaComPtAtivoVinculado($this);
+        criarConsolidacaoComContribuicao($pt->id, $pte->id, $entrega->id, 'INCLUIDO');
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'data_fim' => '2026-07-31'])
+        );
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+    });
+
+    test('RN23 tem precedência sobre RN26 quando o PT está concluído e as datas não têm interseção', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogo = Entrega::factory()->create(['unidade_id' => $this->unidade->id]);
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'entrega_id' => $catalogo->id,
+            'unidade_id' => $this->unidade->id,
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ]);
+        $pt = PlanoTrabalho::factory()->create([
+            'status' => 'CONCLUIDO',
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-03-31',
+        ]);
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'data_inicio' => '2026-04-01', 'data_fim' => '2026-07-31'])
+        );
+
+        $response->assertStatus(422);
+        expect($response->json('error'))->toBe('Não é possível alterar as datas da Entrega porque existem contribuições vinculadas a Planos de Trabalho concluídos ou a períodos avaliativos que estão aguardando avaliação ou já foram avaliados.');
+    });
+
+    test('RN23-RN27 - não bloqueia edição de outros campos quando as datas não mudam', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $catalogo = Entrega::factory()->create(['unidade_id' => $this->unidade->id]);
+        $entrega = PlanoEntregaEntrega::factory()->create([
+            'plano_entrega_id' => $this->plano->id,
+            'entrega_id' => $catalogo->id,
+            'unidade_id' => $this->unidade->id,
+            'data_inicio' => '2026-01-01',
+            'data_fim' => '2026-06-30',
+        ]);
+
+        // PT concluído, fora da vigência atual: só bloquearia se as datas mudassem.
+        $pt = PlanoTrabalho::factory()->create([
+            'status' => 'CONCLUIDO',
+            'data_inicio' => '2025-01-01',
+            'data_fim' => '2025-03-31',
+        ]);
+        PlanoTrabalhoEntrega::factory()->create([
+            'plano_trabalho_id' => $pt->id,
+            'plano_entrega_entrega_id' => $entrega->id,
+        ]);
+
+        $response = $this->putJson(
+            '/api/__tests/v2/plano-entrega/' . $this->plano->id . '/entrega/' . $entrega->id,
+            payloadEntrega(['demandante_id' => $this->unidade->id, 'descricao' => 'Descrição alterada'])
+        );
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
     });
 });
 

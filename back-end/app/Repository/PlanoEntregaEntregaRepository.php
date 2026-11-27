@@ -8,6 +8,7 @@ use App\Models\PlanoEntregaEntrega;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\V2\PlanoEntrega\Entrega\DTOs\ElegiveisPontoFocalQueryDTO;
+use App\V2\PlanoEntrega\Entrega\DTOs\EntregaLegadoDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\ResumoEntregaDTO;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -29,6 +30,12 @@ class PlanoEntregaEntregaRepository
     {
         /** @var PlanoEntregaEntrega|null */
         return $this->readRepository->findByIdAndPlano($id, $planoEntregaId);
+    }
+
+    public function findByIdForUpdate(string $id): ?PlanoEntregaEntrega
+    {
+        /** @var PlanoEntregaEntrega|null */
+        return $this->readRepository->findByIdForUpdate($id);
     }
 
     public function findByIdComRelacoes(string $id, string $planoEntregaId): ?PlanoEntregaEntrega
@@ -93,6 +100,17 @@ class PlanoEntregaEntregaRepository
         return $this->readRepository->contribuicoesIndividuais($entregaId);
     }
 
+    /**
+     * RN23-RN27: Planos de Trabalho com contribuição vinculada à entrega, com status,
+     * vigência e flag de período avaliativo enviado à avaliação.
+     *
+     * @return list<\App\V2\PlanoEntrega\Entrega\DTOs\PlanoTrabalhoValidacaoDatasDTO>
+     */
+    public function ptsComContribuicaoParaValidacaoDatas(string $entregaId): array
+    {
+        return $this->readRepository->ptsComContribuicaoParaValidacaoDatas($entregaId);
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function registrosExecucaoIndividuais(string $entregaId, ?string $participanteId = null, ?string $periodoInicio = null, ?string $periodoFim = null): array
     {
@@ -126,6 +144,11 @@ class PlanoEntregaEntregaRepository
     public function historicoEntrega(string $entregaId): array
     {
         return $this->readRepository->historicoEntrega($entregaId);
+    }
+
+    public function buscarDadosLegado(string $entregaId): EntregaLegadoDTO
+    {
+        return $this->readRepository->buscarDadosLegado($entregaId);
     }
 
     /**
@@ -170,6 +193,17 @@ class PlanoEntregaEntregaRepository
     public function createVinculos(string $entregaId, array $objetivosIds, array $processosIds): void
     {
         $this->writeRepository->createVinculos($entregaId, $objetivosIds, $processosIds);
+    }
+
+    /**
+     * #2498 RN87-IV: replica os vínculos de hierarquia (planos_entregas_entregas_vinculos)
+     * para a Entrega clonada: entrega_id = nova entrega, entrega_vinculada_id = pai.
+     *
+     * @param array<int, string> $entregaVinculadaIds ids das entregas vinculadas
+     */
+    public function createVinculosEntregas(string $entregaId, array $entregaVinculadaIds): void
+    {
+        $this->writeRepository->createVinculosEntregas($entregaId, $entregaVinculadaIds);
     }
 
     /**

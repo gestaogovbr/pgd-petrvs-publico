@@ -1,24 +1,11 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { BrDatetimePickerDisplayFixDirective } from './br-datetime-picker-display-fix.directive';
 
 /**
- * Contrato do stub: as props lidas/escritas pela diretiva no host do picker.
- * O `value` é um acessor para permitir contar quantas vezes foi reescrito.
- */
-interface PickerStub extends HTMLElement {
-  value: Date | null;
-  componentOnReady?: () => Promise<unknown>;
-}
-
-/**
  * Testes da correção de exibição do `br-datetime-picker` (#2676).
- *
- * O host é um stub: não registramos os custom elements do govbr-ds, então a
- * diretiva exercita apenas o contrato `value` + `componentOnReady`. O que se
- * verifica é a reescrita (nova referência, mesmo instante) e as guardas — sem
- * valor, sem `componentOnReady` e sem valor inválido, nada deve ser escrito.
  */
 @Component({
   standalone: true,
@@ -31,21 +18,36 @@ interface PickerStub extends HTMLElement {
   `,
 })
 class HostComponent {
-  @ViewChild('comValor', { static: true }) comValor!: ElementRef<PickerStub>;
-  @ViewChild('semValor', { static: true }) semValor!: ElementRef<PickerStub>;
-  @ViewChild('semReady', { static: true }) semReady!: ElementRef<PickerStub>;
-  @ViewChild('invalido', { static: true }) invalido!: ElementRef<PickerStub>;
+  @ViewChild('comValor', { static: true }) comValor!: ElementRef<HTMLBrDatetimePickerElement>;
+  @ViewChild('semValor', { static: true }) semValor!: ElementRef<HTMLBrDatetimePickerElement>;
+  @ViewChild('semReady', { static: true }) semReady!: ElementRef<HTMLBrDatetimePickerElement>;
+  @ViewChild('invalido', { static: true }) invalido!: ElementRef<HTMLBrDatetimePickerElement>;
 }
 
 describe('BrDatetimePickerDisplayFixDirective', () => {
+  it('não se aplica a pickers em selection-mode="range"', async () => {
+    @Component({
+      standalone: true,
+      imports: [BrDatetimePickerDisplayFixDirective],
+      template: `<br-datetime-picker selection-mode="range"></br-datetime-picker>`,
+    })
+    class RangeHostComponent {}
+
+    await TestBed.configureTestingModule({ imports: [RangeHostComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] }).compileComponents();
+    const rangeFixture = TestBed.createComponent(RangeHostComponent);
+    expect(rangeFixture.debugElement.query(By.directive(BrDatetimePickerDisplayFixDirective))).toBeNull();
+  });
+});
+
+describe('BrDatetimePickerDisplayFixDirective (data única)', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   /** viagens de ida do `componentOnReady` (uma por picker com valor). */
   let readyCalls: number;
 
   /** Stub de picker com `value` observável e `componentOnReady` controlável. */
-  function criarStub(elemento: HTMLElement, comReady = true): PickerStub {
-    const stub = elemento as PickerStub;
+  function criarStub(elemento: HTMLElement, comReady = true): HTMLBrDatetimePickerElement {
+    const stub = elemento as HTMLBrDatetimePickerElement;
     let valorInterno: Date | null = null;
 
     Object.defineProperty(stub, 'value', {
@@ -59,8 +61,12 @@ describe('BrDatetimePickerDisplayFixDirective', () => {
     if (comReady) {
       stub.componentOnReady = () => {
         readyCalls++;
-        return Promise.resolve();
+        return Promise.resolve(stub);
       };
+    } else {
+      // Propriedade própria: se outro spec registrou o componente real, o
+      // `componentOnReady` do protótipo não pode vazar para este stub.
+      Object.defineProperty(stub, 'componentOnReady', { configurable: true, value: undefined });
     }
 
     return stub;
@@ -127,7 +133,7 @@ describe('BrDatetimePickerDisplayFixDirective', () => {
     let readyDoSemValor = 0;
     picker.componentOnReady = () => {
       readyDoSemValor++;
-      return Promise.resolve();
+      return Promise.resolve(picker);
     };
 
     fixture.detectChanges();

@@ -27,6 +27,8 @@ beforeEach(function () {
     app()->instance(\App\V2\StatusService::class, $this->statusService);
     $this->historicoProvider = Mockery::mock(\App\V2\PlanoEntrega\Historico\HistoricoPlanoDataProvider::class);
     $this->entregaRepository = Mockery::mock(\App\Repository\PlanoEntregaEntregaRepository::class);
+    $this->contribuicaoRepository = Mockery::mock(\App\Repository\PlanoEntregaContribuicaoRepository::class);
+    $this->contribuicaoRepository->shouldReceive('participantesDaUnidade')->andReturn([])->byDefault();
 
     $this->service = new PlanoEntregaService(
         $this->planoEntregaRepository,
@@ -39,6 +41,7 @@ beforeEach(function () {
         $this->historicoProvider,
         $this->entregaRepository,
         new \App\V2\PlanoEntrega\PlanoEntregaHomologacaoPolicy($this->unidadeRepository),
+        $this->contribuicaoRepository,
     );
 
     \Illuminate\Support\Facades\DB::shouldReceive('transaction')->andReturnUsing(fn (callable $cb) => $cb())->byDefault();
@@ -70,7 +73,8 @@ describe('PlanoEntregaService::store', function () {
             ->shouldReceive('create')
             ->once()
             ->with(Mockery::on(fn ($attrs) => $attrs['nome'] === 'Plano A'
-                && $attrs['criacao_usuario_id'] === 'criador-1'))
+                && $attrs['criacao_usuario_id'] === 'criador-1'
+                && $attrs['versao_tela'] === 2))
             ->andReturn($planoCriado);
 
         $this->statusService->shouldReceive('atualizaStatus')
@@ -128,7 +132,8 @@ describe('PlanoEntregaService::store', function () {
 
         $this->planoEntregaRepository->shouldReceive('create')->once()
             ->with(Mockery::on(fn ($attrs) => !array_key_exists('clone_de', $attrs)
-                && $attrs['nome'] === 'Plano Clone'))
+                && $attrs['nome'] === 'Plano Clone'
+                && $attrs['versao_tela'] === 2))
             ->andReturn($clone);
 
         $this->statusService->shouldReceive('atualizaStatus')
@@ -136,19 +141,22 @@ describe('PlanoEntregaService::store', function () {
 
         $pai = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
         $pai->id = 'ent-pai';
-        $pai->entrega_pai_id = null;
         $pai->unidade_id = 'unidade-1';
         $pai->descricao = 'Pai';
         $pai->setRelation('objetivos', new Collection());
         $pai->setRelation('processos', new Collection());
+        $pai->setRelation('vinculosEntregas', new Collection());
 
         $filho = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
         $filho->id = 'ent-filho';
-        $filho->entrega_pai_id = 'ent-pai';
         $filho->unidade_id = 'unidade-1';
         $filho->descricao = 'Filho';
         $filho->setRelation('objetivos', new Collection());
         $filho->setRelation('processos', new Collection());
+        $vinuloPai = Mockery::mock(\App\Models\PlanoEntregaEntregaVinculo::class)->makePartial();
+        $vinuloPai->entrega_vinculada_id = 'ent-pai';
+        $vinuloPai->deleted_at = null;
+        $filho->setRelation('vinculosEntregas', new Collection([$vinuloPai]));
 
         $this->entregaRepository->shouldReceive('findAllByPlanoComVinculos')->once()
             ->with('pe-origem')->andReturn(new Collection([$filho, $pai]));
@@ -158,21 +166,21 @@ describe('PlanoEntregaService::store', function () {
         $novoFilho = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
         $novoFilho->id = 'novo-filho';
 
-        // Pai criado primeiro (entrega_pai_id null), depois filho remapeado para o novo id do pai.
+        // Vinculada (pai) criada primeiro, depois a filha com o vínculo remapeado na tabela de vínculos.
         $this->entregaRepository->shouldReceive('createForPlano')->once()
             ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Pai'
-                && $a['entrega_pai_id'] === null
                 && $a['data_inicio'] === '2027-01-01'
                 && $a['data_fim'] === null
                 && $a['situacao'] === 'INCLUIDO'))
             ->andReturn($novoPai);
 
         $this->entregaRepository->shouldReceive('createForPlano')->once()
-            ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Filho'
-                && $a['entrega_pai_id'] === 'novo-pai'))
+            ->with('pe-clone', Mockery::on(fn ($a) => $a['descricao'] === 'Filho'))
             ->andReturn($novoFilho);
 
         $this->entregaRepository->shouldReceive('createVinculos')->twice();
+        $this->entregaRepository->shouldReceive('createVinculosEntregas')->with('novo-filho', ['novo-pai']);
+        $this->entregaRepository->shouldReceive('createVinculosEntregas')->with('novo-pai', []);
 
         $result = $this->service->store($data);
 
@@ -180,7 +188,82 @@ describe('PlanoEntregaService::store', function () {
     });
 });
 
+describe('PlanoEntregaService::legado', function () {
+
+    test('devolve os dados legados do plano criado na v1', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->id = 'pe-1';
+        $plano->versao_tela = 1;
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')
+            ->once()->with('pe-1', 'usuario-1')->andReturn($plano);
+        $this->planoEntregaRepository->shouldReceive('buscarDadosLegado')->once()->with('pe-1')
+            ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaLegadoDTO('Planejamento 2024', 'Cadeia X', 12, 'PE superior', 'Ana'));
+
+        expect($this->service->legado('pe-1'))->toBe([
+            'planejamento_nome' => 'Planejamento 2024',
+            'cadeia_valor_nome' => 'Cadeia X',
+            'plano_superior_numero' => 12,
+            'plano_superior_nome' => 'PE superior',
+            'criador_nome' => 'Ana',
+        ]);
+    });
+
+    test('lança NotFoundException quando o plano foi criado na v2', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->id = 'pe-1';
+        $plano->versao_tela = 2;
+
+        $this->authorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+        $this->planoEntregaRepository->shouldNotReceive('buscarDadosLegado');
+
+        $this->service->legado('pe-1');
+    })->throws(\App\Exceptions\NotFoundException::class, 'O Plano de Entregas não possui dados legados.');
+});
+
 describe('PlanoEntregaService::show', function () {
+
+    test('show devolve o plano com versao_tela', function () {
+        Auth::shouldReceive('id')->andReturn('usuario-1');
+        $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+        $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+        Auth::shouldReceive('user')->andReturn($usuarioLogado);
+
+        $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+        $plano->unidade_id = 'unidade-1';
+        $plano->id = 'pe-1';
+        $plano->versao_tela = 2;
+
+        $indicadores = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(
+            quantidadeEntregas: 0,
+            esforcoPlanejado: 0.0,
+            esforcoRealizado: 0.0,
+            quantidadePlanosTrabalhoVinculados: 0,
+            quantidadeParticipantes: 0,
+            entregasVinculadasPlanejamento: 0,
+            entregasVinculadasCadeiaValor: 0,
+            entregasVinculadasOutras: 0,
+            entregasSemVinculacao: 0,
+        );
+
+        $this->authorizationValidator
+            ->shouldReceive('autorizarLeitura')
+            ->once()
+            ->with('pe-1', 'usuario-1')
+            ->andReturn($plano);
+
+        $this->planoEntregaRepository->shouldReceive('buscarIndicadores')->once()->andReturn($indicadores);
+        $this->planoEntregaRepository->shouldReceive('buscarAvaliacao')->once()->andReturnNull();
+        $this->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')->andReturn(true);
+        $this->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')->andReturn(false);
+        $this->unidadeRepository->shouldReceive('linhaAscendente')->andReturn([]);
+
+        $result = $this->service->show('pe-1');
+
+        expect($result['plano']->versao_tela)->toBe(2);
+    });
 
     test('retorna plano com relações e indicadores', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
@@ -357,6 +440,28 @@ describe('PlanoEntregaService::show', function () {
             ->and($result['permissoes']['pode_tramitar'])->toBeFalse();
     });
 
+    test('pode_definir_contribuicoes true para chefia recursiva (RN25)', function () {
+        $result = montarShow();
+
+        expect($result['permissoes']['pode_definir_contribuicoes'])->toBeTrue();
+    });
+
+    test('pode_definir_contribuicoes true para participante da unidade (RN25)', function () {
+        $this->contribuicaoRepository->shouldReceive('participantesDaUnidade')->with('unidade-1')->andReturn([
+            ['id' => 'usuario-1', 'nome' => 'Ana'],
+        ]);
+
+        $result = montarShow(podeGerir: false);
+
+        expect($result['permissoes']['pode_definir_contribuicoes'])->toBeTrue();
+    });
+
+    test('pode_definir_contribuicoes false para usuário sem vínculo (RN25)', function () {
+        $result = montarShow(podeGerir: false);
+
+        expect($result['permissoes']['pode_definir_contribuicoes'])->toBeFalse();
+    });
+
     test('historico é carregado sob demanda via provider', function () {
         Auth::shouldReceive('id')->andReturn('usuario-1');
         $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
@@ -402,6 +507,37 @@ describe('PlanoEntregaService::show', function () {
     });
 });
 
+/**
+ * Monta o show com os mocks padrão; podeGerir controla o retorno do
+ * isUsuarioGestorRecursivo (com delegado).
+ */
+function montarShow(bool $podeGerir = true): array
+{
+    $test = test();
+    Auth::shouldReceive('id')->andReturn('usuario-1');
+    $usuarioLogado = Mockery::mock(\App\Models\Usuario::class)->makePartial();
+    $usuarioLogado->shouldReceive('hasPermissionTo')->with('MOD_PENT_CANC_AVAL')->andReturn(false);
+    Auth::shouldReceive('user')->andReturn($usuarioLogado);
+
+    $plano = Mockery::mock(PlanoEntrega::class)->makePartial();
+    $plano->unidade_id = 'unidade-1';
+    $plano->id = 'pe-1';
+
+    $test->authorizationValidator->shouldReceive('autorizarLeitura')->once()->andReturn($plano);
+    $test->planoEntregaRepository->shouldReceive('buscarIndicadores')->once()
+        ->andReturn(new \App\V2\PlanoEntrega\DTOs\PlanoEntregaIndicadoresDTO(0, 0.0, 0.0, 0, 0, 0, 0));
+    $test->planoEntregaRepository->shouldReceive('buscarAvaliacao')->once()->andReturn(null);
+
+    $test->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+        ->once()->with('unidade-1', 'usuario-1', true)->andReturn($podeGerir);
+    $test->unidadeRepository->shouldReceive('isUsuarioGestorRecursivo')
+        ->andReturn(false);
+    $test->unidadeRepository->shouldReceive('isUsuarioChefiaEmUnidadeSuperior')->andReturn(false);
+    $test->unidadeRepository->shouldReceive('linhaAscendente')->andReturn([]);
+
+    return $test->service->show('pe-1');
+}
+
 describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () {
 
     test('enriquece itens paginados com dados gerenciais', function () {
@@ -441,16 +577,22 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn(['pe-1' => 12, 'pe-2' => 6]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoTotalPorPlanosEntrega')
+            ->shouldReceive('esforcosPorPlanosEntrega')
             ->once()
             ->with(['pe-1', 'pe-2'])
-            ->andReturn(['pe-1' => 120.5, 'pe-2' => 80.0]);
+            ->andReturn([
+                'pe-1' => new \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO(planejado: 120.55, realizado: 90.34),
+                'pe-2' => new \App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO(planejado: 80.0, realizado: 60.0),
+            ]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoRealizadoPorPlanosEntrega')
+            ->shouldReceive('participantesPorPlanosEntrega')
             ->once()
             ->with(['pe-1', 'pe-2'])
-            ->andReturn(['pe-1' => 90.3, 'pe-2' => 60.0]);
+            ->andReturn([
+                'pe-1' => ['da_unidade' => 3, 'de_outras_unidades' => 1],
+                'pe-2' => ['da_unidade' => 0, 'de_outras_unidades' => 0],
+            ]);
 
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
@@ -458,10 +600,12 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
 
         $items = $result->items();
         expect($items[0]->planos_trabalho_count)->toBe(12)
-            ->and($items[0]->esforco_total)->toBe(120.5)
+            ->and($items[0]->esforco_planejado)->toBe(120.6)
             ->and($items[0]->esforco_realizado)->toBe(90.3)
+            ->and($items[0]->participantes_da_unidade)->toBe(3)
+            ->and($items[0]->participantes_de_outras_unidades)->toBe(1)
             ->and($items[1]->planos_trabalho_count)->toBe(6)
-            ->and($items[1]->esforco_total)->toBe(80.0)
+            ->and($items[1]->esforco_planejado)->toBe(80.0)
             ->and($items[1]->esforco_realizado)->toBe(60.0);
     });
 
@@ -499,12 +643,12 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn([]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoTotalPorPlanosEntrega')
+            ->shouldReceive('esforcosPorPlanosEntrega')
             ->once()
             ->andReturn([]);
 
         $this->planoEntregaRepository
-            ->shouldReceive('esforcoRealizadoPorPlanosEntrega')
+            ->shouldReceive('participantesPorPlanosEntrega')
             ->once()
             ->andReturn([]);
 
@@ -514,7 +658,7 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
 
         $item = $result->items()[0];
         expect($item->planos_trabalho_count)->toBe(0)
-            ->and($item->esforco_total)->toBe(0.0)
+            ->and($item->esforco_planejado)->toBe(0.0)
             ->and($item->esforco_realizado)->toBe(0.0);
     });
 
@@ -546,14 +690,119 @@ describe('PlanoEntregaService::index - dados gerenciais (RN27-34)', function () 
             ->andReturn($paginator);
 
         $this->planoEntregaRepository->shouldNotReceive('planosTrabalhoCountPorPlanosEntrega');
-        $this->planoEntregaRepository->shouldNotReceive('esforcoTotalPorPlanosEntrega');
-        $this->planoEntregaRepository->shouldNotReceive('esforcoRealizadoPorPlanosEntrega');
+        $this->planoEntregaRepository->shouldNotReceive('esforcosPorPlanosEntrega');
+        $this->planoEntregaRepository->shouldNotReceive('participantesPorPlanosEntrega');
 
         $result = $this->service->index([
             'filters' => ['unidade_id' => 'unidade-1'],
         ]);
 
         expect($result->items())->toBeEmpty();
+    });
+
+    // #2288 RN-id: com #ID (numero) preenchido, a busca desconsidera os demais
+    // filtros da tela, preservando apenas o escopo de permissões do usuário
+    // (unidadesId restrito pelo indexValidator).
+    test('busca somente pelo ID (numero) desprezando os demais filtros, com o escopo de permissões', function () {
+        Auth::shouldReceive('id')->andReturn('user-1');
+
+        // Escopo de permissões do usuário (restrito pelo indexValidator):
+        // as unidades com atribuição do usuário logado.
+        $filtroPermitido = new PlanoEntregaIndexDTO(
+            dataInicio: '2025-01-01',
+            dataFim: '2025-12-31',
+            vigentes: true,
+            arquivados: false,
+            unidadesId: ['unidade-1'],
+            subordinadas: true,
+            numero: 42,
+            nome: 'Plano X',
+            status: 'ATIVO',
+            page: 1,
+            perPage: 15,
+            usuarioLogadoId: 'user-1',
+        );
+
+        $this->indexValidator->shouldReceive('validar')->once()->andReturn($filtroPermitido);
+
+        $this->unidadeRepository->shouldNotReceive('getSubordinadasRecursivas');
+
+        $capturado = null;
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarPlanosEntregaListagem')
+            ->once()
+            ->with(Mockery::on(function (PlanoEntregaIndexDTO $filtro) use (&$capturado): bool {
+                $capturado = $filtro;
+
+                return true;
+            }))
+            ->andReturn(new LengthAwarePaginator([], 0, 15, 1));
+
+        $this->service->index([
+            'filters' => [
+                'unidade_id' => 'unidade-1',
+                'data_inicio' => '2025-01-01',
+                'data_fim' => '2025-12-31',
+                'vigentes' => true,
+                'subordinadas' => true,
+                'numero' => 42,
+                'nome' => 'Plano X',
+                'status' => 'ATIVO',
+            ],
+        ]);
+
+        expect($capturado)->not->toBeNull()
+            ->and($capturado->numero)->toBe(42)
+            // Escopo de permissões preservado:
+            ->and($capturado->unidadesId)->toBe(['unidade-1'])
+            // Demais filtros desprezados:
+            ->and($capturado->dataInicio)->toBeNull()
+            ->and($capturado->dataFim)->toBeNull()
+            ->and($capturado->vigentes)->toBeFalse()
+            ->and($capturado->arquivados)->toBeFalse()
+            ->and($capturado->subordinadas)->toBeFalse()
+            ->and($capturado->nome)->toBeNull()
+            ->and($capturado->status)->toBeNull();
+    });
+
+    test('não altera a busca quando nenhum ID (numero) é informado', function () {
+        Auth::shouldReceive('id')->andReturn('user-1');
+
+        $filtro = new PlanoEntregaIndexDTO(
+            dataInicio: '2025-01-01',
+            dataFim: '2025-12-31',
+            vigentes: false,
+            arquivados: false,
+            unidadesId: ['unidade-1'],
+            subordinadas: true,
+            numero: null,
+            nome: 'Plano X',
+            status: null,
+            page: 1,
+            perPage: 15,
+            usuarioLogadoId: 'user-1',
+        );
+
+        $this->indexValidator->shouldReceive('validar')->once()->andReturn($filtro);
+
+        // Sem numero, a mesclagem de subordinadas segue o fluxo normal.
+        $this->unidadeRepository
+            ->shouldReceive('getSubordinadasRecursivas')
+            ->once()
+            ->andReturn(new Collection([(object) ['id' => 'unidade-1-filho']]));
+
+        $this->planoEntregaRepository
+            ->shouldReceive('buscarPlanosEntregaListagem')
+            ->once()
+            ->andReturn(new LengthAwarePaginator([], 0, 15, 1));
+
+        $this->service->index([
+            'filters' => [
+                'unidade_id' => 'unidade-1',
+                'subordinadas' => true,
+                'nome' => 'Plano X',
+            ],
+        ]);
     });
 });
 
@@ -648,9 +897,9 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'data_fim' => '2026-06-30',
                 'meta' => ['quantitativo' => 100],
                 'realizado' => ['quantitativo' => 75],
-                'repeticao_ativa' => 0,
+                'etiquetas' => '[]',
                 'situacao' => 'EM_ANDAMENTO',
-                'entrega_pai_id' => null,
+                'vinculo_entrega_superior' => 0,
                 'ponto_focal_nome' => 'Ana Souza',
                 'esforco_planejado' => 40.0,
                 'esforco_realizado' => 10.0,
@@ -676,7 +925,17 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
             ->and($linhas[0]['vinculo_planejamento'])->toBeTrue()
             ->and($linhas[0]['vinculo_entrega_superior'])->toBeFalse()
             ->and($linhas[0]['ponto_focal_nome'])->toBe('Ana Souza')
-            ->and($linhas[0]['participantes'])->toHaveCount(2);
+            ->and($linhas[0]['participantes'])->toHaveCount(2)
+            ->and($linhas[0]['etiquetas'])->toBe([])
+            ->and($linhas[0])->not->toHaveKeys([
+                'progresso_inicio',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+                'iniciar_automaticamente',
+                'proxima_repeticao',
+                'ultima_repeticao',
+            ]);
     });
 
     test('deriva situação complementar Finalização atrasada quando Em andamento e vencida', function () {
@@ -685,7 +944,8 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
                 'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => null,
                 'data_inicio' => '2020-01-01', 'data_fim' => '2020-06-30',
                 'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
-                'repeticao_ativa' => 0, 'situacao' => 'EM_ANDAMENTO', 'entrega_pai_id' => null,
+                'repeticao_ativa' => 0, 'repeticao_valor' => null, 'repeticao_unidade' => null,
+                'etiquetas' => '[]', 'situacao' => 'EM_ANDAMENTO', 'vinculo_entrega_superior' => 0,
                 'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
                 'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
             ],
@@ -697,5 +957,55 @@ describe('PlanoEntregaService::buscarEntregasPorPlano (#2461 RN43)', function ()
 
         expect($linhas[0]['situacao_complementar'])->toBe('Finalização atrasada')
             ->and($linhas[0]['participantes'])->toBe([]);
+    });
+
+    test('linha com etiquetas decodifica o JSON para o array da entrega', function () {
+        $etiquetas = json_encode([
+            ['key' => 'prioridade', 'value' => 'Alta', 'icon' => 'bi-star-fill', 'color' => '#FF0000'],
+            ['key' => 'critico', 'value' => 'Crítico', 'icon' => null, 'color' => null],
+        ]);
+
+        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
+            [
+                'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega com etiquetas',
+                'data_inicio' => '2026-01-01', 'data_fim' => '2026-06-30',
+                'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
+                'repeticao_ativa' => 0, 'repeticao_valor' => null, 'repeticao_unidade' => null,
+                'etiquetas' => $etiquetas, 'situacao' => 'EM_ANDAMENTO', 'vinculo_entrega_superior' => 0,
+                'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
+                'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
+            ],
+        ]);
+        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
+
+        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
+        $linhas = $this->service->buscarEntregasPorPlano($dto);
+
+        expect($linhas[0]['etiquetas'])->toBe([
+            ['key' => 'prioridade', 'value' => 'Alta', 'icon' => 'bi-star-fill', 'color' => '#FF0000'],
+            ['key' => 'critico', 'value' => 'Crítico', 'icon' => null, 'color' => null],
+        ]);
+    });
+
+    test('linha sem etiquetas usa lista vazia', function () {
+        $this->planoEntregaRepository->shouldReceive('resumoEntregasPorPlano')->once()->andReturn([
+            [
+                'id' => 'e1', 'descricao_entrega' => 'X', 'descricao' => 'Entrega legada',
+                'data_inicio' => '2026-01-01', 'data_fim' => '2026-06-30',
+                'meta' => ['quantitativo' => 10], 'realizado' => ['quantitativo' => 0],
+                // Repetição ativa sem valor/unidade (legado): sem ciclo calculável
+                // → sem próxima repetição e marcada como última.
+                'repeticao_ativa' => 1,
+                'situacao' => 'EM_ANDAMENTO', 'vinculo_entrega_superior' => 0,
+                'ponto_focal_nome' => null, 'esforco_planejado' => 0, 'esforco_realizado' => 0,
+                'vinculo_planejamento' => 0, 'vinculo_cadeia_valor' => 0, 'vinculo_entrega_subordinada' => 0,
+            ],
+        ]);
+        $this->planoEntregaRepository->shouldReceive('participantesPorPlano')->once()->andReturn([]);
+
+        $dto = new \App\V2\PlanoEntrega\DTOs\PlanoEntregaEntregaBuscaDTO('pe-1');
+        $linhas = $this->service->buscarEntregasPorPlano($dto);
+
+        expect($linhas[0]['etiquetas'])->toBe([]);
     });
 });

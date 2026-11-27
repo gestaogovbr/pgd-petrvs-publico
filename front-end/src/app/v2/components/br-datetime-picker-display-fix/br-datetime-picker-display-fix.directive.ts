@@ -1,29 +1,6 @@
 import { Directive, ElementRef, Injector, afterNextRender, inject } from '@angular/core';
 
 /**
- * Contrato mínimo do `<br-datetime-picker>` usado por esta diretiva.
- *
- * O `lib.dom` do TypeScript declara `HTMLElementTagNameMap` e, por ser declarado
- * depois do `declare global` do govbr-ds, sobrepõe o mapeamento do DS — por isso
- * as props do componente não são inferidas em `document.createElement`. Como só
- * o `value` e o `componentOnReady` são necessários aqui, o contrato é local e
- * `componentOnReady` é opcional: em testes (`CUSTOM_ELEMENTS_SCHEMA`), o host é
- * um stub sem o método.
- */
-interface BrDatetimePickerElement extends HTMLElement {
-  /**
-   * Valor selecionado no picker.
-   *
-   * O tipo canônico é `Date`, mas o CVA (`TextValueAccessor`) repassa o que o
-   * control/evento entregar — inclusive string `YYYY-MM-DD` —, então a diretiva
-   * aceita os dois formatos e os normaliza.
-   */
-  value: Date | string | null;
-  /** Resolve quando o shadow DOM interno do custom element montou. */
-  componentOnReady?(): Promise<unknown>;
-}
-
-/**
  * #2676 Corrige a exibição do valor inicial de qualquer `br-datetime-picker`.
  *
  * @remarks
@@ -39,9 +16,9 @@ interface BrDatetimePickerElement extends HTMLElement {
  * passo necessário. O clone é obrigatório porque o watcher do Stencil compara
  * por identidade: reatribuir o mesmo objeto não dispara nada.
  *
- * A diretiva é global (`br-datetime-picker`) porque o bug é do componente, não
- * de um uso específico — qualquer picker que receba valor inicial antes da
- * montagem precisa da correção.
+ * A diretiva vale para todo `br-datetime-picker` de data única porque o bug é do
+ * componente, não de um uso específico. Pickers em `selection-mode="range"` ficam
+ * com a `BrDatetimePickerRangeFixDirective`, que reconcilia `rangeValue`.
  *
  * ## Gatilho único, sem loop
  * O gatilho é {@link afterNextRender}, que dispara uma única vez, logo após o
@@ -62,14 +39,14 @@ interface BrDatetimePickerElement extends HTMLElement {
  * `document.querySelector` ou `componentOnReady` explícito é necessário.
  */
 @Directive({
-  selector: 'br-datetime-picker',
+  selector: 'br-datetime-picker:not([selection-mode="range"])',
   standalone: true,
 })
 export class BrDatetimePickerDisplayFixDirective {
   private readonly injector = inject(Injector);
 
   private readonly el =
-    inject<ElementRef<BrDatetimePickerElement>>(ElementRef);
+    inject<ElementRef<HTMLBrDatetimePickerElement>>(ElementRef);
 
   constructor() {
     // O elemento pode ter recebido `value` (pelo CVA/binding) antes de o shadow
@@ -85,7 +62,7 @@ export class BrDatetimePickerDisplayFixDirective {
 
     // Sem valor inicial não há exibição a corrigir (a guarda também estreita o
     // tipo para não-nulo antes da normalização).
-    if (atual === null || atual === undefined || atual === '') return;
+    if (atual === null || atual === undefined) return;
 
     // Aguarda a montagem do shadow DOM interno (optional chaining: em testes o
     // host pode ser um stub sem `componentOnReady`).

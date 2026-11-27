@@ -19,7 +19,7 @@ export interface PlanoEntregaListItem {
   status: string;
   entregas_count: number;
   planos_trabalho_count: number;
-  esforco_total: number;
+  esforco_planejado: number;
   esforco_realizado: number;
   /** #2288 RN27-RN29: participantes lotados na própria Unidade Executora do PE. */
   participantes_da_unidade: number;
@@ -79,6 +79,29 @@ export interface PlanoEntrega {
   data_inicio: string;
   data_fim: string | null;
   status: string;
+  /** Versão da tela em que o plano foi criado (1 = legada, 2 = v2). Definida pelo backend. */
+  versao_tela: number;
+}
+
+/** Dados da entrega que existiam na v1 e não são tratados pela v2 (somente planos criados na v1). */
+export interface EntregaLegado {
+  /** Tipo de indicador não suportado pela v2 (VALOR/QUALITATIVO): só então catálogo, tipo e meta original são exibidos. */
+  formato_meta_legado: boolean;
+  catalogo_nome: string | null;
+  tipo_indicador: string | null;
+  /** Valor no formato original da v1; preenchido somente para os tipos VALOR e QUALITATIVO. */
+  meta_original: string | null;
+  progresso_inicio_original: string | null;
+  realizado_original: string | null;
+  progresso_esperado: number | null;
+  progresso_realizado: number | null;
+  homologado: boolean;
+  entrega_superior_nome: string | null;
+  entrega_superior_unidade_sigla: string | null;
+  entrega_superior_plano_numero: number | null;
+  entrega_superior_plano_nome: string | null;
+  produtos: { nome: string; tipo: string | null }[];
+  comentarios: { texto: string; data_comentario: string | null; autor: string | null }[];
 }
 
 export interface PlanoEntregaIndicadores {
@@ -104,7 +127,7 @@ export interface PlanoEntregaDetalhe {
   indicadores: PlanoEntregaIndicadores;
   avaliacao: PlanoEntregaAvaliacao | null;
   /** pode_tramitar: chefia titular/substituta (sem delegado) — enviar/cancelar homologação e avaliação (RN29/37/47/52). */
-  permissoes: { pode_gerir: boolean; pode_tramitar: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean };
+  permissoes: { pode_gerir: boolean; pode_tramitar: boolean; pode_homologar_avaliar: boolean; pode_cancelar_avaliacao: boolean; pode_definir_contribuicoes: boolean };
   /** #2498 RN34/RN35: envio dispensa homologação (unidade imediatamente subordinada à unidade máxima). */
   dispensado_homologacao: boolean;
 }
@@ -137,11 +160,9 @@ export interface PlanoEntregaEntregaItem {
   data_fim: string | null;
   tipo_meta: TipoMeta;
   meta_valor: number;
-  progresso_inicio: number;
   valor_atingido: number;
   esforco_planejado: number;
   esforco_realizado: number;
-  repeticao_ativa: boolean;
   vinculo_planejamento: boolean;
   vinculo_cadeia_valor: boolean;
   vinculo_entrega_superior: boolean;
@@ -152,6 +173,8 @@ export interface PlanoEntregaEntregaItem {
   situacao_complementar: string | null;
   acompanhamento_especial?: boolean;
   participantes: { nome: string }[];
+  /** Etiquetas da entrega (key/icon/color/value). */
+  etiquetas: EntregaEtiqueta[];
 }
 
 export interface EntregaEtiqueta {
@@ -192,6 +215,8 @@ export interface EntregaDetalhe {
   numero: number;
   plano_entrega_id: string;
   plano_entrega_numero: number | null;
+  /** Versão da tela em que o plano da entrega foi criado (1 = legada, 2 = v2). */
+  plano_versao_tela: number;
   /** Título curto da entrega (coluna `descricao`; "Nome da Entrega" no cadastro). */
   nome: string;
   /** Descrição longa da entrega (coluna `descricao_entrega`). */
@@ -201,15 +226,10 @@ export interface EntregaDetalhe {
   data_fim: string | null;
   tipo_meta: TipoMeta;
   meta_valor: number;
-  progresso_inicio: number;
   valor_atingido: number;
   esforco_planejado: number;
   esforco_realizado: number;
   esforco_realizado_percentual: number;
-  repeticao_ativa: boolean;
-  repeticao_valor: number | null;
-  repeticao_unidade: string | null;
-  iniciar_automaticamente: boolean;
   destinatario: string | null;
   unidade_id: string | null;
   unidade_sigla: string | null;
@@ -228,39 +248,12 @@ export interface EntregaDetalhe {
   permissoes: { pode_gerir: boolean; pode_gerir_registro_execucao: boolean };
 }
 
-export type RepeticaoUnidade = 'DIA' | 'SEMANA' | 'MES';
-
 /** Tipo de meta cadastrável no fluxo v2 (RN24-A). */
 export type TipoMeta = 'QUANTIDADE' | 'PORCENTAGEM';
 
 export interface ElegivelPontoFocal {
   id: string;
   nome: string;
-}
-
-/** Linha do Histórico dos Registros de Execução (timeline — RN37-40). */
-export interface RegistroExecucaoItem {
-  id: string;
-  data_referencia: string;
-  valor_atingido: number;
-  detalhamento: string;
-  registrado_em: string | null;
-  responsavel: string | null;
-  pode_editar_valor: boolean;
-  pode_editar_detalhamento: boolean;
-}
-
-/** Payload de inclusão de um Registro de Execução (RN12-31). */
-export interface RegistroExecucaoStorePayload {
-  valor_atingido: number;
-  data_referencia: string;
-  detalhamento?: string | null;
-}
-
-/** Payload de edição de um Registro de Execução (estado final — RN43-47). */
-export interface RegistroExecucaoUpdatePayload {
-  valor_atingido: number | null;
-  detalhamento: string | null;
 }
 
 /** #2676 Modal "Consolidação dos Registros de Execução Individuais". */
@@ -278,6 +271,29 @@ export interface RegistroExecucaoIndividual {
   esforco_realizado: number;
   conteudo: string | null;
   registrado_at: string | null;
+}
+
+/** Registro de Execução por período; `realizado_periodo` e `acumulado` vêm recalculados pelo servidor. */
+export interface RegistroExecucaoV2Item {
+  id: string;
+  periodo_inicio: string; // Y-m-d
+  periodo_fim: string; // Y-m-d
+  realizado_periodo: number; // pode ser negativo em registros legados
+  acumulado: number;
+  detalhamento: string | null;
+  registrado_em: string | null;
+  responsavel: string | null;
+  /** Mesmo gate para editar e excluir: gestão + status vigentes (validado no back-end). */
+  pode_gerir: boolean;
+}
+
+/** Informa `realizado_periodo` OU `acumulado`, nunca os dois. */
+export interface RegistroExecucaoV2Payload {
+  periodo_inicio: string;
+  periodo_fim: string;
+  realizado_periodo?: number | null;
+  acumulado?: number | null;
+  detalhamento?: string | null;
 }
 
 export interface RegistrosExecucaoIndividuaisResponse {
@@ -319,14 +335,9 @@ export interface PlanoEntregaEntregaPayload {
   descricao: string;
   data_inicio: string;
   data_fim: string;
-  iniciar_automaticamente: boolean;
   tipo_meta: TipoMeta;
   meta_valor: number;
-  progresso_inicio: number;
   descricao_meta: string;
-  repeticao_ativa: boolean;
-  repeticao_valor: number | null;
-  repeticao_unidade: RepeticaoUnidade | null;
   demandante_id: string;
   destinatario: string;
 }
@@ -338,14 +349,9 @@ export interface PlanoEntregaEntregaResponse {
   descricao: string;
   data_inicio: string;
   data_fim: string;
-  iniciar_automaticamente: boolean;
   tipo_meta: TipoMeta;
   meta: { quantitativo?: number; porcentagem?: number };
-  progresso_inicio: { quantitativo?: number; porcentagem?: number };
   descricao_meta: string;
-  repeticao_ativa: boolean;
-  repeticao_valor: number | null;
-  repeticao_unidade: RepeticaoUnidade | null;
   unidade_id: string;
   unidade?: { id: string; sigla: string; nome: string } | null;
   destinatario: string;
@@ -419,6 +425,8 @@ export interface ContribuicaoMatriz {
   entregas: ContribuicaoMatrizEntrega[];
   participantes: ContribuicaoMatrizParticipante[];
   contribuicoes: ContribuicaoCelula[];
+  /** RN25: escopo de acesso — COMPLETO (chefia) ou PROPRIA_COLUNA (participante). */
+  escopo: 'COMPLETO' | 'PROPRIA_COLUNA';
 }
 
 /** #2495: tipos de vínculo da Entrega. */
@@ -516,6 +524,12 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
       .pipe(map(r => r.data));
   }
 
+  getEntregaLegado(planoEntregaId: string, entregaId: string): Observable<EntregaLegado> {
+    return this.http
+      .get<{ success: boolean; data: EntregaLegado }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/legado`))
+      .pipe(map(r => r.data));
+  }
+
   // --- #2461 Contribuições dos Participantes ---
 
   getContribuicoes(planoEntregaId: string): Observable<ContribuicaoMatriz> {
@@ -556,21 +570,28 @@ export class PlanoEntregaApiClient extends TenantV2ResourceApiBase {
 
   // --- Registros de Execução (Modal Execução da Entrega) ---
 
-  listRegistrosExecucao(planoEntregaId: string, entregaId: string): Observable<RegistroExecucaoItem[]> {
+  listRegistrosExecucaoV2(planoEntregaId: string, entregaId: string): Observable<RegistroExecucaoV2Item[]> {
     return this.http
-      .get<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`))
+      .get<{ success: boolean; data: RegistroExecucaoV2Item[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`))
       .pipe(map(r => r.data ?? []));
   }
 
-  storeRegistroExecucao(planoEntregaId: string, entregaId: string, payload: RegistroExecucaoStorePayload): Observable<RegistroExecucaoItem[]> {
+  storeRegistroExecucaoV2(planoEntregaId: string, entregaId: string, payload: RegistroExecucaoV2Payload): Observable<RegistroExecucaoV2Item[]> {
     return this.http
-      .post<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`), payload)
+      .post<{ success: boolean; data: RegistroExecucaoV2Item[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao`), payload)
       .pipe(map(r => r.data ?? []));
   }
 
-  updateRegistroExecucao(planoEntregaId: string, entregaId: string, registroId: string, payload: RegistroExecucaoUpdatePayload): Observable<RegistroExecucaoItem[]> {
+  updateRegistroExecucaoV2(planoEntregaId: string, entregaId: string, registroId: string, payload: RegistroExecucaoV2Payload): Observable<RegistroExecucaoV2Item[]> {
     return this.http
-      .put<{ success: boolean; data: RegistroExecucaoItem[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao/${registroId}`), payload)
+      .put<{ success: boolean; data: RegistroExecucaoV2Item[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao/${registroId}`), payload)
+      .pipe(map(r => r.data ?? []));
+  }
+
+  // Soft delete; o servidor recalcula a cadeia e devolve a lista atualizada.
+  deleteRegistroExecucaoV2(planoEntregaId: string, entregaId: string, registroId: string): Observable<RegistroExecucaoV2Item[]> {
+    return this.http
+      .delete<{ success: boolean; data: RegistroExecucaoV2Item[] }>(this.resourceUrl(`/${planoEntregaId}/entrega/${entregaId}/registro-execucao/${registroId}`))
       .pipe(map(r => r.data ?? []));
   }
 
