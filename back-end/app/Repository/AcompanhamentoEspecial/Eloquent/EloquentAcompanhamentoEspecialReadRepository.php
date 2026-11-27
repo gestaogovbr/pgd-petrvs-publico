@@ -130,7 +130,6 @@ class EloquentAcompanhamentoEspecialReadRepository implements AcompanhamentoEspe
                 'pee.meta',
                 'pee.realizado',
                 'pee.progresso_inicio',
-                'pee.repeticao_ativa',
                 'pee.situacao',
                 'ultimo_prog.meta as progresso_meta',
                 DB::raw('COALESCE(ultimo_re.acumulado, ultimo_prog.realizado) as progresso_realizado'),

@@ -50,7 +50,6 @@ export interface AcompanhamentoEntregaRow {
   valor_atingido: number;
   esforco_planejado: number;
   esforco_realizado: number;
-  repeticao_ativa: boolean;
   vinculo_planejamento: boolean;
   vinculo_cadeia_valor: boolean;
   vinculo_entrega_superior: boolean;

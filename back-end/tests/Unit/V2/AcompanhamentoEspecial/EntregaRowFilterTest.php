@@ -21,7 +21,6 @@ function rowFiltroGrid(array $overrides = []): AcompanhamentoEspecialEntregaRowD
         'realizado' => json_encode(['quantitativo' => 5]),
         'progresso_inicio' => json_encode(['quantitativo' => 0]),
         'tipo_indicador' => 'QUANTIDADE',
-        'repeticao_ativa' => false,
         'situacao' => 'EM_ANDAMENTO',
         'entrega_pai_id' => null,
         'esforco_planejado' => 10,

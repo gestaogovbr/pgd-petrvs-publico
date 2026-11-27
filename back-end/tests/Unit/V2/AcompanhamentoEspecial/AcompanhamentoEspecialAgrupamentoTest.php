@@ -35,7 +35,6 @@ function rowEntrega(
         valor_atingido: 5.0,
         esforco_planejado: 8.0,
         esforco_realizado: 2.0,
-        repeticao_ativa: false,
         vinculo_planejamento: false,
         vinculo_cadeia_valor: false,
         vinculo_entrega_superior: false,
