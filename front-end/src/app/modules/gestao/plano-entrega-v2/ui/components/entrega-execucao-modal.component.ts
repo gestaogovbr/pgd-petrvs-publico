@@ -29,7 +29,7 @@ import {
   rotuloRealizadoPeriodo,
 } from '../../application/registros-execucao-rotulos';
 import { BrDatetimePickerRangeFixDirective, limparPickerRange } from 'src/app/v2/components/br-datetime-picker-display-fix/br-datetime-picker-range-fix.directive';
-import { BrTableExpandedHeightFixDirective } from 'src/app/v2/components/br-table-expanded-fix/br-table-expanded-height-fix.directive';
+import { BrTableFillHeightDirective } from 'src/app/v2/components/br-table-fill/br-table-fill-height.directive';
 import { EntregaCabecalhoComponent } from './entrega-cabecalho.component';
 
 type CampoValor = 'realizado_periodo' | 'acumulado';
@@ -65,7 +65,7 @@ export const TEXTO_EXCLUSAO =
     ReactiveFormsModule,
     WebcomponentsAngularModule,
     BrDatetimePickerRangeFixDirective,
-    BrTableExpandedHeightFixDirective,
+    BrTableFillHeightDirective,
     EntregaCabecalhoComponent,
   ],
   templateUrl: './entrega-execucao-modal.component.html',

@@ -1,15 +1,61 @@
-// Altura máxima e largura fixa no modal principal (não nos de confirmação), para não "pular" quando mensagens aparecem.
+// Altura e largura fixas no modal principal (não nos de confirmação), para não "pular" quando mensagens aparecem.
+// Flex column: o container do modal NUNCA rola — o único scroll do modal é o da tabela.
 .execucao-modal-principal::part(container) {
-  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   height: 90vh;
   width: min(1200px, 92vw);
   max-width: 92vw;
 }
 
-// Teto da tabela de registros: cresce com o formulário (diretiva expanded-height-fix),
-// mas o scroll próprio da tabela volta quando o conteúdo passa deste limite.
-br-table[expanded-height-fix] {
-  --br-table-expanded-fix-max-height: 60vh;
+// O .br-modal-body (pai do slot default) é o segundo elo: ocupa o espaço restante
+// e não rola — o scroll é delegado à tabela.
+.execucao-modal-principal::part(body) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+// Espelha o body no light DOM para a cadeia de flex alcançar a tabela.
+.execucao-modal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+// Cabeçalho da entrega e mensagens/botões fora da tabela não encolhem.
+.execucao-modal-body > app-entrega-cabecalho,
+.execucao-modal-body > br-message,
+.execucao-modal-body > .execucao-modal-acoes {
+  flex: 0 0 auto;
+}
+
+// Botão "Incluir Registro" alinhado à direita (o flex column do body centraliza
+// os itens por padrão quando o wrapper é um item esticado).
+.execucao-modal-acoes {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+// Tabela de registros: ocupa o espaço restante do body e é o único contêiner de
+// scroll do modal (inclusive das linhas expandidas, via fill-height).
+.execucao-modal-tabela {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.execucao-modal-tabela > br-table {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 br-table-row::part(expanded-content) {

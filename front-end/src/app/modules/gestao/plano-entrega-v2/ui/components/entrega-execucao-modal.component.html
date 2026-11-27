@@ -1,5 +1,5 @@
 <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
-<br-modal class="execucao-modal-principal" size="large" [scrollable]="true" [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+<br-modal class="execucao-modal-principal" size="large" [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
 
   <header slot="header">
     <h2 class="mb-0">Registros de Execução</h2>
@@ -22,12 +22,13 @@
     } @else {
       <!-- O host é recriado quando muda a lista ou a inclusão: o br-table só lê as linhas na montagem e reaproveitá-lo quebra o @for (DOMException em insertBefore). -->
       @for (tabela of [{ registros: registros(), incluir: incluirAtivo() }]; track tabela.registros === registros() && tabela.incluir === incluirAtivo()) {
+        <div class="execucao-modal-tabela">
         <br-table
           aria-label="Registros de Execução da Entrega"
+          fill-height
           density="small"
           has-row-divider
           has-row-expansion
-          expanded-height-fix
           [visibleRows]="registros().length + (incluirAtivo() ? 1 : 0)"
           (brTableActionClick)="onAcaoLinha($event)">
           <br-table-header slot="header">
@@ -108,6 +109,7 @@
             }
           </br-table-body>
         </br-table>
+        </div>
       }
     }
 
@@ -116,9 +118,9 @@
         Os controles de inclusão, edição e exclusão estão desabilitados nesta situação.
       </br-message>
     } @else if (!incluirAtivo()) {
-      <div class="d-flex justify-content-end mt-2">
+      <div class="execucao-modal-acoes">
         <br-button emphasis="primary" density="small" (click)="iniciarInclusao()">
-          Incluir Registro <i class="fas fa-plus ms-1" aria-hidden="true"></i>
+          <i class="fas fa-plus me-1" aria-hidden="true"></i> Incluir Registro
         </br-button>
       </div>
     }

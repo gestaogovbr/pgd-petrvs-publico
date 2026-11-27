@@ -1,18 +1,18 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, ViewChild } from '@angular/core';
 import { TestBed, fakeAsync, flush } from '@angular/core/testing';
 
-import { BrTableExpandedHeightFixDirective } from './br-table-expanded-height-fix.directive';
+import { BrTableFillHeightDirective } from './br-table-fill-height.directive';
 
 @Component({
   standalone: true,
-  imports: [BrTableExpandedHeightFixDirective],
-  template: `<br-table #tabela expanded-height-fix></br-table>`,
+  imports: [BrTableFillHeightDirective],
+  template: `<br-table #tabela fill-height></br-table>`,
 })
 class HostComponent {
   @ViewChild('tabela', { static: true }) tabela!: ElementRef<HTMLBrTableElement>;
 }
 
-describe('BrTableExpandedHeightFixDirective', () => {
+describe('BrTableFillHeightDirective', () => {
   type ShadowStyle = { textContent: string; getAttribute: (nome: string) => string | null };
 
   // Propriedades próprias: se outro spec registrou o componente real, a shadow tree não vaza para o stub.
@@ -21,10 +21,10 @@ describe('BrTableExpandedHeightFixDirective', () => {
     Object.defineProperty(elemento, 'shadowRoot', {
       configurable: true,
       value: {
-        querySelector: (seletor: string) => (seletor === 'style[data-br-table-expanded-height-fix]' ? estilos[0] ?? null : null),
+        querySelector: (seletor: string) => (seletor === 'style[data-br-table-fill-height]' ? estilos[0] ?? null : null),
         appendChild: (no: Node) => {
           const estilo = no as unknown as ShadowStyle;
-          Object.defineProperty(estilo, 'getAttribute', { value: (nome: string) => (nome === 'data-br-table-expanded-height-fix' ? '' : null) });
+          Object.defineProperty(estilo, 'getAttribute', { value: (nome: string) => (nome === 'data-br-table-fill-height' ? '' : null) });
           estilos.push(estilo);
         },
       },
@@ -43,15 +43,29 @@ describe('BrTableExpandedHeightFixDirective', () => {
     return estilos;
   }
 
-  it('injeta o estilo que libera a shell para crescer com o conteúdo, com teto de scroll', fakeAsync(() => {
+  it('injeta o estilo que libera a shell para crescer com o conteúdo, com teto via variável', fakeAsync(() => {
     const estilos = obterEstilos(TestBed.createComponent(HostComponent));
 
     expect(estilos.length).toBe(1);
-    expect(estilos[0].getAttribute('data-br-table-expanded-height-fix')).toBe('');
+    expect(estilos[0].getAttribute('data-br-table-fill-height')).toBe('');
     expect(estilos[0].textContent).toContain('.br-table-scroll-shell');
     expect(estilos[0].textContent).toContain('height: auto !important');
     expect(estilos[0].textContent).toContain('contain: none');
-    expect(estilos[0].textContent).toContain('--br-table-expanded-fix-max-height');
+    expect(estilos[0].textContent).toContain('--br-table-fill-height');
+  }));
+
+  it('publica a altura real do host como teto em px', fakeAsync(() => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const tabela = fixture.componentInstance.tabela.nativeElement;
+
+    // Antes da detecção: a diretiva mede o host no afterNextRender.
+    Object.defineProperty(tabela, 'clientHeight', { configurable: true, value: 480 });
+    stubar(tabela, []);
+
+    fixture.detectChanges();
+    flush();
+
+    expect(tabela.style.getPropertyValue('--br-table-fill-height')).toBe('480px');
   }));
 
   it('sem shadow root (stub), não escreve', fakeAsync(() => {
