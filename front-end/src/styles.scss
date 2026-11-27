@@ -827,7 +827,7 @@ br-datetime-picker::part(panel) {
   right: 0;
   width: 304px;
   max-width: 304px;
-  z-index: var(--z-index-layer-2, 2000);
+  z-index: var(--z-index-layer-4, 4000);
 }
 
 /* #2431 RN41: botão de remover etiqueta dentro do chip (br-tag).
