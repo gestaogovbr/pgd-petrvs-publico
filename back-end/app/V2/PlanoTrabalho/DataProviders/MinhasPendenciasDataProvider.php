@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\V2\PlanoTrabalho\DataProviders;
 
+use App\Enums\StatusEnum;
 use App\Models\PlanoTrabalho;
 use App\Repository\UnidadeRepository;
+use App\V2\PlanoTrabalho\Consolidacao\PeriodoAvaliativoDispensadoSql;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * União das pendências de Plano de Trabalho contabilizadas na home (getDataGlobal).
@@ -15,6 +18,8 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
  */
 class MinhasPendenciasDataProvider
 {
+    private const MINIMO_AVALIACOES_REAVALIACAO = 1;
+
     public function __construct(
         private readonly UnidadeRepository $unidadeRepository,
         private readonly AguardandoMinhaAssinaturaDataProvider $assinatura,
@@ -48,6 +53,18 @@ class MinhasPendenciasDataProvider
     {
         $query = PlanoTrabalho::query()
             ->whereIn('id', $this->ids($usuarioId, $unidadesIds))
+            ->withCount(['consolidacoes as aguardando_avaliacao' => function ($q) {
+                $this->aplicarConsolidacaoPendenteAvaliacao($q);
+            }])
+            ->withCount(['consolidacoes as aguardando_reavaliacao' => function ($q) {
+                $q->where('status', StatusEnum::CONCLUIDO)
+                    ->whereHas('avaliacoes', fn ($a) => $a->whereNotNull('recurso'));
+                $this->aplicarFiltroVigencia($q);
+            }])
+            ->withCount(['consolidacoes as reavaliado' => function ($q) {
+                $q->where('status', StatusEnum::AVALIADO)
+                    ->has('avaliacoes', '>', self::MINIMO_AVALIACOES_REAVALIACAO);
+            }])
             ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
 
         $dir = $orderDir === 'desc' ? 'desc' : 'asc';
@@ -62,5 +79,27 @@ class MinhasPendenciasDataProvider
         }
 
         return $query->paginate(perPage: $perPage, page: $page);
+    }
+
+    /**
+     * @param Builder<\App\Models\PlanoTrabalhoConsolidacao> $query
+     */
+    private function aplicarConsolidacaoPendenteAvaliacao(Builder $query): void
+    {
+        $query->where('planos_trabalhos_consolidacoes.status', StatusEnum::CONCLUIDO->value)
+            ->whereDoesntHave('avaliacoes');
+        $this->aplicarFiltroVigencia($query);
+        PeriodoAvaliativoDispensadoSql::excluirDispensados($query);
+    }
+
+    /**
+     * @param Builder<\App\Models\PlanoTrabalhoConsolidacao> $query
+     */
+    private function aplicarFiltroVigencia(Builder $query): void
+    {
+        $query->where(function ($sub) {
+            $sub->whereColumn('planos_trabalhos_consolidacoes.data_inicio', '<=', 'planos_trabalhos.encerrado_at')
+                ->orWhereNull('planos_trabalhos.encerrado_at');
+        });
     }
 }

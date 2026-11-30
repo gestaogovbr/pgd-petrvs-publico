@@ -133,4 +133,16 @@ describe('MinhasPendenciasDataProvider', function () {
             ->and($ids)->not->toContain($fora->id)
             ->and($this->provider->ids($this->participante->id))->toContain($naSessao->id, $fora->id);
     });
+
+    test('inclui contadores de avaliação para a listagem exibir a etiqueta Aguardando Avaliação', function () {
+        $avaliacao = planoAguardandoAvaliacaoDoChefe($this->participante->id, $this->unidade->id);
+
+        $item = collect($this->provider->buscar($this->chefe->id)->items())
+            ->firstWhere('id', $avaliacao->id);
+
+        expect($item)->not->toBeNull()
+            ->and((int) $item->aguardando_avaliacao)->toBe(1)
+            ->and((int) $item->aguardando_reavaliacao)->toBe(0)
+            ->and((int) $item->reavaliado)->toBe(0);
+    });
 });
