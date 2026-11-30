@@ -1,3 +1,29 @@
+## 3.2.7 23/11/2026
+
+### Adicionado
+- Relatório de Planos de Trabalho detalhado: nova situação de avaliação **Dispensado** para os períodos avaliativos sem avaliação que foram dispensados por ocorrência, disponível também como opção de filtro
+
+### Corrigido
+- Ambiente de execução atualizado para PHP 8.4.28, aplicando as correções críticas de segurança da versão de 19/11/2026 (incluindo CVE-2026-115560, CVE-2026-126714 e CVE-2026-129289)
+- Plano de Trabalho encerrado antecipadamente volta a permitir o registro de execução nos períodos avaliativos anteriores à data de encerramento; contribuições de períodos posteriores ao encerramento continuam bloqueadas
+- Avaliação de Plano de Trabalho: períodos avaliativos dispensados de avaliação por ocorrência deixam de ser contabilizados como pendência de avaliação e de aparecer em "Aguardando minha avaliação" e nas consultas de consolidações a avaliar
+
+## 3.2.6 16/11/2026
+
+### Adicionado
+- Listagem de PTs: status **Pronto para Execução** nos PTs homologados com data de início maior que o dia de hoje.
+
+### Corrigido
+- SIAPE: ao forçar a carga geral, a sincronização dos servidores e das unidades passa a ser executada após o término da busca dos dados, com mensagens que informam as etapas e o tempo de processamento.
+- Listagem de PTs: chefia vê apenas os colaboradores/lotados nas suas respectivas unidades chefiadas; filtros são persistidos.
+- Painéis Gerenciais: os campos de data de início e fim passam a ser selecionados em um único campo através de um intervalo
+- Painéis Gerenciais: o filtro de período deixa de apresentar datas incorretas em alguns meses, causadas por diferença de fuso horário do navegador
+
+### Modificado
+- Consulta individual ao SIAPE: as mensagens passam a distinguir ausência de dados funcionais, falhas na consulta e problemas na leitura do retorno, com orientações para cada situação e avisos por matrícula quando faltam informações de participação ou modalidade PGD.
+- Atualizada versão do Design System do GovBR para 2.6.0
+
+
 ## 3.2.5 09/11/2026
 
 ### Corrigido
