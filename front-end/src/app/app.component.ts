@@ -246,16 +246,7 @@ export class AppComponent implements IAppComponent {
         icon: this.entity.getIcon('Planejamento'),
       },
       PLANOS_ENTREGAS: {
-        name: this.lex.translate("Planejamento"),
-        permition: 'MOD_PENT',
-        route: ['gestao', 'plano-entrega'],
-        icon: iconMenuPlanosEntregas,
-        params: {
-          planejamento: true,
-        },
-      },
-      PLANOS_ENTREGAS_V2: {
-        name: this.lex.translate("Planos de Entregas V2"),
+        name: this.lex.translate("Planos de Entregas"),
         permition: 'MOD_PENT',
         route: ['gestao', 'plano-entrega-v2'],
         icon: iconMenuPlanosEntregas,
@@ -308,16 +299,6 @@ export class AppComponent implements IAppComponent {
         route: ['gestao', 'solucao'],
         icon: this.entity.getIcon('Solucao'),
       }, // TODO : retornar esse menu ao subir produtos
-      /* Execucao */
-      EXECUCAO_PLANOS_ENTREGAS: {
-        name: this.lex.translate("Execução"),
-        permition: 'MOD_PENT',
-        route: ['execucao', 'plano-entrega'],
-        icon: iconMenuPlanosEntregas,
-        params: {
-          execucao: true,
-        },
-      },
       /* Relatórios */
       FORCAS_TRABALHOS_SERVIDORES: {
         name: "Força de Trabalho - Servidor",
@@ -337,15 +318,6 @@ export class AppComponent implements IAppComponent {
         permition: 'MOD_PTR_CSLD_AVAL',
         route: ['avaliacao', 'plano-trabalho', 'consolidacao', 'avaliacao'],
         icon: this.entity.getIcon('PlanoTrabalho'),
-      },
-      AVALIACAO_PLANOS_ENTREGAS: {
-        name: this.lex.translate("Avaliação"),
-        permition: 'MOD_PENT_AVAL',
-        route: ['avaliacao', 'plano-entrega'],
-        icon: iconMenuPlanosEntregas,
-        params: {
-          avaliacao: true,
-        },
       },
       /* Configurações */
       PREFERENCIAS: {
@@ -553,20 +525,9 @@ export class AppComponent implements IAppComponent {
     };
 
     this.moduloGestao = [
-      {
-        name: this.lex.translate("Planos de Entregas"),
-        permition: "MENU_GESTAO_ACESSO",
-        id: "navbarDropdownGestaoExecucao",
-        icon: 'bi bi-list',
-        menu: [
-          this.menuSchema.PLANOS_ENTREGAS,
-          this.menuSchema.EXECUCAO_PLANOS_ENTREGAS,
-          this.menuSchema.AVALIACAO_PLANOS_ENTREGAS,
-        ],
-      },
+      Object.assign({}, this.menuSchema.PLANOS_ENTREGAS),
       Object.assign({}, this.menuSchema.ACOMPANHAMENTO_ESPECIAL),
       Object.assign({}, this.menuSchema.PLANOS_TRABALHOS),
-      Object.assign({}, this.menuSchema.PLANOS_ENTREGAS_V2),
       Object.assign({}, this.menuSchema.OCORRENCIAS),
       {
         name: this.lex.translate("Institucional"),
@@ -611,7 +572,7 @@ export class AppComponent implements IAppComponent {
           minha_unidade: true,
         },
       }),
-      Object.assign({}, this.menuSchema.PLANOS_ENTREGAS_V2),
+      Object.assign({}, this.menuSchema.PLANOS_ENTREGAS),
       Object.assign({}, this.menuSchema.OCORRENCIAS),
       Object.assign({}, this.menuSchema.RELATORIO_USUARIOS, {
         name: this.lex.translate("Relatório de Agentes Públicos"),

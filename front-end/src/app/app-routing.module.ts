@@ -52,12 +52,14 @@ const routes: Routes = [
   { path: 'gestao/ocorrencia-v2', loadChildren: () => import('./modules/gestao/ocorrencia-v2/routes').then(m => m.routes), canActivate: [AuthGuard] },
   { path: 'gestao/paineis-gerenciais', loadChildren: () => import('./modules/gestao/paineis-gerenciais/routes').then(m => m.routes), canActivate: [AuthGuard], data: { permission: 'MOD_PAINEL_GER' } },
   { path: 'gestao/acompanhamento-especial', loadChildren: () => import('./modules/gestao/acompanhamento-especial/routes').then(m => m.routes), canActivate: [AuthGuard] },
-  { path: 'gestao/plano-entrega', loadChildren: () => import('./modules/gestao/plano-entrega/plano-entrega.module').then(m => m.PlanoEntregaModule), canActivate: [AuthGuard] },
+  /** @deprecated */
+  /** Rotas antigas de Plano de Entregas, redirecionam para a tela v2 */
+  { path: 'gestao/plano-entrega', children: [{ path: '**', redirectTo: '/gestao/plano-entrega-v2' }] },
+  { path: 'execucao/plano-entrega', children: [{ path: '**', redirectTo: '/gestao/plano-entrega-v2' }] },
+  { path: 'avaliacao/plano-entrega', children: [{ path: '**', redirectTo: '/gestao/plano-entrega-v2' }] },
   { path: 'gestao/desdobramento', loadChildren: () => import('./modules/gestao/desdobramento/desdobramento.module').then(m => m.DesdobramentoModule), canActivate: [AuthGuard] },
   { path: 'gestao/produto', loadChildren: () => import('./modules/gestao/produto/produto.module').then(m => m.ProdutoModule), canActivate: [AuthGuard] },
   { path: 'gestao/solucao', loadChildren: () => import('./modules/gestao/solucoes/solucao.module').then(m => m.SolucaoModule), canActivate: [AuthGuard] },
-  { path: 'execucao/plano-entrega', loadChildren: () => import('./modules/gestao/plano-entrega/plano-entrega.module').then(m => m.PlanoEntregaModule), canActivate: [AuthGuard] },
-  { path: 'avaliacao/plano-entrega', loadChildren: () => import('./modules/gestao/plano-entrega/plano-entrega.module').then(m => m.PlanoEntregaModule), canActivate: [AuthGuard] },
   { path: 'configuracoes/preferencia', loadChildren: () => import('./modules/configuracoes/preferencia/preferencia.module').then(m => m.PreferenciaModule), canActivate: [AuthGuard] },
   { path: 'configuracoes/entidade', loadChildren: () => import('./modules/configuracoes/entidade/entidade.module').then(m => m.EntidadeModule), canActivate: [AuthGuard] },
   { path: 'configuracoes/perfil', loadChildren: () => import('./modules/configuracoes/perfil/perfil.module').then(m => m.PerfilModule), canActivate: [AuthGuard] },
