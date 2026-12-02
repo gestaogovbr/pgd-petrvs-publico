@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Usuario;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
@@ -104,13 +105,16 @@ return new class extends Migration
             $db->table($tabela)->where($coluna, $id)->update([$coluna => $destino->id]);
         }
 
-        $agora = now();
+        // O mutator de Usuario ignora matrícula nula. Libera a chave antes de salvar o destino.
         (clone $usuarios)->where('id', $id)->update(['email' => null, 'matricula' => null]);
-        (clone $usuarios)->where('id', $destino->id)->update([
-            'email' => $email,
-            'matricula' => $origem->matricula,
-            'updated_at' => $agora,
-        ]);
+        $usuarioDestino = Usuario::on($db->getName())->findOrFail($destino->id);
+        $usuarioDestino->email = $email;
+        $usuarioDestino->matricula = $origem->matricula;
+        if (!$usuarioDestino->save()) {
+            throw new DomainException('Não foi possível salvar o cadastro de destino.');
+        }
+
+        $agora = now();
         (clone $usuarios)->where('id', $id)->update(['deleted_at' => $agora, 'updated_at' => $agora]);
         return true;
     }
