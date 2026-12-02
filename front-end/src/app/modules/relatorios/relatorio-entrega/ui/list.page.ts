@@ -169,11 +169,11 @@ export class RelatorioEntregaListPage implements OnInit {
   }
 
   abrirEntrega(row: RelatorioEntregaRow): void {
-    this.go.navigate({ route: ['gestao', 'plano-entrega', 'entrega', row.id, 'consult'] }, { modal: true });
+    this.go.navigate({ route: ['gestao', 'plano-entrega-v2', 'consultar', row.plano_id, 'entrega', row.id] });
   }
 
   abrirPlano(row: RelatorioEntregaRow): void {
-    this.go.navigate({ route: ['gestao', 'plano-entrega', row.plano_id, 'consult'] }, { modal: true });
+    this.go.navigate({ route: ['gestao', 'plano-entrega-v2', 'consultar', row.plano_id] });
   }
 
   async abrirParticipantes(row: RelatorioEntregaRow): Promise<void> {

@@ -5,15 +5,8 @@ import { FormGroup } from "@angular/forms";
 import { IIndexable } from 'src/app/models/base.model';
 import { PageFrameBase } from 'src/app/modules/base/page-frame-base';
 import { TemplateService } from '../../templates/template.service';
-import { HasNotificacao, NotificacoesConfig } from 'src/app/models/notificacao.model';
+import { HasNotificacao, Notificar, NotificacoesConfig } from 'src/app/models/notificacao.model';
 import { Template } from 'src/app/models/template.model';
-
-export class Notificar {
-  public codigo: string = "";
-  public notifica: boolean = true;
-  public descricao: string = "";
-  public constructor(data?: any) { Object.assign(this, data || {}); }
-}
 
 @Component({
     selector: 'notificacoes-config',

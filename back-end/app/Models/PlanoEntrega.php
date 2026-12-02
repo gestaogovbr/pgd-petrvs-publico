@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\StatusEnum;
 use App\Contracts\HasStatusHistory;
+use App\Contracts\HasOwnership;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\ModelBase;
 use App\Models\Unidade;
 use App\Models\Usuario;
@@ -37,20 +39,38 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property Carbon|null $data_conclusao_envio
  * @property string|null $log_envio
  * @property string|null $cod_unidade_autorizadora
+ * @property int $versao_tela
  * @property-read Unidade $unidade
  * @property-read Programa $programa
  * @property-read Usuario $criacaoUsuario
  * @property-read Planejamento|null $planejamento
  * @property-read CadeiaValor|null $cadeiaValor
  * @property-read PlanoEntrega|null $planoEntregaPai
+ *
+ * Campos computados do contrato de listagem (preenchidos em runtime pelo enriquecimento
+ * gerencial e por withCount; não são colunas da tabela).
+ * @property int $entregas_count
+ * @property int $planos_trabalho_count
+ * @property float $esforco_planejado
+ * @property float $esforco_realizado
+ * @property int $participantes_da_unidade
+ * @property int $participantes_de_outras_unidades
  */
-class PlanoEntrega extends ModelBase implements HasStatusHistory
+class PlanoEntrega extends ModelBase implements HasStatusHistory, HasOwnership
 {
-    use PreencheCodUnidadeAutorizadora;
+    use DefaultStatusColumn, PreencheCodUnidadeAutorizadora;
 
     public function getStatusFkColumn(): string
     {
         return 'plano_entrega_id';
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getOwnerIds(): array
+    {
+        return array_filter([$this->criacao_usuario_id]);
     }
     protected $table = 'planos_entregas';
 
@@ -69,10 +89,11 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory
         'data_inicio', /* datetime; NOT NULL; */ // Data inicial do plano de entregas
         'data_fim', /* datetime; */ // Data final do plano de entregas
         'avaliado_at', /* date; data em que o plano teve o status trasicionado para AVALIADO */
-        //'avaliacao_id',
+        'avaliacao_id', /* char(36); avaliação vigente vinculada ao plano (#2461/#2498) */
         //'deleted_at', /* timestamp; */
         //'numero', /* int; NOT NULL; */// Número do plano de entrega (Gerado pelo sistema)
         'cod_unidade_autorizadora',
+        'versao_tela', /* unsigned tinyint; DEFAULT 1; */ // Versão da tela em que o plano foi criado
     ];
 
     public const STATUSES = [
@@ -220,6 +241,12 @@ class PlanoEntrega extends ModelBase implements HasStatusHistory
                 ]
             ],
         ];
+    }
+
+    /** Plano criado pelas telas v1 (versao_tela = 1), que possui dados legados não tratados pela v2. */
+    public function isCriadoNaV1(): bool
+    {
+        return (int) $this->versao_tela === 1;
     }
 
     public function identificacaoEnvio(): string

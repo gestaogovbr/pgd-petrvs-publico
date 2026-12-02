@@ -1,0 +1,24 @@
+<br-card>
+  <br-list orientation="horizontal" aria-label="Dados da Entrega" slot="content" header="Entrega #{{ entrega().numero }}">
+    <br-item>
+      <div class="d-flex flex-column">
+        <span class="text-weight-semi-bold">Nome</span>
+        <span clas="text-down-01">{{ entrega().nome }}</span>
+      </div>
+    </br-item>
+    <br-divider orientation="vertical" class="h-auto"></br-divider>
+    <br-item>
+      <div class="d-flex flex-column">
+        <span class="text-weight-semi-bold">Meta ({{ tipoMeta() }})</span>
+        <span clas="text-down-01">{{ entrega().meta_valor | metaValor:entrega().tipo_meta }}</span>
+      </div>
+    </br-item>
+    <br-divider orientation="vertical" class="h-auto"></br-divider>
+    <br-item>
+      <div class="d-flex flex-column">
+        <span class="text-weight-semi-bold">Execução prevista</span>
+        <span clas="text-down-01">{{ periodo()}}</span>
+      </div>
+    </br-item>
+  </br-list>
+</br-card>

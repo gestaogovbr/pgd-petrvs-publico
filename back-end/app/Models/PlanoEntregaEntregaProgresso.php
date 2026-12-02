@@ -9,6 +9,7 @@ use App\Casts\AsJson;
 
 /**
  * @property PlanoEntregaEntrega $planoEntregaEntrega
+ * @property Usuario|null $usuario
  */
 class PlanoEntregaEntregaProgresso extends ModelBase
 {

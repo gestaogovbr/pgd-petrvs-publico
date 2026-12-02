@@ -17,6 +17,8 @@ import { DaoBaseService } from 'src/app/dao/dao-base.service';
 import { PlanoEntregaDaoService } from 'src/app/dao/plano-entrega-dao.service';
 import { Unidade } from 'src/app/models/unidade.model';
 import { UnidadeDaoService } from 'src/app/dao/unidade-dao.service';
+import { AcompanhamentoEspecialApiClient } from 'src/app/modules/gestao/acompanhamento-especial/infra/acompanhamento-especial-api.client';
+import { ACOMPANHAMENTO_CONFIRMAR_REMOCAO } from 'src/app/modules/gestao/acompanhamento-especial/domain/types';
 
 @Component({
     selector: 'plano-entrega-list-entrega',
@@ -33,7 +35,10 @@ export class PlanoEntregaListEntregaComponent extends PageFrameBase {
   @Input() parent?: PageListBase<PlanoEntrega, PlanoEntregaDaoService>;
   @Input() set noPersist(value: string | undefined) { super.noPersist = value; } get noPersist(): string | undefined { return super.noPersist; }
   @Input() set control(value: AbstractControl | undefined) { super.control = value; } get control(): AbstractControl | undefined { return super.control; }
-  @Input() set entity(value: PlanoEntrega | undefined) { super.entity = value; } get entity(): PlanoEntrega | undefined { return super.entity; }
+  @Input() set entity(value: PlanoEntrega | undefined) {
+    super.entity = value;
+    this.refreshMarcacoes();
+  } get entity(): PlanoEntrega | undefined { return super.entity; }
   @Input() set planejamentoId(value: string | undefined) {
     if(this._planejamentoId != value) {
       this._planejamentoId = value;
@@ -91,6 +96,8 @@ export class PlanoEntregaListEntregaComponent extends PageFrameBase {
   public checklist?: Checklist[];
   public selectable: boolean = false;
   public unidadeDao: UnidadeDaoService;
+  public acompanhamentoApi: AcompanhamentoEspecialApiClient;
+  public marcadas = new Set<string>();
 
   constructor(public injector: Injector) {
     super(injector);
@@ -100,6 +107,7 @@ export class PlanoEntregaListEntregaComponent extends PageFrameBase {
     this.cdRef = injector.get<ChangeDetectorRef>(ChangeDetectorRef);
     this.dao = injector.get<PlanoEntregaEntregaDaoService>(PlanoEntregaEntregaDaoService);
     this.unidadeDao = injector.get<UnidadeDaoService>(UnidadeDaoService);
+    this.acompanhamentoApi = injector.get<AcompanhamentoEspecialApiClient>(AcompanhamentoEspecialApiClient);
     this.planoEntregaService = injector.get<PlanoEntregaService>(PlanoEntregaService);
     this.form = this.fh.FormBuilder({
       descricao: { default: "" },
@@ -138,6 +146,54 @@ export class PlanoEntregaListEntregaComponent extends PageFrameBase {
   public ngOnInit() {
     super.ngOnInit();
     this.planoEntregaId = this.urlParams!.get("id") || "";
+    this.refreshMarcacoes();
+    this.gridControl.valueChanges.subscribe(() => this.refreshMarcacoes());
+  }
+
+  public isMarcada(row: PlanoEntregaEntrega): boolean {
+    return this.marcadas.has(row.id);
+  }
+
+  public refreshMarcacoes(): void {
+    if (!this.acompanhamentoApi) return;
+    const ids = this.items.filter((item) => !!item.id && item._status !== 'ADD').map((item) => item.id);
+    if (!ids.length) {
+      this.marcadas = new Set();
+      return;
+    }
+    this.acompanhamentoApi.marcacoes(ids).subscribe({
+      next: (marcados) => {
+        this.marcadas = new Set(marcados);
+        this.cdRef.detectChanges();
+      },
+    });
+  }
+
+  public onAcompanhamentoClick(event: Event, row: PlanoEntregaEntrega): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.toggleAcompanhamento(row);
+  }
+
+  public async toggleAcompanhamento(row: PlanoEntregaEntrega): Promise<void> {
+    if (!row.id || row._status === 'ADD') return;
+    if (this.isMarcada(row)) {
+      const confirm = await this.dialog.confirm('Acompanhamento Especial', ACOMPANHAMENTO_CONFIRMAR_REMOCAO);
+      if (!confirm) return;
+      this.acompanhamentoApi.desmarcar(row.id).subscribe({
+        next: () => {
+          this.marcadas.delete(row.id);
+          this.cdRef.detectChanges();
+        },
+      });
+      return;
+    }
+    this.acompanhamentoApi.marcar(row.id).subscribe({
+      next: () => {
+        this.marcadas.add(row.id);
+        this.cdRef.detectChanges();
+      },
+    });
   }
 
   public filterWhere = (filter: FormGroup) => {

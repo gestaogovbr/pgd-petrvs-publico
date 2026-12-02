@@ -19,6 +19,15 @@ interface UnidadeReadRepositoryContract
 {
     public function hasUsuarioLotacao(string $unidadeId, string $usuarioId, bool $subordinadas = true): bool;
 
+    /**
+     * #2495 RN37/RN38: dentre as unidades informadas, as que possuem ao menos um
+     * Plano de Entregas. Retorna id + rótulo "SIGLA - Nome", ordenado por sigla.
+     *
+     * @param list<string> $unidadeIds
+     * @return list<array{id: string, nome: string}>
+     */
+    public function listarComPlanoEntrega(array $unidadeIds): array;
+
     public function isUsuarioGestorRecursivo(string $unidadeId, string $usuarioId, bool $incluirDelegado = true): bool;
 
     public function isUsuarioGestorDaUnidade(string $unidadeId, string $usuarioId): bool;
@@ -48,8 +57,6 @@ interface UnidadeReadRepositoryContract
 
     public function getUnidadesGerenciadas(string $usuarioId, array $exclude = []): Collection;
 
-    public function findByCodigoWithPai(string $codigo): ?Unidade;
-
     public function findByCodigoOrgaoWithPai(string $codigoOrgao, string $codigo): ?Unidade;
 
     public function findByIdForUpdate(string|int $id): ?Unidade;
@@ -65,6 +72,11 @@ interface UnidadeReadRepositoryContract
 
     /** @return Collection<int, Unidade> Unidades (id, sigla, nome) para os IDs informados */
     public function buscarResumoPorIds(array $ids): Collection;
+
+    /** @return Collection<int, Unidade> Unidades executoras ativas (id, sigla, nome) para os IDs informados */
+    public function buscarResumoExecutorasPorIds(array $ids): Collection;
+
+    public function findByCodigoWithPai(string $codigo): ?Unidade;
 
     public function getSubordinadas(array $ids): Collection;
 
