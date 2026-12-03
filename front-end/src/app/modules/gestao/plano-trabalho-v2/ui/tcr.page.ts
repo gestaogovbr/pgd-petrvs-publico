@@ -2,6 +2,7 @@ import { CommonModule } from "@angular/common";
 import { Component, ChangeDetectionStrategy, OnInit, DestroyRef, inject, signal } from "@angular/core";
 import { WebcomponentsAngularModule } from '@govbr-ds/webcomponents-angular';
 import { BreadcrumbComponent } from "src/app/v2/components/breadcrumb/breadcrumb.component";
+import { VoltarNavegacaoService } from "src/app/v2/services/voltar-navegacao.service";
 import { ActivatedRoute } from "@angular/router";
 import { catchError, filter, finalize, map, of, switchMap, take } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -21,6 +22,7 @@ export class PlanoTrabalhoV2TcrPage implements OnInit {
   private readonly planoApi = inject(PlanoApiClient);
   private readonly documentoApi = inject(DocumentoApiClient);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly voltarNav = inject(VoltarNavegacaoService);
 
   readonly planoId = signal<string | null>(null);
   readonly plano = signal<PlanoTrabalho | null>(null);
@@ -70,5 +72,8 @@ export class PlanoTrabalhoV2TcrPage implements OnInit {
     });
   }
 
-  voltar() { window.history.back(); }
+  voltar() {
+    const planoId = this.planoId();
+    this.voltarNav.voltar(planoId ? `/gestao/plano-trabalho-v2/consultar/${planoId}` : '/gestao/plano-trabalho-v2');
+  }
 }

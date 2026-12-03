@@ -64,6 +64,20 @@ class EloquentPlanoTrabalhoEntregaReadRepository extends AbstractEloquentReadRep
             ->all();
     }
 
+    public function possuiContribuicaoEmPlanoNaoCancelado(string $planoEntregaEntregaId): bool
+    {
+        return $this->query()
+            ->where('planos_trabalhos_entregas.plano_entrega_entrega_id', $planoEntregaEntregaId)
+            ->whereExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('planos_trabalhos')
+                    ->whereColumn('planos_trabalhos.id', 'planos_trabalhos_entregas.plano_trabalho_id')
+                    ->whereNull('planos_trabalhos.deleted_at')
+                    ->where('planos_trabalhos.status', '!=', StatusEnum::CANCELADO->value);
+            })
+            ->exists();
+    }
+
     public function resumoForcaTrabalhoPorPlano(string $planoTrabalhoId): ResumoForcaTrabalhoDTO
     {
         $result = DB::selectOne(

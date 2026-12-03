@@ -46,7 +46,7 @@ function criarPlanoEncerrado(string $unidadeId, string $usuarioId, string $progr
     ]);
 }
 
-function criarConsolidacao(string $planoId, string $dataInicio, string $dataFim, string $status): PlanoTrabalhoConsolidacao
+function criarConsolidacaoDoPlano(string $planoId, string $dataInicio, string $dataFim, string $status): PlanoTrabalhoConsolidacao
 {
     return PlanoTrabalhoConsolidacao::factory()->create([
         'plano_trabalho_id' => $planoId,
@@ -67,11 +67,11 @@ describe('resumoParaArquivamento com plano encerrado antecipadamente', function 
         );
 
         // Período vigente até a data do encerramento, já avaliado.
-        criarConsolidacao($plano->id, '2025-01-01', '2025-03-15', StatusEnum::AVALIADO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-01-01', '2025-03-15', StatusEnum::AVALIADO->value);
         // Períodos futuros concluídos automaticamente pelo encerramento antecipado.
-        criarConsolidacao($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
-        criarConsolidacao($plano->id, '2025-05-01', '2025-05-31', StatusEnum::CONCLUIDO->value);
-        criarConsolidacao($plano->id, '2025-06-01', '2025-06-30', StatusEnum::INCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-05-01', '2025-05-31', StatusEnum::CONCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-06-01', '2025-06-30', StatusEnum::INCLUIDO->value);
 
         $resumo = $this->repository->resumoParaArquivamento(
             $plano->id,
@@ -93,8 +93,8 @@ describe('resumoParaArquivamento com plano encerrado antecipadamente', function 
             '2025-03-15',
         );
 
-        criarConsolidacao($plano->id, '2025-01-01', '2025-03-15', StatusEnum::AVALIADO->value);
-        criarConsolidacao($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-01-01', '2025-03-15', StatusEnum::AVALIADO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
 
         $semFiltro = $this->repository->resumoParaArquivamento($plano->id, Carbon::now()->subDays(20));
 
@@ -110,8 +110,8 @@ describe('resumoParaArquivamento com plano encerrado antecipadamente', function 
         );
 
         // Período vigente não avaliado: pendência legítima que deve permanecer.
-        criarConsolidacao($plano->id, '2025-01-01', '2025-03-15', StatusEnum::CONCLUIDO->value);
-        criarConsolidacao($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-01-01', '2025-03-15', StatusEnum::CONCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
 
         $resumo = $this->repository->resumoParaArquivamento(
             $plano->id,
@@ -131,8 +131,8 @@ describe('resumoParaArquivamento com plano encerrado antecipadamente', function 
             '2025-03-15',
         );
 
-        criarConsolidacao($plano->id, '2025-01-01', '2025-03-15', StatusEnum::AVALIADO->value);
-        criarConsolidacao($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-01-01', '2025-03-15', StatusEnum::AVALIADO->value);
+        criarConsolidacaoDoPlano($plano->id, '2025-04-01', '2025-04-30', StatusEnum::CONCLUIDO->value);
 
         $validator = app(PlanoTrabalhoArquivarValidator::class);
 
