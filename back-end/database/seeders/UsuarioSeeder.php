@@ -169,6 +169,16 @@ class UsuarioSeeder extends Seeder
         'modalidade_pgd' => 'presencial',
         'sexo' => 'MASCULINO',
         'is_admin' => true,
+      ],
+      [
+        'email' => env('EMAIL_TAYNAH', ''),
+        'nome' => 'Taynah Rosa Bastos',
+        'cpf' => env('CPF_TAYNAH', ''),
+        'apelido' => 'Taynah',
+        'perfil_id' => $perfilDesenvolvedorId,
+        'modalidade_pgd' => 'presencial',
+        'sexo' => 'FEMININO',
+        'is_admin' => true,
       ]
     ];
 
