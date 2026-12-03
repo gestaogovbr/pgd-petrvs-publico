@@ -16,4 +16,14 @@ export class CadeiaValorProcessoDaoService extends DaoBaseService<CadeiaValorPro
     const result = await this.server.post('api/' + this.collection + '/ordenar', { processos }).toPromise();
     return result?.data || [];
   }
+
+  /**
+   * #2495 RN57: `true` quando algum dos processos informados está vinculado a
+   * alguma entrega (planos_entregas_entregas_processos). Usado no aviso de
+   * confirmação da exclusão.
+   */
+  public async possuiVinculosEntregas(processoIds: string[]): Promise<boolean> {
+    const result = await this.server.post('api/' + this.collection + '/possui-vinculos-entregas', { processoIds }).toPromise();
+    return result?.possui_vinculos === true;
+  }
 }

@@ -1,0 +1,35 @@
+// O br-tooltip não expõe prop de largura: a limitação vive no conteúdo projetado.
+//
+// `white-space: normal` é obrigatório, não cosmético: o conteúdo é projetado no
+// shadow do br-tooltip e herda `white-space` do contexto do gatilho. Consumidores
+// sob `nowrap` (cabeçalhos de tabela, rótulos) deixariam o texto em uma linha só.
+.tooltip-conteudo {
+  max-width: 300px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+// Gatilho inline, para conviver com labels, spans e cabeçalhos sem alterar o
+// fluxo do texto. O alinhamento vertical fica por conta do contexto.
+:host {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+br-tooltip,
+br-tooltip > [slot='trigger'],
+.info-icon {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+// O `line-height: 1` acima evita herdar line-heights grandes de rótulos e
+// cabeçalhos, que empurravam o ícone para baixo do texto.
+.info-icon {
+  color: var(--info, #1351b4);
+  cursor: help;
+  font-size: 16px;
+}

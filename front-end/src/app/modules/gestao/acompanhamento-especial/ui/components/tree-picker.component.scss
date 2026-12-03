@@ -1,0 +1,108 @@
+.tree-picker {
+  position: relative;
+}
+
+.tree-picker-trigger {
+  cursor: pointer;
+}
+
+.tree-picker-dropdown {
+  position: absolute;
+  z-index: 1050;
+  width: 100%;
+  max-height: 320px;
+  overflow: auto;
+  padding: 0.35rem 0.5rem 0.5rem;
+  background: var(--background, #fff);
+  border: 1px solid var(--border-color, #ccc);
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.tree-picker-todas {
+  margin-bottom: 0.15rem;
+}
+
+.tree-picker-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 0.15rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border-radius: 2px;
+
+  &:hover,
+  &.selected {
+    background: var(--gray-5, #f0f0f0);
+  }
+}
+
+.tree-picker-caret,
+.tree-picker-caret-spacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.tree-picker-label {
+  min-width: 0;
+}
+
+.hierarquia-tree {
+  --tree-line: #8d9298;
+  --tree-mid: 0.9rem;
+}
+
+.hierarquia-tree,
+.hierarquia-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hierarquia-tree ul {
+  padding-left: 1.15rem;
+}
+
+.hierarquia-tree li {
+  position: relative;
+}
+
+.hierarquia-tree ul > li::before,
+.hierarquia-tree ul > li::after {
+  pointer-events: none;
+}
+
+.hierarquia-tree ul > li::before {
+  content: '';
+  position: absolute;
+  left: -0.85rem;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tree-line);
+}
+
+.hierarquia-tree ul > li::after {
+  content: '';
+  position: absolute;
+  left: -0.85rem;
+  top: var(--tree-mid);
+  width: 0.75rem;
+  border-top: 1px solid var(--tree-line);
+}
+
+.hierarquia-tree ul > li:last-child::before {
+  bottom: auto;
+  height: var(--tree-mid);
+}

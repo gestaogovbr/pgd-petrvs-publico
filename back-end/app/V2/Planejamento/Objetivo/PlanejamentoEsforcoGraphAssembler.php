@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\V2\Planejamento\Objetivo;
 
 use App\V2\ArvoreInstitucional\ArvoreInstitucionalEsforcoGraphAssembler;
-use App\V2\ArvoreInstitucional\ArvoreInstitucionalEsforcoSupport;
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use App\V2\Planejamento\Objetivo\DTOs\EsforcoNodeDTO;
 use stdClass;
 
@@ -63,7 +63,7 @@ final class PlanejamentoEsforcoGraphAssembler
                 'esforco_disponivel_horas' => $disponivel,
                 'esforco_proprio' => $planejado,
                 'esforco_total_horas' => $planejado,
-                'planejado_percentual_disponivel' => ArvoreInstitucionalEsforcoSupport::percentual($planejado, $disponivel),
+                'planejado_percentual_disponivel' => EsforcoPlanoTrabalhoSqlSupport::percentual($planejado, $disponivel),
             ];
         }
 

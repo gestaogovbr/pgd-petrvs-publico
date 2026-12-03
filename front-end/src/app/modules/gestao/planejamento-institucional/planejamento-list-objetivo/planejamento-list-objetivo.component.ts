@@ -317,8 +317,53 @@ export class PlanejamentoListObjetivoComponent extends PageFrameBase {
     });
   }
 
+  /**
+   * #2495 RN58: ids do objetivo e de todos os descendentes — o mesmo conjunto
+   * que a exclusão remove (deleteCascade desce pela relação objetivos, via
+   * objetivo_superior_id).
+   */
+  private idsObjetivoEDescendentes(objetivo: PlanejamentoObjetivo): string[] {
+    const toRemove = [objetivo];
+    const ids = new Set<string>();
+    let i = 0;
+    while (i < toRemove.length) {
+      ids.add(toRemove[i].id);
+      const filhos = this.items.filter((x: PlanejamentoObjetivo) => x.objetivo_superior_id === toRemove[i].id);
+      toRemove.push(...filhos);
+      i++;
+    }
+    return [...ids];
+  }
+
+  /**
+   * #2495 RN58: `true` quando o objetivo (ou algum descendente removido junto)
+   * está vinculado a alguma entrega (planos_entregas_entregas_objetivos).
+   */
+  private async possuiVinculoComEntrega(ids: string[]): Promise<boolean> {
+    if (!this.objetivoDao || ids.length === 0) return false;
+    return this.objetivoDao.possuiVinculosEntregas(ids);
+  }
+
   public async removeObjetivo(objetivo: PlanejamentoObjetivo) {
-    let confirm = await this.dialog.confirm("Exclui ?", "Deseja realmente excluir?");
+    // #2495 RN58: com vínculo com entregas, o aviso explica que só os vínculos
+    // são removidos automaticamente — as entregas permanecem cadastradas.
+    const idsRemovidos = this.idsObjetivoEDescendentes(objetivo);
+    const comVinculo = await this.possuiVinculoComEntrega(idsRemovidos);
+
+    let confirm: boolean;
+    if (comVinculo) {
+      confirm = await this.dialog.confirm(
+        "Excluir?",
+        "Existem planos de entregas com entregas vinculados a este item. Ao confirmar a exclusão, somente os vínculos com essas entregas serão removidos automaticamente. As entregas em si permanecerão cadastradas no sistema.",
+        [
+          { label: "Confirmar a exclusão", value: true, color: "btn-danger" },
+          { label: "Cancelar", value: false, color: "btn-secondary" },
+        ],
+      );
+    } else {
+      confirm = await this.dialog.confirm("Exclui ?", "Deseja realmente excluir?");
+    }
+
     if (confirm) {
       let index = this.items.indexOf(objetivo);
       if (this.isNoPersist) {

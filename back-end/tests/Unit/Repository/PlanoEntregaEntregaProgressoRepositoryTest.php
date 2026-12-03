@@ -2,6 +2,7 @@
 
 use App\Models\PlanoEntregaEntregaProgresso;
 use App\Repository\PlanoEntregaEntregaProgresso\Contracts\PlanoEntregaEntregaProgressoReadRepositoryContract;
+use App\Repository\PlanoEntregaEntregaProgresso\Contracts\PlanoEntregaEntregaProgressoWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntregaProgressoRepository;
 use Tests\TestCase;
 
@@ -20,7 +21,9 @@ describe('PlanoEntregaEntregaProgressoRepository', function () {
             ->with('entrega-uuid-123')
             ->andReturn($progresso);
 
-        $repository = new PlanoEntregaEntregaProgressoRepository($readRepository);
+        $writeRepository = Mockery::mock(PlanoEntregaEntregaProgressoWriteRepositoryContract::class);
+
+        $repository = new PlanoEntregaEntregaProgressoRepository($readRepository, $writeRepository);
 
         expect($repository->findLatestByEntregaId('entrega-uuid-123'))->toBe($progresso);
     });
