@@ -107,7 +107,7 @@ class UsuarioSeeder extends Seeder
         'apelido' => 'Gabriel',
         'perfil_id' => $perfilDesenvolvedorId,
         'modalidade_pgd' => 'presencial',
-        'sexo' => 'MASCULINO',  
+        'sexo' => 'MASCULINO',
         'is_admin' => true,
       ],
       [
@@ -150,11 +150,21 @@ class UsuarioSeeder extends Seeder
         'sexo' => 'MASCULINO',
         'is_admin' => true,
       ],
-       [
+      [
         'email' => 'lucas.desousa@dataprev.gov.br',
         'nome' => ' Lucas de Sousa',
         'cpf' => env('CPF_LUCAS', ''),
         'apelido' => 'Lucas',
+        'perfil_id' => $perfilDesenvolvedorId,
+        'modalidade_pgd' => 'presencial',
+        'sexo' => 'MASCULINO',
+        'is_admin' => true,
+      ],
+      [
+        'email' => 'jose.francelino@dataprev.gov.br',
+        'nome' => ' José Davi Viana',
+        'cpf' => env('CPF_DAVI', ''),
+        'apelido' => 'Davi',
         'perfil_id' => $perfilDesenvolvedorId,
         'modalidade_pgd' => 'presencial',
         'sexo' => 'MASCULINO',
@@ -198,7 +208,7 @@ class UsuarioSeeder extends Seeder
 
     foreach ($usuarios_desenvolvedores as $usuario) {
       try {
-      
+
         $user = Usuario::where('cpf', $usuario['cpf'])->first() ?? new Usuario();
         $user->fill([
           'email' => $usuario['email'],
