@@ -8,10 +8,10 @@ use App\Repository\AcompanhamentoEspecialRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\AcompanhamentoEspecial\AcompanhamentoEspecialConstantes;
 use App\V2\AcompanhamentoEspecial\AcompanhamentoEspecialService;
-use App\V2\AcompanhamentoEspecial\Support\AcompanhamentoEspecialAcessoResolver;
 use App\V2\AcompanhamentoEspecial\Support\CategoriaAgrupamentoAssembler;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowSorter;
 use App\V2\AcompanhamentoEspecial\Support\UnidadeAgrupamentoAssembler;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -27,18 +27,16 @@ function criarServiceAcompanhamento(
 ): array {
     $repo = $repo ?? Mockery::mock(AcompanhamentoEspecialRepository::class);
     $entregaRead = $entregaRead ?? Mockery::mock(PlanoEntregaEntregaReadRepositoryContract::class);
-    $acesso = Mockery::mock(AcompanhamentoEspecialAcessoResolver::class);
-
     $service = new AcompanhamentoEspecialService(
         $repo,
-        $acesso,
         new UnidadeAgrupamentoAssembler(),
         new CategoriaAgrupamentoAssembler(),
         new EntregaRowSorter(),
         $entregaRead,
+        new PlanoEntregaEntregaSituacaoPolicy(),
     );
 
-    return [$service, $repo, $entregaRead, $acesso];
+    return [$service, $repo, $entregaRead];
 }
 
 describe('AcompanhamentoEspecialService::marcar', function () {

@@ -15,16 +15,27 @@ function rowFiltroGrid(array $overrides = []): AcompanhamentoEspecialEntregaRowD
         'unidade_nome' => 'Unidade',
         'unidade_sigla' => 'UND',
         'demandante_hierarquia' => 'UI1 / DIR1',
-        'destinatario' => 'Público interno',
         'data_inicio' => '2026-01-10',
         'data_fim' => '2026-12-31',
+        'meta' => json_encode(['quantitativo' => 10]),
+        'realizado' => json_encode(['quantitativo' => 5]),
+        'progresso_inicio' => json_encode(['quantitativo' => 0]),
+        'tipo_indicador' => 'QUANTIDADE',
+        'situacao' => 'EM_ANDAMENTO',
+        'entrega_pai_id' => null,
+        'esforco_planejado' => 10,
+        'esforco_realizado' => 3,
+        'vinculo_planejamento' => false,
+        'vinculo_cadeia_valor' => false,
+        'vinculo_entrega_subordinada' => false,
+        'ponto_focal_nome' => null,
         'plano_id' => 'p1',
         'plano_numero' => '12',
         'plano_nome' => 'Plano Alfa',
         'categoria_nome' => 'Prioridade',
     ], $overrides);
 
-    return AcompanhamentoEspecialEntregaRowDTO::fromQueryRow($row, '2026-06-01');
+    return AcompanhamentoEspecialEntregaRowDTO::fromQueryRow($row);
 }
 
 describe('EntregaRowFilter', function () {
@@ -45,7 +56,7 @@ describe('EntregaRowFilter', function () {
         $filtro = new EntregaRowFilter();
         $rows = [rowFiltroGrid()];
 
-        expect($filtro->filtrar($rows, ['situacao' => 'Em andamento']))->toHaveCount(1)
-            ->and($filtro->filtrar($rows, ['situacao' => 'Finalizada']))->toHaveCount(0);
+        expect($filtro->filtrar($rows, ['situacao' => 'em andamento']))->toHaveCount(1)
+            ->and($filtro->filtrar($rows, ['situacao' => 'finalizada']))->toHaveCount(0);
     });
 });

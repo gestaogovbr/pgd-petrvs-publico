@@ -17,11 +17,13 @@ export const ACOMPANHAMENTO_SEM_CATEGORIA = 'Sem categoria';
 
 export const ACOMPANHAMENTO_CRIAR_CATEGORIA = 'Criar nova categoria';
 
-export const ACOMPANHAMENTO_SITUACOES = ['Incluída', 'Em andamento', 'Finalizada'] as const;
+export const ACOMPANHAMENTO_SITUACOES = ['Incluída', 'Em andamento', 'Pausada', 'Finalizada'] as const;
 
 export const NOME_CATEGORIA_MAX = 100;
 
 export type AgrupamentoEspecial = 'unidade' | 'categoria';
+
+export type TipoMetaAcompanhamento = 'PORCENTAGEM' | 'QUANTIDADE';
 
 export interface CategoriaTematica {
   id: string;
@@ -29,11 +31,8 @@ export interface CategoriaTematica {
   cor: string;
 }
 
-export interface EtiquetaEntrega {
-  key?: string;
-  value?: string;
-  color?: string;
-  icon?: string;
+export interface ParticipanteEntrega {
+  nome: string;
 }
 
 export interface AcompanhamentoEntregaRow {
@@ -43,14 +42,23 @@ export interface AcompanhamentoEntregaRow {
   unidadeNome: string;
   unidadeSigla?: string;
   demandanteHierarquia: string;
-  destinatario: string;
-  etiquetas: EtiquetaEntrega[];
   data_inicio: string | null;
   data_fim: string | null;
-  meta_planejado: string;
-  meta_alcancado: string;
-  meta_tipo: string;
+  tipo_meta: TipoMetaAcompanhamento;
+  meta_valor: number;
+  progresso_inicio: number;
+  valor_atingido: number;
+  esforco_planejado: number;
+  esforco_realizado: number;
+  vinculo_planejamento: boolean;
+  vinculo_cadeia_valor: boolean;
+  vinculo_entrega_superior: boolean;
+  vinculo_entrega_subordinada: boolean;
+  ponto_focal_nome: string | null;
   situacao: string;
+  situacao_label: string;
+  situacao_complementar: string | null;
+  participantes: ParticipanteEntrega[];
   plano_id: string;
   plano_numero: string;
   plano_nome: string;
@@ -96,12 +104,10 @@ export interface AcompanhamentoIndexParams {
 
 export type AcompanhamentoSortColumn =
   | 'entregaNome'
-  | 'demandanteHierarquia'
-  | 'destinatario'
   | 'data_inicio'
   | 'data_fim'
-  | 'meta_planejado'
-  | 'meta_alcancado'
+  | 'esforco_planejado'
+  | 'valor_atingido'
   | 'situacao'
   | 'plano_rotulo'
   | 'categoria_nome';

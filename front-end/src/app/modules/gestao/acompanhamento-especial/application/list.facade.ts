@@ -74,7 +74,11 @@ export class AcompanhamentoEspecialFacade {
   }
 
   setAgrupamento(valor: AgrupamentoEspecial): void {
+    if (this.agrupamento() === valor) {
+      return;
+    }
     this.agrupamento.set(valor);
+    this.load();
   }
 
   setUnidade(id: string | null): void {
@@ -107,7 +111,6 @@ export class AcompanhamentoEspecialFacade {
       clearTimeout(this.debounceGrid);
       this.debounceGrid = null;
     }
-    this.agrupamento.set('unidade');
     this.unidadeId.set(null);
     this.categoriaId.set(null);
     this.columnFilters.set({});

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\V2\AcompanhamentoEspecial;
 
+use App\Enums\EntregaSituacao;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidateException;
 use App\Models\AcompanhamentoEspecialCategoria;
 use App\Models\AcompanhamentoEspecialEntrega;
-use App\Models\Usuario;
 use App\Repository\AcompanhamentoEspecialRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialCategoriaDTO;
@@ -18,42 +18,60 @@ use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialGrupoDTO;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialIndexDTO;
 use App\V2\AcompanhamentoEspecial\DTOs\AcompanhamentoEspecialIndexResultDTO;
 use App\V2\AcompanhamentoEspecial\DTOs\UnidadeHierarquiaDTO;
-use App\V2\AcompanhamentoEspecial\Support\AcompanhamentoEspecialAcessoResolver;
 use App\V2\AcompanhamentoEspecial\Support\CategoriaAgrupamentoAssembler;
 use App\V2\AcompanhamentoEspecial\Support\CategoriaCorPalette;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowFilter;
 use App\V2\AcompanhamentoEspecial\Support\EntregaRowSorter;
 use App\V2\AcompanhamentoEspecial\Support\UnidadeAgrupamentoAssembler;
+use App\V2\PlanoEntrega\Entrega\PlanoEntregaEntregaSituacaoPolicy;
 use Illuminate\Support\Facades\DB;
 
 class AcompanhamentoEspecialService
 {
     public function __construct(
         private readonly AcompanhamentoEspecialRepository $repository,
-        private readonly AcompanhamentoEspecialAcessoResolver $acesso,
         private readonly UnidadeAgrupamentoAssembler $unidadeAgrupamento,
         private readonly CategoriaAgrupamentoAssembler $categoriaAgrupamento,
         private readonly EntregaRowSorter $sorter,
         private readonly PlanoEntregaEntregaReadRepositoryContract $entregaRead,
+        private readonly PlanoEntregaEntregaSituacaoPolicy $situacaoPolicy,
     ) {}
 
-    public function index(AcompanhamentoEspecialIndexDTO $dto, Usuario $usuario): AcompanhamentoEspecialIndexResultDTO
+    public function index(AcompanhamentoEspecialIndexDTO $dto): AcompanhamentoEspecialIndexResultDTO
     {
-        $acessiveis = $this->acesso->unidadesAcessiveis($usuario);
-        $consulta = now()->toDateString();
-
-        $todasAcessiveis = $this->repository->queryEntregasMarcadas(
+        $hoje = now();
+        $rows = $this->repository->queryEntregasMarcadas(
             $dto->usuarioId,
             null,
             null,
-            $acessiveis,
-        )->map(fn ($row) => AcompanhamentoEspecialEntregaRowDTO::fromQueryRow($row, $consulta))->all();
+            null,
+        )->all();
 
-        $filtroUnidades = $this->filtrosUnidade($todasAcessiveis);
+        $participantesPorEntrega = $this->repository->participantesPorEntregas(
+            array_map(static fn ($row): string => (string) $row->id, $rows),
+        );
+
+        $marcadas = array_map(function ($row) use ($participantesPorEntrega, $hoje) {
+            $situacao = EntregaSituacao::tryFrom((string) ($row->situacao ?? '')) ?? EntregaSituacao::INCLUIDA;
+            $complementar = $this->situacaoPolicy->situacaoComplementar(
+                $situacao,
+                isset($row->data_inicio) ? (string) $row->data_inicio : null,
+                isset($row->data_fim) ? (string) $row->data_fim : null,
+                $hoje,
+            );
+
+            return AcompanhamentoEspecialEntregaRowDTO::fromQueryRow(
+                $row,
+                $participantesPorEntrega[(string) $row->id] ?? [],
+                $complementar,
+            );
+        }, $rows);
+
+        $filtroUnidades = $this->filtrosUnidade($marcadas);
         $categorias = $this->mapCategorias($this->repository->listCategorias($dto->usuarioId)->all());
 
         $entregas = array_values(array_filter(
-            $todasAcessiveis,
+            $marcadas,
             function (AcompanhamentoEspecialEntregaRowDTO $entrega) use ($dto): bool {
                 if ($dto->unidadeId !== null && $entrega->unidade_id !== $dto->unidadeId) {
                     return false;
@@ -164,7 +182,7 @@ class AcompanhamentoEspecialService
     {
         $categoria = $this->repository->findCategoria($usuarioId, $categoriaId);
         if ($categoria === null) {
-            throw new NotFoundException('Categoria temática não encontrada.');
+            throw new NotFoundException('Categoria de Acompanhamento não encontrada.');
         }
         $this->assertNomeCategoriaUnico($usuarioId, $nome, $categoriaId);
 
@@ -177,7 +195,7 @@ class AcompanhamentoEspecialService
     {
         $categoria = $this->repository->findCategoria($usuarioId, $categoriaId);
         if ($categoria === null) {
-            throw new NotFoundException('Categoria temática não encontrada.');
+            throw new NotFoundException('Categoria de Acompanhamento não encontrada.');
         }
 
         DB::transaction(function () use ($usuarioId, $categoriaId): void {
@@ -196,7 +214,7 @@ class AcompanhamentoEspecialService
         if ($categoriaId !== null) {
             $categoria = $this->repository->findCategoria($usuarioId, $categoriaId);
             if ($categoria === null) {
-                throw new NotFoundException('Categoria temática não encontrada.');
+                throw new NotFoundException('Categoria de Acompanhamento não encontrada.');
             }
         }
 

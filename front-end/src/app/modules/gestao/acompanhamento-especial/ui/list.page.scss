@@ -4,8 +4,32 @@
 
 .acomp-tree-toolbar {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin-bottom: 0.75rem;
+}
+
+.acomp-tree-toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.acomp-agrupar-por {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+
+  .form-label {
+    white-space: nowrap;
+  }
+
+  .form-select {
+    min-width: 14rem;
+    width: auto;
+  }
 }
 
 .acomp-tree-row {
@@ -106,27 +130,56 @@
 
 .acompanhamento-table {
   .table-wrap {
-    overflow-x: auto;
+    overflow-x: visible;
   }
 
   table {
     width: 100%;
-    min-width: 1200px;
-    border-collapse: collapse;
-    background: #fff;
+    table-layout: fixed;
   }
 
   th,
   td {
-    border: 1px solid #000;
-    padding: 6px 8px;
-    font-size: 0.85rem;
-    vertical-align: middle;
+    max-width: 0;
+    vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
-  thead th {
-    background: #d9d9d9;
-    text-align: center;
+  th.col-data,
+  td.col-data {
+    width: 9rem;
+    max-width: 9rem;
+  }
+
+  th.col-categoria,
+  td.col-categoria {
+    width: 12%;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .filtros-colunas th.col-data .form-control[type='date'] {
+    min-width: 8.5rem;
+    width: 8.5rem;
+    max-width: none;
+    padding-inline: 0.35rem;
+  }
+
+  .acomp-link {
+    display: inline-block;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--interactive, #1351b4);
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
   .sortable {
@@ -134,30 +187,61 @@
     user-select: none;
   }
 
-  .filtros-colunas input,
-  .filtros-colunas select {
+  .filtros-colunas th {
+    font-weight: normal;
+    vertical-align: middle;
+    overflow: visible;
+  }
+
+  .filtros-colunas .form-control,
+  .filtros-colunas .form-select {
     width: 100%;
-    min-width: 4rem;
+    min-width: 0;
+    max-width: 100%;
   }
+}
 
-  .filtros-colunas input[type='date'] {
-    min-width: 8.5rem;
-  }
+.btn-acompanhamento {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
 
-  .link {
-    cursor: pointer;
-    color: #0066cc;
-    text-decoration: underline;
+  svg {
+    pointer-events: none;
+    display: block;
   }
+}
 
-  .btn-star {
-    border: 0;
-    background: transparent;
-    color: #eab308;
-    font-size: 1.1rem;
-  }
+.barra-meta {
+  display: inline-block;
+  min-width: 120px;
+  max-width: 100%;
+}
 
-  .col-star {
-    width: 2.5rem;
+.barra-valor {
+  position: relative;
+  height: 1rem;
+
+  small {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: #1351b4;
   }
+}
+
+.barra-progresso {
+  height: 8px;
+  width: 100%;
+  background: #e6e6e6;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.barra-progresso-preenchimento {
+  height: 100%;
+  background: #1351b4;
 }

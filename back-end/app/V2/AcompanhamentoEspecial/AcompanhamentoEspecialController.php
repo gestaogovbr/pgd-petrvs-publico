@@ -32,7 +32,7 @@ class AcompanhamentoEspecialController extends Controller
                 (string) $usuario->getKey(),
             );
 
-            $result = $this->service->index($dto, $usuario);
+            $result = $this->service->index($dto);
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (ValidationException $e) {

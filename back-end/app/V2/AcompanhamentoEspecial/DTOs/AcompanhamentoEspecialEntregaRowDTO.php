@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace App\V2\AcompanhamentoEspecial\DTOs;
 
-use App\V2\RelatorioEntrega\Support\RelatorioEntregaMetaHelper;
-use App\V2\RelatorioEntrega\Support\RelatorioEntregaSituacaoHelper;
-use App\V2\RelatorioEntrega\Support\RelatorioEntregaTipoMetaHelper;
+use App\Enums\EntregaSituacao;
 use JsonSerializable;
 
+/**
+ * Linha da tabela de Entregas do Acompanhamento Especial (RN43):
+ * mesma estrutura da Tela Específica do PE, acrescida de Plano e Categoria.
+ *
+ * `unidade_id` é a unidade executora do Plano de Entrega (agrupamento por Unidade),
+ * não a unidade demandante da entrega (`demandanteHierarquia`).
+ */
 final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
 {
-    public const TIPO_INDICADOR_PORCENTAGEM = 'PORCENTAGEM';
-
-    public const TIPO_INDICADOR_QUALITATIVO = 'QUALITATIVO';
-
     /**
-     * @param list<array<string, mixed>> $etiquetas
+     * @param list<array{nome: string}> $participantes
      */
     public function __construct(
         public readonly string $id,
@@ -28,14 +29,23 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
         public readonly string $unidadePath,
         public readonly bool $unidadeInstituidora,
         public readonly string $demandanteHierarquia,
-        public readonly string $destinatario,
-        public readonly array $etiquetas,
         public readonly ?string $data_inicio,
         public readonly ?string $data_fim,
-        public readonly string $meta_planejado,
-        public readonly string $meta_alcancado,
-        public readonly string $meta_tipo,
+        public readonly string $tipo_meta,
+        public readonly float $meta_valor,
+        public readonly float $progresso_inicio,
+        public readonly float $valor_atingido,
+        public readonly float $esforco_planejado,
+        public readonly float $esforco_realizado,
+        public readonly bool $vinculo_planejamento,
+        public readonly bool $vinculo_cadeia_valor,
+        public readonly bool $vinculo_entrega_superior,
+        public readonly bool $vinculo_entrega_subordinada,
+        public readonly ?string $ponto_focal_nome,
         public readonly string $situacao,
+        public readonly string $situacao_label,
+        public readonly ?string $situacao_complementar,
+        public readonly array $participantes,
         public readonly string $plano_id,
         public readonly string $plano_numero,
         public readonly string $plano_nome,
@@ -45,12 +55,19 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
         public readonly ?string $categoria_cor,
     ) {}
 
-    public static function fromQueryRow(object $row, string $dataConsulta): self
+    /**
+     * @param list<array{nome: string}> $participantes
+     */
+    public static function fromQueryRow(object $row, array $participantes = [], ?string $situacaoComplementar = null): self
     {
-        $tipoIndicador = is_string($row->tipo_indicador ?? null) ? $row->tipo_indicador : null;
-        $temRegistroExecucao = ((int) ($row->qtd_registros_execucao ?? 0)) > 0;
-        $metaPlanejado = self::valorMeta($row, 'progresso_meta', 'cadastro_meta', $tipoIndicador, $temRegistroExecucao);
-        $metaAlcancado = self::valorMeta($row, 'progresso_realizado', 'cadastro_realizado', $tipoIndicador, $temRegistroExecucao);
+        $tipoIndicador = (($row->tipo_indicador ?? null) === 'PORCENTAGEM') ? 'PORCENTAGEM' : 'QUANTIDADE';
+        $chave = $tipoIndicador === 'PORCENTAGEM' ? 'porcentagem' : 'quantitativo';
+
+        $meta = self::decodeJson($row->meta ?? null);
+        $realizado = self::decodeJson($row->realizado ?? null);
+        $progressoInicioJson = self::decodeJson($row->progresso_inicio ?? null);
+
+        $situacao = self::resolverSituacao($row->situacao ?? null);
 
         return new self(
             id: (string) ($row->id ?? ''),
@@ -62,18 +79,23 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
             unidadePath: (string) ($row->unidade_path ?? ''),
             unidadeInstituidora: ((int) ($row->unidade_instituidora ?? 0)) === 1,
             demandanteHierarquia: (string) ($row->demandante_hierarquia ?? ''),
-            destinatario: (string) ($row->destinatario ?? ''),
-            etiquetas: self::decodeEtiquetas($row->etiquetas ?? null),
             data_inicio: self::nullableString($row->data_inicio ?? null),
             data_fim: self::nullableString($row->data_fim ?? null),
-            meta_planejado: self::formatMeta($metaPlanejado, $tipoIndicador),
-            meta_alcancado: self::formatMeta($metaAlcancado, $tipoIndicador),
-            meta_tipo: RelatorioEntregaTipoMetaHelper::label($tipoIndicador),
-            situacao: RelatorioEntregaSituacaoHelper::calcular(
-                self::nullableString($row->data_inicio ?? null),
-                self::nullableString($row->data_fim ?? null),
-                $dataConsulta,
-            ),
+            tipo_meta: $tipoIndicador,
+            meta_valor: self::valorNumerico($meta, $chave),
+            progresso_inicio: self::valorNumerico($progressoInicioJson, $chave),
+            valor_atingido: self::valorNumerico($realizado, $chave),
+            esforco_planejado: round((float) ($row->esforco_planejado ?? 0), 1),
+            esforco_realizado: round((float) ($row->esforco_realizado ?? 0), 1),
+            vinculo_planejamento: (bool) ($row->vinculo_planejamento ?? false),
+            vinculo_cadeia_valor: (bool) ($row->vinculo_cadeia_valor ?? false),
+            vinculo_entrega_superior: (bool) ($row->vinculo_entrega_superior ?? false),
+            vinculo_entrega_subordinada: (bool) ($row->vinculo_entrega_subordinada ?? false),
+            ponto_focal_nome: self::nullableString($row->ponto_focal_nome ?? null),
+            situacao: $situacao->value,
+            situacao_label: $situacao->label(),
+            situacao_complementar: $situacaoComplementar,
+            participantes: $participantes,
             plano_id: (string) ($row->plano_id ?? ''),
             plano_numero: (string) ($row->plano_numero ?? ''),
             plano_nome: (string) ($row->plano_nome ?? ''),
@@ -97,14 +119,23 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
             'unidadeNome' => $this->unidadeNome,
             'unidadeSigla' => $this->unidadeSigla,
             'demandanteHierarquia' => $this->demandanteHierarquia,
-            'destinatario' => $this->destinatario,
-            'etiquetas' => $this->etiquetas,
             'data_inicio' => $this->data_inicio,
             'data_fim' => $this->data_fim,
-            'meta_planejado' => $this->meta_planejado,
-            'meta_alcancado' => $this->meta_alcancado,
-            'meta_tipo' => $this->meta_tipo,
+            'tipo_meta' => $this->tipo_meta,
+            'meta_valor' => $this->meta_valor,
+            'progresso_inicio' => $this->progresso_inicio,
+            'valor_atingido' => $this->valor_atingido,
+            'esforco_planejado' => $this->esforco_planejado,
+            'esforco_realizado' => $this->esforco_realizado,
+            'vinculo_planejamento' => $this->vinculo_planejamento,
+            'vinculo_cadeia_valor' => $this->vinculo_cadeia_valor,
+            'vinculo_entrega_superior' => $this->vinculo_entrega_superior,
+            'vinculo_entrega_subordinada' => $this->vinculo_entrega_subordinada,
+            'ponto_focal_nome' => $this->ponto_focal_nome,
             'situacao' => $this->situacao,
+            'situacao_label' => $this->situacao_label,
+            'situacao_complementar' => $this->situacao_complementar,
+            'participantes' => $this->participantes,
             'plano_id' => $this->plano_id,
             'plano_numero' => $this->plano_numero,
             'plano_nome' => $this->plano_nome,
@@ -115,51 +146,37 @@ final class AcompanhamentoEspecialEntregaRowDTO implements JsonSerializable
         ];
     }
 
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private static function decodeEtiquetas(mixed $value): array
+    /** @return array<string, mixed> */
+    private static function decodeJson(mixed $value): array
     {
         if (is_array($value)) {
-            /** @var list<array<string, mixed>> */
-            return array_values($value);
+            return $value;
         }
-        if (! is_string($value) || $value === '') {
-            return [];
-        }
-        $decoded = json_decode($value, true);
+        if (is_string($value) && $value !== '') {
+            $decoded = json_decode($value, true);
 
-        return is_array($decoded) ? array_values($decoded) : [];
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
     }
 
-    /**
-     * Com registro de execução usa o progresso mais recente; sem registro, o valor do cadastro.
-     */
-    private static function valorMeta(
-        object $row,
-        string $campoProgresso,
-        string $campoCadastro,
-        ?string $tipoIndicador,
-        bool $temRegistroExecucao,
-    ): float {
-        $json = $temRegistroExecucao
-            ? ($row->{$campoProgresso} ?? null)
-            : ($row->{$campoCadastro} ?? null);
-
-        return RelatorioEntregaMetaHelper::valorNumericoAbsoluto($json, $tipoIndicador) ?? 0.0;
-    }
-
-    private static function formatMeta(float $valor, ?string $tipoIndicador): string
+    /** @param array<string, mixed> $json */
+    private static function valorNumerico(array $json, string $chave): float
     {
-        if ($tipoIndicador === self::TIPO_INDICADOR_PORCENTAGEM) {
-            return rtrim(rtrim(number_format($valor, 2, ',', '.'), '0'), ',') . ' %';
+        return (float) ($json[$chave] ?? $json['quantitativo'] ?? $json['porcentagem'] ?? 0);
+    }
+
+    private static function resolverSituacao(mixed $valor): EntregaSituacao
+    {
+        if (is_string($valor) && $valor !== '') {
+            $situacao = EntregaSituacao::tryFrom($valor);
+            if ($situacao !== null) {
+                return $situacao;
+            }
         }
 
-        if ($tipoIndicador === self::TIPO_INDICADOR_QUALITATIVO) {
-            return $valor == 0.0 ? '-' : (string) $valor;
-        }
-
-        return rtrim(rtrim(number_format($valor, 2, ',', '.'), '0'), ',');
+        return EntregaSituacao::INCLUIDA;
     }
 
     private static function formatPlanoRotulo(string $nome, string $numero): string

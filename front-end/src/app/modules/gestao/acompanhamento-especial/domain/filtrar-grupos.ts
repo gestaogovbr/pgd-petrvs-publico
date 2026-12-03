@@ -42,20 +42,16 @@ export function textoColuna(row: AcompanhamentoEntregaRow, column: Acompanhament
   switch (column) {
     case 'entregaNome':
       return normalizar(row.entregaNome);
-    case 'demandanteHierarquia':
-      return normalizar(row.demandanteHierarquia);
-    case 'destinatario':
-      return normalizar(row.destinatario);
     case 'data_inicio':
       return textoData(row.data_inicio);
     case 'data_fim':
       return textoData(row.data_fim);
-    case 'meta_planejado':
-      return `${normalizar(row.meta_planejado)} ${normalizar(row.meta_alcancado)}`;
-    case 'meta_alcancado':
-      return normalizar(row.meta_alcancado);
+    case 'esforco_planejado':
+      return String(row.esforco_planejado ?? '');
+    case 'valor_atingido':
+      return String(row.valor_atingido ?? '');
     case 'situacao':
-      return normalizar(row.situacao);
+      return normalizar(row.situacao_label);
     case 'plano_rotulo':
       return `${normalizar(row.plano_rotulo)} ${normalizar(row.plano_numero)} ${normalizar(row.plano_nome)}`;
     case 'categoria_nome':
