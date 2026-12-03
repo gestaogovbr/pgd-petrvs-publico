@@ -592,6 +592,13 @@ EOF
       "durable": true,
       "auto_delete": false,
       "arguments": {}
+    },
+    {
+      "name": "pgd_queue_retry",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
     }
   ]
 }

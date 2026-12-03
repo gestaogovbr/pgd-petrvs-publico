@@ -10,6 +10,7 @@ use App\Enums\Atribuicao;
 use App\Enums\EntregaSituacao;
 use App\Enums\StatusEnum;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
+use App\Repository\Eloquent\EnvioSemSucessoAntigoQuery;
 use App\Repository\PlanoEntrega\Contracts\PlanoEntregaReadRepositoryContract;
 use App\Support\DatabaseCapabilities;
 use App\V2\PlanoEntrega\DTOs\PlanoEntregaIndexDTO;
@@ -22,6 +23,7 @@ use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\VigentesPEBuscaDTO;
 use App\V2\PlanoEntrega\Entrega\DTOs\EsforcosEntregaDTO;
 use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -34,6 +36,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository implements PlanoEntregaReadRepositoryContract
 {
+    use EnvioSemSucessoAntigoQuery;
+
     private const DIAS_PENDENCIA_PROGRESSO = 31;
     private const PLANO_ENTREGA_ID_COLUMN = 'planos_entregas_entregas.plano_entrega_id';
     private const PLANO_ENTREGA_PK_COLUMN = 'planos_entregas_entregas.id';
@@ -98,6 +102,17 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->chunkById($chunkSize, function (SupportCollection $planosEntrega) use ($onChunk): void {
                 $onChunk($planosEntrega);
             });
+    }
+
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $query = PlanoEntrega::query()
+            ->whereNull('deleted_at')
+            ->whereIn('status', StatusEnum::permitemEnvioPlanoEntrega());
+
+        $this->aplicarFiltroEnvioSemSucessoHaMaisDe($query, $antesDe);
+
+        $query->chunkById($size, $callback);
     }
 
     public function getPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): Collection
@@ -272,8 +287,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->orderBy('pee.descricao')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa,
-                pee.repeticao_valor, pee.repeticao_unidade, pee.etiquetas, pee.situacao,
+                pee.meta, pee.realizado, cat.tipo_indicador, pee.etiquetas, pee.situacao,
                 COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
                 WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')

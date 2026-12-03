@@ -19,6 +19,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\TimeoutExceededException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -32,14 +33,27 @@ abstract class ExportarItemJob implements ShouldQueue
     protected $timestamp = null;
 
     private const TIMEOUT_SEGUNDOS = 30;
+    private const CIRCUIT_BREAKER_TIMEOUT_SEGUNDOS = 1800;
+    private const REAGENDAMENTO_DELAY_SEGUNDOS = 1800;
+    private const MAX_EXECUCOES = 10;
+    private const CACHE_KEY_API_DOWN = 'api_down';
+    private const QUEUE_ENVIO = 'pgd_queue';
+    private const QUEUE_ENVIO_RETRY = 'pgd_queue_retry';
+    private const CONNECTION_ENVIO = 'rabbitmq';
 
     public int $timeout = self::TIMEOUT_SEGUNDOS;
     public int $tries = 1;
+    public bool $reagendado = false;
+    protected int $execucoes = 1;
 
     protected ?PgdService $pgdService;
 
     private const MENSAGEM_ERRO_ENVIO = 'Erro no envio!';
     private const MENSAGEM_TIMEOUT_ENVIO = 'Tempo de envio excedido';
+    private const MENSAGEM_REAGENDAMENTO_API_INDISPONIVEL = 'Tentativa de envio reagendada devido API estar indisponível';
+    private const MENSAGEM_NOVA_TENTATIVA = 'nova tentativa em 30 minutos';
+    private const MENSAGEM_TIMEOUT_REAGENDAMENTO = 'Timeout excedido. Nova tentativa em 30 minutos';
+    private const MENSAGEM_LIMITE_TENTATIVAS = 'Limite de tentativas de envio atingido. Sem novo reagendamento.';
 
     private bool $agendamentoPersistido = false;
 
@@ -50,8 +64,8 @@ abstract class ExportarItemJob implements ShouldQueue
     */
     public function __construct(protected string $tenantId, protected string $id, protected $origem = '')
     {
-        $this->queue = 'pgd_queue';
-        $this->connection = 'rabbitmq';
+        $this->queue = self::QUEUE_ENVIO;
+        $this->connection = self::CONNECTION_ENVIO;
         $this->timestamp = Carbon::now();
 
         if (tenancy()->initialized) {
@@ -91,12 +105,25 @@ abstract class ExportarItemJob implements ShouldQueue
         return $this->tag().' #'.$this->id;
     }
 
+    protected function logSuffix(): string
+    {
+        $parts = [];
+
+        if ($this->origem) {
+            $parts[] = "Origem: {$this->origem}";
+        }
+
+        $parts[] = "Tentativa: {$this->execucoes}";
+
+        return ' ('.implode(', ', $parts).')';
+    }
+
     protected function logInfo(string $message) {
-        Log::info("ENVIO [{$this->tenantId}] ".$this->logItemLabel()." - {$message}".($this->origem ? " (Origem: {$this->origem})" : ''));
+        Log::info("ENVIO [{$this->tenantId}] ".$this->logItemLabel()." - {$message}".$this->logSuffix());
     }
 
     protected function logError(string $message) {
-        Log::error("ENVIO [{$this->tenantId}] ".$this->logItemLabel()." - {$message}".($this->origem ? " (Origem: {$this->origem})" : ''));
+        Log::error("ENVIO [{$this->tenantId}] ".$this->logItemLabel()." - {$message}".$this->logSuffix());
     }
 
     public function handle(PgdService $pgdService)
@@ -104,6 +131,14 @@ abstract class ExportarItemJob implements ShouldQueue
         $this->pgdService = $pgdService;
         $this->initializeTenantContext();
         $this->persistirAgendamento();
+
+        if (Cache::get(self::CACHE_KEY_API_DOWN)) {
+            $this->insucesso(self::MENSAGEM_REAGENDAMENTO_API_INDISPONIVEL);
+            if ($this->reagendar()) {
+                $this->logInfo(self::MENSAGEM_NOVA_TENTATIVA);
+            }
+            return;
+        }
 
         $this->logInfo("INICIADO");
 
@@ -144,7 +179,12 @@ abstract class ExportarItemJob implements ShouldQueue
         } catch (EnvioInsucessoException $e) {
             throw $e;
         } catch(TokenPgdException $e) {
-            $this->falharEnvio($e->getMessage(), $e);
+            Cache::put(self::CACHE_KEY_API_DOWN, true, self::CIRCUIT_BREAKER_TIMEOUT_SEGUNDOS);
+            $this->insucesso($e->getMessage());
+            if ($this->reagendar()) {
+                $this->logInfo(self::MENSAGEM_NOVA_TENTATIVA);
+            }
+            return;
         } catch(Throwable $exception) {
             $this->logError($exception->getmessage());
             throw $exception;
@@ -191,12 +231,23 @@ abstract class ExportarItemJob implements ShouldQueue
         throw new EnvioInsucessoException($mensagem, 0, $previous);
     }
 
+    protected function tagsTentativa(): array
+    {
+        $tags = ['Execução '.$this->execucoes];
+
+        if ($this->reagendado) {
+            $tags[] = 'Reagendado';
+        }
+
+        return $tags;
+    }
+
     public function tags()
     {
-        return [
+        return array_merge([
             $this->tenantId,
             $this->id,
-        ];
+        ], $this->tagsTentativa());
     }
 
     public function failed(?Throwable $exception): void {
@@ -212,6 +263,9 @@ abstract class ExportarItemJob implements ShouldQueue
             }
 
             $this->insucesso($exception->getMessage() ?: self::MENSAGEM_TIMEOUT_ENVIO);
+            if ($this->reagendar()) {
+                $this->logInfo(self::MENSAGEM_TIMEOUT_REAGENDAMENTO);
+            }
             return;
         }
 
@@ -225,6 +279,43 @@ abstract class ExportarItemJob implements ShouldQueue
         }
 
         $this->insucesso($exception?->getMessage() ?? 'Falha desconhecida no envio');
+    }
+
+    public function reagendar(): bool
+    {
+        if ($this->execucoes >= self::MAX_EXECUCOES) {
+            $this->logInfo(self::MENSAGEM_LIMITE_TENTATIVAS);
+            return false;
+        }
+
+        $job = $this->criarJobReagendado($this->execucoes + 1);
+        $job->queue = self::QUEUE_ENVIO_RETRY;
+
+        dispatch($job)
+            ->delay(now()->addSeconds(self::REAGENDAMENTO_DELAY_SEGUNDOS))
+            ->onConnection(self::CONNECTION_ENVIO)
+            ->onQueue(self::QUEUE_ENVIO_RETRY);
+
+        return true;
+    }
+
+    protected function criarJobReagendado(int $execucoes): static
+    {
+        $job = new static($this->tenantId, $this->id, $this->origem);
+        $job->definirReagendamento($execucoes);
+
+        return $job;
+    }
+
+    protected function definirReagendamento(int $execucoes): void
+    {
+        $this->execucoes = $execucoes;
+        $this->reagendado = true;
+    }
+
+    public function getExecucoes(): int
+    {
+        return $this->execucoes;
     }
 
     private function envioJaRegistradoNestaTentativa(): bool

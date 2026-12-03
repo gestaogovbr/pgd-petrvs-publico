@@ -27,12 +27,12 @@ describe('Identificação de envio PE/PT', function () {
         $logItemLabel->setAccessible(true);
 
         expect($logItemLabel->invoke($peJob))->toBe('PE #10');
-        expect($peJob->tags())->toBe(['tenant-1', '10']);
+        expect($peJob->tags())->toBe(['tenant-1', '10', 'Execução 1']);
 
         $ptLogItemLabel = new ReflectionMethod(ExportarPlanoTrabalhoJob::class, 'logItemLabel');
         $ptLogItemLabel->setAccessible(true);
 
         expect($ptLogItemLabel->invoke($ptJob))->toBe('PT #20');
-        expect($ptJob->tags())->toBe(['tenant-1', '20']);
+        expect($ptJob->tags())->toBe(['tenant-1', '20', 'Execução 1']);
     });
 });
