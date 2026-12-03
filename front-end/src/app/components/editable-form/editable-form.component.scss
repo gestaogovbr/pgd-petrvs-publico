@@ -1,3 +1,22 @@
 .break-spaces {
     white-space: break-spaces;
 }
+
+.form-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    margin: 0.75rem 0 0;
+    padding: 0 1rem;
+}
+
+.form-footer-left {
+    margin: 0;
+    margin-right: auto;
+}
+
+.form-footer-right {
+    margin: 0;
+    margin-left: auto;
+}

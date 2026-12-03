@@ -1,0 +1,11 @@
+.avatar-iniciais {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--blue-warm-vivid-70, #1351b4);
+  color: #fff;
+  font-size: 11px;
+}

@@ -136,7 +136,6 @@ class CapacidadeSeeder extends Seeder
       ["codigo" => "MOD_PENT_ARQ"],
       ["codigo" => "MOD_PENT_AVAL"],
       ["codigo" => "MOD_PENT_AVAL_SUBORD"],
-      ["codigo" => "MOD_PENT_CANC_AVAL"],
       ["codigo" => "MOD_PENT_CANC_HOMOL"],
       ["codigo" => "MOD_PENT_CNC"],
       ["codigo" => "MOD_PENT_CONC"],
@@ -273,7 +272,6 @@ class CapacidadeSeeder extends Seeder
       ["codigo" => "MOD_PENT_ARQ"],
       ["codigo" => "MOD_PENT_AVAL"],
       ["codigo" => "MOD_PENT_AVAL_SUBORD"],
-      ["codigo" => "MOD_PENT_CANC_AVAL"],
       ["codigo" => "MOD_PENT_CANC_CONCL"],
       ["codigo" => "MOD_PENT_CANC_HOMOL"],
       ["codigo" => "MOD_PENT_CNC"],
@@ -389,6 +387,8 @@ class CapacidadeSeeder extends Seeder
     ];
 
     $capacidades_administrador_geral = array_merge($capacidades_administrador_negocial, [
+      // #2498 RN63: Cancelar avaliação do Plano de Entregas é exclusivo do Administrador Master.
+      ["codigo" => "MOD_PENT_CANC_AVAL"],
       ["codigo" => "CTXT_DEV"],
       ["codigo" => "MOD_DEV_TUDO"],
       ["codigo" => "MENU_DEV_ACESSO"],

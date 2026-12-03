@@ -36,6 +36,7 @@ use App\Models\UnidadeIntegranteAtribuicao;
 use App\Services\UtilService;
 use App\Support\ModalidadePgd;
 use App\Contracts\HasStatusHistory;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Traits\AutoUuid;
 use App\Traits\HasPermissions;
 use App\Traits\MergeRelations;
@@ -109,7 +110,7 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
         return 'usuario_id';
     }
 
-    use HasPermissions, HasApiTokens, HasFactory, Notifiable, AutoUuid, MergeRelations, SoftDeletes, Auditable, Impersonate, PreencheCodUnidadeAutorizadora;
+    use HasPermissions, HasApiTokens, HasFactory, Notifiable, AutoUuid, MergeRelations, SoftDeletes, Auditable, Impersonate, DefaultStatusColumn, PreencheCodUnidadeAutorizadora;
 
     // protected $areasTrabalho; // dynamic property
 

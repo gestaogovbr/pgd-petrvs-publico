@@ -33,6 +33,10 @@ export class AcoesGerenciaisComponent {
     this.router.navigate(['gestao', 'paineis-gerenciais']);
   }
 
+  irParaAcompanhamentoEspecial(): void {
+    this.router.navigate(['gestao', 'acompanhamento-especial']);
+  }
+
   irParaPlanoEntregas(): void {
     const id = this.data()?.plano_entregas_id;
     if (!id) {
@@ -47,7 +51,7 @@ export class AcoesGerenciaisComponent {
       data_filtro_inicio: new Date().toISOString(),
       data_filtro_fim: new Date().toISOString(),
     };
-    this.router.navigate(['gestao', 'plano-entrega'], {
+    this.router.navigate(['gestao', 'plano-entrega-v2'], {
       queryParams: {
         planejamento: true,
         filter: '[object Object]',

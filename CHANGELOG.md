@@ -1,3 +1,27 @@
+## 3.3.0 03/12/2026
+
+### Adicionado
+- **Nova tela geral de Planos de Entregas**: listagem redesenhada seguindo o padrão visual GovBR, com filtros de texto, situação, unidade e período, ordenação por colunas, busca por ID prioritário e filtro de planos arquivados; filtros, ordenação e página são mantidos ao voltar para a listagem
+- **Nova tela de criação e edição de Plano de Entregas**: formulário com nome, unidade executora, período e regramento, com validação de datas contra o regramento e confirmação antes de salvar alterações em plano em execução
+- **Nova tela específica da Entrega**: consulta completa da entrega com resumo executivo, dados, organização, histórico e ações próprias, substituindo a navegação por modais da versão anterior
+- **Ciclo de vida da Entrega**: cada entrega passa a ter situação própria (Incluída, Em andamento, Pausada, Finalizada), com situações complementares de atraso derivadas das datas e ações de Iniciar, Pausar (com justificativa), Continuar, Finalizar e Cancelar finalização
+- **Início automático de Entregas**: a entrega inicia automaticamente na data prevista quando o plano está em execução
+- **Registros de Execução da Entrega**: nova tela de execução por período, com registro do valor realizado e do acumulado, validação por tipo de meta
+- **Ponto Focal da Entrega**: a chefia pode designar e remover o Ponto Focal responsável pelo acompanhamento de cada entrega
+- **Acompanhamento Especial integrado**: o acompanhamento individual de entregas passa a ser feito diretamente na Tela Específica do Plano de Entregas, e a tela de Acompanhamento Especial abre a consulta da nova versão
+- **Contribuições dos participantes**: nova matriz Entrega × Participante ("Definir Contribuições dos Participantes") no Plano de Entregas, que pode ser usada como referência inicial ao criar um Plano de Trabalho
+- **Vínculos da Entrega**: novo modal de gerenciamento de vínculos com itens do Planejamento Institucional, da Cadeia de Valor e com entregas de unidades superiores e subordinadas, substituindo o antigo campo de entrega superior
+- **Pendência de ciência de alterações**: edições em Plano de Entregas em execução geram pendência informativa de ciência para a chefia da unidade superior, com página dedicada ("Ciências de Alteração") e contador na Home
+- **Avaliação do Plano de Entregas na nova tela**: bloco de avaliação com nota atribuída, ação de avaliar com justificativa obrigatória em notas de descumprimento, cancelamento da avaliação e exibição no histórico
+- **Indicadores gerenciais do Plano**: bloco de indicadores com quantidade de entregas, média de alcance, participantes, vinculações e esforço planejado/realizado, também apresentados na listagem geral
+- **Histórico e auditoria**: histórico de ações do Plano e da Entrega com responsável e data, incluindo tramitações, avaliações e ciências
+- **Dados legados**: planos criados na versão anterior mantêm o acesso aos dados originais em seção dedicada nas novas telas
+- **Home**: pendências de Plano de Entregas (homologação, registros de execução, avaliações e ciências) e atalhos passam a direcionar para as novas telas, com os planos correspondentes já filtrados
+
+### Modificado
+- Menu: o acesso aos Planos de Entregas passa a ser um item único ("Planos de Entregas") sem submenu, direcionando para a nova tela
+- As telas antigas de Plano de Entregas (gestão, execução e avaliação) deixam de estar acessíveis; qualquer link direto redireciona automaticamente para a nova tela
+
 ## 3.2.7 23/11/2026
 
 ### Adicionado

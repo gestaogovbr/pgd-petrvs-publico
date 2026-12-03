@@ -1,0 +1,4 @@
+// Corpo do modal com scroll interno; header e footer (slots do br-modal) ficam fixos.
+br-modal::part(container) {
+  max-height: 90vh;
+}

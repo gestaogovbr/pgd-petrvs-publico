@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\ModelBase;
 use App\Models\Usuario;
 use App\Models\PlanoEntrega;
+use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoTrabalho;
 use App\Models\PlanoTrabalhoConsolidacao;
 use App\Models\Atividade;
@@ -24,6 +25,7 @@ class StatusJustificativa extends ModelBase
     'codigo', /* enum('ATIVO','AVALIADO','CANCELADO','CONCLUIDO','HOMOLOGANDO','AGUARDANDO_ASSINATURA','INCLUIDO','INICIADO','EM_RECURSO','SUSPENSO'); NOT NULL; */ // Status do artefato (plano de entregas, plano de trabalho ou atividade)
     'justificativa', /* text; NOT NULL; */ // Justificativa da mudança para este status
     'plano_entrega_id', /* char(36); */
+    'plano_entrega_entrega_id', /* char(36); */ // #2499 - Entrega à qual se refere o status
     'plano_trabalho_id', /* char(36); */
     'plano_trabalho_consolidacao_id', /* char(36); */
     'atividade_id', /* char(36); */
@@ -37,6 +39,10 @@ class StatusJustificativa extends ModelBase
   public function planoEntrega()
   {
     return $this->belongsTo(PlanoEntrega::class, "plano_entrega_id");
+  }
+  public function planoEntregaEntrega()
+  {
+    return $this->belongsTo(PlanoEntregaEntrega::class, "plano_entrega_entrega_id");
   }
   public function planoTrabalho()
   {

@@ -148,7 +148,7 @@ export class PlanejamentoMapaComponent extends PageFrameBase {
 
   public onObjetivoClick(data: any) {
     let objetivo = data as PlanejamentoObjetivo;
-    this.go.navigate({route: ['gestao', 'plano-entrega', 'entrega', 'objetivos', objetivo.id]});
+    this.go.navigate({route: ['gestao', 'plano-entrega-v2']});
   }
 
   public onObjetivoAddClick(data: any) {
