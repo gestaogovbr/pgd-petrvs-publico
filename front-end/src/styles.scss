@@ -59,6 +59,21 @@
     width: min-content;
   }
 
+  /*
+   * Rótulo para campos cujo web component br-* não expõe prop `label`
+   * (ex.: br-datetime-picker) ou para rotular um grupo de campos.
+   * Replica o estilo do label do gov.br-ds. Fica dentro de .petrvs para
+   * vencer o reset `.petrvs *` por especificidade, sem precisar de !important.
+   */
+  .br-field-label {
+    display: block;
+    font-size: var(--font-size-scale-base);
+    font-weight: var(--font-weight-semi-bold);
+    line-height: var(--font-line-height-medium);
+    color: var(--color);
+    margin-bottom: var(--spacing-scale-half);
+  }
+
   /* Carrega bootrap dentro da classe petrvs */
   @import "../node_modules/bootstrap/scss/functions";
   @import "../node_modules/bootstrap/scss/variables";
@@ -790,6 +805,17 @@ br-select.select-auto::part(input-field) {
 }
 
 /*
+ * Borda de erro para o br-select, que não expõe a prop `state` como
+ * br-input/br-textarea/br-datetime-picker. Aplique a classe `select-danger`
+ * no br-select para sinalizar estado inválido.
+ */
+br-select.select-danger::part(input-field) {
+  border-color: var(--danger, #e52207);
+  border-width: 2px;
+}
+
+
+/*
  * Painel flutuante do calendário. O web component 2.1.x não posiciona o painel
  * (fica no fluxo); ancoramos sobre o campo, como fazia o flatpickr do core
  * legado. A largura fixa mantém as proporções nativas do calendário,
@@ -801,5 +827,125 @@ br-datetime-picker::part(panel) {
   right: 0;
   width: 304px;
   max-width: 304px;
-  z-index: var(--z-index-layer-2, 2000);
+  z-index: var(--z-index-layer-4, 4000);
+}
+
+/* #2431 RN41: botão de remover etiqueta dentro do chip (br-tag).
+   Borderless, circular, herda a cor do texto do chip; evita o visual "quadrado"
+   do botão padrão. */
+.etiqueta-remover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.85;
+  cursor: pointer;
+  line-height: 1;
+  font-size: 11px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.etiqueta-remover:hover,
+.etiqueta-remover:focus-visible {
+  background: rgba(0, 0, 0, 0.18);
+  opacity: 1;
+  outline: none;
+}
+
+.etiqueta-remover > i {
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* #2431 RN42-44: lista de etapas (to-do) da Entrega. */
+.etapas-lista {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.etapa-item .etapa-texto {
+  min-width: 0;
+}
+
+input.etapa-texto {
+  height: 3em;
+  border: 1px solid var(--gray-20, #dadada);
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--font-size-scale-base, 0.875rem);
+}
+
+.etapa-concluida {
+  text-decoration: line-through;
+  color: var(--gray-60, #636363);
+}
+
+/* #2431 RN43-IV: clicar no texto da etapa alterna a conclusão. */
+.etapa-texto-clicavel {
+  cursor: pointer;
+}
+
+.etapa-acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--gray-70, #555);
+  cursor: pointer;
+}
+
+.etapa-acao:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.etapa-acao:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.etapa-acao.etapa-remover {
+  color: var(--red-vivid-50, #e52207);
+  margin-left: 0.75rem;
+}
+
+/* #2431 RN41: input de criar nova etiqueta (mesmo visual do input de etapa). */
+input.etiqueta-novo-texto {
+  height: 3em;
+  border: 1px solid var(--gray-20, #dadada);
+  border-radius: 4px;
+  padding: 0.375rem 0.5rem;
+  font-size: var(--font-size-scale-base, 0.875rem);
+}
+
+/* #2431 RN42: gatilho "Adicionar etapa" (estilo de link discreto). */
+.etapa-add-trigger {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--blue-warm-vivid-70, #1351b4);
+  padding: 0.25rem 0;
+  cursor: pointer;
+  font-size: var(--font-size-scale-base, 0.875rem);
+}
+
+.etapa-add-trigger:hover {
+  text-decoration: underline;
+}
+
+.font-inherit {
+  font: inherit;
 }

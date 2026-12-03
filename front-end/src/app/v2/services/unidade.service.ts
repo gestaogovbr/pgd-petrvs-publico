@@ -64,6 +64,15 @@ export class UnidadeService extends TenantV2ResourceApiBase {
       params: { subordinadas: subordinadas ? 'true' : 'false' },
     }).pipe(map((r: any) => (r?.data as UnidadeResumo[]) ?? []));
   }
+
+  /**
+   * #2461 RN02: unidades executoras onde o usuário logado pode criar Plano de Entregas
+   * (unidades geridas — gestor/substituto/delegado — e suas subordinadas).
+   */
+  gerenciadasExecutoras(): Observable<UnidadeResumo[]> {
+    return this.http.get<any>(this.resourceUrl('/gerenciadas-executoras'))
+      .pipe(map((r: any) => (r?.data as UnidadeResumo[]) ?? []));
+  }
 }
 
 export interface UnidadeResumo {

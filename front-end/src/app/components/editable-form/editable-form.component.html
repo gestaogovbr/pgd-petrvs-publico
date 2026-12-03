@@ -12,8 +12,11 @@
         (<span class="fs-6">＊</span>) Campos obrigatórios
     </small>
 </ng-container>
-<div *ngIf="!isNoButtons" class="d-flex flex-row-reverse mt-3">
-    <div class="btn-group float-right" role="group" aria-label="Opções">
+<div *ngIf="!isNoButtons" class="form-footer">
+    <div class="form-footer-left">
+        <ng-content select="[formFooterLeft]"></ng-content>
+    </div>
+    <div class="btn-group form-footer-right" role="group" aria-label="Opções">
         <button *ngFor="let btn of buttons" [id]="generatedId(title + btn.label + btn.icon) + '_button'" type="button" [class]="'btn ' + (btn.color || 'btn-outline-primary')" (click)="onButtonClick(btn)">
           <i *ngIf="btn.icon?.length" [class]="btn.icon"></i> {{btn.label || ""}}
         </button>

@@ -84,9 +84,8 @@ export class HomeGestaoPendenciasComponent extends PageBase {
 
   public abrirPlanosEntregas(nome: string) {
     let rota = this.go.navigate({
-      route: ['execucao', 'plano-entrega'],
+      route: ['gestao', 'plano-entrega-v2'],
       params: {
-        execucao: true,
         filter: {
           nome: nome,
           unidade_id: null,
@@ -101,9 +100,8 @@ export class HomeGestaoPendenciasComponent extends PageBase {
 
   public abrirAvaliacaoPlanoEntrega(planoEntrega: any) {
     let rota = this.go.navigate({
-      route: ['gestao', 'plano-entrega'],
+      route: ['gestao', 'plano-entrega-v2'],
       params: {
-        avaliacao: true,
         filter: {
           meus_planos: false,
           nome: planoEntrega.nome,

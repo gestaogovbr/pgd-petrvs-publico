@@ -7,6 +7,7 @@ namespace App\Repository\Avaliacao\Eloquent;
 use App\Models\Avaliacao;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\Avaliacao\Contracts\AvaliacaoReadRepositoryContract;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * @extends AbstractEloquentReadRepository<Avaliacao>
@@ -41,5 +42,18 @@ class EloquentAvaliacaoReadRepository extends AbstractEloquentReadRepository imp
             ->first();
 
         return $avaliacao instanceof Avaliacao ? $avaliacao : null;
+    }
+
+    /**
+     * @return Collection<int, Avaliacao>
+     */
+    public function findAllByPlanoEntrega(string $planoEntregaId): Collection
+    {
+        /** @var Collection<int, Avaliacao> */
+        return $this->query()
+            ->with(['avaliador:id,nome,nome_social', 'canceladaPor:id,nome,nome_social'])
+            ->where('plano_entrega_id', $planoEntregaId)
+            ->orderBy('data_avaliacao')
+            ->get();
     }
 }

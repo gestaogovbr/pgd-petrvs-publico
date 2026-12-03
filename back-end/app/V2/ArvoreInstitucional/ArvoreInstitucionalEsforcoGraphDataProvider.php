@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\V2\ArvoreInstitucional;
 
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,7 +52,7 @@ class ArvoreInstitucionalEsforcoGraphDataProvider
                 'esforco_disponivel_horas' => $disponivel,
                 'esforco_proprio' => $planejado,
                 'esforco_total_horas' => $planejado,
-                'planejado_percentual_disponivel' => ArvoreInstitucionalEsforcoSupport::percentual($planejado, $disponivel),
+                'planejado_percentual_disponivel' => EsforcoPlanoTrabalhoSqlSupport::percentual($planejado, $disponivel),
             ];
         }
 
@@ -104,9 +105,9 @@ class ArvoreInstitucionalEsforcoGraphDataProvider
      */
     private function executarQueryEsforcoPorNos(NoOrigemQueryConfig $config, string $whereSql, array $bindings): array
     {
-        $chdSql = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $ptPlanejadoIn = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
-        $diasPeriodo = ArvoreInstitucionalEsforcoSupport::diasPeriodoPtSql();
+        $chdSql = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $ptPlanejadoIn = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
 
         $noAlias = 'no_tbl';
         $tabelaNo = $config->tabelaNo;
