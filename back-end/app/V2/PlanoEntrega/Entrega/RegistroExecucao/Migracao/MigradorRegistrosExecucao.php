@@ -25,6 +25,8 @@ final class MigradorRegistrosExecucao
 
     private const MOTIVO_REALIZADO_NULO = 'realizado_nulo';
 
+    private const MOTIVO_VALOR_CORTADO = 'valor_cortado';
+
     /** Contadores para o log final, por motivo. @var array<string, int> */
     private array $descartados = [];
 
@@ -117,6 +119,14 @@ final class MigradorRegistrosExecucao
                 $tipoIndicador,
             );
 
+            $limite = RegraValorRegistroExecucao::VALOR_MAXIMO_COLUNA;
+
+            // Corte no maior valor que a coluna decimal(12,2) do banco aceita.
+            if ($this->arredondar($realizado) > $limite) {
+                $realizado = $limite;
+                $this->descartar(self::MOTIVO_VALOR_CORTADO, 1, $entrega->id);
+            }
+
             // Descartado sem avançar $fimAnterior: o período é absorvido pelo registro seguinte.
             if ($this->arredondar($realizado) === $this->arredondar($acumuladoAnterior) && $this->registroExecucaoVazio($progresso)) {
                 $this->descartar(self::MOTIVO_SNAPSHOT_SEM_INFORMACAO, 1, $entrega->id);
@@ -139,7 +149,7 @@ final class MigradorRegistrosExecucao
                 'usuario_id' => $progresso->usuario_id,
                 'periodo_inicio' => $periodoInicio->toDateString(),
                 'periodo_fim' => $periodoFim->toDateString(),
-                'realizado_periodo' => $this->arredondar($realizado - $acumuladoAnterior),
+                'realizado_periodo' => $this->arredondar(min($realizado - $acumuladoAnterior, $limite)),
                 'acumulado' => $realizado,
                 'detalhamento' => $progresso->registro_execucao,
                 'created_at' => $progresso->created_at,
@@ -198,6 +208,11 @@ final class MigradorRegistrosExecucao
         }
 
         $decodificado = json_decode($json, true);
+
+        // JSON duplo-escapado (gravado como string no legado): decodifica de novo.
+        if (is_string($decodificado)) {
+            $decodificado = json_decode($decodificado, true);
+        }
 
         return is_array($decodificado) ? $decodificado : null;
     }
