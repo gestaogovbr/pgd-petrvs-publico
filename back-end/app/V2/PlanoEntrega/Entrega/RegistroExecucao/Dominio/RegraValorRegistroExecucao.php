@@ -13,5 +13,8 @@ final class RegraValorRegistroExecucao
 
     public const VALOR_MAXIMO_PORCENTAGEM = 999.99;
 
+    /** Maior valor que a coluna decimal(12,2) do banco aceita. */
+    public const VALOR_MAXIMO_COLUNA = 9999999999.99;
+
     public const DETALHAMENTO_MAX_CARACTERES = 1000;
 }
