@@ -1,3 +1,8 @@
+## 3.3.2 04/12/2026
+
+### Corrigido
+- **Nome social na ordenação de nomes (Plano de Entregas v2)**: as listas de participantes por entrega, contribuições individuais (RN75), participantes com registro individual, participantes por plano e agentes elegíveis a Ponto Focal passam a ordenar alfabeticamente pelo nome social quando existir (antes ordenavam pelo nome civil mesmo exibindo o nome social); a busca de elegíveis a Ponto Focal também passa a localizar o agente pelo nome social. A ordenação anterior por `u.nome`, coluna não presente na lista do `SELECT`, gerava erro de SQL na versão do MySQL em produção com o modo `ONLY_FULL_GROUP_BY`/restrição de `ORDER BY`
+
 ## 3.3.1 04/12/2026
 
 ### Corrigido
