@@ -315,3 +315,94 @@ test('converte realizado conforme o tipo da meta (PORCENTAGEM e VALOR)', functio
     expect($registros)->toHaveCount(1)
         ->and((float) $registros[0]->acumulado)->toBe(42.5);
 });
+
+test('corta acumulado e realizado_periodo acima do maior valor da coluna', function () {
+    ['pee' => $pee, 'usuario' => $usuario] = criarEntrega();
+
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-10',
+        'realizado' => json_encode(['quantitativo' => 15000000000]),
+    ]);
+
+    rodarMigracao();
+
+    $registros = registrosDaEntrega($pee);
+
+    expect($registros)->toHaveCount(1)
+        ->and((float) $registros[0]->acumulado)->toBe(9999999999.99)
+        ->and((float) $registros[0]->realizado_periodo)->toBe(9999999999.99);
+});
+
+test('corta realizado_periodo quando o aumento ultrapassa o maior valor da coluna', function () {
+    ['pee' => $pee, 'usuario' => $usuario] = criarEntrega();
+
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-05',
+        'realizado' => json_encode(['quantitativo' => 9999999999.98]),
+    ]);
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-10',
+        'realizado' => json_encode(['quantitativo' => 15000000000]),
+    ]);
+
+    rodarMigracao();
+
+    $registros = registrosDaEntrega($pee);
+
+    expect($registros)->toHaveCount(2)
+        ->and((float) $registros[0]->acumulado)->toBe(9999999999.98)
+        ->and((float) $registros[1]->acumulado)->toBe(9999999999.99)
+        ->and((float) $registros[1]->realizado_periodo)->toBe(0.01);
+});
+
+test('decodifica realizado gravado como string JSON duplo-escapada', function () {
+    ['pee' => $pee, 'usuario' => $usuario] = criarEntrega();
+
+    // Formato encontrado em produção: o JSON inteiro gravado como string escapada.
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-10',
+        'realizado' => '"{\"quantitativo\": 42.5}"',
+    ]);
+
+    rodarMigracao();
+
+    $registros = registrosDaEntrega($pee);
+
+    expect($registros)->toHaveCount(1)
+        ->and((float) $registros[0]->acumulado)->toBe(42.5)
+        ->and((float) $registros[0]->realizado_periodo)->toBe(42.5);
+});
+
+test('corta valor de realizado duplo-escapado acima do maior valor da coluna', function () {
+    ['pee' => $pee, 'usuario' => $usuario] = criarEntrega();
+
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-10',
+        'realizado' => '"{\"quantitativo\": 15000000000}"',
+    ]);
+
+    rodarMigracao();
+
+    $registros = registrosDaEntrega($pee);
+
+    expect($registros)->toHaveCount(1)
+        ->and((float) $registros[0]->acumulado)->toBe(9999999999.99);
+});
+
+test('realizado duplo-escapado igual ao anterior é descartado como snapshot sem informação', function () {
+    ['pee' => $pee, 'usuario' => $usuario] = criarEntrega();
+
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-05',
+        'realizado' => '"{\"quantitativo\": 10}"',
+        'registro_execucao' => 'Primeira entrega',
+    ]);
+    criarProgresso($pee, $usuario, [
+        'data_progresso' => '2026-01-10',
+        'realizado' => '"{\"quantitativo\": 10}"',
+    ]);
+
+    rodarMigracao();
+
+    expect(registrosDaEntrega($pee))->toHaveCount(1);
+});
