@@ -1,3 +1,8 @@
+## 3.3.1 04/12/2026
+
+### Corrigido
+**Registros de Execução da Entrega**: correção na migração dos snapshots legados — valores de `acumulado`/`realizado_periodo` acima da capacidade da coluna `decimal(12,2)` são   cortados ao máximo possível (log `valor_cortado`) e o `realizado` gravado como JSON duplo-escapado, comum na base legada, volta a ser decodificado (antes era zerado e descartado)
+
 ## 3.3.0 03/12/2026
 
 ### Adicionado
