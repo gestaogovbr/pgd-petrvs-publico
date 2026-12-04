@@ -417,7 +417,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->whereNull('pte.deleted_at')
             ->whereNull('pt.deleted_at')
             ->whereNull('pee.deleted_at')
-            ->orderBy('u.nome')
+            ->orderByRaw('COALESCE(u.nome_social, u.nome)')
             ->select('pte.plano_entrega_entrega_id as entrega_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()
             ->get();
