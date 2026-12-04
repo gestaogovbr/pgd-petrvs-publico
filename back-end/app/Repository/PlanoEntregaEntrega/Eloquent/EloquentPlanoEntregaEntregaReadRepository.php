@@ -295,7 +295,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
                 ORDER BY pt2.data_inicio DESC, pt2.created_at DESC
                 LIMIT 1
             )', [$entregaId, $cancelado])
-            ->orderBy('u.nome')
+            ->orderByRaw('COALESCE(u.nome_social, u.nome)')
             ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'), 'pt.id as plano_trabalho_id', 'pt.numero as plano_trabalho_numero')
             ->distinct()
             ->get();
@@ -369,7 +369,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             INNER JOIN usuarios u ON u.id = pt.usuario_id
             INNER JOIN unidades un ON un.id = pt.unidade_id
             {$esforcoExecutadoJoin}
-            ORDER BY u.nome ASC, pt.data_inicio ASC, pt.created_at ASC
+            ORDER BY COALESCE(u.nome_social, u.nome) ASC, pt.data_inicio ASC, pt.created_at ASC
             SQL,
             // Ordem posicional: subconsulta pte (3), depois escopo do JOIN de esforço executado.
             [$entregaId, $cancelado, $entregaId, $entregaId],
@@ -537,7 +537,7 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNull('cons.deleted_at')
             ->whereNull('pt.deleted_at')
             ->whereIn('cons.status', EsforcoPlanoTrabalhoSqlSupport::paStatusExecucaoContabilizada())
-            ->orderBy('u.nome')
+            ->orderByRaw('COALESCE(u.nome_social, u.nome)')
             ->select('u.id as usuario_id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()
             ->get();
@@ -567,13 +567,13 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             ->whereNull('u.deleted_at');
 
         if ($query->termo !== null) {
-            $base->where('u.nome', 'like', '%' . $query->termo . '%');
+            $base->whereRaw('COALESCE(u.nome_social, u.nome) like ?', ['%' . $query->termo . '%']);
         }
 
         return $base
             ->select('u.id', DB::raw('COALESCE(u.nome_social, u.nome) as nome'))
             ->distinct()
-            ->orderBy('u.nome')
+            ->orderByRaw('COALESCE(u.nome_social, u.nome)')
             ->paginate(perPage: $query->perPage, columns: ['u.id', DB::raw('COALESCE(u.nome_social, u.nome) as nome')], pageName: 'page', page: $query->page);
     }
 
