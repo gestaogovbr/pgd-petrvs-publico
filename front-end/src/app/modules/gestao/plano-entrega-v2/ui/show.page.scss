@@ -1,0 +1,87 @@
+/*
+ * Mini-cards de Indicadores da Tela Específica do PE v2.
+ *
+ * O `br-card` é um custom element com Shadow DOM. O `h-100` no host não basta:
+ * a altura real do visual do card vive na `part="wrapper"` dentro do shadow root,
+ * que não é alcançada por estilos comuns. `::part(wrapper)` atravessa o shadow
+ * boundary e faz o card preencher a coluna, igualando a altura ao maior card.
+ */
+br-card::part(wrapper) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+br-card::part(content) {
+  flex-grow: 1;
+}
+
+/*
+ * Tabela de Entregas do Plano (br-table).
+ *
+ * O br-table é um custom element com Shadow DOM: o visual da tabela é o padrão do
+ * componente GovBR-DS. Só ficam aqui os ajustes que o conteúdo rico das células
+ * exige: o botão da estrela de Acompanhamento Especial e a barra de progresso da
+ * meta, ambos com estilos próprios dentro do conteúdo projetado.
+ */
+.btn-acompanhamento {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+
+  svg {
+    pointer-events: none;
+    display: block;
+  }
+}
+
+/*
+ * Barra de progresso da meta dentro de uma célula do br-table.
+ *
+ * O conteúdo da célula é um contêiner `fit-content` com overflow controlado pelo
+ * componente: sem largura explícita, o bloco da barra (e o rótulo absoluto sobre
+ * ele) colapsa e o texto do valor é cortado/quebrado. O bloco define a largura,
+ * mantendo o rótulo centralizado no ponto de preenchimento (translateX(-50%)),
+ * como na tabela HTML original.
+ */
+.barra-meta {
+  display: inline-block;
+  min-width: 120px;
+  max-width: 100%;
+}
+
+.barra-valor {
+  position: relative;
+  height: 1rem;
+
+  small {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: #1351b4;
+  }
+}
+
+.barra-progresso {
+  height: 8px;
+  width: 100%;
+  background: #e6e6e6;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.barra-progresso-preenchimento {
+  height: 100%;
+  background: #1351b4;
+}
+
+/*
+ * Lista de erros agrupados por Entrega no modal de ação (envio para homologação).
+ * O par `p` + `ul` mantém a indentação dos itens sob o título do grupo.
+ */
+.erro-acao-lista {
+  padding-left: 1.25rem;
+  margin: 0;
+}

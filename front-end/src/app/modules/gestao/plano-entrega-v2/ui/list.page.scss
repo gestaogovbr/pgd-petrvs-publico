@@ -1,0 +1,53 @@
+/* Ajustes do conteúdo projetado no br-table (o visual da tabela é o do GovBR-DS). */
+
+/*
+ * Largura mínima do "Plano de Entregas": `fill` (1fr) encolhe até zero quando
+ * falta espaço, e o `column-width` não aceita `minmax`. Uma faixa por coluna,
+ * na ordem do cabeçalho: atualize ao incluir ou remover colunas.
+ *
+ * Este template tem precedência sobre o `column-width` das células (a tabela
+ * o publica em `--br-table-column-widths`, que aqui é sobrescrito), então a
+ * largura de cada coluna se ajusta aqui, e não no HTML.
+ *
+ * Ordem: ID | Plano de Entregas | Unidade | Entregas | Participantes |
+ * Planos de Trabalho | Esforço | Status | Vigência | Ações.
+ */
+.tabela-planos::part(content) {
+  grid-template-columns:
+    max-content
+    minmax(16rem, 1fr)
+    repeat(6, max-content)
+    12em
+    max-content;
+}
+
+.text-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Ícone "Plano do dia" centralizado verticalmente na célula de Vigência.
+ *
+ * O host envolve o conteúdo em `.br-table-cell-truncate`, um flex com
+ * `width: fit-content` — sem o `width: 100%`, o bloco encolheria até o texto
+ * das datas e o ícone ficaria colado a elas, não na borda da célula.
+ *
+ * `top: 50%` + `translateY(-50%)` centra o ícone na altura do bloco, então ele
+ * fica no meio da célula independentemente das linhas de data ao lado.
+ */
+.vigencia-conteudo {
+  position: relative;
+  width: 100%;
+  padding-right: 1.5rem; /* reserva a faixa do ícone: o texto não passa por baixo dele */
+}
+
+.vigencia-icone {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%) translateX(-0.5em);
+}

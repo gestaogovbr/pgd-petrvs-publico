@@ -1,11 +1,18 @@
 <paginated-select
   [label]="label"
-  placeholder="Pesquise pelo nome"
+  [placeholder]="placeholder"
   emptyText="Nenhum agente encontrado"
   [perPage]="perPage"
   [minChars]="0"
-  [value]="displayValue()"
+  [selectedLabel]="selectedLabel()"
+  [state]="state"
+  [opcaoVaziaLabel]="opcaoVaziaLabel"
   [searchFn]="search"
   [displayFn]="displayFn"
+  [idOf]="idOf"
   (selected)="onSelected($event)"
-></paginated-select>
+  (cleared)="onCleared()"
+  (touched)="onTouchedRelay()"
+>
+  <ng-content select="[slot=feedback]"></ng-content>
+</paginated-select>

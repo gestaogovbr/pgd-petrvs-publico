@@ -1,0 +1,104 @@
+<div class="container-fluid py-3 govbr-v2">
+  <app-breadcrumb />
+  @if (cloneDe()) {
+    <h2 class="mb-0">Clonar Plano de Entregas <a [routerLink]="['/gestao', 'plano-entrega-v2', 'consultar', cloneDe()]" style="font-size: inherit">#{{ cloneDeNumero() }}</a></h2>
+  } @else {
+    <h2 class="mb-0">Novo Plano de Entregas</h2>
+  }
+
+  <div class="br-card">
+    <div class="card-header text-weight-semi-bold text-up-02 p-2x bg-gray-10">
+      Informações gerais
+    </div>
+    <div class="card-content">
+      @if (semUnidadeExecutora()) {
+        <div class="row">
+          <div class="col-12 mb-3">
+            <span class="feedback warning" role="alert">
+              <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+              Nenhuma unidade executora com acesso disponível para o usuário.
+            </span>
+          </div>
+        </div>
+      }
+      <form [formGroup]="form">
+        @if (erro()) {
+          <div class="row">
+            <div class="col-12 mb-3">
+              <span class="feedback danger" role="alert">
+                <i class="fas fa-times-circle" aria-hidden="true"></i>
+                {{ erro() }}
+              </span>
+            </div>
+          </div>
+        }
+
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <div class="br-input">
+              <label>Nome do Plano de Entregas</label>
+              <input type="text" formControlName="nome" maxlength="256" placeholder="Informe o nome do plano" />
+            </div>
+          </div>
+
+          <div class="col-md-6 mb-3">
+            <br-select label="Unidade executora" formControlName="unidade_id" [options]="unidadesOptions()" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-3 mb-3">
+            <div class="br-input">
+              <label>Início</label>
+              <input type="date" formControlName="data_inicio" />
+            </div>
+          </div>
+
+          <div class="col-md-3 mb-3">
+            <div class="br-input">
+              <label>Final</label>
+              <input type="date" formControlName="data_fim" />
+            </div>
+          </div>
+
+          <div class="col-md-6 mb-3">
+            <div class="br-input">
+              <br-select class="w-100" label="Regramento de Instituição PGD" [options]="programasOptions()" [disabled]="semUnidadeExecutora()" (valueChange)="selecionarPrograma($event)" />
+            </div>
+            @if (erroRegramento()) {
+              <span class="feedback warning" role="alert">
+                <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                {{ erroRegramento() }}
+              </span>
+            }
+          </div>
+        </div>
+
+        @if (erroPeriodo()) {
+          <div class="row">
+            <div class="col-12 mb-2">
+              <span class="text-danger fw-semibold">A data de início não pode ser maior que a data final.</span>
+            </div>
+          </div>
+        }
+      </form>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-3">
+    <br-button type="button" (click)="voltar()" [disabled]="saving()">Voltar</br-button>
+    <br-button emphasis="primary" type="button" (click)="salvar()" [disabled]="!podeSalvar() || saving()">Salvar</br-button>
+  </div>
+</div>
+
+<br-scrim [isOpen]="!!confirmacao()" [disableCloseOnClick]="true">
+  <br-modal [show]="!!confirmacao()" [titleText]="confirmacao()?.titulo || ''" size="small" alignFooter="end" (brModalBeforeClose)="confirmacao.set(null)">
+    <div class="p-3">
+      <p>{{ confirmacao()?.mensagem }}</p>
+    </div>
+    <div slot="footer">
+      <br-button class="mx-1" emphasis="secondary" (click)="confirmacao.set(null)">Cancelar</br-button>
+      <br-button class="mx-1" emphasis="primary" (click)="confirmacao()?.onConfirmar(); confirmacao.set(null)">Confirmar</br-button>
+    </div>
+  </br-modal>
+</br-scrim>

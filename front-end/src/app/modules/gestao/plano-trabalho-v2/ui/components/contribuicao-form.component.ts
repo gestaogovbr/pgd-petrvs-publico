@@ -251,7 +251,7 @@ export class ContribuicaoFormComponent implements OnInit {
     this.planoEntregaApi.queryEntregasPorPlano(planoId).subscribe(rows => {
       const options = rows.map(x => ({
         value: x.id,
-        label: x.descricao || `Entrega ${x.id}`,
+        label: x.nome || `Entrega ${x.id}`,
       }));
       if (origem === 'PROPRIA_UNIDADE') {
         this.entregasDoPlano.set(options);

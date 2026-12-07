@@ -15,28 +15,45 @@ export class BreadcrumbService {
   private readonly router = inject(Router);
 
   private readonly _lastLabelOverride = signal<string | null>(null);
+  private readonly _dynamicParents = signal<BreadcrumbCrumb[]>([]);
 
   private readonly _routeCrumbs = toSignal(
     this.router.events.pipe(
       filter(e => e instanceof NavigationEnd),
       startWith(null),
-      map(() => { this._lastLabelOverride.set(null); return this.build(); })
+      map(() => { this._lastLabelOverride.set(null); this._dynamicParents.set([]); return this.build(); })
     ),
     { initialValue: [] as BreadcrumbCrumb[] }
   );
 
   readonly crumbs = computed(() => {
     const crumbs = this._routeCrumbs() ?? [];
+    if (crumbs.length === 0) return crumbs;
+
+    const parents = this._dynamicParents();
+    const withParents = parents.length
+      ? [
+          ...crumbs.slice(0, crumbs.length - 1),
+          ...parents.map(p => ({ ...p, target: '_self' as const })),
+          crumbs[crumbs.length - 1],
+        ]
+      : crumbs;
+
     const override = this._lastLabelOverride();
-    if (!override || crumbs.length === 0) return crumbs;
-    return crumbs.map((c, i) =>
-      i === crumbs.length - 1 ? { ...c, label: override } : c
+    if (!override) return withParents;
+    return withParents.map((c, i) =>
+      i === withParents.length - 1 ? { ...c, label: override } : c
     );
   });
 
   /** Substitui o label do último breadcrumb (o item ativo). */
   setLastLabel(label: string): void {
     this._lastLabelOverride.set(label);
+  }
+
+  /** Insere crumbs dinâmicos (resolvidos em runtime) antes do item ativo. */
+  setDynamicParents(parents: BreadcrumbCrumb[]): void {
+    this._dynamicParents.set(parents);
   }
 
   private build(): BreadcrumbCrumb[] {

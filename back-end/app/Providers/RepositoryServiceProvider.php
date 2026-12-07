@@ -4,20 +4,37 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository;
-
-use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract;
-
-use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoReadRepository;
-
+use App\Repository\PlanoEntregaContribuicao\Contracts\PlanoEntregaContribuicaoReadRepositoryContract;
+use App\Repository\PlanoEntregaContribuicao\Contracts\PlanoEntregaContribuicaoWriteRepositoryContract;
+use App\Repository\PlanoEntregaContribuicao\Eloquent\EloquentPlanoEntregaContribuicaoReadRepository;
+use App\Repository\PlanoEntregaContribuicao\Eloquent\EloquentPlanoEntregaContribuicaoWriteRepository;
 use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalhoConsolidacaoContribuicaoReadRepositoryContract;
-
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Contracts\PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract;
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoReadRepository;
+use App\Repository\PlanoTrabalhoConsolidacaoContribuicao\Eloquent\EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository;
+use App\Repository\Planejamento\Contracts\PlanejamentoReadRepositoryContract;
+use App\Repository\Planejamento\Eloquent\EloquentPlanejamentoReadRepository;
+use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoReadRepositoryContract;
+use App\Repository\PlanoEntregaEntregaVinculo\Contracts\PlanoEntregaEntregaVinculoWriteRepositoryContract;
+use App\Repository\PlanoEntregaEntregaVinculo\Eloquent\EloquentPlanoEntregaEntregaVinculoReadRepository;
+use App\Repository\PlanoEntregaEntregaVinculo\Eloquent\EloquentPlanoEntregaEntregaVinculoWriteRepository;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaReadRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Contracts\PlanoEntregaEntregaWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntrega\Eloquent\EloquentPlanoEntregaEntregaReadRepository;
 use App\Repository\PlanoEntregaEntrega\Eloquent\EloquentPlanoEntregaEntregaWriteRepository;
+use App\Repository\Entrega\Contracts\EntregaReadRepositoryContract;
+use App\Repository\Entrega\Contracts\EntregaWriteRepositoryContract;
+use App\Repository\Entrega\Eloquent\EloquentEntregaReadRepository;
+use App\Repository\Entrega\Eloquent\EloquentEntregaWriteRepository;
+
 use App\Repository\PlanoEntregaEntregaProgresso\Contracts\PlanoEntregaEntregaProgressoReadRepositoryContract;
+use App\Repository\PlanoEntregaEntregaProgresso\Contracts\PlanoEntregaEntregaProgressoWriteRepositoryContract;
 use App\Repository\PlanoEntregaEntregaProgresso\Eloquent\EloquentPlanoEntregaEntregaProgressoReadRepository;
+use App\Repository\PlanoEntregaEntregaProgresso\Eloquent\EloquentPlanoEntregaEntregaProgressoWriteRepository;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Contracts\PlanoEntregaEntregaRegistroExecucaoReadRepositoryContract;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Contracts\PlanoEntregaEntregaRegistroExecucaoWriteRepositoryContract;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Eloquent\EloquentPlanoEntregaEntregaRegistroExecucaoReadRepository;
+use App\Repository\PlanoEntregaEntregaRegistroExecucao\Eloquent\EloquentPlanoEntregaEntregaRegistroExecucaoWriteRepository;
 use App\Repository\Afastamento\Contracts\AfastamentoReadRepositoryContract;
 
 use App\Repository\Afastamento\Contracts\AfastamentoWriteRepositoryContract;
@@ -106,6 +123,11 @@ use App\Repository\PlanoEntrega\Eloquent\EloquentPlanoEntregaReadRepository;
 
 use App\Repository\PlanoEntrega\Eloquent\EloquentPlanoEntregaWriteRepository;
 
+use App\Repository\PlanoEntregaCiencia\Contracts\PlanoEntregaCienciaReadRepositoryContract;
+use App\Repository\PlanoEntregaCiencia\Contracts\PlanoEntregaCienciaWriteRepositoryContract;
+use App\Repository\PlanoEntregaCiencia\Eloquent\EloquentPlanoEntregaCienciaReadRepository;
+use App\Repository\PlanoEntregaCiencia\Eloquent\EloquentPlanoEntregaCienciaWriteRepository;
+
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoReadRepositoryContract;
 
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoWriteRepositoryContract;
@@ -169,6 +191,10 @@ use App\Repository\MuralAvisoLeitura\Contracts\MuralAvisoLeituraReadRepositoryCo
 use App\Repository\MuralAvisoLeitura\Contracts\MuralAvisoLeituraWriteRepositoryContract;
 use App\Repository\MuralAvisoLeitura\Eloquent\EloquentMuralAvisoLeituraReadRepository;
 use App\Repository\MuralAvisoLeitura\Eloquent\EloquentMuralAvisoLeituraWriteRepository;
+use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialReadRepositoryContract;
+use App\Repository\AcompanhamentoEspecial\Contracts\AcompanhamentoEspecialWriteRepositoryContract;
+use App\Repository\AcompanhamentoEspecial\Eloquent\EloquentAcompanhamentoEspecialReadRepository;
+use App\Repository\AcompanhamentoEspecial\Eloquent\EloquentAcompanhamentoEspecialWriteRepository;
 use App\Repository\Sipec\SipecUnidade\Contracts\SipecUnidadeReadRepositoryContract;
 use App\Repository\Sipec\SipecUnidade\Contracts\SipecUnidadeWriteRepositoryContract;
 use App\Repository\Sipec\SipecUnidade\Eloquent\EloquentSipecUnidadeReadRepository;
@@ -344,6 +370,15 @@ final class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             PlanoEntregaWriteRepositoryContract::class,
             EloquentPlanoEntregaWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaCienciaReadRepositoryContract::class,
+            EloquentPlanoEntregaCienciaReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoEntregaCienciaWriteRepositoryContract::class,
+            EloquentPlanoEntregaCienciaWriteRepository::class,
         );
 
         $this->app->bind(
@@ -655,8 +690,32 @@ final class RepositoryServiceProvider extends ServiceProvider
             EloquentPlanoEntregaEntregaWriteRepository::class,
         );
         $this->app->bind(
+            EntregaReadRepositoryContract::class,
+            EloquentEntregaReadRepository::class,
+        );
+        $this->app->bind(
+            EntregaWriteRepositoryContract::class,
+            EloquentEntregaWriteRepository::class,
+        );
+
+        $this->app->bind(
             PlanoEntregaEntregaProgressoReadRepositoryContract::class,
             EloquentPlanoEntregaEntregaProgressoReadRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaProgressoWriteRepositoryContract::class,
+            EloquentPlanoEntregaEntregaProgressoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaRegistroExecucaoReadRepositoryContract::class,
+            EloquentPlanoEntregaEntregaRegistroExecucaoReadRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaRegistroExecucaoWriteRepositoryContract::class,
+            EloquentPlanoEntregaEntregaRegistroExecucaoWriteRepository::class,
         );
 
         $this->app->bind(
@@ -677,12 +736,44 @@ final class RepositoryServiceProvider extends ServiceProvider
         );
 
         $this->app->bind(
+            AcompanhamentoEspecialReadRepositoryContract::class,
+            EloquentAcompanhamentoEspecialReadRepository::class,
+        );
+        $this->app->bind(
+            AcompanhamentoEspecialWriteRepositoryContract::class,
+            EloquentAcompanhamentoEspecialWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaContribuicaoReadRepositoryContract::class,
+            EloquentPlanoEntregaContribuicaoReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoEntregaContribuicaoWriteRepositoryContract::class,
+            EloquentPlanoEntregaContribuicaoWriteRepository::class,
+        );
+
+        $this->app->bind(
             PlanoTrabalhoConsolidacaoContribuicaoReadRepositoryContract::class,
             EloquentPlanoTrabalhoConsolidacaoContribuicaoReadRepository::class,
         );
         $this->app->bind(
             PlanoTrabalhoConsolidacaoContribuicaoWriteRepositoryContract::class,
             EloquentPlanoTrabalhoConsolidacaoContribuicaoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanoEntregaEntregaVinculoReadRepositoryContract::class,
+            EloquentPlanoEntregaEntregaVinculoReadRepository::class,
+        );
+        $this->app->bind(
+            PlanoEntregaEntregaVinculoWriteRepositoryContract::class,
+            EloquentPlanoEntregaEntregaVinculoWriteRepository::class,
+        );
+
+        $this->app->bind(
+            PlanejamentoReadRepositoryContract::class,
+            EloquentPlanejamentoReadRepository::class,
         );
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\PlanoEntrega;
+use App\Repository\PlanoEntregaCienciaRepository;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\PlanoTrabalhoConsolidacaoRepository;
 use App\Repository\PlanoTrabalhoRepository;
@@ -24,6 +25,7 @@ beforeEach(function () {
     $this->planoTrabalhoRepository = Mockery::mock(PlanoTrabalhoRepository::class);
     $this->consolidacaoRepository = Mockery::mock(PlanoTrabalhoConsolidacaoRepository::class);
     $this->planoEntregaRepository = Mockery::mock(PlanoEntregaRepository::class);
+    $this->planoEntregaCienciaRepository = Mockery::mock(PlanoEntregaCienciaRepository::class);
     $this->aguardandoAssinatura = Mockery::mock(AguardandoMinhaAssinaturaDataProvider::class);
     $this->aguardandoAvaliacao = Mockery::mock(AguardandoMinhaAvaliacaoDataProvider::class);
     $this->aguardandoRegistroExecucao = Mockery::mock(AguardandoMeuRegistroExecucaoDataProvider::class);
@@ -31,11 +33,15 @@ beforeEach(function () {
     $this->homologacaoPendentePE = Mockery::mock(HomologacaoPendentePEDataProvider::class);
     $this->registroExecucaoAtrasoPE = Mockery::mock(RegistroExecucaoAtrasoPEDataProvider::class);
 
+    // Por padrão, sem ciências pendentes (testes específicos sobrescrevem).
+    $this->planoEntregaCienciaRepository->shouldReceive('countPendentesPorUnidades')->andReturn(0)->byDefault();
+
     $this->provider = new PendenciasUsuario(
         $this->unidadeRepository,
         $this->planoTrabalhoRepository,
         $this->consolidacaoRepository,
         $this->planoEntregaRepository,
+        $this->planoEntregaCienciaRepository,
         $this->aguardandoAssinatura,
         $this->aguardandoAvaliacao,
         $this->aguardandoRegistroExecucao,
@@ -102,6 +108,7 @@ describe('PendenciasUsuario::getData', function () {
             'registros_execucao_pt_atraso' => 1,
             'avaliacoes_pt_pendentes' => 5,
             'avaliacoes_pe_pendentes' => 0,
+            'ciencias_pe_pendentes' => 0,
         ]);
     });
 
@@ -158,6 +165,7 @@ describe('PendenciasUsuario::getData', function () {
             'registros_execucao_pt_atraso' => 0,
             'avaliacoes_pt_pendentes' => 10,
             'avaliacoes_pe_pendentes' => 2,
+            'ciencias_pe_pendentes' => 0,
         ]);
     });
 
@@ -180,6 +188,7 @@ describe('PendenciasUsuario::getData', function () {
             'registros_execucao_pt_atraso' => 0,
             'avaliacoes_pt_pendentes' => 0,
             'avaliacoes_pe_pendentes' => 0,
+            'ciencias_pe_pendentes' => 0,
         ]);
     });
 

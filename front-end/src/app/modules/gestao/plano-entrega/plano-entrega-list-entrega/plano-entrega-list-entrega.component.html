@@ -7,6 +7,15 @@
         </span>
     </ng-template>
     <columns>
+        <column title="" icon="bi bi-star" hint="Acompanhamento Especial" [width]="48" [minWidth]="48" [template]="columnAcompanhamento">
+            <ng-template let-row="row" #columnAcompanhamento>
+                <button type="button" class="btn btn-link p-0" title="Acompanhamento Especial"
+                    (click)="onAcompanhamentoClick($event, row)" [disabled]="row._status === 'ADD'">
+                    <i class="bi" [class.bi-star-fill]="isMarcada(row)" [class.bi-star]="!isMarcada(row)"
+                        [style.color]="isMarcada(row) ? '#b45309' : '#495057'"></i>
+                </button>
+            </ng-template>
+        </column>
         <column [title]="'Entrega\nDemandante/Destinatário'" [template]="columnEntregaCliente" [editTemplate]="columnEntregaCliente">
             <ng-template let-row="row" #columnEntregaCliente>
                 <h6>{{row.descricao}}</h6>

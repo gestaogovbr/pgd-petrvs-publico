@@ -1,0 +1,16 @@
+<div class="execucao-grafico">
+  <h3 class="text-up-01 mb-2">Execução da Meta</h3>
+
+  @if (semRegistros()) {
+    <p class="text-muted mb-2">Nenhum registro de execução cadastrado.</p>
+  }
+
+  <div class="grafico-canvas">
+    <canvas baseChart
+      [data]="chartData()"
+      [options]="chartOptions()"
+      [plugins]="chartPlugins"
+      type="line">
+    </canvas>
+  </div>
+</div>

@@ -67,6 +67,11 @@ class UnidadeIntegranteRepository
         return $this->readRepository->findAllComAtribuicoesAtivasByUsuario($usuarioId);
     }
 
+    public function isUsuarioIntegranteAtivo(string $unidadeId, string $usuarioId): bool
+    {
+        return $this->readRepository->isUsuarioIntegranteAtivo($unidadeId, $usuarioId);
+    }
+
     public function countLotadosByUnidade(string $unidadeId): int
     {
         return $this->readRepository->countLotadosByUnidade($unidadeId);

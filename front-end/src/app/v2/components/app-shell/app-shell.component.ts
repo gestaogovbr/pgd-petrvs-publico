@@ -185,6 +185,9 @@ export class AppShellV2Component implements OnInit {
     let items: any[] = [];
     if (hasGestao)       items = [...(app.moduloGestao   || [])];
     else if (hasExecucao) items = [...(app.moduloExecucao || [])];
+    if (this.auth.isUsuarioConsulta()) {
+      items = items.filter((item: { route?: string[] }) => !this.isAcompanhamentoEspecialMenuItem(item));
+    }
     if (this.auth.hasPermissionTo('CTXT_DEV')) {
       const devItems = (app.moduloDev || []).filter(
         (item: { route?: string[] }) => !this.isImpersonateMenuItem(item) || this.auth.isAdmin()
@@ -196,6 +199,11 @@ export class AppShellV2Component implements OnInit {
 
   private isImpersonateMenuItem(item: { route?: string[] }): boolean {
     return item?.route?.[0] === 'impersonate';
+  }
+
+  /** Item "Acompanhamento Especial" (rota gestao/acompanhamento-especial), oculto para usuários Consulta. */
+  private isAcompanhamentoEspecialMenuItem(item: { route?: string[] }): boolean {
+    return item?.route?.[0] === 'gestao' && item?.route?.[1] === 'acompanhamento-especial';
   }
 
   hasPermission(permition: string | undefined): boolean {

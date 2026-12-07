@@ -1,0 +1,343 @@
+<div class="acomp-tree-toolbar">
+  <div class="acomp-tree-toolbar-actions">
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="expandirTudo()">Expandir tudo</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="recolherTudo()">Recolher tudo</button>
+  </div>
+  <div class="acomp-agrupar-por">
+    <label class="form-label mb-0" for="agrupamento">Agrupar por</label>
+    <select
+      id="agrupamento"
+      class="form-select form-select-sm"
+      [ngModel]="agrupamento()"
+      (ngModelChange)="onAgrupamento($event)"
+    >
+      <option value="unidade">Unidade</option>
+      <option value="categoria">Categoria de Acompanhamento</option>
+    </select>
+  </div>
+</div>
+
+@if (nodes().length === 0) {
+  <div class="br-table acompanhamento-table acomp-filtros-grid">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Entrega</th>
+            <th scope="col">Execução prevista para</th>
+            <th scope="col">Esforço</th>
+            <th scope="col">Progresso da Meta</th>
+            <th scope="col">Participantes</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Plano de Entregas</th>
+            <th scope="col" class="col-categoria">Categoria temática</th>
+          </tr>
+          <ng-container *ngTemplateOutlet="filtrosTpl" />
+        </thead>
+      </table>
+    </div>
+  </div>
+  <p class="text-center p-3 text-muted">Nenhuma entrega encontrada com os filtros do grid.</p>
+}
+
+<ul class="hierarquia-tree acomp-tree" role="tree">
+  @for (node of nodes(); track node.key) {
+    <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: node }" />
+  }
+</ul>
+
+<ng-template #nodeTpl let-node>
+  <li class="acomp-tree-node" role="treeitem" [attr.aria-expanded]="isExpanded(node)">
+    <div class="acomp-tree-row">
+      @if (podeExpandir(node)) {
+        <button
+          type="button"
+          class="acomp-tree-caret"
+          [attr.aria-expanded]="isExpanded(node)"
+          (click)="toggle(node, $event)"
+        >
+          <i class="bi" [class.bi-caret-down-fill]="isExpanded(node)" [class.bi-caret-right-fill]="!isExpanded(node)"></i>
+        </button>
+      } @else {
+        <span class="acomp-tree-caret-spacer"></span>
+      }
+
+      <h3 class="grupo-titulo mb-0">
+        @if (node.data?.cor) {
+          <span class="cor-dot" [style.background]="node.data.cor"></span>
+        }
+        {{ node.label }}
+      </h3>
+    </div>
+
+    @if (isExpanded(node)) {
+      @if (node.data?.entregas?.length) {
+        <div class="br-table acompanhamento-table">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('entregaNome')"
+                    (keydown.enter)="onSort('entregaNome')"
+                    (keydown.space)="onSort('entregaNome'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('entregaNome')"
+                  >
+                    Entrega <i [class]="sortIcon('entregaNome')" aria-hidden="true"></i>
+                  </th>
+                  <th
+                    scope="col"
+                    class="sortable col-data"
+                    tabindex="0"
+                    (click)="onSort('data_inicio')"
+                    (keydown.enter)="onSort('data_inicio')"
+                    (keydown.space)="onSort('data_inicio'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('data_inicio')"
+                  >
+                    Execução prevista para <i [class]="sortIcon('data_inicio')" aria-hidden="true"></i>
+                  </th>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('esforco_planejado')"
+                    (keydown.enter)="onSort('esforco_planejado')"
+                    (keydown.space)="onSort('esforco_planejado'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('esforco_planejado')"
+                  >
+                    Esforço <i [class]="sortIcon('esforco_planejado')" aria-hidden="true"></i>
+                  </th>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('valor_atingido')"
+                    (keydown.enter)="onSort('valor_atingido')"
+                    (keydown.space)="onSort('valor_atingido'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('valor_atingido')"
+                  >
+                    Progresso da Meta <i [class]="sortIcon('valor_atingido')" aria-hidden="true"></i>
+                  </th>
+                  <th scope="col">Participantes</th>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('situacao')"
+                    (keydown.enter)="onSort('situacao')"
+                    (keydown.space)="onSort('situacao'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('situacao')"
+                  >
+                    Situação <i [class]="sortIcon('situacao')" aria-hidden="true"></i>
+                  </th>
+                  <th
+                    scope="col"
+                    class="sortable"
+                    tabindex="0"
+                    (click)="onSort('plano_rotulo')"
+                    (keydown.enter)="onSort('plano_rotulo')"
+                    (keydown.space)="onSort('plano_rotulo'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('plano_rotulo')"
+                  >
+                    Plano de Entregas <i [class]="sortIcon('plano_rotulo')" aria-hidden="true"></i>
+                  </th>
+                  <th
+                    scope="col"
+                    class="sortable col-categoria"
+                    tabindex="0"
+                    [title]="tooltipCategoria()"
+                    (click)="onSort('categoria_nome')"
+                    (keydown.enter)="onSort('categoria_nome')"
+                    (keydown.space)="onSort('categoria_nome'); $event.preventDefault()"
+                    [attr.aria-sort]="ariaSort('categoria_nome')"
+                  >
+                    Categoria temática
+                    <i class="bi bi-info-circle" [title]="tooltipCategoria()" aria-hidden="true"></i>
+                    <i [class]="sortIcon('categoria_nome')" aria-hidden="true"></i>
+                  </th>
+                </tr>
+                <ng-container *ngTemplateOutlet="filtrosTpl" />
+              </thead>
+              <tbody>
+                @for (row of node.data.entregas; track row.id) {
+                  <tr>
+                    <td data-th="Entrega">
+                      <div class="d-flex align-items-start gap-2">
+                        <button
+                          type="button"
+                          class="btn-acompanhamento flex-shrink-0"
+                          aria-pressed="true"
+                          aria-label="Remover do Acompanhamento Especial"
+                          title="Remover do Acompanhamento Especial"
+                          (click)="desmarcar.emit(row)"
+                        >
+                          <svg viewBox="0 0 24 24" width="22.5" height="22.5" aria-hidden="true" fill="#b45309" stroke="none" stroke-width="1.5" stroke-linejoin="round">
+                            <path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.46L12 17.9l-5.8 3.05 1.1-6.46-4.69-4.58 6.49-.94L12 2.5z" />
+                          </svg>
+                        </button>
+                        <div>
+                          <button type="button" class="acomp-link text-weight-semi-bold" (click)="abrirEntrega.emit(row)">
+                            {{ row.entregaNome || '-' }}
+                          </button>
+                          <div class="d-flex align-items-center gap-1 mt-1">
+                            @if (row.vinculo_planejamento) { <span title="Planejamento Institucional">🎯</span> }
+                            @if (row.vinculo_cadeia_valor) { <span title="Cadeia de Valor">🟩</span> }
+                            @if (row.vinculo_entrega_superior) { <span title="Entrega de Unidade Superior">⬆</span> }
+                            @if (row.vinculo_entrega_subordinada) { <span title="Entrega de Unidade Subordinada">⬇</span> }
+                          </div>
+                          @if (row.ponto_focal_nome) {
+                            <small class="d-block text-muted"><i class="fas fa-user-check mr-1"></i>{{ row.ponto_focal_nome }}</small>
+                          }
+                        </div>
+                      </div>
+                    </td>
+                    <td data-th="Execução prevista para" class="col-data">
+                      <span class="d-block">{{ formatarData(row.data_inicio) }}</span>
+                      <span class="d-block">{{ formatarData(row.data_fim) }}</span>
+                    </td>
+                    <td data-th="Esforço">
+                      <span class="d-block">Planejado: {{ row.esforco_planejado | number:'1.1-1' }}h</span>
+                      <span class="d-block">Realizado: {{ row.esforco_realizado | number:'1.1-1' }}h</span>
+                    </td>
+                    <td data-th="Progresso da Meta">
+                      @let preenchimento = preenchimentoBarra(row);
+                      <div class="barra-meta">
+                        <div class="barra-valor">
+                          @if (row.valor_atingido > row.progresso_inicio) {
+                            <small class="text-weight-semi-bold" [style.left.%]="preenchimento">
+                              {{ row.valor_atingido | metaValor:row.tipo_meta }}
+                            </small>
+                          }
+                        </div>
+                        <div class="barra-progresso" [title]="'Valor atingido: ' + (row.valor_atingido | metaValor:row.tipo_meta)">
+                          <div class="barra-progresso-preenchimento" [style.width.%]="preenchimento"></div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                          <small class="text-muted">{{ row.progresso_inicio | metaValor:row.tipo_meta }}</small>
+                          <small class="text-muted">{{ row.meta_valor | metaValor:row.tipo_meta }}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-th="Participantes">
+                      <div class="d-flex align-items-center flex-wrap gap-1">
+                        @for (p of row.participantes; track p.nome) {
+                          <avatar-iniciais [nome]="p.nome" />
+                        }
+                        @if (row.participantes.length === 0) {
+                          <small class="text-muted">-</small>
+                        }
+                      </div>
+                    </td>
+                    <td data-th="Situação">
+                      <br-tag shape="rounded" density="small" [bgColor]="situacaoColor(row.situacao)">{{ row.situacao_label }}</br-tag>
+                      @if (row.situacao_complementar) {
+                        <small class="d-block text-danger">{{ row.situacao_complementar }}</small>
+                      }
+                    </td>
+                    <td data-th="Plano de Entregas">
+                      <button type="button" class="acomp-link" (click)="abrirPlano.emit(row)">
+                        {{ row.plano_numero || row.plano_rotulo }}
+                      </button>
+                    </td>
+                    <td data-th="Categoria temática" class="col-categoria">
+                      <acompanhamento-categoria-celula
+                        [entregaId]="row.id"
+                        [categoriaId]="row.categoria_id"
+                        [categoriaNome]="row.categoria_nome"
+                        [categoriaCor]="row.categoria_cor"
+                        [categorias]="categorias()"
+                        (alterado)="alterado.emit()" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      @if (temFilhos(node)) {
+        <ul>
+          @for (child of node.children ?? []; track child.key) {
+            <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child }" />
+          }
+        </ul>
+      }
+    }
+  </li>
+</ng-template>
+
+<ng-template #filtrosTpl>
+  <tr class="filtros-colunas">
+    <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-entregaNome"
+        aria-label="Filtrar por entrega"
+        [ngModel]="valorFiltro('entregaNome')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('entregaNome', $event)"
+      />
+    </th>
+    <th class="col-data">
+      <input
+        type="date"
+        class="form-control form-control-sm"
+        name="filtro-data-inicio"
+        aria-label="Filtrar por data início"
+        [ngModel]="valorFiltro('data_inicio')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('data_inicio', $event)"
+      />
+    </th>
+    <th></th>
+    <th></th>
+    <th></th>
+    <th>
+      <select
+        class="form-select form-select-sm"
+        name="filtro-situacao"
+        aria-label="Filtrar por situação"
+        [ngModel]="valorFiltro('situacao')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('situacao', $event)"
+      >
+        <option value="">Todas</option>
+        @for (situacao of situacoes; track situacao) {
+          <option [value]="situacao">{{ situacao }}</option>
+        }
+      </select>
+    </th>
+    <th>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        name="filtro-plano"
+        aria-label="Filtrar por plano de entregas"
+        [ngModel]="valorFiltro('plano_rotulo')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('plano_rotulo', $event)"
+      />
+    </th>
+    <th class="col-categoria">
+      <select
+        class="form-select form-select-sm"
+        name="filtro-categoria"
+        aria-label="Filtrar por categoria temática"
+        [ngModel]="valorFiltro('categoria_nome')"
+        [ngModelOptions]="{standalone: true}"
+        (ngModelChange)="onFiltroColuna('categoria_nome', $event)"
+      >
+        <option value="">Todas</option>
+        @for (categoria of categorias(); track categoria.id) {
+          <option [value]="categoria.nome">{{ categoria.nome }}</option>
+        }
+        <option [value]="semCategoria">{{ semCategoria }}</option>
+      </select>
+    </th>
+  </tr>
+</ng-template>

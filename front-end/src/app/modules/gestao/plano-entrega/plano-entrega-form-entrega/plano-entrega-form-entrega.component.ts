@@ -31,6 +31,8 @@ import { Checklist } from 'src/app/models/atividade.model';
 import { InputSelectComponent } from 'src/app/components/input/input-select/input-select.component';
 import { PlanoEntregaDaoService } from 'src/app/dao/plano-entrega-dao.service';
 import { PlanoTrabalho } from 'src/app/models/plano-trabalho.model';
+import { AcompanhamentoEspecialApiClient } from 'src/app/modules/gestao/acompanhamento-especial/infra/acompanhamento-especial-api.client';
+import { ACOMPANHAMENTO_CONFIRMAR_REMOCAO } from 'src/app/modules/gestao/acompanhamento-especial/domain/types';
 
 @Component({
     selector: 'plano-entrega-form-entrega',
@@ -77,6 +79,8 @@ export class PlanoEntregaFormEntregaComponent extends PageFormBase<PlanoEntregaE
   public etiquetas: LookupItem[] = [];
   public etiquetasAscendentes: LookupItem[] = [];
   public dataFim?: Date;
+  public acompanhamentoApi: AcompanhamentoEspecialApiClient;
+  public marcada = false;
 
   constructor(public injector: Injector) {
     super(injector, PlanoEntregaEntrega, PlanoEntregaEntregaDaoService);
@@ -90,6 +94,7 @@ export class PlanoEntregaFormEntregaComponent extends PageFormBase<PlanoEntregaE
     this.cadeiaValorProcessoDao = injector.get<CadeiaValorProcessoDaoService>(CadeiaValorProcessoDaoService);
     this.planejamentoObjetivoDao = injector.get<PlanejamentoObjetivoDaoService>(PlanejamentoObjetivoDaoService);
     this.planoEntregaService = injector.get<PlanoEntregaService>(PlanoEntregaService);
+    this.acompanhamentoApi = injector.get<AcompanhamentoEspecialApiClient>(AcompanhamentoEspecialApiClient);
     this.modalWidth = 700;
     this.join = [
       "entrega", 
@@ -146,6 +151,45 @@ export class PlanoEntregaFormEntregaComponent extends PageFormBase<PlanoEntregaE
     this.unidadeId = this.metadata?.unidade_id;
     if (this.metadata?.data_fim) this.dataFim = this.metadata?.data_fim;
     this.entity = this.metadata?.entrega as PlanoEntregaEntrega;
+    this.refreshMarcacao();
+  }
+
+  public get podeMarcarAcompanhamento(): boolean {
+    return !!this.entity?.id && this.entity._status !== 'ADD';
+  }
+
+  public refreshMarcacao(): void {
+    if (!this.podeMarcarAcompanhamento) {
+      this.marcada = false;
+      return;
+    }
+    this.acompanhamentoApi.marcacoes([this.entity!.id]).subscribe({
+      next: (ids) => {
+        this.marcada = ids.includes(this.entity!.id);
+        this.cdRef.detectChanges();
+      },
+    });
+  }
+
+  public async toggleAcompanhamento(): Promise<void> {
+    if (!this.podeMarcarAcompanhamento) return;
+    if (this.marcada) {
+      const confirm = await this.dialog.confirm('Acompanhamento Especial', ACOMPANHAMENTO_CONFIRMAR_REMOCAO);
+      if (!confirm) return;
+      this.acompanhamentoApi.desmarcar(this.entity!.id).subscribe({
+        next: () => {
+          this.marcada = false;
+          this.cdRef.detectChanges();
+        },
+      });
+      return;
+    }
+    this.acompanhamentoApi.marcar(this.entity!.id).subscribe({
+      next: () => {
+        this.marcada = true;
+        this.cdRef.detectChanges();
+      },
+    });
   }
 
   public validate = (control: AbstractControl, controlName: string) => {
@@ -224,6 +268,7 @@ export class PlanoEntregaFormEntregaComponent extends PageFormBase<PlanoEntregaE
     if (this.dataFim) form.controls.data_fim.setValue(this.dataFim);
     
     await this.loadEtiquetas();
+    this.refreshMarcacao();
   }
 
   public async initializeData(form: FormGroup) {

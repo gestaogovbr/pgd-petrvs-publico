@@ -28,8 +28,7 @@ export class OcorrenciaApiClient extends TenantV2ResourceApiBase {
     if (termo) {
       params['filters[termo]'] = termo;
     }
-    return this.http.get<unknown>(this.resourceUrl('/agentes'), { params })
-      .pipe(map(response => TenantV2ResourceApiBase.mapLaravelWrappedPage<AgenteOption>(response, size)));
+    return this.getCollectionPaged<AgenteOption>(params, size, '/agentes');
   }
 
   criar(payload: any): Observable<Ocorrencia> {

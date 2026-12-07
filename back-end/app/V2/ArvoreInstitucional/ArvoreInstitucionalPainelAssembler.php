@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\V2\ArvoreInstitucional;
 
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use App\V2\ArvoreInstitucional\DTOs\EntregaDetalheLinhaDTO;
 use App\V2\ArvoreInstitucional\DTOs\EntregasResumoDTO;
 use App\V2\ArvoreInstitucional\DTOs\EsforcoResumoDTO;
@@ -45,8 +46,8 @@ final class ArvoreInstitucionalPainelAssembler
                 disponivel_horas: $disponivel,
                 planejado_horas: $planejado,
                 executado_horas: $executado,
-                planejado_percentual_disponivel: ArvoreInstitucionalEsforcoSupport::percentual($planejado, $disponivel),
-                executado_percentual_planejado: ArvoreInstitucionalEsforcoSupport::percentual($executado, $planejado),
+                planejado_percentual_disponivel: EsforcoPlanoTrabalhoSqlSupport::percentual($planejado, $disponivel),
+                executado_percentual_planejado: EsforcoPlanoTrabalhoSqlSupport::percentual($executado, $planejado),
                 mostrar_disponivel: $visibilidade['mostrar_disponivel'],
                 mostrar_planejado: $visibilidade['mostrar_planejado'],
                 mostrar_executado: $visibilidade['mostrar_executado'],
@@ -56,15 +57,15 @@ final class ArvoreInstitucionalPainelAssembler
                 participantes_somente_unidade_propria: $somentePropria,
                 participantes_somente_outras_unidades: $somenteOutras,
                 participantes_em_ambas: $emAmbas,
-                percentual_somente_unidade_propria: ArvoreInstitucionalEsforcoSupport::percentual((float) $somentePropria, (float) $totalParticipantes),
-                percentual_somente_outras_unidades: ArvoreInstitucionalEsforcoSupport::percentual((float) $somenteOutras, (float) $totalParticipantes),
-                percentual_em_ambas: ArvoreInstitucionalEsforcoSupport::percentual((float) $emAmbas, (float) $totalParticipantes),
+                percentual_somente_unidade_propria: EsforcoPlanoTrabalhoSqlSupport::percentual((float) $somentePropria, (float) $totalParticipantes),
+                percentual_somente_outras_unidades: EsforcoPlanoTrabalhoSqlSupport::percentual((float) $somenteOutras, (float) $totalParticipantes),
+                percentual_em_ambas: EsforcoPlanoTrabalhoSqlSupport::percentual((float) $emAmbas, (float) $totalParticipantes),
             ),
             entregas: new EntregasResumoDTO(
                 total_entregas: $totalEntregas,
                 total_entregas_avaliadas: $totalEntregasAvaliadas,
                 entregas_concluidas: $concluidas,
-                percentual_concluidas: ArvoreInstitucionalEsforcoSupport::percentual((float) $concluidas, $basePercentual),
+                percentual_concluidas: EsforcoPlanoTrabalhoSqlSupport::percentual((float) $concluidas, $basePercentual),
             ),
         );
     }

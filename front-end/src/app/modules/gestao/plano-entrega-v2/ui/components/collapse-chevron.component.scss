@@ -1,0 +1,8 @@
+.collapse-chevron {
+  display: inline-block;
+  transition: transform 0.2s;
+
+  &--expanded {
+    transform: rotate(180deg);
+  }
+}

@@ -161,9 +161,8 @@
             <ng-template let-row="row" #columnPEVigente>
                 <a *ngIf="row.peVigenteId" class="nav-link px-0" role="button"
                     (click)="go.navigate({
-                        route: ['gestao', 'plano-entrega'],
+                        route: ['gestao', 'plano-entrega-v2'],
                         params: {
-                            planejamento: true,
                             filter: {
                                 unidade_id: row.unidade_id,
                                 data_filtro: 'VIGENTE',

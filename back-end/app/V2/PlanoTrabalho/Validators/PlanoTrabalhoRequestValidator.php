@@ -50,6 +50,7 @@ class PlanoTrabalhoRequestValidator
             'modalidade_pgd' => ['required', 'string', Rule::in(ModalidadePgd::keys())],
             'justificativa_modalidade' => ['nullable', 'string', 'max:500'],
             'clone_de' => ['nullable', 'uuid'],
+            'usar_contribuicoes_chefia' => ['sometimes', 'boolean'],
         ], [
             'usuario_id.required' => 'O participante é obrigatório.',
             'usuario_id.uuid' => 'O valor informado para o participante é inválido.',

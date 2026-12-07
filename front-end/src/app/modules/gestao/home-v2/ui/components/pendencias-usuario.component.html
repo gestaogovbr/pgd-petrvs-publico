@@ -43,6 +43,15 @@
                   </a>
                 </li>
               }
+              @if (data()!.ciencias_pe_pendentes > 0) {
+                <li class="d-flex justify-content-between py-1">
+                  <span>Ciências de alteração pendentes</span>
+                  <a class="fw-bold text-decoration-none ms-3" role="link" tabindex="0"
+                    (click)="irParaCiencias()" (keydown.enter)="irParaCiencias()">
+                    {{ data()!.ciencias_pe_pendentes }}
+                  </a>
+                </li>
+              }
             </ul>
           } @else {
             <div class="d-flex flex-column align-items-center justify-content-center text-muted py-4">

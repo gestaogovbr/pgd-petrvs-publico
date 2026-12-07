@@ -1,0 +1,746 @@
+<div class="br-mainpanel container-fluid py-3 govbr-v2">
+  <app-breadcrumb />
+
+  @if (loading()) {
+    <div class="d-flex justify-content-center p-5">
+      <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+    </div>
+  } @else if (erro()) {
+    <div class="text-center text-muted py-5"><p>{{ erro() }}</p></div>
+  } @else if (entrega(); as e) {
+
+    <!-- Cabeçalho -->
+    <div class="row align-items-center mb-4">
+      <div class="col-12 col-md-7">
+        <h2 class="mb-0">Entrega #{{ e.numero }}</h2>
+      </div>
+      <div class="col-12 col-md-5 mt-2 mt-md-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-start justify-content-md-end">
+          @if (podeIniciar()) {
+            <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="iniciar()">Iniciar</br-button>
+          }
+          @if (podePausar()) {
+            <br-button emphasis="secondary" density="small" [disabled]="salvandoAcao()" (click)="abrirPausar()">Pausar</br-button>
+          }
+          @if (podeContinuar()) {
+            <br-button emphasis="primary" density="small" [isLoading]="salvandoAcao()" (click)="continuar()">Continuar</br-button>
+          }
+          @if (podeFinalizar()) {
+            <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="finalizar()">Finalizar</br-button>
+          }
+          @if (podeCancelarFinalizacao()) {
+            <br-button emphasis="secondary" density="small" [isLoading]="salvandoAcao()" (click)="cancelarFinalizacao()">Cancelar finalização</br-button>
+          }
+          @if (podeExcluir()) {
+            <br-button emphasis="secondary" density="small" [disabled]="salvandoAcao()" (click)="abrirExcluir()">
+              <i class="fas fa-trash mr-1"></i>Excluir Entrega
+            </br-button>
+          }
+          <br-button (click)="voltar()">Voltar</br-button>
+        </div>
+      </div>
+    </div>
+
+    @if (erroAcao()) {
+      <br-message state="danger" class="mb-3" [showIcon]="true">{{ erroAcao() }}</br-message>
+    }
+
+    <!-- BLOCO: RESUMO EXECUTIVO (RN02-RN30) -->
+    <div class="br-card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10">
+        <span class="text-weight-semi-bold text-up-02">Resumo Executivo</span>
+      </div>
+      <div class="card-content">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+          <div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              @for (et of e.etiquetas; track et.key) {
+                <br-tag shape="rounded" density="small" [bgColor]="et.color || '#686868'">
+                  @if (iconeEtiqueta(et.icon); as icone) {
+                    <i [class]="icone" class="mr-1" aria-hidden="true"></i>
+                  }
+                  <span>{{ et.value || '' }}</span>
+                </br-tag>
+              }
+              @if (e.ponto_focal_nome) {
+                <br-tag shape="rounded" density="small" bgColor="#155bcb" title="Ponto Focal da Entrega">
+                  <i class="fas fa-user-check mr-1" aria-hidden="true"></i>
+                  <span>{{ e.ponto_focal_nome }}</span>
+                </br-tag>
+              }
+              @if (e.vinculo_planejamento) {
+                <span title="Vinculada a um ou mais itens do Planejamento Institucional">🎯</span>
+              }
+              @if (e.vinculo_cadeia_valor) {
+                <span title="Vinculada a um ou mais itens da Cadeia de Valor">🟩</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="row gx-4 mt-3">
+          <div class="col-12 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Nome da Entrega</span>
+            <span>{{ e.nome }}</span>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Execução prevista</span>
+            <span>{{ e.data_inicio | date:'dd/MM/yyyy' }} - {{ e.data_fim | date:'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="col-md-2 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary"
+                  title="Apresenta o total do Esforço Planejado para a Entrega, resultante das contribuições planejadas pelos participantes em seus respectivos Planos de Trabalho.">
+              Esforço
+            </span>
+            <span class="d-block">Planejado: {{ e.esforco_planejado | number:'1.1-1' }} h</span>
+            <span class="d-block">Realizado: {{ e.esforco_realizado | number:'1.1-1' }} h ({{ e.esforco_realizado_percentual | number:'1.0-0' }}%)</span>
+          </div>
+          <div class="col-md-2 mb-3">
+            <!-- Barra de progresso (RN12-RN16): valores, sem porcentagem -->
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Progresso da Meta</span>
+            <!-- Valor atingido ACIMA da barra, sob o ponto de preenchimento (cor da barra). -->
+            <div class="position-relative" style="height: 1rem;">
+              @if (e.valor_atingido > 0) {
+                <small class="text-weight-semi-bold position-absolute"
+                  [style.left.%]="progressoVisual()"
+                  style="transform: translateX(-50%); color:#1351b4; bottom:0;">
+                  {{ e.valor_atingido | metaValor:e.tipo_meta }}
+                </small>
+              }
+            </div>
+            <div class="progress position-relative" style="height: 20px; background:#e0e0e0; border-radius:4px; overflow:hidden;">
+              <div [style.width.%]="progressoVisual()"
+                [title]="'Valor atingido: ' + (e.valor_atingido | metaValor:e.tipo_meta)"
+                style="height:100%; background:#1351b4;"></div>
+            </div>
+            <div class="d-flex justify-content-end mt-1">
+              <small class="text-muted">{{ e.meta_valor | metaValor:e.tipo_meta }}</small>
+            </div>
+          </div>
+          <div class="col-md-3 mb-3">
+            <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Participantes</span>
+            <div class="d-flex flex-wrap gap-1">
+              @for (p of e.participantes; track p.usuario_id) {
+                <avatar-iniciais [nome]="p.nome" [titulo]="p.nome + ' — PT #' + p.plano_trabalho_numero" />
+              } @empty {
+                <small class="text-muted">Sem participantes</small>
+              }
+            </div>
+          </div>
+          <div class="col-md-2 mb-3">
+            <!-- #2499 Situação (principal + complementar) -->
+            <br-tag shape="rounded" density="small"
+              [bgColor]="e.situacao === 'FINALIZADA' ? '#168821' : (e.situacao === 'PAUSADA' ? '#e52207' : (e.situacao === 'EM_ANDAMENTO' ? '#155bcb' : '#686868'))"
+              [title]="e.situacao_complementar || e.situacao_label">
+              {{ e.situacao_label }}
+            </br-tag>
+            @if (e.situacao_complementar) {
+              <span class="text-danger text-down-01 d-block" title="Situação complementar">
+                <i class="fas fa-clock mr-1" aria-hidden="true"></i>{{ e.situacao_complementar }}
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOCO: DADOS DA ENTREGA (RN31-RN36) -->
+    <div class="br-card mb-3">
+      <div class="card-header d-flex align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleDados()">
+        <span class="text-weight-semi-bold text-up-02">Dados da Entrega</span>
+        <br-button class="ms-auto" density="small" (click)="$event.stopPropagation(); editarDados()">Editar Dados</br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="dadosExpandido()" />
+      </div>
+      @if (dadosExpandido()) {
+        <div class="card-content">
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Descrição da Entrega</span>
+              <span>{{ e.descricao || '-' }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Destinatário</span>
+              <span>{{ e.destinatario || '-' }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Demandante</span>
+              <span>{{ demandanteLabel(e) }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Tipo de Meta</span>
+              <span>{{ tipoMetaLabel(e.tipo_meta) }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Meta</span>
+              <span>{{ e.meta_valor | metaValor:e.tipo_meta }}</span>
+            </div>
+            <div class="col-md-6 mb-3">
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Descrição da Meta</span>
+              <span>{{ e.descricao_meta || '-' }}</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- BLOCO: ORGANIZAÇÃO DA ENTREGA (RN37-RN47) — scaffolding (#2495) -->
+    <div class="br-card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center p-2x bg-gray-10" style="cursor:pointer" (click)="toggleOrganizacao()">
+        <span class="text-weight-semi-bold text-up-02">Organização da Entrega</span>
+        <app-collapse-chevron [expanded]="organizacaoExpandido()" />
+      </div>
+      @if (organizacaoExpandido()) {
+        <div class="card-content">
+          <!-- #2431 RN39/RN40: Ponto Focal (lotados/vinculados/delegados da unidade da entrega) -->
+          <div class="row">
+            <div class="col-md-6">
+              @if (editandoPontoFocal()) {
+                <agente-publico-select
+                  label="Ponto Focal"
+                  placeholder="Pesquise pelo nome"
+                  opcaoVaziaLabel="Nenhum"
+                  [searchFn]="buscarPontosFocais"
+                  [agenteNome]="pontoFocalSelecionadoNome()"
+                  (agenteSelected)="onPontoFocalSelecionado($event)"
+                  (cleared)="onPontoFocalLimpo()">
+                </agente-publico-select>
+                <br-button emphasis="primary" density="small" class="mt-3 mb-2 me-2" [isLoading]="salvandoPontoFocal()" (click)="salvarPontoFocal()">
+                  Salvar Ponto Focal
+                </br-button>
+                <br-button emphasis="secondary" density="small" class="mt-3 mb-2 mr-2" [disabled]="salvandoPontoFocal()" (click)="cancelarEdicaoPontoFocal()">
+                  Cancelar
+                </br-button>
+              } @else {
+                <span class="d-block text-weight-semi-bold">Ponto Focal</span>
+                <small class="d-block text-muted">{{ pontoFocalSelecionadoNome() || 'Nenhum' }}</small>
+              }
+            </div>
+            <div class="col-md-6 mt-2 mt-md-0 d-flex justify-content-end">
+              @if (e.permissoes.pode_gerir) {
+                <br-button density="small" (click)="editarPontoFocal()">
+                  Editar
+                </br-button>
+              }
+            </div>
+          </div>
+          @if (erroPontoFocal()) {
+            <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroPontoFocal() }}</br-message>
+          }
+
+          <!-- #2431 RN41: Etiquetas da Entrega -->
+          <hr class="my-3">
+          <div class="etiquetas-gestao">
+            <div class="d-flex align-items-center justify-content-between mb-0">
+              <span class="text-weight-semi-bold">Etiquetas</span>
+              @if (e.permissoes.pode_gerir && !editandoEtiquetas()) {
+                <br-button density="small" (click)="editarEtiquetas()">
+                  Editar
+                </br-button>
+              }
+            </div>
+
+            <!-- Chips das etiquetas selecionadas (remoção só em modo edição) -->
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-2" style="margin-top: -.5em;">
+              @for (et of etiquetasSelecionadas(); track et.key) {
+                <br-tag shape="rounded" density="small" [bgColor]="et.color || '#686868'">
+                  @if (iconeEtiqueta(et.icon); as icone) {
+                    <i [class]="icone" class="mr-1" aria-hidden="true"></i>
+                  }
+                  <span>{{ et.value || '' }}</span>
+                  @if (editandoEtiquetas()) {
+                    <button type="button" class="etiqueta-remover" aria-label="Remover etiqueta" (click)="removerEtiqueta(et.key!)">
+                      <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
+                  }
+                </br-tag>
+              }
+              @if (etiquetasSelecionadas().length === 0) {
+                <small class="text-muted">Nenhuma etiqueta.</small>
+              }
+            </div>
+
+            @if (e.permissoes.pode_gerir && editandoEtiquetas()) {
+              <div class="etiqueta-colunas d-flex flex-column flex-md-row gap-3">
+                <!-- RN41: selecionar do catálogo da unidade do PE -->
+                <div class="col-md-6">
+                  <paginated-select
+                    label="Incluir etiqueta existente"
+                    placeholder="Pesquise pelo nome"
+                    [searchFn]="buscarEtiquetasCatalogo"
+                    [displayFn]="etiquetaDisplayFn"
+                    [idOf]="etiquetaKeyOf"
+                    (selected)="onEtiquetaCatalogoSelecionada($event)">
+                  </paginated-select>
+                  @if (etiquetasDisponiveis().length === 0) {
+                    <p class="text-muted mb-0 mt-1">
+                      <small>Nenhuma etiqueta cadastrada para a unidade. Use "Criar nova etiqueta".</small>
+                    </p>
+                  }
+                </div>
+              </div>
+
+              <div class="mt-3 d-flex gap-2">
+                <br-button emphasis="primary" density="small" [isLoading]="salvandoEtiquetas()" (click)="salvarEtiquetas()">
+                  Salvar Etiquetas
+                </br-button>
+                <br-button emphasis="secondary" density="small" [disabled]="salvandoEtiquetas()" (click)="cancelarEdicaoEtiquetas()">
+                  Cancelar
+                </br-button>
+              </div>
+
+              @if (erroEtiquetas()) {
+                <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroEtiquetas() }}</br-message>
+              }
+            }
+          </div>
+
+          <!-- #2431 RN42-44: Etapas da Entrega (to-do list) -->
+          <hr class="my-3">
+          <div class="etapas-gestao">
+            <div class="d-flex align-items-center gap-2 mx-0 mb-2">
+              <span class="text-weight-semi-bold">Etapas</span>
+              @if (salvandoEtapas()) {
+                <small class="text-muted"><i class="fas fa-circle-notch fa-spin mr-1"></i>Salvando…</small>
+              }
+            </div>
+
+            @if (etapas().length === 0) {
+              <small class="text-muted d-block mb-2">Nenhuma etapa cadastrada.</small>
+            } @else {
+              <ul class="etapas-lista">
+                @for (etapa of etapas(); track $index) {
+                  <li class="etapa-item d-flex align-items-center gap-2 mb-2">
+                    <!-- RN43-IV: marcar como concluída (RN44: não altera meta/situação) -->
+                    <input
+                      type="checkbox"
+                      class="etapa-check"
+                      [checked]="etapa.checked"
+                      [disabled]="!e.permissoes.pode_gerir || salvandoEtapas()"
+                      (change)="toggleEtapa($index)"
+                      [attr.aria-label]="'Concluir etapa ' + etapa.texto">
+
+                    @if (etapaEditandoIndex() === $index) {
+                      <!-- RN43-I: edição inline do texto (RN42: máx. 150) -->
+                      <input
+                        type="text"
+                        class="etapa-texto flex-grow-1"
+                        [class.etapa-concluida]="etapa.checked"
+                        [value]="etapa.texto"
+                        [attr.maxlength]="etapaMaxLength"
+                        (input)="editarEtapaTexto($index, $event)"
+                        (keyup.enter)="concluirEdicaoEtapa()"
+                        (blur)="concluirEdicaoEtapa()">
+                    } @else {
+                      <span
+                        class="etapa-texto-view flex-grow-1"
+                        [class.etapa-concluida]="etapa.checked"
+                        [class.etapa-texto-clicavel]="e.permissoes.pode_gerir && !salvandoEtapas()"
+                        (click)="e.permissoes.pode_gerir && !salvandoEtapas() ? toggleEtapa($index) : null">{{ etapa.texto }}</span>
+
+                      @if (e.permissoes.pode_gerir) {
+                        <!-- RN43-I: editar -->
+                        <button type="button" class="etapa-acao" aria-label="Editar etapa" [disabled]="salvandoEtapas()" (click)="editarEtapa($index)">
+                          <i class="fas fa-pen" aria-hidden="true"></i>
+                        </button>
+                        <!-- RN43-III: reordenar (setas contextuais) -->
+                        @if (!$first) {
+                          <button type="button" class="etapa-acao" aria-label="Mover etapa para cima" [disabled]="salvandoEtapas()" (click)="moverEtapa($index, -1)">
+                            <i class="fas fa-arrow-up" aria-hidden="true"></i>
+                          </button>
+                        }
+                        @if (!$last) {
+                          <button type="button" class="etapa-acao" aria-label="Mover etapa para baixo" [disabled]="salvandoEtapas()" (click)="moverEtapa($index, 1)">
+                            <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                          </button>
+                        }
+                        <!-- RN43-II: excluir (com confirmação) -->
+                        <button type="button" class="etapa-acao etapa-remover" aria-label="Remover etapa" [disabled]="salvandoEtapas()" (click)="confirmarRemoverEtapa($index)">
+                          <i class="fas fa-trash" aria-hidden="true"></i>
+                        </button>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+            <!-- RN42: adicionar etapa -->
+            @if (e.permissoes.pode_gerir) {
+              @if (adicionandoEtapa()) {
+                <div class="etapa-add d-flex align-items-center gap-2 mt-2">
+                  <input
+                    type="text"
+                    class="etapa-texto flex-grow-1"
+                    placeholder="Descreva a etapa (máx. 150 caracteres) e pressione Enter"
+                    [attr.maxlength]="etapaMaxLength"
+                    [value]="novaEtapaTexto()"
+                    (input)="onNovaEtapaInput($event)"
+                    (keyup.enter)="adicionarEtapa()">
+                  <br-button emphasis="secondary" density="small" [disabled]="!novaEtapaTexto().trim() || salvandoEtapas()" (click)="adicionarEtapa()">
+                    Adicionar
+                  </br-button>
+                  <br-button emphasis="secondary" density="small" [disabled]="salvandoEtapas()" (click)="cancelarAdicionarEtapa()">
+                    Cancelar
+                  </br-button>
+                </div>
+              } @else {
+                <button type="button" class="etapa-add-trigger" (click)="abrirAdicionarEtapa()">
+                  <i class="fas fa-plus mr-1" aria-hidden="true"></i>Adicionar etapa
+                </button>
+              }
+            }
+
+            @if (erroEtapas()) {
+              <br-message state="danger" class="mt-2" [showIcon]="true">{{ erroEtapas() }}</br-message>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- BLOCO: VÍNCULOS DA ENTREGA (#2495) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10 d-flex align-items-center" style="cursor:pointer" (click)="toggleVinculos()">
+        <span class="text-weight-semi-bold text-up-02">Vínculos</span>
+        <!-- RN02/RN03: rótulo dinâmico; RN04: habilitado apenas para quem pode gerir -->
+        <br-button class="ms-auto" density="small" [disabled]="!e.permissoes.pode_gerir" (click)="$event.stopPropagation(); abrirVinculos()">
+          {{ rotuloBotaoVinculos() }}
+        </br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="vinculosExpandido()" />
+      </div>
+      @if (vinculosExpandido()) {
+      <div class="card-content">
+        @if (totalVinculos() === 0) {
+          <small class="d-block text-muted">Sem vínculo cadastrado.</small>
+        } @else {
+          <div class="d-flex flex-column">
+            @for (v of vinculosPorTipo(); track v.rotulo) {
+              <small class="text-muted">{{ v.icone }} {{ v.rotulo }}: {{ v.total }}</small>
+            }
+            <small class="text-muted text-weight-semi-bold">{{ totalVinculos() }} vínculo(s) cadastrado(s).</small>
+          </div>
+        }
+      </div>
+      }
+    </div>
+
+    <!-- BLOCO: EXECUÇÃO (RN48-RN74) — Registros de Execução (#2514) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10 d-flex align-items-center" style="cursor:pointer" (click)="toggleExecucao()">
+        <span class="text-weight-semi-bold text-up-02">Execução</span>
+        <!-- RN69-RN74: rótulo por existência de registros; habilitado só Em andamento -->
+        <br-button
+          class="ms-auto"
+          density="small"
+          [disabled]="!botaoExecucaoHabilitado()"
+          (click)="$event.stopPropagation(); abrirExecucao()">
+          {{ rotuloBotaoExecucao() }}
+        </br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="execucaoExpandido()" />
+      </div>
+      @if (execucaoExpandido()) {
+      <div class="card-content">
+        <!-- O gráfico aparece mesmo sem registros (só as datas e a meta). -->
+        <app-entrega-execucao-grafico [entrega]="e" [registros]="registros()" />
+
+        <h3 class="text-up-01 mb-2 mt-4">Último Registro de Execução</h3>
+        @if (ultimoRegistro(); as ultimo) {
+        <!-- O host é recriado quando muda o último registro: o br-table só lê as linhas na montagem e reaproveitá-lo quebra o @for (DOMException em insertBefore). -->
+        @for (r of [ultimo]; track r) {
+          <br-table
+            aria-label="Último Registro de Execução"
+            density="small"
+            has-row-divider
+            [visibleRows]="1">
+            <br-table-header slot="header">
+              <br-table-row>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">Período</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">Data, Hora e Responsável</br-table-header-cell>
+                <br-table-header-cell column-width="fill" horizontal-alignment="start">Detalhamento da Execução</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">{{ rotuloRealizadoPeriodo(e.tipo_meta) }}</br-table-header-cell>
+                <br-table-header-cell column-width="content" horizontal-alignment="start">{{ rotuloAcumulado(e.tipo_meta) }}</br-table-header-cell>
+              </br-table-row>
+            </br-table-header>
+
+            <br-table-body slot="body">
+              <br-table-row>
+                <br-table-cell horizontal-alignment="start">
+                  {{ r.periodo_inicio | date:'dd/MM/yyyy' }} – {{ r.periodo_fim | date:'dd/MM/yyyy' }}
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">
+                  {{ r.registrado_em | date:'dd/MM/yyyy HH:mm' }}
+                  @if (r.responsavel) { <small class="d-block text-muted">{{ r.responsavel }}</small> }
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">
+                  @if (r.detalhamento) {
+                    {{ r.detalhamento }}
+                  } @else {
+                    <span class="text-muted">Sem informação</span>
+                  }
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">{{ formatarValorRegistro(r.realizado_periodo, e.tipo_meta) }}</br-table-cell>
+                <br-table-cell horizontal-alignment="start">{{ formatarValorRegistro(r.acumulado, e.tipo_meta) }}</br-table-cell>
+              </br-table-row>
+            </br-table-body>
+          </br-table>
+        }
+        } @else {
+          <p class="text-muted mb-0 text-center py-3">Sem registro de execução</p>
+        }
+      </div>
+      }
+    </div>
+
+    <!-- BLOCO: CONTRIBUIÇÕES INDIVIDUAIS (RN75-RN89) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10 d-flex align-items-center" style="cursor:pointer" (click)="toggleContribuicoes()">
+        <span class="text-weight-semi-bold text-up-02">Contribuições Individuais</span>
+        <!-- RN88/RN89: abre a Modal Consolidação dos Registros de Execução Individuais -->
+        <br-button class="ms-auto" density="small" (click)="$event.stopPropagation(); abrirRegistrosIndividuais()">
+          Ver Registros de Execução Individuais
+        </br-button>
+        <app-collapse-chevron class="ms-2" [expanded]="contribuicoesExpandido()" />
+      </div>
+      @if (contribuicoesExpandido()) {
+      <div class="card-content">
+        @if (e.contribuicoes.length === 0) {
+          <p class="text-muted mb-0">Sem Plano de Trabalho vinculado.</p>
+        } @else {
+          <div class="br-table">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Participante</th>
+                    <th scope="col">PT</th>
+                    <th scope="col">Unidade</th>
+                    <th scope="col">Vigência</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" title="Apresenta o percentual de contribuição atribuído para a Entrega no planejamento do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano.">Esforço Planejado</th>
+                    <th scope="col" title="Apresenta o percentual de contribuição atribuído para a Entrega na execução do Plano de Trabalho multiplicado pela Carga Horária Bruta Disponível para o Plano. Para Planos de Trabalho concluídos no modelo antigo do sistema, o valor do Esforço Realizado deve ser equivalente ao valor planejado.">Esforço Realizado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of e.contribuicoes; track c.plano_trabalho_id) {
+                    <tr>
+                      <td data-th="Participante">{{ c.participante }}</td>
+                      <td data-th="PT">
+                        <a [routerLink]="['/gestao/plano-trabalho-v2/consultar', c.plano_trabalho_id]">#{{ c.plano_trabalho_numero }}</a>
+                      </td>
+                      <td data-th="Unidade">{{ c.unidade_sigla }}</td>
+                      <td data-th="Vigência" style="white-space:nowrap">{{ c.data_inicio | date:'dd/MM/yyyy' }} - {{ c.data_fim | date:'dd/MM/yyyy' }}</td>
+                      <td data-th="Status">{{ statusLabel(c.status) }}</td>
+                      <td data-th="Esforço Planejado" class="text-center">{{ c.esforco_planejado | number:'1.1-1' }} h</td>
+                      <td data-th="Esforço Realizado" class="text-center">{{ c.esforco_realizado | number:'1.1-1' }} h</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+      }
+    </div>
+
+    <!-- BLOCO: HISTÓRICO (RN90-RN95) -->
+    <div class="br-card mb-3">
+      <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center" style="cursor:pointer" (click)="toggleHistorico()">
+        <span class="text-weight-semi-bold text-up-02">Histórico</span>
+        <app-collapse-chevron [expanded]="historicoExpandido()" />
+      </div>
+      @if (historicoExpandido()) {
+      <div class="card-content">
+        @if (e.historico.length === 0) {
+          <p class="text-muted mb-0">Nenhum registro no histórico.</p>
+        } @else {
+          <div class="br-table">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Ação</th>
+                    <th scope="col">Data, Hora e Responsável</th>
+                    <th scope="col">Justificativa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (h of e.historico; track $index) {
+                    <tr>
+                      <td data-th="Ação">{{ h.acao }}</td>
+                      <td data-th="Data, Hora e Responsável">
+                        {{ (h.data_hora | date:'dd/MM/yyyy HH:mm') || '-' }}
+                        @if (h.responsavel) { <small class="d-block text-muted">{{ h.responsavel }}</small> }
+                      </td>
+                      <td data-th="Justificativa">{{ h.justificativa }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+      }
+    </div>
+
+    <!-- BLOCO: DADOS LEGADO (somente entregas de planos criados na v1) — carregado sob demanda -->
+    @if (e.plano_versao_tela === 1) {
+      <div class="br-card mb-3">
+        <div class="card-header p-2x bg-gray-10 d-flex justify-content-between align-items-center" style="cursor:pointer" (click)="toggleLegado()">
+          <span class="text-weight-semi-bold text-up-02">Dados Legados</span>
+          <app-collapse-chevron [expanded]="legadoExpandido()" />
+        </div>
+        @if (legadoExpandido()) {
+          <div class="card-content">
+            <p class="text-muted mb-3">
+              Os dados abaixo correspondem ao histórico da versão anterior da tela de cadastro de Entregas. São mantidos exclusivamente para preservação de histórico, não sendo mais aplicáveis ou exibidos em Planos de Entregas criados na versão atual do sistema.
+            </p>
+            @if (loadingLegado()) {
+              <div class="d-flex justify-content-center p-3">
+                <div class="br-loading" role="progressbar" aria-label="carregando dados legados"></div>
+              </div>
+            } @else if (erroLegado()) {
+              <br-message state="danger" [showIcon]="true">{{ erroLegado() }}</br-message>
+            } @else if (legado(); as l) {
+              <!-- Catálogo e meta original: só para tipos de indicador não suportados pela v2 -->
+              @if (l.formato_meta_legado) {
+                <div class="row">
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Entrega do catálogo</span>
+                    <span>{{ l.catalogo_nome || '-' }}</span>
+                  </div>
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Tipo de indicador original</span>
+                    <span>{{ l.tipo_indicador || '-' }}</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Meta (formato original)</span>
+                    <span>{{ l.meta_original || '-' }}</span>
+                  </div>
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Progresso inicial (formato original)</span>
+                    <span>{{ l.progresso_inicio_original || '-' }}</span>
+                  </div>
+                  <div class="col-md-4 mb-3">
+                    <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Realizado (formato original)</span>
+                    <span>{{ l.realizado_original || '-' }}</span>
+                  </div>
+                </div>
+              }
+              <div class="row">
+                <div class="col-md-4 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Parcela esperada no plano</span>
+                  <span>{{ l.progresso_esperado !== null ? (l.progresso_esperado | number:'1.0-2') + '%' : '-' }}</span>
+                </div>
+                <div class="col-md-4 mb-3">
+                  <span class="d-block text-weight-semi-bold text-down-01 text-secondary">Parcela realizada no plano</span>
+                  <span>{{ l.progresso_realizado !== null ? (l.progresso_realizado | number:'1.0-2') + '%' : '-' }}</span>
+                </div>
+              </div>
+
+              <span class="d-block text-weight-semi-bold text-down-01 text-secondary mb-1">Comentários</span>
+              @if (l.comentarios.length === 0) {
+                <p class="text-muted mb-0">-</p>
+              } @else {
+                <div class="br-table">
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Data e Hora</th>
+                          <th scope="col">Autor</th>
+                          <th scope="col">Comentário</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (c of l.comentarios; track $index) {
+                          <tr>
+                            <td data-th="Data e Hora"><span class="text-nowrap">{{ (c.data_comentario | date:'dd/MM/yyyy HH:mm') || '-' }}</span></td>
+                            <td data-th="Autor">{{ c.autor || '-' }}</td>
+                            <td data-th="Comentário">{{ c.texto }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (modalAberto()) {
+      <app-entrega-dados-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="entregaParaModal()"
+        (saved)="onEntregaSalva()"
+        (modalClosed)="fecharModal()"
+      />
+    }
+
+    @if (execucaoModalAberto()) {
+      <app-entrega-execucao-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="e"
+        (modalClosed)="onExecucaoModalClosed($event)"
+      />
+    }
+
+    <!-- #2495: modal de Gerenciamento de Vínculos -->
+    @if (vinculosModalAberto()) {
+      <app-entrega-vinculos-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="e"
+        (modalClosed)="onVinculosModalClosed($event)"
+      />
+    }
+
+    <!-- #2676: modal de Consolidação dos Registros de Execução Individuais -->
+    @if (registrosIndividuaisModalAberto()) {
+      <app-entrega-registros-individuais-modal
+        [planoEntregaId]="planoEntregaId"
+        [entrega]="e"
+        (modalClosed)="fecharRegistrosIndividuais()"
+      />
+    }
+
+    <!-- #2499 RN48: modal de justificativa para Pausar -->
+    <br-scrim [isOpen]="pausarModalAberto()" [disableCloseOnClick]="true">
+      <br-modal titleText="Pausar Entrega" size="medium" alignFooter="end" [show]="pausarModalAberto()" (brModalBeforeClose)="fecharPausar()">
+        <div class="br-textarea">
+          <label for="justificativa-pausa">Justificativa</label>
+          <textarea id="justificativa-pausa" maxlength="500" placeholder="Informe o motivo da pausa"
+            [value]="justificativaPausa()" (input)="onJustificativaPausa($event)"></textarea>
+        </div>
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharPausar()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" [disabled]="!justificativaPausa().trim()" (click)="confirmarPausar()">Confirmar Pausa</br-button>
+      </br-modal>
+    </br-scrim>
+
+    <!-- RN70: confirmação de exclusão (ação definitiva e irreversível) -->
+    <br-scrim [isOpen]="excluirModalAberto()" [disableCloseOnClick]="true">
+      <br-modal titleText="Excluir Entrega" size="medium" alignFooter="end" [show]="excluirModalAberto()" (brModalBeforeClose)="fecharExcluir()">
+        <p>Esta ação é <strong>definitiva e irreversível</strong>. A Entrega e as informações a ela diretamente vinculadas serão excluídas. Deseja confirmar a exclusão?</p>
+        @if (erroAcao()) {
+          <br-message state="danger" [showIcon]="true" class="mt-2">{{ erroAcao() }}</br-message>
+        }
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="fecharExcluir()" [disabled]="salvandoAcao()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" [isLoading]="salvandoAcao()" (click)="confirmarExcluir()">Confirmar Exclusão</br-button>
+      </br-modal>
+    </br-scrim>
+
+    <!-- #2431 RN43-II: confirmação de remoção de etapa -->
+    <br-scrim [isOpen]="etapaRemoverIndex() >= 0" [disableCloseOnClick]="true">
+      <br-modal titleText="Remover etapa" size="small" alignFooter="end" [show]="etapaRemoverIndex() >= 0" (brModalBeforeClose)="cancelarRemoverEtapa()">
+        <p>Deseja remover a etapa "{{ etapaRemoverTexto() }}"? Essa ação não poderá ser desfeita.</p>
+        <br-button slot="footer" emphasis="secondary" class="mr-2" (click)="cancelarRemoverEtapa()">Cancelar</br-button>
+        <br-button slot="footer" emphasis="primary" (click)="removerEtapa()">Remover</br-button>
+      </br-modal>
+    </br-scrim>
+  }
+</div>

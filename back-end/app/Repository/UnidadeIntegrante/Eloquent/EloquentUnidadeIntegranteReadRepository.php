@@ -114,6 +114,15 @@ class EloquentUnidadeIntegranteReadRepository extends AbstractEloquentReadReposi
             ->get();
     }
 
+    public function isUsuarioIntegranteAtivo(string $unidadeId, string $usuarioId): bool
+    {
+        return $this->model->newQuery()
+            ->where('unidade_id', $unidadeId)
+            ->where('usuario_id', $usuarioId)
+            ->has('atribuicoes')
+            ->exists();
+    }
+
     public function countLotadosByUnidade(string $unidadeId): int
     {
         return $this->model->newQuery()

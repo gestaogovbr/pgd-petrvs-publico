@@ -13,6 +13,7 @@ final class RelatorioEntregaMetaHelper
     public static function valorNumericoAbsoluto(mixed $jsonValue, ?string $tipoIndicador): ?float
     {
         $data = self::normalizarJsonMeta($jsonValue);
+
         if ($data === null) {
             return self::suportaValorNumerico($tipoIndicador) ? 0.0 : null;
         }

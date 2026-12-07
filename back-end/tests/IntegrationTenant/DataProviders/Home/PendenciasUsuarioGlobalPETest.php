@@ -72,4 +72,29 @@ describe('PendenciasUsuario::getDataGlobal - regras de PE', function () {
 
         expect($result['assinaturas_pe_pendentes'])->toBe(0);
     });
+
+    test('ciencia de PE conta pendências (confirmado_at null) das unidades gerenciadas', function () {
+        $pe = criarPE($this->filha->id, StatusEnum::ATIVO->value);
+
+        \App\Models\PlanoEntregaCiencia::factory()
+            ->paraUnidade($this->unidadeGerenciada->id)
+            ->create(['plano_entrega_id' => $pe->id]);
+
+        $result = $this->provider->getDataGlobal($this->chefe->id);
+
+        expect($result['ciencias_pe_pendentes'])->toBe(1);
+    });
+
+    test('ciencia de PE NÃO conta quando já confirmada', function () {
+        $pe = criarPE($this->filha->id, StatusEnum::ATIVO->value);
+
+        \App\Models\PlanoEntregaCiencia::factory()
+            ->paraUnidade($this->unidadeGerenciada->id)
+            ->confirmada($this->chefe->id)
+            ->create(['plano_entrega_id' => $pe->id]);
+
+        $result = $this->provider->getDataGlobal($this->chefe->id);
+
+        expect($result['ciencias_pe_pendentes'])->toBe(0);
+    });
 });

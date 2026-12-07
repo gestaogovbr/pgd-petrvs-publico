@@ -25,6 +25,7 @@ use App\Models\Documento;
 use App\Models\PlanoTrabalho;
 use App\Models\PlanoTrabalhoEntrega;
 use App\Models\PlanoEntregaEntrega;
+use App\Repository\PlanoEntregaEntregaVinculoRepository;
 use App\Models\PlanoTrabalhoConsolidacao;
 use App\Models\PlanoTrabalhoConsolidacaoAtividade;
 use App\Models\PlanejamentoObjetivo;
@@ -745,12 +746,20 @@ class AtividadeService extends ServiceBase
         if(!empty($entregaPlanoEntrega)) {
             $entregaPlanoEntrega->entrega;
             $result = [$entregaPlanoEntrega];
-            /** @var PlanoEntregaEntrega $atual */
+            // Hierarquia: sobe pela tabela de vínculos cobrindo as duas representações
+            // (repositório), limitado para evitar ciclos.
+            /** @var PlanoEntregaEntrega|null $atual */
             $atual = $entregaPlanoEntrega;
-            while(!empty($atual->entrega_pai_id)) {
-                $result[] = $atual->entregaPai;
-                /** @var PlanoEntregaEntrega $atual */
-                $atual = $atual->entregaPai;
+            $visitadas = [$atual->id];
+            while (($superiorId = $this->vinculoRepository()->listarEntregaSuperiorIds($atual->id)[0] ?? null) !== null
+                && !in_array($superiorId, $visitadas, true)
+            ) {
+                $atual = PlanoEntregaEntrega::find($superiorId);
+                if ($atual === null) {
+                    break;
+                }
+                $result[] = $atual;
+                $visitadas[] = $atual->id;
                 $atual->entrega;
             }
         }
@@ -803,5 +812,10 @@ class AtividadeService extends ServiceBase
             'processos' => $processos,
         ];
     }
-    
+
+    private function vinculoRepository(): PlanoEntregaEntregaVinculoRepository
+    {
+        return app(PlanoEntregaEntregaVinculoRepository::class);
+    }
+
 }

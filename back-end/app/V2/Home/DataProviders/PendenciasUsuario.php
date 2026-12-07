@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\V2\Home\DataProviders;
 
 use App\Models\PlanoEntrega;
+use App\Repository\PlanoEntregaCienciaRepository;
 use App\Repository\PlanoEntregaRepository;
 use App\Repository\PlanoTrabalhoConsolidacaoRepository;
 use App\Repository\PlanoTrabalhoRepository;
@@ -27,6 +28,7 @@ class PendenciasUsuario
         private readonly PlanoTrabalhoRepository $planoTrabalhoRepository,
         private readonly PlanoTrabalhoConsolidacaoRepository $consolidacaoRepository,
         private readonly PlanoEntregaRepository $planoEntregaRepository,
+        private readonly PlanoEntregaCienciaRepository $planoEntregaCienciaRepository,
         private readonly AguardandoMinhaAssinaturaDataProvider $aguardandoAssinatura,
         private readonly AguardandoMinhaAvaliacaoDataProvider $aguardandoAvaliacao,
         private readonly AguardandoMeuRegistroExecucaoDataProvider $aguardandoRegistroExecucao,
@@ -48,6 +50,7 @@ class PendenciasUsuario
      *   registros_execucao_pt_atraso: int,
      *   avaliacoes_pt_pendentes: int,
      *   avaliacoes_pe_pendentes: int,
+     *   ciencias_pe_pendentes: int,
      * }
      */
     public function getData(HomeRequestDTO $dto): array
@@ -62,6 +65,7 @@ class PendenciasUsuario
             'registros_execucao_pt_atraso' => $this->consolidacaoRepository->countConsolidacoesAtrasadas($dto->usuarioId, [$dto->unidadeId]),
             'avaliacoes_pt_pendentes' => $this->planoTrabalhoRepository->countAguardandoMinhaAvaliacao($escopo, $dto->usuarioId),
             'avaliacoes_pe_pendentes' => $this->planoEntregaRepository->countPlanosEntregaAvaliacao($subordinadasIds, PlanoEntrega::DATA_MUDANCA_REGRA_PE),
+            'ciencias_pe_pendentes' => $this->planoEntregaCienciaRepository->countPendentesPorUnidades($escopo),
         ];
     }
 
@@ -76,6 +80,7 @@ class PendenciasUsuario
      *   registros_execucao_pt_atraso: int,
      *   avaliacoes_pt_pendentes: int,
      *   avaliacoes_pe_pendentes: int,
+     *   ciencias_pe_pendentes: int,
      * }
      */
     public function getDataGlobal(string $usuarioId): array
@@ -93,6 +98,7 @@ class PendenciasUsuario
                 'registros_execucao_pt_atraso' => $reAtrasadosProprios,
                 'avaliacoes_pt_pendentes' => 0,
                 'avaliacoes_pe_pendentes' => 0,
+                'ciencias_pe_pendentes' => 0,
             ];
         }
 
@@ -104,6 +110,7 @@ class PendenciasUsuario
             'registros_execucao_pt_atraso' => $reAtrasadosProprios,
             'avaliacoes_pt_pendentes' => $this->aguardandoAvaliacao->count($usuarioId),
             'avaliacoes_pe_pendentes' => $this->avaliacaoPendentePE->count($usuarioId),
+            'ciencias_pe_pendentes' => $this->planoEntregaCienciaRepository->countPendentesPorUnidades($unidadeIds),
         ];
     }
 }

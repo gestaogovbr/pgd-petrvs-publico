@@ -1,0 +1,91 @@
+.categoria-celula {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.categoria-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ccc;
+  background: #fff;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  text-align: left;
+
+  .categoria-rotulo {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bi-chevron-down {
+    flex-shrink: 0;
+  }
+}
+
+.cor-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.categoria-menu {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  right: 0;
+  left: auto;
+  width: max-content;
+  min-width: 14rem;
+  max-width: min(20rem, 80vw);
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.categoria-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.4rem;
+  white-space: nowrap;
+}
+
+.categoria-nome,
+.categoria-acao {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  white-space: nowrap;
+}
+
+.categoria-nome:hover,
+.categoria-acao:hover {
+  background: #f3f3f3;
+}
+
+.btn-icon {
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0.3rem;
+}
+
+.categoria-divider {
+  border-top: 1px solid #eee;
+}

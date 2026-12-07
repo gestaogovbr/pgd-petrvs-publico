@@ -85,6 +85,15 @@ class PlanoTrabalhoEntregaRepository
         return $this->readRepository->idsPlanosTrabalhoPorPlanoEntregaEntrega($planoEntregaEntregaId);
     }
 
+    /**
+     * RN68/RN69: indica se a Entrega do Plano de Entregas possui contribuição em
+     * Plano de Trabalho não-cancelado (Planos de Trabalho cancelados são a ressalva).
+     */
+    public function possuiContribuicaoEmPlanoNaoCancelado(string $planoEntregaEntregaId): bool
+    {
+        return $this->readRepository->possuiContribuicaoEmPlanoNaoCancelado($planoEntregaEntregaId);
+    }
+
     public function resumoForcaTrabalhoPorPlano(string $planoTrabalhoId): ResumoForcaTrabalhoDTO
     {
         return $this->readRepository->resumoForcaTrabalhoPorPlano($planoTrabalhoId);

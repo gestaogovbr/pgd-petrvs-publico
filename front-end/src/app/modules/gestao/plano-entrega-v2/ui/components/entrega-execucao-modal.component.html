@@ -1,0 +1,256 @@
+<br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+<br-modal class="execucao-modal-principal" size="large" [show]="true" (brModalBeforeClose)="onVoltar()" (cancel)="$event.preventDefault()">
+
+  <header slot="header">
+    <h2 class="mb-0">Registros de Execução</h2>
+  </header>
+
+  <div class="execucao-modal-body">
+
+    <app-entrega-cabecalho [entrega]="entrega()" />
+
+    @if (erro(); as msg) {
+      <br-message state="danger" class="mb-3" [showIcon]="true">{{ msg }}</br-message>
+    }
+
+    @if (carregando()) {
+      <div class="d-flex justify-content-center p-4">
+        <div class="br-loading" role="progressbar" aria-label="carregando"></div>
+      </div>
+    } @else if (registros().length === 0 && !incluirAtivo()) {
+      <p class="text-muted text-center py-3">Sem registro de execução</p>
+    } @else {
+      <!-- O host é recriado quando muda a lista ou a inclusão: o br-table só lê as linhas na montagem e reaproveitá-lo quebra o @for (DOMException em insertBefore). -->
+      @for (tabela of [{ registros: registros(), incluir: incluirAtivo() }]; track tabela.registros === registros() && tabela.incluir === incluirAtivo()) {
+        <div class="execucao-modal-tabela">
+        <br-table
+          aria-label="Registros de Execução da Entrega"
+          fill-height
+          density="small"
+          has-row-divider
+          has-row-expansion
+          [visibleRows]="registros().length + (incluirAtivo() ? 1 : 0)"
+          (brTableActionClick)="onAcaoLinha($event)">
+          <br-table-header slot="header">
+            <br-table-row>
+              <br-table-header-cell column-width="content" horizontal-alignment="start">Período de referência</br-table-header-cell>
+              <br-table-header-cell column-width="fill" horizontal-alignment="start">{{ rotuloRealizadoPeriodo(entrega().tipo_meta) }}</br-table-header-cell>
+              <br-table-header-cell column-width="fill" horizontal-alignment="start">{{ rotuloAcumulado(entrega().tipo_meta) }}</br-table-header-cell>
+              <br-table-header-cell column-width="content" horizontal-alignment="end">Ações</br-table-header-cell>
+            </br-table-row>
+          </br-table-header>
+
+          <br-table-body slot="body">
+            @for (r of registros(); track r.id) {
+              <br-table-row [expanded]="editandoId() === r.id">
+                @if (editandoId() === r.id) {
+                  <br-table-cell horizontal-alignment="start">
+                    <ng-container *ngTemplateOutlet="campoPeriodo" />
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    <ng-container *ngTemplateOutlet="campoRealizado" />
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    <ng-container *ngTemplateOutlet="campoAcumulado" />
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="end"></br-table-cell>
+                  <div class="d-flex flex-column w-100 text-break" slot="expanded-content">
+                    <ng-container *ngTemplateOutlet="camposDetalhamento; context: { edicao: true }" />
+                  </div>
+                } @else {
+                  <br-table-cell horizontal-alignment="start">
+                    {{ r.periodo_inicio | date:'dd/MM/yyyy' }} – {{ r.periodo_fim | date:'dd/MM/yyyy' }}
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    {{ formatarValorExibicao(r.realizado_periodo) }}
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="start">
+                    {{ formatarValorExibicao(r.acumulado) }}
+                  </br-table-cell>
+                  <br-table-cell horizontal-alignment="end">
+                    @if (controlesHabilitados()) {
+                      @if (r.pode_gerir) {
+                        <br-table-action icon-name="fa-solid:pen" label="Editar"></br-table-action>
+                        <br-table-action icon-name="fa-solid:trash" label="Excluir"></br-table-action>
+                      }
+                    }
+                  </br-table-cell>
+                  <div class="d-flex flex-column w-100 text-break" slot="expanded-content">
+                    @if (r.detalhamento) {
+                      <span class="detalhamento-texto">{{ r.detalhamento }}</span>
+                    } @else {
+                      <span class="fst-italic text-muted">Sem informação</span>
+                    }
+                    <div class="text-down-01 text-secondary mt-1">
+                      Registrado em {{ r.registrado_em ? (r.registrado_em | date:"dd/MM/yyyy 'às' HH:mm") : '-' }} por {{ r.responsavel || 'Não identificado' }}
+                    </div>
+                  </div>
+                }
+              </br-table-row>
+            }
+
+            @if (incluirAtivo()) {
+              <!-- rowExpansion explícito: o has-row-expansion da tabela chega tarde e não re-renderiza a linha, que nasceria sem o Detalhamento. -->
+              <br-table-row rowExpansion="enabled" [expanded]="true">
+                <br-table-cell horizontal-alignment="start">
+                  <ng-container *ngTemplateOutlet="campoPeriodo" />
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">
+                  <ng-container *ngTemplateOutlet="campoRealizado" />
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="start">
+                  <ng-container *ngTemplateOutlet="campoAcumulado" />
+                </br-table-cell>
+                <br-table-cell horizontal-alignment="end"></br-table-cell>
+                <div class="d-flex flex-column w-100 text-break" slot="expanded-content">
+                  <ng-container *ngTemplateOutlet="camposDetalhamento; context: { edicao: false }" />
+                </div>
+              </br-table-row>
+            }
+          </br-table-body>
+        </br-table>
+        </div>
+      }
+    }
+
+    @if (!controlesHabilitados() && podeGerir()) {
+      <br-message state="info" class="mt-2" [showIcon]="true">
+        Os controles de inclusão, edição e exclusão estão desabilitados nesta situação.
+      </br-message>
+    } @else if (!incluirAtivo()) {
+      <div class="execucao-modal-acoes">
+        <br-button emphasis="primary" density="small" (click)="iniciarInclusao()">
+          <i class="fas fa-plus me-1" aria-hidden="true"></i> Incluir Registro
+        </br-button>
+      </div>
+    }
+
+    <!-- Form externo: os controles da tabela o referenciam pelo atributo `form=` (form-associated). -->
+    @if (incluirAtivo() || editandoId() !== null) {
+      <form id="execucao-form-inclusao" class="d-none" [formGroup]="form"></form>
+    }
+
+    <!-- [formControl] (não formControlName): o <form> externo não é um FormGroupDirective. Sem labels: o thead e o aria-label cobrem. -->
+    <ng-template #campoPeriodo>
+      <!-- Range { start, end }; exibição inicial e limpeza corrigidas pela BrDatetimePickerRangeFixDirective. -->
+      <br-datetime-picker
+        #pickerRange
+        customId="periodo"
+        mode="date"
+        selection-mode="range"
+        aria-label="Período de referência (início e fim)"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.periodo">
+        <!-- Sem `state` no picker: todo conteúdo do slot feedback aparece, por isso as mensagens são condicionais. -->
+        @if (erroPeriodoInvertido()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            A data de início do período não pode ser posterior à data de fim.
+          </br-message>
+        } @else if (erroPeriodoForaPrazo()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            O período do registro deve estar dentro do período da Entrega.
+          </br-message>
+        }
+      </br-datetime-picker>
+    </ng-template>
+
+    <ng-template #campoRealizado>
+      <br-input
+        data-campo="realizado_periodo"
+        aria-label="{{ rotuloRealizadoPeriodo(entrega().tipo_meta) }}"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.realizado_periodo"
+        placeholder="Ex.: 10,5"
+        (input)="onValorInput('realizado_periodo', $event)"
+        [attr.state]="form.controls.realizado_periodo.touched && form.controls.realizado_periodo.errors ? 'danger' : undefined">
+        @if (isMetaPercentual()) {
+          <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+        }
+        <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+          Use vírgula como separador e no máximo duas casas decimais.
+        </br-message>
+      </br-input>
+    </ng-template>
+
+    <ng-template #campoAcumulado>
+      <!-- O br-input exibe todas as mensagens do slot com o mesmo state: por isso são condicionais. -->
+      <br-input
+        data-campo="acumulado"
+        aria-label="{{ rotuloAcumulado(entrega().tipo_meta) }}"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.acumulado"
+        placeholder="Ex.: 50,25"
+        (input)="onValorInput('acumulado', $event)"
+        [attr.state]="(form.controls.acumulado.touched && form.controls.acumulado.errors) || erroAcumuladoMenorQueAnterior() ? 'danger' : undefined">
+        @if (isMetaPercentual()) {
+          <br-icon slot="icon" title="Valor percentual"><i class="fas fa-percent"></i></br-icon>
+        }
+        @if (form.controls.acumulado.errors) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            Use vírgula como separador e no máximo duas casas decimais.
+          </br-message>
+        } @else if (erroAcumuladoMenorQueAnterior()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            O valor inserido deve ser maior que o anterior.
+          </br-message>
+        }
+      </br-input>
+    </ng-template>
+
+    <ng-template #camposDetalhamento let-edicao="edicao">
+      <br-textarea
+        aria-label="Detalhamento da Execução"
+        form="execucao-form-inclusao"
+        [formControl]="form.controls.detalhamento"
+        placeholder="Descreva o que foi realizado no período de referência."
+        [maxlength]="detalhamentoMaxCaracteres"
+        [rows]="3"
+        show-counter
+        class="w-100"
+        [attr.state]="erroRealizadoZeroSemDetalhamento() ? 'danger' : undefined">
+        @if (erroRealizadoZeroSemDetalhamento()) {
+          <br-message state="danger" slot="feedback" [isFeedback]="true" [showIcon]="true">
+            O Detalhamento da Execução é obrigatório quando o realizado do período é 0.
+          </br-message>
+        }
+      </br-textarea>
+
+      <div class="d-flex justify-content-end gap-2 mt-2">
+        <br-button emphasis="tertiary" density="small" [disabled]="salvando()" (click)="edicao ? cancelarEdicao() : cancelarFormulario()">Cancelar</br-button>
+        <br-button emphasis="tertiary" density="small" [disabled]="isSalvarDesabilitado" [isLoading]="salvando()" (click)="onSalvar()">
+          Salvar
+        </br-button>
+      </div>
+    </ng-template>
+
+  </div>
+
+  <footer slot="footer">
+    <br-button class="mx-1" emphasis="secondary" (click)="onVoltar()" [disabled]="salvando()">Voltar</br-button>
+  </footer>
+</br-modal>
+</br-scrim>
+
+@if (confirmandoVoltar()) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarVoltar()" (cancel)="$event.preventDefault()">
+      <p>{{ textoDescarte }}</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarVoltar()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" (click)="confirmarVoltar()">Continuar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}
+
+@if (confirmandoExclusao(); as registro) {
+  <br-scrim [isOpen]="true" [disableCloseOnClick]="true">
+    <br-modal [show]="true" titleText="Atenção" size="small" alignFooter="end" (brModalBeforeClose)="cancelarExclusao()" (cancel)="$event.preventDefault()">
+      <p>{{ textoExclusao }}</p>
+      <div slot="footer">
+        <br-button class="mx-1" emphasis="secondary" (click)="cancelarExclusao()" [disabled]="excluindo()">Cancelar</br-button>
+        <br-button class="mx-1" emphasis="primary" [isLoading]="excluindo()" (click)="confirmarExclusao()">Confirmar</br-button>
+      </div>
+    </br-modal>
+  </br-scrim>
+}

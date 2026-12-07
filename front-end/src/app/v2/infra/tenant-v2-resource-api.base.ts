@@ -19,9 +19,9 @@ export abstract class TenantV2ResourceApiBase {
     return `${this.gb.servidorURL}${this.apiPath}${suffix}`;
   }
 
-  /** GET na coleção raiz (`apiPath`) com query string e resposta `{ success, data: LengthAwarePaginator }`. */
-  protected getCollectionPaged<T>(query: Record<string, string>, defaultPerPage: number): Observable<Page<T>> {
-    return this.http.get<unknown>(this.resourceUrl(), { params: query }).pipe(
+  /** GET numa coleção paginada (`apiPath` + `suffix`) com resposta `{ success, data: LengthAwarePaginator }`. */
+  protected getCollectionPaged<T>(query: Record<string, string>, defaultPerPage: number, suffix = ''): Observable<Page<T>> {
+    return this.http.get<unknown>(this.resourceUrl(suffix), { params: query }).pipe(
       map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<T>(response, defaultPerPage))
     );
   }
