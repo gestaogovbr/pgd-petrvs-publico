@@ -2,9 +2,8 @@
 
 namespace App\Observers;
 
-use App\Exceptions\EnvioNaoAgendadoException;
 use App\Models\PlanoEntregaEntrega;
-use App\Services\API_PGD\PlanoEntregaEnvioService;
+use App\Services\API_PGD\PlanoEntregaEnvioAgrupador;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -15,6 +14,9 @@ use Illuminate\Support\Facades\Log;
  * só seja agendado quando os dados já estiverem persistidos. Por esse motivo, as
  * responsabilidades síncronas de pré-persistência (ex.: geração do número) NÃO ficam
  * aqui — ver {@see PlanoEntregaEntregaObserver}.
+ *
+ * Os agendamentos são agrupados por PE ({@see PlanoEntregaEnvioAgrupador}): gravações
+ * em lote de entregas do mesmo PE geram um único envio pendente.
  */
 class PlanoEntregaEntregaExportObserver
 {
@@ -49,10 +51,11 @@ class PlanoEntregaEntregaExportObserver
             return;
         }
 
-        try {
-            PlanoEntregaEnvioService::processar(tenant('id'), $planoEntregaEntrega->planoEntrega, 'PlanoEntregaEntrega');
-        } catch (EnvioNaoAgendadoException $e) {
-            Log::info("Envio do {$planoEntregaEntrega->planoEntrega->identificacaoEnvio()} não agendado: " . $e->getMessage());
-        }
+        PlanoEntregaEnvioAgrupador::agendar(
+            (string) tenant('id'),
+            (string) $planoEntregaEntrega->plano_entrega_id,
+            static fn () => $planoEntregaEntrega->planoEntrega,
+            'PlanoEntregaEntrega',
+        );
     }
 }
