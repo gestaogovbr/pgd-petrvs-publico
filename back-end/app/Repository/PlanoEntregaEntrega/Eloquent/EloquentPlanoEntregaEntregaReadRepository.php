@@ -230,7 +230,9 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
     {
         $esforcoPlanejadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
         $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql(
+            EsforcoPlanoTrabalhoSqlSupport::escopoPtePorEntregaSql(),
+        );
 
         $row = DB::selectOne(
             <<<SQL
@@ -251,7 +253,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             WHERE pte.plano_entrega_entrega_id = ?
               AND pte.deleted_at IS NULL
             SQL,
-            [$entregaId, $entregaId, $entregaId],
+            // Ordem posicional: 2 EXISTS do SELECT, escopo do JOIN de esforço executado, WHERE.
+            [$entregaId, $entregaId, $entregaId, $entregaId],
         );
 
         return new ResumoEntregaDTO(
@@ -325,7 +328,9 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
         $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
         $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
         $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql(
+            EsforcoPlanoTrabalhoSqlSupport::escopoPtePorEntregaSql(),
+        );
         $cancelado = StatusEnum::CANCELADO->value;
 
         $rows = DB::select(
@@ -366,7 +371,8 @@ class EloquentPlanoEntregaEntregaReadRepository extends AbstractEloquentReadRepo
             {$esforcoExecutadoJoin}
             ORDER BY u.nome ASC, pt.data_inicio ASC, pt.created_at ASC
             SQL,
-            [$entregaId, $cancelado, $entregaId],
+            // Ordem posicional: subconsulta pte (3), depois escopo do JOIN de esforço executado.
+            [$entregaId, $cancelado, $entregaId, $entregaId],
         );
 
         return array_map(static fn ($r) => [

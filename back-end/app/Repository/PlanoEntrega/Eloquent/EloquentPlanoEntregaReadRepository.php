@@ -334,7 +334,9 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
     {
         $esforcoPlanejadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoPlanejadoHorasSql();
         $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql();
+        $esforcoExecutadoJoin = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql(
+            EsforcoPlanoTrabalhoSqlSupport::escopoPtePorPlanosEntregaSql(count($planosEntregaIds)),
+        );
 
         $placeholders = implode(', ', array_fill(0, count($planosEntregaIds), '?'));
 
@@ -353,7 +355,8 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
               AND pte.deleted_at IS NULL
             GROUP BY {$groupByColumn}
             SQL,
-            $planosEntregaIds,
+            // Ordem posicional: escopo do JOIN de esforço executado, depois o WHERE.
+            [...$planosEntregaIds, ...$planosEntregaIds],
         );
 
         $mapa = [];

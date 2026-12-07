@@ -32,7 +32,8 @@ describe('EloquentPlanoEntregaReadRepository::esforcosPorPlanosEntrega', functio
             ->withArgs(function (string $sql, array $bindings) {
                 return str_contains($sql, 'pee.plano_entrega_id IN (?, ?)')
                     && str_contains($sql, 'GROUP BY pee.plano_entrega_id')
-                    && $bindings === ['pe-1', 'pe-2'];
+                    && str_contains($sql, 'pee_esc.plano_entrega_id IN (?, ?)')
+                    && $bindings === ['pe-1', 'pe-2', 'pe-1', 'pe-2'];
             })
             ->andReturn($fakeResults);
 
