@@ -107,3 +107,11 @@ test('rejeita quando é posterior à data literal de referência', function () {
     expect($validator->fails())->toBeTrue()
         ->and($validator->errors()->first('data_inicio'))->toBe('inicio <= literal');
 });
+
+test('não emite warning quando o campo de referência está ausente', function () {
+    $result = runBeforeOrEqualFieldValidation([
+        'data_inicio' => '2026-02-01',
+    ]);
+
+    expect($result['warnings'])->toBeEmpty();
+});
