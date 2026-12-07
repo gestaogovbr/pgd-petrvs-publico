@@ -29,6 +29,10 @@ abstract class ExportarItemJob implements ShouldQueue
 {
     use Batchable, Dispatchable, InteractsWithQueue, Queueable;
 
+    /** Conexão e fila dedicadas aos envios à API PGD. */
+    public const CONEXAO_ENVIO = 'rabbitmq';
+    public const FILA_ENVIO = 'pgd_queue';
+
     protected $timestamp = null;
 
     private const TIMEOUT_SEGUNDOS = 30;
@@ -50,8 +54,8 @@ abstract class ExportarItemJob implements ShouldQueue
     */
     public function __construct(protected string $tenantId, protected string $id, protected $origem = '')
     {
-        $this->queue = 'pgd_queue';
-        $this->connection = 'rabbitmq';
+        $this->queue = self::FILA_ENVIO;
+        $this->connection = self::CONEXAO_ENVIO;
         $this->timestamp = Carbon::now();
 
         if (tenancy()->initialized) {

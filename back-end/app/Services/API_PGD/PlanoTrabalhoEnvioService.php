@@ -55,6 +55,10 @@ class PlanoTrabalhoEnvioService
     /**
      * Despacha um job por vez em batch. O próximo só entra no then, após sucesso do batch atual.
      *
+     * Em batch, o Laravel ignora a conexão/fila do próprio job (Batch::add usa apenas as
+     * opções do batch) — sem onConnection/onQueue os envios cairiam na conexão padrão
+     * (redis, fila default). Por isso o batch fixa a conexão e a fila dedicadas ao PGD.
+     *
      * @param array<int, ShouldQueue> $jobs
      */
     private static function dispatchSequenciaEnvio(
@@ -70,6 +74,8 @@ class PlanoTrabalhoEnvioService
         $jobAtual = array_shift($jobs);
 
         $pendingBatch = Bus::batch([$jobAtual])
+            ->onConnection(ExportarItemJob::CONEXAO_ENVIO)
+            ->onQueue(ExportarItemJob::FILA_ENVIO)
             ->name(self::nomeBatchEnvio($planoTrabalhoId, $jobAtual))
             ->catch(function (Batch $batch, Throwable $e) use ($tenantId, $planoTrabalhoId, $planoTrabalhoIdentificacao): void {
                 self::registrarFalhaDependenciaChain($tenantId, $planoTrabalhoId, $planoTrabalhoIdentificacao, $e);
