@@ -3,10 +3,14 @@
 namespace App\Observers;
 
 use App\Models\PlanoEntregaEntregaRegistroExecucao;
-use App\Services\API_PGD\PlanoEntregaEnvioService;
-use App\Exceptions\EnvioNaoAgendadoException;
+use App\Services\API_PGD\PlanoEntregaEnvioAgrupador;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Agenda a exportação (envio à API PGD) do Plano de Entregas quando um Registro de
+ * Execução é criado, atualizado ou removido. Agendamentos agrupados por PE
+ * ({@see PlanoEntregaEnvioAgrupador}).
+ */
 class PlanoEntregaEntregaRegistroExecucaoObserver
 {
     public $afterCommit = true;
@@ -35,16 +39,21 @@ class PlanoEntregaEntregaRegistroExecucaoObserver
 
     public function scheduleExport(PlanoEntregaEntregaRegistroExecucao $registro): void
     {
-        Log::info('Agendamento de exportação para PlanoEntregaEntregaRegistroExecucao ID '.$registro->id);
         if (!tenancy()->initialized) {
             Log::warning('Tentativa de agendar envio de plano de entrega sem tenant inicializado');
             return;
         }
 
-        try {
-            PlanoEntregaEnvioService::processar(tenant('id'), $registro->planoEntregaEntrega->planoEntrega, 'PlanoEntregaEntregaRegistroExecucao');
-        } catch (EnvioNaoAgendadoException $e) {
-            Log::info("Envio do {$registro->planoEntregaEntrega->planoEntrega->identificacaoEnvio()} não agendado: " . $e->getMessage());
+        $entrega = $registro->planoEntregaEntrega;
+        if ($entrega === null) {
+            return;
         }
+
+        PlanoEntregaEnvioAgrupador::agendar(
+            (string) tenant('id'),
+            (string) $entrega->plano_entrega_id,
+            static fn () => $entrega->planoEntrega,
+            'PlanoEntregaEntregaRegistroExecucao',
+        );
     }
 }

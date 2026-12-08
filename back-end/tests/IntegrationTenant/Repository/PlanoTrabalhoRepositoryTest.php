@@ -371,6 +371,37 @@ describe('PlanoTrabalhoRepository::create', function () {
 
 describe('PlanoTrabalhoRepository::buscarPlanosListagem', function () {
 
+    test('pagina pela hierarquia e mantém a ordenação explícita quando solicitada', function () {
+        $unidadeA = Unidade::factory()->create(['sigla' => 'AAA']);
+        $unidadeB = Unidade::factory()->create(['sigla' => 'BBB']);
+        $planoB = PlanoTrabalho::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'unidade_id' => $unidadeB->id,
+        ]);
+        $planoA = PlanoTrabalho::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'unidade_id' => $unidadeA->id,
+        ]);
+
+        $filtros = [
+            'usuario_id' => $this->usuario->id,
+            'hierarquia' => true,
+            'size' => 1,
+            'page' => 2,
+        ];
+        $porHierarquia = $this->repository->buscarPlanosListagem(PlanoTrabalhoIndexDTO::fromArray($filtros));
+        $porNumero = $this->repository->buscarPlanosListagem(
+            PlanoTrabalhoIndexDTO::fromArray([...$filtros, 'order_by' => 'numero', 'order_dir' => 'asc'])
+        );
+
+        expect($porHierarquia->total())->toBe(2)
+            ->and($porHierarquia->items()[0]->id)->toBe($planoB->id)
+            ->and($porHierarquia->items()[0]->hierarquia)->toBe('BBB')
+            ->and($porNumero->total())->toBe(2)
+            ->and($porNumero->items()[0]->id)->toBe($planoA->id)
+            ->and($porNumero->items()[0]->hierarquia)->toBe('AAA');
+    });
+
     test('filtra por usuario_id', function () {
         PlanoTrabalho::factory()->create([
             'usuario_id' => $this->usuario->id,

@@ -5,9 +5,23 @@ namespace App\Models;
 use App\Models\ModelBase;
 use App\Models\Perfil;
 use App\Models\TipoCapacidade;
+use App\Cache\PerfilCache;
+use App\Traits\InvalidatesPerfilCache;
 
 class Capacidade extends ModelBase
 {
+  use InvalidatesPerfilCache;
+
+  public function invalidarCachePerfil(): void
+  {
+    if ($this->perfil_id !== null) {
+      PerfilCache::forgetCapacidades($this->perfil_id);
+    }
+    if ($this->wasChanged('perfil_id') && $this->getOriginal('perfil_id') !== null) {
+      PerfilCache::forgetCapacidades($this->getOriginal('perfil_id'));
+    }
+  }
+
   protected $table = 'capacidades';
 
   protected $with = [];

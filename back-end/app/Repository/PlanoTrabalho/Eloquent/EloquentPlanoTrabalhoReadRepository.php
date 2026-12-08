@@ -303,13 +303,17 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
             }])
             ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
 
-        if ($filtro->hierarquia) {
-            $queryHierarquia = '`fn_obter_unidade_hierarquia`(`unidade_id`)';
+        if ($filtro->hierarquia && !$filtro->orderBy) {
+            // DISTINCT impede que o MySQL incorpore a subconsulta e recalcule o caminho para cada plano.
+            $hierarquias = $query->getQuery()->getConnection()->table('unidades')
+                ->selectRaw('id AS hierarquia_unidade_id, fn_obter_unidade_hierarquia(id) AS hierarquia')
+                ->distinct();
 
-            $query->addSelect(DB::raw("$queryHierarquia AS hierarquia"));
-            if (!$filtro->orderBy) {
-                $query->orderBy(DB::raw($queryHierarquia));
-            }
+            $query->leftJoinSub($hierarquias, 'hierarquias', 'hierarquias.hierarquia_unidade_id', '=', 'planos_trabalhos.unidade_id')
+                ->addSelect('hierarquias.hierarquia')
+                ->orderBy('hierarquias.hierarquia');
+        } elseif ($filtro->hierarquia) {
+            $query->selectRaw('fn_obter_unidade_hierarquia(planos_trabalhos.unidade_id) AS hierarquia');
         }
 
         if ($filtro->arquivados) {

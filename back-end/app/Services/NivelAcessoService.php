@@ -4,6 +4,7 @@ namespace App\Services;
 use App\Services\ServiceBase;
 use Illuminate\Support\Facades\DB;
 use App\Models\Perfil;
+use App\Repository\PerfilRepository;
 
 class NivelAcessoService extends ServiceBase{
   
@@ -18,27 +19,27 @@ class NivelAcessoService extends ServiceBase{
 
 
   static function getPerfilDesenvolvedor(): ?Perfil {
-      return Perfil::where('nivel', self::PERFIL_DESENVOLVEDOR)->first();
+      return app(PerfilRepository::class)->findByNivel(self::PERFIL_DESENVOLVEDOR);
   }
 
   static function getPerfilAdministradorGeral(): ?Perfil {
-    return Perfil::where('nivel', self::PERFIL_ADMINISTRADOR)->first();
+    return app(PerfilRepository::class)->findByNivel(self::PERFIL_ADMINISTRADOR);
   }
   static function getPerfilChefia(): ?Perfil {
-    return Perfil::where('nivel', self::PERFIL_CHEFIA)->first();
+    return app(PerfilRepository::class)->findByNivel(self::PERFIL_CHEFIA);
   }
   static function getPerfilAdministrador(): ?Perfil {
-    return Perfil::where('nivel', self::PERFIL_ADMINISTRADOR_NEGOCIAL)->first();
+    return app(PerfilRepository::class)->findByNivel(self::PERFIL_ADMINISTRADOR_NEGOCIAL);
   }
   static function getPerfilParticipante(): ?Perfil {
-    return Perfil::where('nivel', self::PERFIL_PARTICIPANTE)->first();
+    return app(PerfilRepository::class)->findByNivel(self::PERFIL_PARTICIPANTE);
   }
 
   static function getPerfilColaborador(): ?Perfil {
-    return Perfil::where('nivel', self::PERFIL_COLABORADOR)->first();
+    return app(PerfilRepository::class)->findByNivel(self::PERFIL_COLABORADOR);
   }
 
   static function getPerfilConsulta(): ?Perfil {
-    return Perfil::where('nivel', self::PERFIL_CONSULTA)->first();
+    return app(PerfilRepository::class)->findByNivel(self::PERFIL_CONSULTA);
   }
 }
