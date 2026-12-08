@@ -1,3 +1,16 @@
+## 3.3.3 08/12/2026
+
+### Adicionado
+- **Agrupamento de envios ao PGD**: novo agrupador (`PlanoEntregaEnvioAgrupador`) para os agendamentos de envio do Plano de Entregas disparados por alterações em Entregas e Registros de Execução — enquanto houver um envio do PE pendente e ainda não iniciado, novas alterações no mesmo PE não agendam outro job, que passa a ler o estado atualizado no processamento; operações em lote (clonar PE, sincronizar vínculos/etiquetas, início automático) passam a gerar um único envio pendente por PE em vez de N jobs
+- **Camada de cache para consulta de perfis**: nova camada de cache (`PerfilCache`) para as consultas de perfis, com invalidação automática em alterações de perfil, usuário, capacidades e tipos de capacidade, reduzindo consultas repetidas ao banco nas verificações de permissão e listagens
+
+### Modificado
+- **Desempenho da Árvore Institucional**: as 4 queries de esforço do painel passam a restringir a agregação de esforço executado ao escopo das entregas vinculadas aos nós (antes agregavam todas as contribuições do tenant por chamada), com novos índices de desempenho (`unidades_integrantes_atribuicoes`, `planos_trabalhos_entregas` no tenant e `sessions (tenant_id, last_activity)` no central para limpeza de sessões), acelerando o carregamento da árvore
+- **Desempenho do esforço executado**: a agregação de esforço (`esforcoExecutadoPteJoinSql`) passa a aceitar escopo por Planos de Entregas ou por Entrega, aplicado nas consultas de indicadores do plano, resumo e participantes da entrega; novo índice de cobertura em `planos_trabalhos_consolidacoes_contribuicoes` substitui o índice implícito da FK
+- **Desempenho da listagem de Planos de Trabalho**: a ordenação por hierarquia de unidade passa a usar subconsulta distinta em JOIN (antes recalculava `fn_obter_unidade_hierarquia` para cada plano)
+- **Envio do Plano de Entrega**: o gancho `aoIniciarProcessamento` libera a marca de envio pendente do PE antes da leitura para envio, garantindo que alterações feitas a partir daí agendem um novo envio; a verificação de elegibilidade no builder checa primeiro o status do PE (verificação barata), evitando carregar programa/unidade à toa
+- **Log de queries lentas**: a geração de EXPLAIN passa a ser opcional (`slow_query.explain`, desabilitado por padrão) e o listener não registra mais as próprias queries EXPLAIN como queries lentas
+
 ## 3.3.2 04/12/2026
 
 ### Corrigido
