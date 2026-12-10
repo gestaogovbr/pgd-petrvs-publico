@@ -2,6 +2,8 @@
 
 namespace App\Traits;
 
+use App\Repository\PerfilRepository;
+
 trait HasPermissions
 {
  
@@ -15,11 +17,7 @@ trait HasPermissions
     public function hasPermissionTo($permission) {
         $permissions = is_array($permission) ? $permission : [$permission];
         /** @phpstan-ignore-next-line */
-        $userPermissions = $this->perfil()->with("capacidades.tipoCapacidade")->get();
-        $capabilities = count($userPermissions) > 0 ? $userPermissions[0]->capacidades->map(function ($item, $key) {
-            /** @phpstan-ignore-next-line */
-            return $item->tipoCapacidade->codigo;
-        })->all() : [];
+        $capabilities = app(PerfilRepository::class)->getCodigosCapacidades($this->perfil_id);
         foreach($permissions as $item) {
             if(is_array($item)) {
                 $result = true;

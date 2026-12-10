@@ -22,6 +22,7 @@ use App\Models\NotificacaoConfig;
 use App\Models\NotificacaoDestinatario;
 use App\Models\NotificacaoWhatsapp;
 use App\Models\Perfil;
+use App\Models\Relations\PerfilBelongsTo;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoTrabalho;
 use App\Models\PlanoTrabalhoConsolidacao;
@@ -413,7 +414,9 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
     // belongsTo
     public function perfil(): BelongsTo
     {
-        return $this->belongsTo(Perfil::class);
+        $perfil = $this->newRelatedInstance(Perfil::class);
+
+        return new PerfilBelongsTo($perfil->newQuery(), $this, 'perfil_id', $perfil->getKeyName(), 'perfil');
     }
 
     public function unidades(): BelongsToMany

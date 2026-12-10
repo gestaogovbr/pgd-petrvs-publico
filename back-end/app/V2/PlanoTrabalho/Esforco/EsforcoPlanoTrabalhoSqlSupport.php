@@ -105,11 +105,20 @@ final class EsforcoPlanoTrabalhoSqlSupport
      * Para cada PA elegível, soma esforco_executado% × dias úteis do PA; multiplicar
      * por CH diária (feito fora) resulta nas horas executadas.
      * Expõe o alias `pte_exec` com a coluna `fator_horas`.
+     *
+     * Desempenho: a tabela derivada tem GROUP BY, então o otimizador não empurra a
+     * condição do ON para dentro dela — sem escopo, ela agrega TODAS as contribuições
+     * do tenant a cada chamada. Informe `$escopoPteIdsSql` (subconsulta que retorna os
+     * ids de planos_trabalhos_entregas relevantes; ver escopoPtePor*Sql) para limitar a
+     * agregação. Atenção: os bindings do escopo entram na posição deste JOIN na consulta.
      */
-    public static function esforcoExecutadoPteJoinSql(): string
+    public static function esforcoExecutadoPteJoinSql(string $escopoPteIdsSql = ''): string
     {
         $diasPeriodoPa = self::diasPeriodoSql('ptc.data_fim', 'ptc.data_inicio');
         $statusElegivel = self::enumListToSqlIn(self::PA_STATUS_EXECUCAO_CONTABILIZADA);
+        $escopo = $escopoPteIdsSql !== ''
+            ? "AND ptcc.plano_trabalho_entrega_id IN ({$escopoPteIdsSql})"
+            : '';
 
         return "LEFT JOIN (
             SELECT
@@ -121,8 +130,32 @@ final class EsforcoPlanoTrabalhoSqlSupport
             WHERE ptcc.deleted_at IS NULL
               AND ptcc.registrado_at IS NOT NULL
               AND ptc.status IN ({$statusElegivel})
+              {$escopo}
             GROUP BY ptcc.plano_trabalho_entrega_id
         ) pte_exec ON pte_exec.plano_trabalho_entrega_id = pte.id";
+    }
+
+    /**
+     * Escopo para {@see esforcoExecutadoPteJoinSql}: entregas de PT vinculadas às
+     * entregas dos Planos de Entregas informados. Consome `$quantidadePlanos` bindings.
+     */
+    public static function escopoPtePorPlanosEntregaSql(int $quantidadePlanos): string
+    {
+        $placeholders = implode(', ', array_fill(0, max(1, $quantidadePlanos), '?'));
+
+        return "SELECT pte_esc.id
+            FROM planos_trabalhos_entregas pte_esc
+            INNER JOIN planos_entregas_entregas pee_esc ON pee_esc.id = pte_esc.plano_entrega_entrega_id
+            WHERE pee_esc.plano_entrega_id IN ({$placeholders})";
+    }
+
+    /**
+     * Escopo para {@see esforcoExecutadoPteJoinSql}: entregas de PT vinculadas a uma
+     * Entrega do Plano de Entregas. Consome 1 binding (plano_entrega_entrega_id).
+     */
+    public static function escopoPtePorEntregaSql(): string
+    {
+        return 'SELECT pte_esc.id FROM planos_trabalhos_entregas pte_esc WHERE pte_esc.plano_entrega_entrega_id = ?';
     }
 
     public static function ptStatusPlanejadoIn(): string

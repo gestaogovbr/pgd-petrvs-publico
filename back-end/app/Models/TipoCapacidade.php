@@ -4,9 +4,18 @@ namespace App\Models;
 
 use App\Models\ModelBase;
 use App\Models\Capacidade;
+use App\Cache\PerfilCache;
+use App\Traits\InvalidatesPerfilCache;
 
 class TipoCapacidade extends ModelBase
 {
+  use InvalidatesPerfilCache;
+
+  public function invalidarCachePerfil(): void
+  {
+    PerfilCache::invalidarTudo();
+  }
+
   protected $table = 'tipos_capacidades';
 
   protected $with = [];

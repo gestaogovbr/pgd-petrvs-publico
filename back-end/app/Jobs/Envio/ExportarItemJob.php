@@ -80,6 +80,14 @@ abstract class ExportarItemJob implements ShouldQueue
         return $this->getRepository()->findOneParaEnvio($this->id);
     }
 
+    /**
+     * Gancho executado no início do processamento, com o tenant já inicializado e
+     * ANTES de o item ser lido para envio.
+     */
+    protected function aoIniciarProcessamento(): void
+    {
+    }
+
     abstract public function getRepository(): EnvioRepositoryInterface;
 
     abstract public function getResource($model): JsonResource;
@@ -103,6 +111,7 @@ abstract class ExportarItemJob implements ShouldQueue
     {
         $this->pgdService = $pgdService;
         $this->initializeTenantContext();
+        $this->aoIniciarProcessamento();
         $this->persistirAgendamento();
 
         $this->logInfo("INICIADO");
