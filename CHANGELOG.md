@@ -5,6 +5,7 @@
 
 ### Corrigido
 - **Indicador "Participantes do PGD sem Plano de Trabalho vigente hoje" na Home**: o indicador passa a considerar apenas agentes lotados ou vinculados na unidade, com plano de trabalho vigente independentemente da unidade do plano (antes a contagem filtrava pela unidade do plano); a query de participantes PGD passa a ser a fonte única de verdade — participa_pgd = 'sim', perfil diferente de Consulta e vínculo de lotação/vinculação na unidade.
+- **E_WARNING e E_DEPRECATED**: limpa os logs de observabilidade
 
 ## 3.3.3 08/12/2026
 
