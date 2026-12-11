@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ConsultaCpfSiapeCodigo;
 use App\Exceptions\Contracts\IBaseException;
+use App\Services\Siape\MensagemConsultaServidorSiape;
 use App\Rules\AfterOrEqualField;
 use App\Rules\BeforeOrEqualField;
 use App\Services\CalendarioService;
@@ -99,11 +101,20 @@ class UsuarioController extends ControllerBase
                 'pessoais' => $retorno['pessoais']
             ]);
         } catch (Throwable $e) {
-            report($e);
+            $codigo = MensagemConsultaServidorSiape::codigoFalha($e);
+            $naoLocalizado = $codigo === ConsultaCpfSiapeCodigo::NAO_LOCALIZADO;
+
+            if (!$naoLocalizado) {
+                report($e);
+            }
+
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
-            ], Response::HTTP_BAD_REQUEST);
+                'codigo' => $codigo->value,
+                'message' => $naoLocalizado
+                    ? MensagemConsultaServidorSiape::DADOS_FUNCIONAIS_AUSENTES
+                    : MensagemConsultaServidorSiape::FALHA_CONSULTA_CPF,
+            ], $naoLocalizado ? Response::HTTP_NOT_FOUND : Response::HTTP_BAD_REQUEST);
         }
     }
 

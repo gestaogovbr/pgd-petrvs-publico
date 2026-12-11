@@ -1,4 +1,5 @@
 <div class="consulta-cpf-siape-result">
+    <p *ngIf="aguardandoSiape()" class="alert alert-info" role="status">{{ mensagemEsperaSiape }}</p>
     
     <div class="dados-siape">
         <div class="row" *ngIf="!dadosPessoais || !dadosFuncionais">
