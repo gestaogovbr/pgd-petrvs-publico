@@ -29,6 +29,9 @@ use Illuminate\Support\Collection as SupportCollection;
  */
 class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository implements UsuarioReadRepositoryContract, EnvioReadRepositoryInterface
 {
+    /** Indicação de participante do PGD no SIAPE. */
+    private const PARTICIPA_PGD = 'sim';
+
     public function __construct(
         Usuario $model,
         private readonly UnidadeRepository $unidadeRepository,
@@ -263,6 +266,21 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             ->all();
     }
 
+    /**
+     * @param  list<string>  $unidadeIds
+     */
+    private function aplicarVinculoLotadoOuVinculado(Builder $query, array $unidadeIds): Builder
+    {
+        return $query->where(function (Builder $q) use ($unidadeIds): void {
+            // Lotação SIAPE registrada diretamente no usuário.
+            $q->whereHas('lotacao', fn (Builder $lotacao) => $lotacao->whereIn('unidade_id', $unidadeIds))
+                // Ou vínculo de lotação/vinculação formal na unidade.
+                ->orWhereHas('areasTrabalho', fn (Builder $vinculo) => $vinculo
+                    ->whereIn('unidade_id', $unidadeIds)
+                    ->whereHas('atribuicoes', fn (Builder $atrib) => $atrib->whereIn('atribuicao', Atribuicao::participante())));
+        });
+    }
+
     public function agenteEstaLotadoOuVinculadoNaUnidade(string $agenteId, string $unidadeId): bool
     {
         $usuario = $this->query()->find($agenteId);
@@ -274,18 +292,25 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             return true;
         }
 
-        return $this->query()
+        return $this->aplicarVinculoLotadoOuVinculado($this->query(), [$unidadeId])
             ->whereKey($agenteId)
-            ->whereHas('areasTrabalho', function ($q) use ($unidadeId) {
-                $q->where('unidade_id', $unidadeId)
-                    ->whereHas('atribuicoes', function ($qAtrib) {
-                        $qAtrib->whereIn('atribuicao', [
-                            Atribuicao::LOTADO->value,
-                            Atribuicao::COLABORADOR->value,
-                        ]);
-                    });
-            })
             ->exists();
+    }
+
+    /**
+     * @param  list<string>  $unidadeIds
+     * @return Builder<Usuario>
+     */
+    public function queryParticipantesPgdNasUnidades(array $unidadeIds, bool $somenteParticipantes = true): Builder
+    {
+        $query = $this->aplicarVinculoLotadoOuVinculado($this->query(), $unidadeIds)
+            ->whereHas('perfil', fn (Builder $perfil) => $perfil->where('nivel', '!=', PerfilEnum::CONSULTA->value));
+
+        if ($somenteParticipantes) {
+            $query->where('participa_pgd', self::PARTICIPA_PGD);
+        }
+
+        return $query;
     }
 
     public function findByEmail(?string $email): ?Usuario
