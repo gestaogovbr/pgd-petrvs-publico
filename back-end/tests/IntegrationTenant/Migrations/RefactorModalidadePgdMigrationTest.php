@@ -50,6 +50,8 @@ test('issue 2217 - migracao corretiva zera uuid legado sem modalidade na integra
         ->where('id', $usuario->id)
         ->update(['tipo_modalidade_id' => $tipoModalidadeId]);
 
+    $views = issue2217SnapshotViews();
+
     try {
         issue2217RefactorModalidadeMigration()->up();
 
@@ -62,6 +64,7 @@ test('issue 2217 - migracao corretiva zera uuid legado sem modalidade na integra
             ->toBeNull();
     } finally {
         issue2217ResetLegacyModalidadeSchema();
+        issue2217RestoreViews($views);
     }
 });
 
@@ -107,6 +110,8 @@ test('issue 2217 - migracao corretiva recupera uuid legado pela modalidade da in
         'updated_at' => now(),
     ]);
 
+    $views = issue2217SnapshotViews();
+
     try {
         issue2217RefactorModalidadeMigration()->up();
 
@@ -119,6 +124,7 @@ test('issue 2217 - migracao corretiva recupera uuid legado pela modalidade da in
             ->toBe('integral');
     } finally {
         issue2217ResetLegacyModalidadeSchema();
+        issue2217RestoreViews($views);
     }
 });
 
@@ -229,4 +235,31 @@ function issue2217ResetLegacyModalidadeSchema(): void
     }
 
     DB::statement('SET FOREIGN_KEY_CHECKS=1');
+}
+
+/**
+ * A migration de 2026_04_23 recria views com a definição da época (DDL não sofre rollback),
+ * o que deixaria o banco de teste com views desatualizadas para os testes seguintes.
+ *
+ * @return array<string, string> [nome_da_view => CREATE VIEW atual]
+ */
+function issue2217SnapshotViews(): array
+{
+    $views = [];
+
+    foreach (DB::select("SHOW FULL TABLES WHERE Table_type = 'VIEW'") as $row) {
+        $nome = array_values((array) $row)[0];
+        $create = (array) DB::selectOne(sprintf('SHOW CREATE VIEW `%s`', str_replace('`', '``', $nome)));
+        $views[$nome] = $create['Create View'];
+    }
+
+    return $views;
+}
+
+/** @param array<string, string> $views */
+function issue2217RestoreViews(array $views): void
+{
+    foreach ($views as $create) {
+        DB::statement(preg_replace('/^CREATE /', 'CREATE OR REPLACE ', $create, 1));
+    }
 }

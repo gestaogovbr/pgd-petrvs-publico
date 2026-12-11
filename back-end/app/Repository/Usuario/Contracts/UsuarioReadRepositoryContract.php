@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\Usuario\Contracts;
 
 use App\Models\Usuario;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -63,6 +64,8 @@ interface UsuarioReadRepositoryContract
      */
     public function findAllByCpfUnfiltered(string $cpf): Collection;
     public function findAllParaEnvio(int $chunkSize, callable $onChunk): void;
+
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void;
 
     public function findOneParaEnvio(string $id): ?Usuario;
 

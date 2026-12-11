@@ -125,7 +125,17 @@ return [
             'after_commit' => false,
             'retry_after' => 180000,
             'timeout' => 172800
-        ]
+        ],
+
+        'pgd_queue_retry' => [
+            'driver' => 'rabbitmq',
+            'connection' => 'rabbitmq',
+            'queue' => 'pgd_queue_retry',
+            'block_for' => null,
+            'after_commit' => false,
+            'retry_after' => 180000,
+            'timeout' => 172800
+        ],
     ],
 
     /*
