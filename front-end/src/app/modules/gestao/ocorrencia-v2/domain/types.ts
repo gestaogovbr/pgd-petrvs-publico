@@ -27,6 +27,13 @@ export type OcorrenciaFormValue = {
   horas: string;
 };
 
+export type OcorrenciaPeriodoExistente = {
+  id: string;
+  motivo: string;
+  data_inicio: string;
+  data_fim: string;
+};
+
 export type ImpactoConsolidacoes = {
   operacao_bloqueada: boolean;
   gera_dispensa: boolean;
