@@ -316,9 +316,7 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
             $query->selectRaw('fn_obter_unidade_hierarquia(planos_trabalhos.unidade_id) AS hierarquia');
         }
 
-        if ($filtro->arquivados) {
-            $query->whereNotNull('data_arquivamento');
-        } else {
+        if (!$filtro->arquivados) {
             $query->whereNull('data_arquivamento');
         }
 

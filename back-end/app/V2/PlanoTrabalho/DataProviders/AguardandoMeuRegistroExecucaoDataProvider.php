@@ -30,6 +30,17 @@ class AguardandoMeuRegistroExecucaoDataProvider
     }
 
     /**
+     * Planos que possuem registro de execução em atraso — o mesmo critério de count()/buscar().
+     *
+     * @param string[] $unidadesIds
+     * @return string[]
+     */
+    public function ids(string $usuarioId, array $unidadesIds = []): array
+    {
+        return $this->consolidacaoRepository->idsPlanosComConsolidacoesAtrasadas($usuarioId, $unidadesIds);
+    }
+
+    /**
      * @param string[] $unidadesIds
      * @return LengthAwarePaginator<\App\Models\PlanoTrabalho>
      */

@@ -28,22 +28,29 @@ export class PlanoApiClient extends TenantV2ResourceApiBase {
     return this.getCollectionPaged<PlanoTrabalho>(normalizeQueryParams(params), 15);
   }
 
-  queryAguardandoMinhaAssinatura(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-minha-assinatura');
+  queryAguardandoMinhaAssinatura(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc', unidadeId?: string): Observable<Page<PlanoTrabalho>> {
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir, unidadeId), size, '/aguardando-minha-assinatura');
   }
 
-  queryAguardandoMinhaAvaliacao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-minha-avaliacao');
+  queryAguardandoMinhaAvaliacao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc', unidadeId?: string): Observable<Page<PlanoTrabalho>> {
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir, unidadeId), size, '/aguardando-minha-avaliacao');
   }
 
-  queryAguardandoMeuRegistroExecucao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-meu-registro-execucao');
+  queryAguardandoMeuRegistroExecucao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc', unidadeId?: string): Observable<Page<PlanoTrabalho>> {
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir, unidadeId), size, '/aguardando-meu-registro-execucao');
   }
 
-  private ordenacaoParams(page: number, size: number, orderBy?: string, orderDir?: 'asc' | 'desc'): Record<string, string> {
+  queryMinhasPendencias(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc', unidadeId?: string): Observable<Page<PlanoTrabalho>> {
+    return this.http
+      .get<unknown>(this.resourceUrl('/minhas-pendencias'), { params: this.ordenacaoParams(page, size, orderBy, orderDir, unidadeId) })
+      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+  }
+
+  private ordenacaoParams(page: number, size: number, orderBy?: string, orderDir?: 'asc' | 'desc', unidadeId?: string): Record<string, string> {
     const params: Record<string, string> = { page: String(page), size: String(size) };
     if (orderBy) params['order_by'] = orderBy;
     if (orderDir) params['order_dir'] = orderDir;
+    if (unidadeId) params['unidade_id'] = unidadeId;
     return params;
   }
 

@@ -19,7 +19,47 @@ class AguardandoMinhaAssinaturaDataProvider
         private readonly DocumentoAssinaturaRepository $documentoAssinaturaRepository,
     ) {}
 
-    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null): LengthAwarePaginator
+    /**
+     * @param string[] $unidadesIds Unidade da sessão. Vazio mantém a busca global usada pela home.
+     */
+    public function buscar(string $usuarioId, int $page = 1, int $perPage = 15, ?string $orderBy = null, ?string $orderDir = null, array $unidadesIds = []): LengthAwarePaginator
+    {
+        $query = $this->criterio($usuarioId, $unidadesIds)
+            ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
+
+        $dir = $orderDir === 'desc' ? 'desc' : 'asc';
+        if ($orderBy === 'numero') {
+            $query->orderBy('numero', $dir);
+        } elseif ($orderBy === 'usuario_nome') {
+            $query->join('usuarios', 'usuarios.id', '=', 'planos_trabalhos.usuario_id')
+                ->orderBy('usuarios.nome', $dir)
+                ->select('planos_trabalhos.*');
+        } else {
+            $query->orderByDesc('updated_at');
+        }
+
+        return $query->paginate(perPage: $perPage, page: $page);
+    }
+
+    public function count(string $usuarioId): int
+    {
+        return $this->criterio($usuarioId)->count();
+    }
+
+    /**
+     * @param string[] $unidadesIds
+     * @return string[]
+     */
+    public function ids(string $usuarioId, array $unidadesIds = []): array
+    {
+        return $this->criterio($usuarioId, $unidadesIds)->pluck('id')->all();
+    }
+
+    /**
+     * @param string[] $unidadesIds
+     * @return \Illuminate\Database\Eloquent\Builder<\App\Models\PlanoTrabalho>
+     */
+    private function criterio(string $usuarioId, array $unidadesIds = []): \Illuminate\Database\Eloquent\Builder
     {
         $gerenciadas = $this->resolverGerenciadas($usuarioId);
 
@@ -46,50 +86,13 @@ class AguardandoMinhaAssinaturaDataProvider
                             });
                     });
                 }
-            })
-            ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
+            });
 
-        $dir = $orderDir === 'desc' ? 'desc' : 'asc';
-        if ($orderBy === 'numero') {
-            $query->orderBy('numero', $dir);
-        } elseif ($orderBy === 'usuario_nome') {
-            $query->join('usuarios', 'usuarios.id', '=', 'planos_trabalhos.usuario_id')
-                ->orderBy('usuarios.nome', $dir)
-                ->select('planos_trabalhos.*');
-        } else {
-            $query->orderByDesc('updated_at');
+        if ($unidadesIds !== []) {
+            $query->whereIn('unidade_id', $unidadesIds);
         }
 
-        return $query->paginate(perPage: $perPage, page: $page);
-    }
-
-    public function count(string $usuarioId): int
-    {
-        $gerenciadas = $this->resolverGerenciadas($usuarioId);
-
-        return PlanoTrabalho::query()
-            ->where('status', StatusEnum::AGUARDANDO_ASSINATURA->value)
-            ->whereNotNull('documento_id')
-            ->whereNotExists(function ($sub) use ($usuarioId) {
-                $this->documentoAssinaturaRepository->subqueryUsuarioJaAssinou($sub, $usuarioId);
-            })
-            ->where(function ($q) use ($usuarioId, $gerenciadas) {
-                $q->where('usuario_id', $usuarioId);
-
-                if (!empty($gerenciadas)) {
-                    $q->orWhere(function ($outros) use ($usuarioId, $gerenciadas) {
-                        $outros->where('usuario_id', '!=', $usuarioId)
-                            ->whereIn('unidade_id', $gerenciadas)
-                            ->whereNotExists(function ($sub) use ($usuarioId) {
-                                $this->subqueryChefeSubstitutoNaoAssinaGestorTitular($sub, $usuarioId);
-                            })
-                            ->whereNotExists(function ($sub) {
-                                $this->subqueryChefiJaAssinou($sub);
-                            });
-                    });
-                }
-            })
-            ->count();
+        return $query;
     }
 
     /** @return string[] */

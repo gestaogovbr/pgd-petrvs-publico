@@ -15,6 +15,7 @@ Route::get('plano-trabalho', [PlanoTrabalhoV2::class, 'index']);
 Route::get('plano-trabalho/aguardando-minha-assinatura', [PlanoTrabalhoV2::class, 'aguardandoMinhaAssinatura']);
 Route::get('plano-trabalho/aguardando-minha-avaliacao', [PlanoTrabalhoV2::class, 'aguardandoMinhaAvaliacao']);
 Route::get('plano-trabalho/aguardando-meu-registro-execucao', [PlanoTrabalhoV2::class, 'aguardandoMeuRegistroExecucao']);
+Route::get('plano-trabalho/minhas-pendencias', [PlanoTrabalhoV2::class, 'minhasPendencias']);
 Route::get('plano-trabalho/statuses', [PlanoTrabalhoV2::class, 'statuses']);
 // #2461 RN23/RN27: contribuições definidas pela chefia disponíveis para o participante/unidade do PT.
 Route::get('plano-trabalho/contribuicoes-chefia', [PlanoEntregaContribuicaoV2::class, 'disponiveisChefia']);

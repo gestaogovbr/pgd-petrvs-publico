@@ -1,0 +1,26 @@
+:host .filtros-interruptores {
+  white-space: nowrap;
+  column-gap: var(--spacing-scale-3x);
+  position: relative;
+  top: 5px;
+}
+
+:host .filtros-interruptores .br-switch {
+  flex: 0 0 auto;
+}
+
+:host .filtro-numero {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: none;
+}
+
+:host .filtro-numero .br-input {
+  width: max-content;
+  max-width: none;
+}
+
+:host .filtro-numero .br-input input {
+  width: calc(10ch + (var(--spacing-scale-2x) * 2) + (var(--border-width) * 2));
+  max-width: none;
+}
