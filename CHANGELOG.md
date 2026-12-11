@@ -9,6 +9,7 @@
 - **Tipo de ocorrência "Feriado municipal/distrital/estadual"** passa a se chamar "Feriado municipal/distrital/estadual/federal"; migração unifica os registros duplicados nos tenants já semeados, repontando as ocorrências existentes para o novo tipo.
 
 ### Corrigido
+- **Usuários com Perfil Desenvolvedor nas contagens e listagens**: usuários com Perfil Desenvolvedor que não participam do PGD deixam de ser contabilizados nos indicadores (Resumo da Equipe e Planos Vigentes da Home, Painel Gerencial de Modalidades e Teletrabalho no Exterior, Indicadores de Gestão e Relatório de Agentes) e deixam de aparecer nas listagens e seleções de usuários (busca por nome/matrícula, lotados e integrantes da unidade, aniversariantes e em férias na Home) para os demais perfis; continuam visíveis apenas para o Perfil Desenvolvedor e o Perfil Administrador Master. Desenvolvedores que participam do PGD permanecem visíveis e contabilizados normalmente.
 - **Indicador "Participantes do PGD sem Plano de Trabalho vigente hoje" na Home**: o indicador passa a considerar apenas agentes lotados ou vinculados na unidade, com plano de trabalho vigente independentemente da unidade do plano (antes a contagem filtrava pela unidade do plano); a query de participantes PGD passa a ser a fonte única de verdade — participa_pgd = 'sim', perfil diferente de Consulta e vínculo de lotação/vinculação na unidade.
 - **E_WARNING e E_DEPRECATED**: limpa os logs de observabilidade
 
