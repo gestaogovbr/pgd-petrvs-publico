@@ -24,6 +24,7 @@ use App\Models\NotificacaoConfig;
 use App\Models\NotificacaoDestinatario;
 use App\Models\NotificacaoWhatsapp;
 use App\Models\Perfil;
+use App\Models\Relations\PerfilBelongsTo;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoTrabalho;
 use App\Models\PlanoTrabalhoConsolidacao;
@@ -38,6 +39,7 @@ use App\Models\UnidadeIntegranteAtribuicao;
 use App\Services\UtilService;
 use App\Support\ModalidadePgd;
 use App\Contracts\HasStatusHistory;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Traits\AutoUuid;
 use App\Traits\HasPermissions;
 use App\Traits\MergeRelations;
@@ -112,7 +114,7 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
         return 'usuario_id';
     }
 
-    use HasPermissions, HasApiTokens, HasFactory, Notifiable, AutoUuid, MergeRelations, SoftDeletes, Auditable, Impersonate, PreencheCodUnidadeAutorizadora;
+    use HasPermissions, HasApiTokens, HasFactory, Notifiable, AutoUuid, MergeRelations, SoftDeletes, Auditable, Impersonate, DefaultStatusColumn, PreencheCodUnidadeAutorizadora;
 
     // protected $areasTrabalho; // dynamic property
 
@@ -415,7 +417,9 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
     // belongsTo
     public function perfil(): BelongsTo
     {
-        return $this->belongsTo(Perfil::class);
+        $perfil = $this->newRelatedInstance(Perfil::class);
+
+        return new PerfilBelongsTo($perfil->newQuery(), $this, 'perfil_id', $perfil->getKeyName(), 'perfil');
     }
 
     /**

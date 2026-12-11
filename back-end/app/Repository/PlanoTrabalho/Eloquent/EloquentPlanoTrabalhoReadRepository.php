@@ -11,6 +11,7 @@ use App\Enums\StatusEnum;
 use App\Repository\DocumentoAssinaturaRepository;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoReadRepositoryContract;
+use App\V2\PlanoTrabalho\Consolidacao\PeriodoAvaliativoDispensadoSql;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -302,13 +303,17 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
             }])
             ->with(['usuario:id,nome,nome_social', 'unidade:id,nome,sigla,unidade_pai_id', 'programa:id,nome']);
 
-        if ($filtro->hierarquia) {
-            $queryHierarquia = '`fn_obter_unidade_hierarquia`(`unidade_id`)';
+        if ($filtro->hierarquia && !$filtro->orderBy) {
+            // DISTINCT impede que o MySQL incorpore a subconsulta e recalcule o caminho para cada plano.
+            $hierarquias = $query->getQuery()->getConnection()->table('unidades')
+                ->selectRaw('id AS hierarquia_unidade_id, fn_obter_unidade_hierarquia(id) AS hierarquia')
+                ->distinct();
 
-            $query->addSelect(DB::raw("$queryHierarquia AS hierarquia"));
-            if (!$filtro->orderBy) {
-                $query->orderBy(DB::raw($queryHierarquia));
-            }
+            $query->leftJoinSub($hierarquias, 'hierarquias', 'hierarquias.hierarquia_unidade_id', '=', 'planos_trabalhos.unidade_id')
+                ->addSelect('hierarquias.hierarquia')
+                ->orderBy('hierarquias.hierarquia');
+        } elseif ($filtro->hierarquia) {
+            $query->selectRaw('fn_obter_unidade_hierarquia(planos_trabalhos.unidade_id) AS hierarquia');
         }
 
         if ($filtro->arquivados) {
@@ -324,6 +329,10 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
                         ->from('unidades_integrantes as ui')
                         ->join('unidades_integrantes_atribuicoes as uia', function ($join) {
                             $join->on('uia.unidade_integrante_id', '=', 'ui.id')
+                                ->whereIn('uia.atribuicao', [
+                                    Atribuicao::LOTADO->value,
+                                    Atribuicao::COLABORADOR->value,
+                                ])
                                 ->whereNull('uia.deleted_at');
                         })
                         ->whereIn('ui.unidade_id', $filtro->unidadesId)
@@ -575,7 +584,7 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
 
     /**
      * Aplica critério de consolidação pendente de avaliação sobre um builder de consolidação.
-     * Consolidação CONCLUIDO sem nenhuma avaliação registrada.
+     * Consolidação CONCLUIDO sem nenhuma avaliação registrada e não dispensada por ocorrência.
      * Usado pelo withCount (tag) e pelas queries de avaliação pendente.
      */
     private function aplicarConsolidacaoPendenteAvaliacao(\Illuminate\Database\Eloquent\Builder $q): void
@@ -586,6 +595,8 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
                 $sub->whereColumn('planos_trabalhos_consolidacoes.data_inicio', '<=', 'planos_trabalhos.encerrado_at')
                     ->orWhereNull('planos_trabalhos.encerrado_at');
             });
+
+        PeriodoAvaliativoDispensadoSql::excluirDispensados($q);
     }
 
     /**

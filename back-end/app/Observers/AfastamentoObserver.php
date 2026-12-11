@@ -11,7 +11,7 @@ use App\Models\PlanoTrabalhoConsolidacao;
 use App\Repository\PlanoTrabalhoConsolidacaoRepository;
 use App\Repository\PlanoTrabalhoRepository;
 use App\V2\PlanoTrabalho\Consolidacao\DispensaAvaliacaoPolicy;
-use App\V2\StatusTemplates;
+use App\V2\PlanoTrabalho\StatusTemplate;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 
@@ -94,12 +94,12 @@ class AfastamentoObserver
 
         if ($todasAvaliadas && $plano->status === StatusEnum::ATIVO->value) {
             $this->planoTrabalhoRepository->update($plano->id, ['avaliado_at' => date('Y-m-d')]);
-            StatusTemplates::concluirPTPorDispensa($plano, $afastamento->id);
+            StatusTemplate::concluirPTPorDispensa($plano, $afastamento->id);
         }
 
         if (!$todasAvaliadas && $plano->status === StatusEnum::CONCLUIDO->value && !$plano->encerrado_at) {
             $this->planoTrabalhoRepository->update($plano->id, ['avaliado_at' => null, 'data_arquivamento' => null]);
-            StatusTemplates::reabrirPTConcluidoPorDispensa($plano, $afastamento->id);
+            StatusTemplate::reabrirPTConcluidoPorDispensa($plano, $afastamento->id);
         }
     }
 }

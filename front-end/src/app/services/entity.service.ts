@@ -335,7 +335,7 @@ export class EntityService {
         dao: injector.get<PlanoEntregaDaoService>(PlanoEntregaDaoService),
         label: "Plano de Entrega",
         selectRoute: {
-          route: ['gestao', 'plano-entrega'],
+          route: ['gestao', 'plano-entrega-v2'],
         },
       },
       {
@@ -347,7 +347,7 @@ export class EntityService {
         dao: injector.get<PlanoEntregaEntregaDaoService>(PlanoEntregaEntregaDaoService),
         label: "Entrega do Plano de Entrega",
         selectRoute: {
-          route: ['gestao', 'plano-entrega', 'entrega-list'],
+          route: ['gestao', 'plano-entrega-v2'],
         },
       },
       {

@@ -17,6 +17,53 @@
 /*M!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY, NOTE_VERBOSITY=0 */;
 
 --
+-- Table structure for table `acompanhamento_especial_categorias`
+--
+
+DROP TABLE IF EXISTS `acompanhamento_especial_categorias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `acompanhamento_especial_categorias` (
+  `id` char(36) NOT NULL,
+  `usuario_id` char(36) NOT NULL,
+  `nome` varchar(100) NOT NULL,
+  `cor` varchar(16) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `acompanhamento_especial_categorias_usuario_id_nome_index` (`usuario_id`,`nome`),
+  CONSTRAINT `acomp_esp_cat_usuario_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `acompanhamento_especial_entregas`
+--
+
+DROP TABLE IF EXISTS `acompanhamento_especial_entregas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `acompanhamento_especial_entregas` (
+  `id` char(36) NOT NULL,
+  `usuario_id` char(36) NOT NULL,
+  `plano_entrega_entrega_id` char(36) NOT NULL,
+  `categoria_id` char(36) DEFAULT NULL,
+  `marcado` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `acomp_esp_user_entrega_unique` (`usuario_id`,`plano_entrega_entrega_id`),
+  KEY `acomp_esp_ent_entrega_fk` (`plano_entrega_entrega_id`),
+  KEY `acomp_esp_ent_categoria_fk` (`categoria_id`),
+  KEY `acompanhamento_especial_entregas_usuario_id_marcado_index` (`usuario_id`,`marcado`),
+  CONSTRAINT `acomp_esp_ent_categoria_fk` FOREIGN KEY (`categoria_id`) REFERENCES `acompanhamento_especial_categorias` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `acomp_esp_ent_entrega_fk` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`),
+  CONSTRAINT `acomp_esp_ent_usuario_fk` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `afastamentos`
 --
 
@@ -237,13 +284,18 @@ CREATE TABLE `avaliacoes` (
   `tipo_avaliacao_id` char(36) NOT NULL,
   `tipo_avaliacao_nota_id` char(36) DEFAULT NULL,
   `data_recurso` datetime DEFAULT NULL,
+  `cancelada_em` datetime DEFAULT NULL COMMENT 'Data e hora do cancelamento da avaliação (RN68.IV)',
+  `cancelada_por_id` char(36) DEFAULT NULL COMMENT 'Usuário responsável pelo cancelamento da avaliação (RN68.IV)',
+  `justificativa_cancelamento` text DEFAULT NULL COMMENT 'Justificativa apresentada para o cancelamento da avaliação (RN68.III)',
   PRIMARY KEY (`id`),
   KEY `avaliacoes_avaliador_id_foreign` (`avaliador_id`),
   KEY `avaliacoes_plano_trabalho_consolidacao_id_foreign` (`plano_trabalho_consolidacao_id`),
   KEY `avaliacoes_plano_entrega_id_foreign` (`plano_entrega_id`),
   KEY `avaliacoes_tipo_avaliacao_id_foreign` (`tipo_avaliacao_id`),
   KEY `avaliacoes_tipo_avaliacao_nota_id_foreign` (`tipo_avaliacao_nota_id`),
+  KEY `avaliacoes_cancelada_por_id_foreign` (`cancelada_por_id`),
   CONSTRAINT `avaliacoes_avaliador_id_foreign` FOREIGN KEY (`avaliador_id`) REFERENCES `usuarios` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `avaliacoes_cancelada_por_id_foreign` FOREIGN KEY (`cancelada_por_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `avaliacoes_plano_entrega_id_foreign` FOREIGN KEY (`plano_entrega_id`) REFERENCES `planos_entregas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `avaliacoes_plano_trabalho_consolidacao_id_foreign` FOREIGN KEY (`plano_trabalho_consolidacao_id`) REFERENCES `planos_trabalhos_consolidacoes` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `avaliacoes_tipo_avaliacao_id_foreign` FOREIGN KEY (`tipo_avaliacao_id`) REFERENCES `tipos_avaliacoes` (`id`) ON UPDATE CASCADE,
@@ -1300,6 +1352,7 @@ CREATE TABLE `planos_entregas` (
   `plano_entrega_id` char(36) DEFAULT NULL,
   `programa_id` char(36) NOT NULL,
   `criacao_usuario_id` char(36) NOT NULL,
+  `versao_tela` tinyint(3) unsigned NOT NULL DEFAULT 1 COMMENT 'Versão da tela em que o plano foi criado',
   `avaliacao_id` char(36) DEFAULT NULL,
   `okr_id` char(36) DEFAULT NULL,
   `data_envio_api_pgd` timestamp NULL DEFAULT NULL,
@@ -1343,7 +1396,13 @@ CREATE TABLE `planos_entregas_entregas` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
-  `homologado` tinyint(4) NOT NULL COMMENT 'Se a entrega foi ou não homologada',
+  `homologado` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'Se a entrega foi ou não homologada',
+  `numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Número identificador da entrega (Gerado pelo sistema)',
+  `situacao` enum('INCLUIDO','EM_ANDAMENTO','PAUSADA','FINALIZADA') NOT NULL DEFAULT 'INCLUIDO' COMMENT 'Situação principal da entrega no ciclo de vida',
+  `situacao_anterior_finalizacao` enum('EM_ANDAMENTO','PAUSADA') DEFAULT NULL COMMENT 'Situação anterior à finalização',
+  `iniciada_em` timestamp NULL DEFAULT NULL COMMENT 'Início efetivo da entrega',
+  `finalizada_em` timestamp NULL DEFAULT NULL COMMENT 'Finalização efetiva da entrega',
+  `ponto_focal_id` char(36) DEFAULT NULL COMMENT 'Ponto Focal da entrega',
   `progresso_esperado` decimal(5,2) DEFAULT 0.00 COMMENT 'Percentual esperado de progresso do Plano de Entregas',
   `progresso_realizado` decimal(5,2) DEFAULT 0.00 COMMENT 'Percentual realizado de progresso do Plano de Entregas',
   `data_inicio` datetime NOT NULL COMMENT 'Data inicial da entrega',
@@ -1352,6 +1411,7 @@ CREATE TABLE `planos_entregas_entregas` (
   `destinatario` varchar(255) DEFAULT NULL COMMENT 'Destinatário da entrega',
   `meta` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'Meta para a entrega' CHECK (json_valid(`meta`)),
   `realizado` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Valor realizado da entrega' CHECK (json_valid(`realizado`)),
+  `progresso_inicio` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Progresso acumulado ao início do plano (mesma unidade da meta)' CHECK (json_valid(`progresso_inicio`)),
   `plano_entrega_id` char(36) NOT NULL,
   `entrega_id` char(36) NOT NULL DEFAULT '1' COMMENT '(DC2Type:guid)',
   `entrega_pai_id` char(36) DEFAULT NULL,
@@ -1360,6 +1420,10 @@ CREATE TABLE `planos_entregas_entregas` (
   `etiquetas` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Etiquetas' CHECK (json_valid(`etiquetas`)),
   `descricao_meta` longtext NOT NULL COMMENT 'Descrição da meta',
   `descricao_entrega` longtext NOT NULL COMMENT 'Descrição do título da entrega',
+  `iniciar_automaticamente` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Se a entrega deve ser iniciada automaticamente na data prevista',
+  `repeticao_ativa` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Se a meta deve ser repetida periodicamente',
+  `repeticao_valor` int(10) unsigned DEFAULT NULL COMMENT 'Valor numérico do intervalo de repetição da meta',
+  `repeticao_unidade` varchar(10) DEFAULT NULL COMMENT 'Unidade de medida da repetição: DIA, SEMANA ou MES',
   PRIMARY KEY (`id`),
   KEY `planos_entregas_entregas_plano_entrega_id_foreign` (`plano_entrega_id`),
   KEY `planos_entregas_entregas_entrega_id_foreign` (`entrega_id`),
@@ -1368,6 +1432,88 @@ CREATE TABLE `planos_entregas_entregas` (
   CONSTRAINT `planos_entregas_entregas_entrega_id_foreign` FOREIGN KEY (`entrega_id`) REFERENCES `entregas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `planos_entregas_entregas_plano_entrega_id_foreign` FOREIGN KEY (`plano_entrega_id`) REFERENCES `planos_entregas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `planos_entregas_entregas_unidade_id_foreign` FOREIGN KEY (`unidade_id`) REFERENCES `unidades` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `planos_entregas_entregas_registros_execucao`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_entregas_registros_execucao`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_entregas_registros_execucao` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `periodo_inicio` date NOT NULL COMMENT 'Data inicial do período do registro',
+  `periodo_fim` date NOT NULL COMMENT 'Data final do período do registro',
+  `realizado_periodo` decimal(12,2) NOT NULL COMMENT 'Valor realizado no período (aceita negativo)',
+  `acumulado` decimal(12,2) NOT NULL COMMENT 'Valor acumulado até o período (aceita negativo)',
+  `detalhamento` text DEFAULT NULL COMMENT 'Detalhamento do que foi realizado no período',
+  `usuario_id` char(36) NOT NULL,
+  `plano_entrega_entrega_id` char(36) NOT NULL COMMENT 'Entrega do Plano de Entregas à qual este registro está vinculado',
+  PRIMARY KEY (`id`),
+  KEY `planos_entregas_entregas_registros_execucao_usuario_id_foreign` (`usuario_id`),
+  KEY `idx_entrega_registro_execucao_periodo_fim` (`plano_entrega_entrega_id`,`periodo_fim`),
+  CONSTRAINT `fk_entrega_registro_execucao` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_entregas_registros_execucao_usuario_id_foreign` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `planos_entregas_contribuicoes`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_contribuicoes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_contribuicoes` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `percentual` decimal(6,2) NOT NULL COMMENT 'Percentual de contribuição planejado do participante na entrega (>= 0, pode ultrapassar 100)',
+  `plano_entrega_id` char(36) NOT NULL COMMENT 'Plano de Entregas ao qual a contribuição pertence',
+  `plano_entrega_entrega_id` char(36) NOT NULL COMMENT 'Entrega do Plano de Entregas',
+  `usuario_id` char(36) NOT NULL COMMENT 'Participante ao qual o percentual se refere',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_contribuicao_entrega_usuario` (`plano_entrega_entrega_id`,`usuario_id`),
+  KEY `planos_entregas_contribuicoes_plano_entrega_id_index` (`plano_entrega_id`),
+  KEY `planos_entregas_contribuicoes_usuario_id_foreign` (`usuario_id`),
+  CONSTRAINT `planos_entregas_contribuicoes_plano_entrega_entrega_id_foreign` FOREIGN KEY (`plano_entrega_entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_contribuicoes_plano_entrega_id_foreign` FOREIGN KEY (`plano_entrega_id`) REFERENCES `planos_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_contribuicoes_usuario_id_foreign` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `planos_entregas_ciencias`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_ciencias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_ciencias` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `plano_entrega_id` char(36) NOT NULL,
+  `audit_id` bigint(20) unsigned NOT NULL COMMENT 'Registro de auditoria (audits.id) da edição que originou a ciência',
+  `unidade_id` char(36) NOT NULL,
+  `usuario_ciente_id` char(36) DEFAULT NULL,
+  `confirmado_at` datetime DEFAULT NULL COMMENT 'Data/hora da confirmação da ciência (null enquanto pendente)',
+  PRIMARY KEY (`id`),
+  KEY `planos_entregas_ciencias_usuario_ciente_id_foreign` (`usuario_ciente_id`),
+  KEY `planos_entregas_ciencias_audit_id_foreign` (`audit_id`),
+  KEY `pe_ciencias_unidade_pendente_idx` (`unidade_id`,`confirmado_at`),
+  KEY `pe_ciencias_plano_idx` (`plano_entrega_id`),
+  CONSTRAINT `planos_entregas_ciencias_audit_id_foreign` FOREIGN KEY (`audit_id`) REFERENCES `audits` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_ciencias_plano_entrega_id_foreign` FOREIGN KEY (`plano_entrega_id`) REFERENCES `planos_entregas` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_ciencias_unidade_id_foreign` FOREIGN KEY (`unidade_id`) REFERENCES `unidades` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `planos_entregas_ciencias_usuario_ciente_id_foreign` FOREIGN KEY (`usuario_ciente_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1487,6 +1633,30 @@ CREATE TABLE `planos_entregas_entregas_resultados_chaves` (
   KEY `fk_plan_ent_ent_id_plan_entr_entr_okr_id` (`entrega_id`),
   CONSTRAINT `fk_plan_ent_ent_id_plan_entr_entr_okr_id` FOREIGN KEY (`entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_plan_entr_entr_okr_id_resultado_chave` FOREIGN KEY (`okr_objetivo_resultado_chave_id`) REFERENCES `okrs_objetivos_resultados_chaves` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `planos_entregas_entregas_vinculos`
+--
+
+DROP TABLE IF EXISTS `planos_entregas_entregas_vinculos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `planos_entregas_entregas_vinculos` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `entrega_id` char(36) NOT NULL COMMENT 'Entrega "dona" do vínculo (planos_entregas_entregas)',
+  `entrega_vinculada_id` char(36) NOT NULL COMMENT 'Entrega vinculada, de unidade superior ou subordinada (planos_entregas_entregas)',
+  `direcao` varchar(20) DEFAULT NULL COMMENT 'Direção hierárquica da vinculação: SUPERIOR, SUBORDINADA, MESMA_UNIDADE ou INDEFINIDA',
+  PRIMARY KEY (`id`),
+  KEY `idx_pee_vinc_entrega_id` (`entrega_id`),
+  KEY `idx_pee_vinc_entrega_vinc_id` (`entrega_vinculada_id`),
+  KEY `idx_pee_vinc_direcao` (`direcao`),
+  CONSTRAINT `fk_pee_vinc_entrega_id` FOREIGN KEY (`entrega_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_pee_vinc_entrega_vinc_id` FOREIGN KEY (`entrega_vinculada_id`) REFERENCES `planos_entregas_entregas` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -2245,6 +2415,7 @@ CREATE TABLE `sequences` (
   `deleted_at` timestamp NULL DEFAULT NULL,
   `template_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numeria do número do template',
   `plano_entrega_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numérica do plano de entregas',
+  `plano_entrega_entrega_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequência numérica das entregas do plano de entregas',
   `plano_trabalho_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numérica do plano de trabalho',
   `projeto_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequência numerica do Projeto',
   `documento_numero` int(11) NOT NULL DEFAULT 0 COMMENT 'Sequencia numeria do número do documento',
@@ -2454,9 +2625,10 @@ CREATE TABLE `status_justificativas` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
-  `codigo` enum('ATIVO','AVALIADO','CANCELADO','CONCLUIDO','HOMOLOGANDO','AGUARDANDO_ASSINATURA','INCLUIDO','INICIADO','EM_RECURSO','SUSPENSO') NOT NULL COMMENT 'Status do artefato (plano de entregas, plano de trabalho, consolidação ou atividade)',
+  `codigo` enum('ATIVO','AVALIADO','CANCELADO','CONCLUIDO','HOMOLOGANDO','AGUARDANDO_ASSINATURA','INCLUIDO','INICIADO','EM_RECURSO','SUSPENSO','EM_ANDAMENTO','PAUSADA','FINALIZADA') NOT NULL COMMENT 'Status do artefato (plano de entregas, entrega, plano de trabalho, consolidação ou atividade)',
   `justificativa` text NOT NULL COMMENT 'Justificativa da mudança para este status',
   `plano_entrega_id` char(36) DEFAULT NULL,
+  `plano_entrega_entrega_id` char(36) DEFAULT NULL,
   `plano_trabalho_id` char(36) DEFAULT NULL,
   `plano_trabalho_consolidacao_id` char(36) DEFAULT NULL,
   `atividade_id` char(36) DEFAULT NULL,
@@ -3453,6 +3625,81 @@ DELIMITER ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 DROP FUNCTION IF EXISTS `fn_periodo_avaliativo_dispensado` */;
+DELIMITER ;;
+CREATE DEFINER=`root`@`%` FUNCTION `fn_periodo_avaliativo_dispensado`(
+    p_usuario_id CHAR(36),
+    p_data_inicio DATETIME,
+    p_data_fim DATETIME
+) RETURNS tinyint(4)
+    DETERMINISTIC
+    READS SQL DATA
+BEGIN
+    DECLARE v_inicio DATE;
+    DECLARE v_fim DATE;
+    DECLARE v_cobre_inicio TINYINT DEFAULT 0;
+    DECLARE v_lacuna TINYINT DEFAULT 0;
+
+    IF p_usuario_id IS NULL OR p_data_inicio IS NULL OR p_data_fim IS NULL THEN
+        RETURN 0;
+    END IF;
+
+    SET v_inicio = DATE(p_data_inicio);
+    SET v_fim = DATE(p_data_fim);
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM afastamentos af
+        INNER JOIN tipos_motivos_afastamentos tma
+            ON tma.id = af.tipo_motivo_afastamento_id
+            AND tma.deleted_at IS NULL
+        WHERE af.usuario_id = p_usuario_id
+          AND af.deleted_at IS NULL
+          AND tma.calculo <> 'ACRESCIMO'
+          AND DATE(af.data_inicio) <= v_inicio
+          AND DATE(af.data_fim) >= v_inicio
+    ) INTO v_cobre_inicio;
+
+    IF v_cobre_inicio = 0 THEN
+        RETURN 0;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM afastamentos af
+        INNER JOIN tipos_motivos_afastamentos tma
+            ON tma.id = af.tipo_motivo_afastamento_id
+            AND tma.deleted_at IS NULL
+        WHERE af.usuario_id = p_usuario_id
+          AND af.deleted_at IS NULL
+          AND tma.calculo <> 'ACRESCIMO'
+          AND DATE(af.data_fim) >= v_inicio
+          AND DATE(af.data_inicio) <= v_fim
+          AND DATE(af.data_fim) < v_fim
+          AND NOT EXISTS (
+              SELECT 1
+              FROM afastamentos af2
+              INNER JOIN tipos_motivos_afastamentos tma2
+                  ON tma2.id = af2.tipo_motivo_afastamento_id
+                  AND tma2.deleted_at IS NULL
+              WHERE af2.usuario_id = p_usuario_id
+                AND af2.deleted_at IS NULL
+                AND tma2.calculo <> 'ACRESCIMO'
+                AND DATE(af2.data_inicio) <= DATE_ADD(DATE(af.data_fim), INTERVAL 1 DAY)
+                AND DATE(af2.data_fim) > DATE(af.data_fim)
+          )
+    ) INTO v_lacuna;
+
+    IF v_lacuna = 1 THEN
+        RETURN 0;
+    END IF;
+
+    RETURN 1;
+END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
 /*!50003 DROP FUNCTION IF EXISTS `fn_obter_unidade_hierarquia` */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -3659,6 +3906,29 @@ DELIMITER ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'IGNORE_SPACE,STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 DROP PROCEDURE IF EXISTS `sequence_plano_entrega_entrega_numero` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_uca1400_ai_ci */ ;
+DELIMITER ;;
+CREATE DEFINER=`root`@`%` PROCEDURE `sequence_plano_entrega_entrega_numero`()
+BEGIN
+
+                UPDATE sequences SET plano_entrega_entrega_numero = plano_entrega_entrega_numero + 1;
+
+                SELECT plano_entrega_entrega_numero AS number FROM sequences;
+
+            END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'IGNORE_SPACE,STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION' */ ;
 /*!50003 DROP PROCEDURE IF EXISTS `sequence_projeto_numero` */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -3772,7 +4042,7 @@ DELIMITER ;
 /*!50001 SET collation_connection      = utf8mb4_unicode_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`root`@`%` SQL SECURITY DEFINER */
-/*!50001 VIEW `view_relatorio_plano_trabalho_detalhado` AS select `ptc`.`id` collate utf8mb4_unicode_ci AS `id`,`pt`.`id` collate utf8mb4_unicode_ci AS `plano_trabalho_id`,`pt`.`numero` collate utf8mb4_unicode_ci AS `numero`,`pt`.`status` collate utf8mb4_unicode_ci AS `status`,cast(`pt`.`data_inicio` as date) AS `dataInicio`,cast(`pt`.`data_fim` as date) AS `dataFim`,`pt`.`unidade_id` collate utf8mb4_unicode_ci AS `unidade_id`,`usu`.`nome` collate utf8mb4_unicode_ci AS `participanteNome`,`fn_obter_unidade_hierarquia`(`pt`.`unidade_id`) collate utf8mb4_unicode_ci AS `unidadeHierarquia`,`uni`.`sigla` collate utf8mb4_unicode_ci AS `unidadeSigla`,`pt`.`modalidade_pgd` collate utf8mb4_unicode_ci AS `modalidade_pgd`,`pt`.`modalidade_pgd` collate utf8mb4_unicode_ci AS `tipo_modalidade_id`,case when `pt`.`modalidade_pgd` is null or `pt`.`modalidade_pgd` = '' then 'Não definida' when lcase(`pt`.`modalidade_pgd`) = 'presencial' then 'Presencial' when lcase(`pt`.`modalidade_pgd`) = 'parcial' then 'Teletrabalho (Parcial)' when lcase(`pt`.`modalidade_pgd`) = 'integral' then 'Teletrabalho (Integral)' when lcase(`pt`.`modalidade_pgd`) = 'no exterior substituicao' then 'Teletrabalho no exterior (substituição)' when lcase(`pt`.`modalidade_pgd`) = 'no exterior' then 'Teletrabalho no exterior' else `pt`.`modalidade_pgd` end collate utf8mb4_unicode_ci AS `tipoModalidadeNome`,to_days(`pt`.`data_fim`) - to_days(`pt`.`data_inicio`) + 1 AS `duracao`,ifnull((select sum(ifnull(`pte`.`forca_trabalho`,0) * 1) from `planos_trabalhos_entregas` `pte` where `pte`.`plano_trabalho_id` = `pt`.`id` and `pte`.`deleted_at` is null),0) AS `chd`,cast(`ptc`.`data_inicio` as date) AS `data_inicio_avaliativo`,cast(`ptc`.`data_fim` as date) AS `data_fim_avaliativo`,cast(`ptc`.`data_conclusao` as date) AS `data_conclusao`,cast(`aval_antiga`.`data_avaliacao` as date) AS `data_avaliacao`,json_unquote(`aval_antiga`.`nota`) AS `nota`,`aval_antiga`.`data_recurso` AS `data_recurso`,case when `a`.`id` = `aval_antiga`.`id` then NULL else cast(`a`.`data_avaliacao` as date) end AS `data_reavaliacao`,case when `a`.`id` = `aval_antiga`.`id` then NULL else json_unquote(`a`.`nota`) end AS `nota_reavaliacao`,case when `pt`.`status` = 'CANCELADO' then NULL else case when `ptc`.`data_conclusao` is null then case when curdate() <= cast(`ptc`.`data_fim` as date) + interval 10 day then 'Aguardando' else 'Atrasado' end else case when cast(`ptc`.`data_conclusao` as date) <= cast(`ptc`.`data_fim` as date) + interval 10 day then 'Registrado no período' else 'Registrado com atraso' end end end collate utf8mb4_unicode_ci AS `situacao_execucao`,case when `pt`.`status` = 'CANCELADO' then NULL else case when `a`.`data_avaliacao` is null then case when `a`.`data_avaliacao` <= cast(`ptc`.`data_conclusao` as date) + interval 20 day then 'Aguardando' else 'Atrasado' end else case when `a`.`data_avaliacao` <= cast(`ptc`.`data_conclusao` as date) + interval 20 day then 'Registrado no período' else 'Registrado com atraso' end end end collate utf8mb4_unicode_ci AS `situacao_avaliacao` from (((((`planos_trabalhos` `pt` join `usuarios` `usu` on(`usu`.`id` = `pt`.`usuario_id`)) join `unidades` `uni` on(`uni`.`id` = `pt`.`unidade_id`)) left join `planos_trabalhos_consolidacoes` `ptc` on(`ptc`.`plano_trabalho_id` = `pt`.`id` and `ptc`.`deleted_at` is null)) left join `avaliacoes` `a` on(`a`.`id` = `ptc`.`avaliacao_id` and `a`.`deleted_at` is null)) left join (select `a1`.`id` AS `id`,`a1`.`data_avaliacao` AS `data_avaliacao`,`a1`.`nota` AS `nota`,`a1`.`plano_trabalho_consolidacao_id` AS `plano_trabalho_consolidacao_id`,`a1`.`data_recurso` AS `data_recurso`,`a1`.`rn` AS `rn` from (select `avaliacoes`.`id` AS `id`,`avaliacoes`.`data_avaliacao` AS `data_avaliacao`,`avaliacoes`.`nota` AS `nota`,`avaliacoes`.`data_recurso` AS `data_recurso`,`avaliacoes`.`plano_trabalho_consolidacao_id` AS `plano_trabalho_consolidacao_id`,row_number() over ( partition by `avaliacoes`.`plano_trabalho_consolidacao_id` order by `avaliacoes`.`data_avaliacao`) AS `rn` from `avaliacoes` where `avaliacoes`.`deleted_at` is null group by `avaliacoes`.`id`,`avaliacoes`.`data_avaliacao`,`avaliacoes`.`nota`,`avaliacoes`.`data_recurso`,`avaliacoes`.`plano_trabalho_consolidacao_id`) `a1` where `a1`.`rn` = 1) `aval_antiga` on(`aval_antiga`.`plano_trabalho_consolidacao_id` = `ptc`.`id`)) where `pt`.`deleted_at` is null */;
+/*!50001 VIEW `view_relatorio_plano_trabalho_detalhado` AS select `ptc`.`id` collate utf8mb4_unicode_ci AS `id`,`pt`.`id` collate utf8mb4_unicode_ci AS `plano_trabalho_id`,`pt`.`numero` collate utf8mb4_unicode_ci AS `numero`,`pt`.`status` collate utf8mb4_unicode_ci AS `status`,cast(`pt`.`data_inicio` as date) AS `dataInicio`,cast(`pt`.`data_fim` as date) AS `dataFim`,`pt`.`unidade_id` collate utf8mb4_unicode_ci AS `unidade_id`,`usu`.`nome` collate utf8mb4_unicode_ci AS `participanteNome`,`fn_obter_unidade_hierarquia`(`pt`.`unidade_id`) collate utf8mb4_unicode_ci AS `unidadeHierarquia`,`uni`.`sigla` collate utf8mb4_unicode_ci AS `unidadeSigla`,`pt`.`modalidade_pgd` collate utf8mb4_unicode_ci AS `modalidade_pgd`,`pt`.`modalidade_pgd` collate utf8mb4_unicode_ci AS `tipo_modalidade_id`,case when `pt`.`modalidade_pgd` is null or `pt`.`modalidade_pgd` = '' then 'Não definida' when lcase(`pt`.`modalidade_pgd`) = 'presencial' then 'Presencial' when lcase(`pt`.`modalidade_pgd`) = 'parcial' then 'Teletrabalho (Parcial)' when lcase(`pt`.`modalidade_pgd`) = 'integral' then 'Teletrabalho (Integral)' when lcase(`pt`.`modalidade_pgd`) = 'no exterior substituicao' then 'Teletrabalho no exterior (substituição)' when lcase(`pt`.`modalidade_pgd`) = 'no exterior' then 'Teletrabalho no exterior' else `pt`.`modalidade_pgd` end collate utf8mb4_unicode_ci AS `tipoModalidadeNome`,to_days(`pt`.`data_fim`) - to_days(`pt`.`data_inicio`) + 1 AS `duracao`,ifnull((select sum(ifnull(`pte`.`forca_trabalho`,0) * 1) from `planos_trabalhos_entregas` `pte` where `pte`.`plano_trabalho_id` = `pt`.`id` and `pte`.`deleted_at` is null),0) AS `chd`,cast(`ptc`.`data_inicio` as date) AS `data_inicio_avaliativo`,cast(`ptc`.`data_fim` as date) AS `data_fim_avaliativo`,cast(`ptc`.`data_conclusao` as date) AS `data_conclusao`,cast(`aval_antiga`.`data_avaliacao` as date) AS `data_avaliacao`,json_unquote(`aval_antiga`.`nota`) AS `nota`,`aval_antiga`.`data_recurso` AS `data_recurso`,case when `a`.`id` = `aval_antiga`.`id` then NULL else cast(`a`.`data_avaliacao` as date) end AS `data_reavaliacao`,case when `a`.`id` = `aval_antiga`.`id` then NULL else json_unquote(`a`.`nota`) end AS `nota_reavaliacao`,case when `pt`.`status` = 'CANCELADO' then NULL else case when `ptc`.`data_conclusao` is null then case when curdate() <= cast(`ptc`.`data_fim` as date) + interval 10 day then 'Aguardando' else 'Atrasado' end else case when cast(`ptc`.`data_conclusao` as date) <= cast(`ptc`.`data_fim` as date) + interval 10 day then 'Registrado no período' else 'Registrado com atraso' end end end collate utf8mb4_unicode_ci AS `situacao_execucao`,case when `pt`.`status` = 'CANCELADO' then NULL else case when `ptc`.`id` is not null and `a`.`data_avaliacao` is null and `fn_periodo_avaliativo_dispensado`(`pt`.`usuario_id`,`ptc`.`data_inicio`,`ptc`.`data_fim`) = 1 then 'Dispensado' else case when `a`.`data_avaliacao` is null then case when `a`.`data_avaliacao` <= cast(`ptc`.`data_conclusao` as date) + interval 20 day then 'Aguardando' else 'Atrasado' end else case when `a`.`data_avaliacao` <= cast(`ptc`.`data_conclusao` as date) + interval 20 day then 'Registrado no período' else 'Registrado com atraso' end end end end collate utf8mb4_unicode_ci AS `situacao_avaliacao` from (((((`planos_trabalhos` `pt` join `usuarios` `usu` on(`usu`.`id` = `pt`.`usuario_id`)) join `unidades` `uni` on(`uni`.`id` = `pt`.`unidade_id`)) left join `planos_trabalhos_consolidacoes` `ptc` on(`ptc`.`plano_trabalho_id` = `pt`.`id` and `ptc`.`deleted_at` is null)) left join `avaliacoes` `a` on(`a`.`id` = `ptc`.`avaliacao_id` and `a`.`deleted_at` is null)) left join (select `a1`.`id` AS `id`,`a1`.`data_avaliacao` AS `data_avaliacao`,`a1`.`nota` AS `nota`,`a1`.`plano_trabalho_consolidacao_id` AS `plano_trabalho_consolidacao_id`,`a1`.`data_recurso` AS `data_recurso`,`a1`.`rn` AS `rn` from (select `avaliacoes`.`id` AS `id`,`avaliacoes`.`data_avaliacao` AS `data_avaliacao`,`avaliacoes`.`nota` AS `nota`,`avaliacoes`.`data_recurso` AS `data_recurso`,`avaliacoes`.`plano_trabalho_consolidacao_id` AS `plano_trabalho_consolidacao_id`,row_number() over ( partition by `avaliacoes`.`plano_trabalho_consolidacao_id` order by `avaliacoes`.`data_avaliacao`) AS `rn` from `avaliacoes` where `avaliacoes`.`deleted_at` is null group by `avaliacoes`.`id`,`avaliacoes`.`data_avaliacao`,`avaliacoes`.`nota`,`avaliacoes`.`data_recurso`,`avaliacoes`.`plano_trabalho_consolidacao_id`) `a1` where `a1`.`rn` = 1) `aval_antiga` on(`aval_antiga`.`plano_trabalho_consolidacao_id` = `ptc`.`id`)) where `pt`.`deleted_at` is null */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;

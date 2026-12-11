@@ -7,6 +7,15 @@
         </span>
     </ng-template>
     <columns>
+        <column title="" icon="bi bi-star" hint="Acompanhamento Especial" [width]="48" [minWidth]="48" [template]="columnAcompanhamento">
+            <ng-template let-row="row" #columnAcompanhamento>
+                <button type="button" class="btn btn-link p-0" title="Acompanhamento Especial"
+                    (click)="onAcompanhamentoClick($event, row)" [disabled]="row._status === 'ADD'">
+                    <i class="bi" [class.bi-star-fill]="isMarcada(row)" [class.bi-star]="!isMarcada(row)"
+                        [style.color]="isMarcada(row) ? '#b45309' : '#495057'"></i>
+                </button>
+            </ng-template>
+        </column>
         <column [title]="'Entrega\nDemandante/Destinatário'" [template]="columnEntregaCliente" [editTemplate]="columnEntregaCliente">
             <ng-template let-row="row" #columnEntregaCliente>
                 <h6>{{row.descricao}}</h6>
@@ -32,14 +41,14 @@
                 <span *ngIf="row.data_fim"> {{dao!.getDateFormatted(row.data_fim)}}</span>
             </ng-template>
         </column>
-        <column [title]="'Meta'" [width]="100" [template]="columnMetaRealizado" [editTemplate]="editMetaRealizado" [columnEditTemplate]="isMetaEditavel() ? editMetaRealizado : undefined" [edit]="isMetaEditavel() ? onColumnMetaEdit.bind(this) : undefined" [save]="isMetaEditavel() ? onColumnMetaSave.bind(this) : undefined">
+        <column [title]="'Meta'" [width]="180" [template]="columnMetaRealizado" [editTemplate]="editMetaRealizado" [columnEditTemplate]="isMetaEditavel() ? editMetaRealizado : undefined" [edit]="isMetaEditavel() ? onColumnMetaEdit.bind(this) : undefined" [save]="isMetaEditavel() ? onColumnMetaSave.bind(this) : undefined">
             <ng-template let-row="row" #columnMetaRealizado>
                 <badge icon="bi bi-graph-up-arrow" [textValue]="planoEntregaService.getValorMeta(row)" color="light" hint="Planejada"></badge><br>
                 <badge icon="bi bi-check-lg" [textValue]="planoEntregaService.getValorRealizado(row)" color="light" hint="Realizada"></badge>
             </ng-template>
             <ng-template let-row="row" #editMetaRealizado>
-                <plano-entrega-valor-meta-input icon="bi bi-graph-up-arrow" [entrega]="row.entrega" disabled [size]="6" [control]="formEdit!.controls.meta" label="Meta"></plano-entrega-valor-meta-input>
-                <plano-entrega-valor-meta-input icon="bi bi-check-lg" [entrega]="row.entrega" [size]="6" [control]="formEdit!.controls.realizado" label="Realizada" ></plano-entrega-valor-meta-input>
+                <plano-entrega-valor-meta-input icon="bi bi-graph-up-arrow" [entrega]="row.entrega" disabled [control]="formEdit!.controls.meta" label="Meta"></plano-entrega-valor-meta-input>
+                <plano-entrega-valor-meta-input icon="bi bi-check-lg" [entrega]="row.entrega" [control]="formEdit!.controls.realizado" label="Realizada" ></plano-entrega-valor-meta-input>
             </ng-template>
         </column>
         <!--<column title="Progresso\nChecklist" [width]="100" [template]="columnProgresso" [editTemplate]="editProgresso">

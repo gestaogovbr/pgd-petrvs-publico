@@ -371,6 +371,37 @@ describe('PlanoTrabalhoRepository::create', function () {
 
 describe('PlanoTrabalhoRepository::buscarPlanosListagem', function () {
 
+    test('pagina pela hierarquia e mantém a ordenação explícita quando solicitada', function () {
+        $unidadeA = Unidade::factory()->create(['sigla' => 'AAA']);
+        $unidadeB = Unidade::factory()->create(['sigla' => 'BBB']);
+        $planoB = PlanoTrabalho::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'unidade_id' => $unidadeB->id,
+        ]);
+        $planoA = PlanoTrabalho::factory()->create([
+            'usuario_id' => $this->usuario->id,
+            'unidade_id' => $unidadeA->id,
+        ]);
+
+        $filtros = [
+            'usuario_id' => $this->usuario->id,
+            'hierarquia' => true,
+            'size' => 1,
+            'page' => 2,
+        ];
+        $porHierarquia = $this->repository->buscarPlanosListagem(PlanoTrabalhoIndexDTO::fromArray($filtros));
+        $porNumero = $this->repository->buscarPlanosListagem(
+            PlanoTrabalhoIndexDTO::fromArray([...$filtros, 'order_by' => 'numero', 'order_dir' => 'asc'])
+        );
+
+        expect($porHierarquia->total())->toBe(2)
+            ->and($porHierarquia->items()[0]->id)->toBe($planoB->id)
+            ->and($porHierarquia->items()[0]->hierarquia)->toBe('BBB')
+            ->and($porNumero->total())->toBe(2)
+            ->and($porNumero->items()[0]->id)->toBe($planoA->id)
+            ->and($porNumero->items()[0]->hierarquia)->toBe('AAA');
+    });
+
     test('filtra por usuario_id', function () {
         PlanoTrabalho::factory()->create([
             'usuario_id' => $this->usuario->id,
@@ -666,6 +697,116 @@ describe('PlanoTrabalhoRepository::buscarPlanosListagem - minha_equipe', functio
         ]);
         UnidadeIntegranteAtribuicao::query()->create([
             'atribuicao' => 'LOTADO',
+            'unidade_integrante_id' => $integrante->id,
+        ]);
+
+        PlanoTrabalho::factory()->create([
+            'usuario_id' => $participante->id,
+            'unidade_id' => $this->unidade->id,
+        ]);
+
+        $filtro = PlanoTrabalhoIndexDTO::fromArray([
+            'minha_equipe' => true,
+            'unidade_id' => [$this->unidade->id],
+        ]);
+        $result = $this->repository->buscarPlanosListagem($filtro);
+
+        expect($result->total())->toBe(1)
+            ->and($result->items()[0]->usuario_id)->toBe($participante->id);
+    });
+
+    test('inclui integrante vinculado (COLABORADOR) na unidade', function () {
+        $participante = Usuario::factory()->create(['perfil_id' => $this->perfilId]);
+
+        $integrante = UnidadeIntegrante::query()->create([
+            'unidade_id' => $this->unidade->id,
+            'usuario_id' => $participante->id,
+        ]);
+        UnidadeIntegranteAtribuicao::query()->create([
+            'atribuicao' => 'COLABORADOR',
+            'unidade_integrante_id' => $integrante->id,
+        ]);
+
+        PlanoTrabalho::factory()->create([
+            'usuario_id' => $participante->id,
+            'unidade_id' => $this->unidade->id,
+        ]);
+
+        $filtro = PlanoTrabalhoIndexDTO::fromArray([
+            'minha_equipe' => true,
+            'unidade_id' => [$this->unidade->id],
+        ]);
+        $result = $this->repository->buscarPlanosListagem($filtro);
+
+        expect($result->total())->toBe(1)
+            ->and($result->items()[0]->usuario_id)->toBe($participante->id);
+    });
+
+    test('não inclui integrante que possui apenas delegação na unidade', function () {
+        $delegado = Usuario::factory()->create(['perfil_id' => $this->perfilId]);
+
+        $integrante = UnidadeIntegrante::query()->create([
+            'unidade_id' => $this->unidade->id,
+            'usuario_id' => $delegado->id,
+        ]);
+        UnidadeIntegranteAtribuicao::query()->create([
+            'atribuicao' => 'GESTOR_DELEGADO',
+            'unidade_integrante_id' => $integrante->id,
+        ]);
+
+        PlanoTrabalho::factory()->create([
+            'usuario_id' => $delegado->id,
+            'unidade_id' => $this->unidade->id,
+        ]);
+
+        $filtro = PlanoTrabalhoIndexDTO::fromArray([
+            'minha_equipe' => true,
+            'unidade_id' => [$this->unidade->id],
+        ]);
+        $result = $this->repository->buscarPlanosListagem($filtro);
+
+        expect($result->total())->toBe(0);
+    });
+
+    test('não inclui integrante que possui apenas atribuição de gestor na unidade', function () {
+        $gestor = Usuario::factory()->create(['perfil_id' => $this->perfilId]);
+
+        $integrante = UnidadeIntegrante::query()->create([
+            'unidade_id' => $this->unidade->id,
+            'usuario_id' => $gestor->id,
+        ]);
+        UnidadeIntegranteAtribuicao::query()->create([
+            'atribuicao' => 'GESTOR',
+            'unidade_integrante_id' => $integrante->id,
+        ]);
+
+        PlanoTrabalho::factory()->create([
+            'usuario_id' => $gestor->id,
+            'unidade_id' => $this->unidade->id,
+        ]);
+
+        $filtro = PlanoTrabalhoIndexDTO::fromArray([
+            'minha_equipe' => true,
+            'unidade_id' => [$this->unidade->id],
+        ]);
+        $result = $this->repository->buscarPlanosListagem($filtro);
+
+        expect($result->total())->toBe(0);
+    });
+
+    test('inclui integrante lotado mesmo quando também possui delegação', function () {
+        $participante = Usuario::factory()->create(['perfil_id' => $this->perfilId]);
+
+        $integrante = UnidadeIntegrante::query()->create([
+            'unidade_id' => $this->unidade->id,
+            'usuario_id' => $participante->id,
+        ]);
+        UnidadeIntegranteAtribuicao::query()->create([
+            'atribuicao' => 'LOTADO',
+            'unidade_integrante_id' => $integrante->id,
+        ]);
+        UnidadeIntegranteAtribuicao::query()->create([
+            'atribuicao' => 'GESTOR_DELEGADO',
             'unidade_integrante_id' => $integrante->id,
         ]);
 

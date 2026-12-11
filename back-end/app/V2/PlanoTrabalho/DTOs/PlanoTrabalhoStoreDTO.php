@@ -19,6 +19,7 @@ class PlanoTrabalhoStoreDTO
         public readonly float $cargaHoraria = self::HORAS_DIARIAS_JORNADA_INTEGRAL_PADRAO,
         public readonly ?string $justificativaModalidade = null,
         public readonly ?string $cloneDe = null,
+        public readonly bool $usarContribuicoesChefia = false,
     ) {}
 
     public function isPlanoCriadoParaSi(): bool
@@ -44,6 +45,7 @@ class PlanoTrabalhoStoreDTO
             cargaHoraria: (float) ($data['carga_horaria'] ?? self::HORAS_DIARIAS_JORNADA_INTEGRAL_PADRAO),
             justificativaModalidade: $data['justificativa_modalidade'] ?? null,
             cloneDe: $data['clone_de'] ?? null,
+            usarContribuicoesChefia: (bool) ($data['usar_contribuicoes_chefia'] ?? false),
         );
     }
 
@@ -60,6 +62,7 @@ class PlanoTrabalhoStoreDTO
             cargaHoraria: $cargaHoraria,
             justificativaModalidade: $this->justificativaModalidade,
             cloneDe: $this->cloneDe,
+            usarContribuicoesChefia: $this->usarContribuicoesChefia,
         );
     }
 

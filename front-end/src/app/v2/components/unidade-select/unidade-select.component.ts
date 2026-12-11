@@ -1,15 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   EventEmitter,
+  forwardRef,
   inject,
   Input,
-  OnChanges,
   Output,
   signal,
-  SimpleChanges,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { UnidadeService } from 'src/app/v2/services/unidade.service';
 import { Unidade } from 'src/app/models/unidade.model';
@@ -25,8 +26,15 @@ export interface UnidadeSelectEvent {
 export type UnidadeSearchFn = (termo: string | null, page: number, size: number) => Observable<Page<Unidade>>;
 
 /**
- * Wrapper de domínio sobre `paginated-select` para seleção de unidades.
- * Mantém a API pública consumida pelos componentes existentes.
+ * Wrapper de domínio (fino) sobre `paginated-select` para seleção de unidades.
+ * Toda a mecânica (busca, paginação, exibição, teclado, ARIA, separação
+ * id/rótulo e ControlValueAccessor) vive no `paginated-select`. Aqui ficam
+ * apenas as decisões de domínio: fonte de dados padrão e formato de exibição.
+ *
+ * Dois modos de uso suportados:
+ * - Com formulário: `formControlName` (CVA repassado ao paginated-select).
+ * - Controlado por inputs: `unidadeId`/`unidadeSigla`/`unidadeNome` + evento
+ *   `unidadeSelected` (ex.: painel de filtros, sem form).
  */
 @Component({
   selector: 'unidade-select',
@@ -35,47 +43,86 @@ export type UnidadeSearchFn = (termo: string | null, page: number, size: number)
   imports: [CommonModule, PaginatedSelectComponent],
   templateUrl: './unidade-select.component.html',
   styleUrls: ['./unidade-select.component.scss'],
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => UnidadeSelectComponent),
+      multi: true,
+    },
+  ],
 })
-export class UnidadeSelectComponent implements OnChanges {
+export class UnidadeSelectComponent implements ControlValueAccessor {
   private readonly unidadeService = inject(UnidadeService);
 
+  private onChange: (value: string) => void = () => {};
+  private onTouched: () => void = () => {};
+
   @Input() unidadeId = '';
-  @Input() unidadeSigla = '';
-  @Input() unidadeNome = '';
+  @Input()
+  set unidadeCodigo(valor: string) { this.codigo.set(valor ?? ''); }
+  get unidadeCodigo(): string { return this.codigo(); }
+  @Input()
+  set unidadeSigla(valor: string) { this.sigla.set(valor ?? ''); }
+  get unidadeSigla(): string { return this.sigla(); }
+  @Input()
+  set unidadeNome(valor: string) { this.nome.set(valor ?? ''); }
+  get unidadeNome(): string { return this.nome(); }
+
   @Input() perPage = 20;
   @Input() label = 'Unidade';
+  @Input() state?: 'danger' | 'success' | 'warning';
   @Input() searchFn?: UnidadeSearchFn;
 
   @Output() unidadeSelected = new EventEmitter<UnidadeSelectEvent>();
 
-  readonly displayValue = signal('');
+  private readonly codigo = signal('');
+  private readonly sigla = signal('');
+  private readonly nome = signal('');
 
-  /** Evita que reemissões dos inputs sobrescrevam o texto após uma seleção interna. */
-  private selecionadoInternamente = false;
+  /** Rótulo exibido do item pré-selecionado (modo edição / controlado por inputs). */
+  readonly selectedLabel = computed(() =>
+    this.sigla() && this.nome() ? this.formatarRotulo(this.codigo(), this.sigla(), this.nome()) : '',
+  );
 
   readonly search: PaginatedSearchFn<Unidade> = (termo, page, size) => this.fetchData(termo, page, size);
 
-  readonly displayFn = (unidade: Unidade): string => `${unidade.sigla} - ${unidade.nome}`;
+  readonly displayFn = (unidade: Unidade): string => this.formatarRotulo(unidade.codigo, unidade.sigla, unidade.nome);
+  readonly idOf = (unidade: Unidade): string => unidade.id;
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['unidadeId'] || changes['unidadeSigla'] || changes['unidadeNome']) {
-      if (this.unidadeId && this.unidadeSigla && this.unidadeNome) {
-        if (!this.selecionadoInternamente) {
-          this.displayValue.set(`${this.unidadeSigla} - ${this.unidadeNome}`);
-        }
-      } else {
-        this.selecionadoInternamente = false;
-        this.displayValue.set('');
-      }
-    }
+  /** Monta `codigo - sigla - nome`, omitindo o código quando ausente. */
+  private formatarRotulo(codigo: string, sigla: string, nome: string): string {
+    const prefixo = codigo ? `${codigo} - ` : '';
+    return `${prefixo}${sigla} - ${nome}`;
   }
 
   onSelected(unidade: Unidade): void {
-    this.selecionadoInternamente = true;
-    this.unidadeSigla = unidade.sigla;
-    this.unidadeNome = unidade.nome;
-    this.displayValue.set(`${unidade.sigla} - ${unidade.nome}`);
+    this.codigo.set(unidade.codigo ?? '');
+    this.sigla.set(unidade.sigla);
+    this.nome.set(unidade.nome);
     this.unidadeSelected.emit({ id: unidade.id, sigla: unidade.sigla, nome: unidade.nome });
+    this.onChange(unidade.id);
+    this.onTouched();
+  }
+
+  /** Repassa o "tocado" do paginated-select ao form (exibe erro de obrigatoriedade no blur). */
+  onTouchedRelay(): void {
+    this.onTouched();
+  }
+
+  /** ControlValueAccessor — repassa o estado ao paginated-select via selectedLabel. */
+  writeValue(value: string | null): void {
+    if (!value) {
+      this.sigla.set('');
+      this.nome.set('');
+    }
+  }
+
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
   }
 
   private fetchData(termo: string | null, page: number, size: number): Observable<Page<Unidade>> {

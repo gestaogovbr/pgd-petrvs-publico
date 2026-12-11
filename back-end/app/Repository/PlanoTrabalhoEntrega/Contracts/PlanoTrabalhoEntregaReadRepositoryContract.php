@@ -32,6 +32,13 @@ interface PlanoTrabalhoEntregaReadRepositoryContract
      */
     public function idsPlanosTrabalhoPorPlanoEntregaEntrega(string $planoEntregaEntregaId): array;
 
+    /**
+     * RN68/RN69: indica se a Entrega do Plano de Entregas possui contribuição
+     * (entrega de Plano de Trabalho) vinculada a um Plano de Trabalho que NÃO
+     * esteja cancelado. Planos de Trabalho cancelados são a ressalva da regra.
+     */
+    public function possuiContribuicaoEmPlanoNaoCancelado(string $planoEntregaEntregaId): bool;
+
     public function resumoForcaTrabalhoPorPlano(string $planoTrabalhoId): ResumoForcaTrabalhoDTO;
 
     public function somatoriosEsforcoProjetados(

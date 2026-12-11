@@ -8,6 +8,8 @@ use App\Models\CadeiaValorProcesso;
 use App\Models\PlanejamentoObjetivo;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoEntregaEntregaProgresso;
+use App\Repository\PlanoEntregaEntregaVinculoRepository;
+use App\Models\PlanoEntregaEntregaVinculo;
 use App\Services\PlanoEntregaService;
 use App\Services\PlanoTrabalhoService;
 use App\Services\PlanoTrabalhoEntregaService;
@@ -184,10 +186,15 @@ class PlanoEntregaEntregaService extends ServiceBase
         ];
 
         if ($incluirPai) {
-            $result['pai'] = PlanoEntregaEntrega::with('unidade')->find($entrega->entrega_pai_id);
+            // Hierarquia: as duas representações cobertas pelo repositório (modal e backfill).
+            $superiorIds = $this->vinculoRepository()->listarEntregaSuperiorIds($entrega->id);
+            $paiId = $superiorIds[0] ?? null;
+            $result['pai'] = $paiId !== null ? PlanoEntregaEntrega::with('unidade')->find($paiId) : null;
         }
 
-        $filhos = PlanoEntregaEntrega::where('entrega_pai_id', $entrega->id)->get();
+        // Filhas: rows nas duas representações cobertas pelo repositório.
+        $filhosIds = $this->vinculoRepository()->listarEntregaSubordinadaIds($entrega->id);
+        $filhos = $filhosIds !== [] ? PlanoEntregaEntrega::whereIn('id', $filhosIds)->get() : collect();
 
         if ($filhos->isNotEmpty()) {
             $result['filhos'] = $filhos->map(function ($filho) {
@@ -200,7 +207,7 @@ class PlanoEntregaEntregaService extends ServiceBase
 
     public function possuiVinculosExcluidos($entregaIds)
     {
-        $entregas = PlanoEntregaEntrega::with(['objetivos', 'processos', 'entregaPai'])
+        $entregas = PlanoEntregaEntrega::with(['objetivos', 'processos'])
             ->whereIn('id', $entregaIds)
             ->get();
 
@@ -231,18 +238,22 @@ class PlanoEntregaEntregaService extends ServiceBase
             return true;
         }
 
-        if ($entrega->entrega_pai_id) {
-            $entregaPaiExcluida = PlanoEntregaEntrega::onlyTrashed()
-                ->where('id', $entrega->entrega_pai_id)
-                ->exists();
+        $vinculadasIds = PlanoEntregaEntregaVinculo::where('entrega_id', $entrega->id)
+            ->whereNull('deleted_at')
+            ->pluck('entrega_vinculada_id')
+            ->all();
 
-            if ($entregaPaiExcluida) {
-                return true;
-            }
+        if ($vinculadasIds !== [] && PlanoEntregaEntrega::onlyTrashed()
+            ->whereIn('id', $vinculadasIds)
+            ->exists()) {
+            return true;
         }
 
         return false;
     }
 
-
+    private function vinculoRepository(): PlanoEntregaEntregaVinculoRepository
+    {
+        return app(PlanoEntregaEntregaVinculoRepository::class);
+    }
 }

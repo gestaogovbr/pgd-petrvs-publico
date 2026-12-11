@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\AsJson;
 use App\Contracts\HasStatusHistory;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\ModelBase;
 use App\Models\Usuario;
 use App\Models\Unidade;
@@ -21,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Atividade extends ModelBase implements HasStatusHistory
 {
+    use DefaultStatusColumn;
+
     public function getStatusFkColumn(): string
     {
         return 'atividade_id';

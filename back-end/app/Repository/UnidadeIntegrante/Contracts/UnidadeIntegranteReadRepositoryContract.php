@@ -24,6 +24,8 @@ interface UnidadeIntegranteReadRepositoryContract
     /** Integrantes com ao menos uma atribuição não excluída (escopo Plano de Trabalho). */
     public function findAllComAtribuicoesAtivasByUsuario(string $usuarioId): Collection;
 
+    public function isUsuarioIntegranteAtivo(string $unidadeId, string $usuarioId): bool;
+
     public function countLotadosByUnidade(string $unidadeId): int;
 
     public function countAtivosByUnidade(string $unidadeId): int;
