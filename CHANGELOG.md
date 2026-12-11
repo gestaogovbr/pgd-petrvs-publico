@@ -5,6 +5,7 @@
 - **Alerta de ocorrência já registrada no período**: ao cadastrar uma ocorrência, o sistema verifica se o agente já possui ocorrência com alguma data no período informado e exibe um aviso com o motivo e as datas da existente, permitindo cancelar ou prosseguir com o cadastro.
 
 ### Modificado
+- **Filtros da listagem de Planos de Trabalho**: novo filtro "Minhas Pendências", que reúne os planos com pendências do usuário contabilizadas na Home (registro de execução em atraso e, para chefias, assinatura e avaliação), com novo endpoint `plano-trabalho/minhas-pendencias`; os atalhos de pendências da Home passam a abrir a listagem com esse filtro ativo; os filtros de pendências passam a respeitar a unidade da sessão; o filtro "Arquivados" vira "Mostrar Arquivados" e passa a incluir os planos arquivados junto aos demais (antes exibia apenas os arquivados); os filtros são mantidos enquanto a navegação permanece nas telas de Plano de Trabalho e descartados ao sair delas; reorganização do layout dos filtros.
 - **Tipo de ocorrência "Feriado municipal/distrital/estadual"** passa a se chamar "Feriado municipal/distrital/estadual/federal"; migração unifica os registros duplicados nos tenants já semeados, repontando as ocorrências existentes para o novo tipo.
 
 ### Corrigido
