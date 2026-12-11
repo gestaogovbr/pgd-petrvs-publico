@@ -32,3 +32,30 @@
   text-align: center;
   color: var(--gray-40, #888);
 }
+
+.paginated-select-match {
+  background: transparent;
+  color: var(--interactive, #1351b4);
+  font-weight: var(--font-weight-semi-bold, 600);
+  padding: 0;
+}
+
+/* Opção ativa via navegação por teclado (WAI-ARIA activedescendant). */
+.paginated-select-active {
+  background-color: var(--hover-color, rgba(19, 81, 180, 0.16));
+  outline: 2px solid var(--interactive, #1351b4);
+  outline-offset: -2px;
+}
+
+/* Conteúdo exclusivo para leitores de tela (aria-live). */
+.paginated-select-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

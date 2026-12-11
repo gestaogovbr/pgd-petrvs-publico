@@ -1,0 +1,9 @@
+<br-tooltip
+  [density]="density"
+  [position]="$any(position ?? 'top')"
+  [ariaLabel]="rotuloAcessivel">
+  <div class="tooltip-conteudo" slot="content">{{ texto }}</div>
+  <br-icon slot="trigger" class="info-icon" [attr.aria-label]="rotuloAcessivel">
+    <i [class]="iconeClasse" aria-hidden="true"></i>
+  </br-icon>
+</br-tooltip>

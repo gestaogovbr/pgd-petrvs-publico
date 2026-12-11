@@ -50,6 +50,25 @@ describe('GET /api/v2/plano-entrega/vigentes (happy path)', function () {
         expect(collect($response->json('data.data'))->pluck('id'))->toContain($pe->id);
     });
 
+    test('retorna o mesmo contrato da listagem (campos gerenciais enriquecidos)', function () {
+        $this->actingAs($this->usuario, 'web');
+
+        $pe = pePlanoVigente($this->unidade->id);
+
+        $response = $this->getJson('/api/__tests/v2/plano-entrega/vigentes');
+
+        $response->assertStatus(200);
+
+        $item = collect($response->json('data.data'))->firstWhere('id', $pe->id);
+
+        expect($item)->not->toBeNull()
+            ->and($item)->toHaveKeys([
+                'id', 'numero', 'nome', 'unidade_id', 'data_inicio', 'data_fim',
+                'data_arquivamento', 'status', 'entregas_count', 'planos_trabalho_count',
+                'esforco_planejado', 'esforco_realizado',
+            ]);
+    });
+
     test('exclui PE INCLUIDO (rascunho)', function () {
         $this->actingAs($this->usuario, 'web');
 

@@ -13,6 +13,13 @@ import {
 import { normalizeQueryParams } from 'src/app/v2/infra/normalize-query-params';
 import { TenantV2ResourceApiBase } from 'src/app/v2/infra/tenant-v2-resource-api.base';
 
+/** #2461: contribuição definida pela chefia disponível para o participante/unidade do PT. */
+export interface ContribuicaoChefiaItem {
+  plano_entrega_entrega_id: string;
+  descricao: string;
+  percentual: number;
+}
+
 @Injectable()
 export class PlanoApiClient extends TenantV2ResourceApiBase {
   protected readonly apiPath = '/api/v2/plano-trabalho';
@@ -22,21 +29,15 @@ export class PlanoApiClient extends TenantV2ResourceApiBase {
   }
 
   queryAguardandoMinhaAssinatura(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.http
-      .get<unknown>(this.resourceUrl('/aguardando-minha-assinatura'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
-      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-minha-assinatura');
   }
 
   queryAguardandoMinhaAvaliacao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.http
-      .get<unknown>(this.resourceUrl('/aguardando-minha-avaliacao'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
-      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-minha-avaliacao');
   }
 
   queryAguardandoMeuRegistroExecucao(page: number = 1, size: number = 15, orderBy?: string, orderDir?: 'asc' | 'desc'): Observable<Page<PlanoTrabalho>> {
-    return this.http
-      .get<unknown>(this.resourceUrl('/aguardando-meu-registro-execucao'), { params: this.ordenacaoParams(page, size, orderBy, orderDir) })
-      .pipe(map((response) => TenantV2ResourceApiBase.mapLaravelWrappedPage<PlanoTrabalho>(response, size)));
+    return this.getCollectionPaged<PlanoTrabalho>(this.ordenacaoParams(page, size, orderBy, orderDir), size, '/aguardando-meu-registro-execucao');
   }
 
   private ordenacaoParams(page: number, size: number, orderBy?: string, orderDir?: 'asc' | 'desc'): Record<string, string> {
@@ -70,6 +71,19 @@ export class PlanoApiClient extends TenantV2ResourceApiBase {
   createEntrega(planoTrabalhoId: string, payload: any): Observable<any> {
     return this.http.post<any>(this.resourceUrl(`/${planoTrabalhoId}/entrega`), payload)
       .pipe(map((r: any) => r?.data ?? r));
+  }
+
+  /**
+   * #2461 RN23/RN27: contribuições definidas pela chefia disponíveis para um
+   * participante numa unidade, restritas às entregas com interseção de período
+   * com a vigência informada (referência inicial para o Plano de Trabalho).
+   */
+  getContribuicoesChefia(usuarioId: string, unidadeId: string, dataInicio: string, dataFim: string): Observable<ContribuicaoChefiaItem[]> {
+    return this.http
+      .get<{ success: boolean; data: ContribuicaoChefiaItem[] }>(this.resourceUrl('/contribuicoes-chefia'), {
+        params: { usuario_id: usuarioId, unidade_id: unidadeId, data_inicio: dataInicio, data_fim: dataFim },
+      })
+      .pipe(map(r => r.data ?? []));
   }
 
   updateEntrega(planoTrabalhoId: string, entregaId: string, payload: any): Observable<any> {

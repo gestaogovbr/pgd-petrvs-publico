@@ -1,0 +1,45 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('planos_entregas_entregas', function (Blueprint $table) {
+            $table->boolean('iniciar_automaticamente')
+                ->default(false)
+                ->after('data_fim')
+                ->comment('Se a entrega deve ser iniciada automaticamente na data prevista');
+
+            $table->boolean('repeticao_ativa')
+                ->default(false)
+                ->after('descricao_meta')
+                ->comment('Se a meta deve ser repetida periodicamente');
+
+            $table->unsignedInteger('repeticao_valor')
+                ->nullable()
+                ->after('repeticao_ativa')
+                ->comment('Valor numérico do intervalo de repetição da meta');
+
+            $table->string('repeticao_unidade', 10)
+                ->nullable()
+                ->after('repeticao_valor')
+                ->comment('Unidade de medida da repetição: DIA, SEMANA ou MES');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('planos_entregas_entregas', function (Blueprint $table) {
+            $table->dropColumn([
+                'iniciar_automaticamente',
+                'repeticao_ativa',
+                'repeticao_valor',
+                'repeticao_unidade',
+            ]);
+        });
+    }
+};

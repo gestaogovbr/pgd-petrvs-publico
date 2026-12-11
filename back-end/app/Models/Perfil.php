@@ -5,9 +5,27 @@ namespace App\Models;
 use App\Models\ModelBase;
 use App\Models\Usuario;
 use App\Models\Capacidade;
+use App\Cache\PerfilCache;
+use BackedEnum;
+use App\Traits\InvalidatesPerfilCache;
 
 class Perfil extends ModelBase
 {
+  use InvalidatesPerfilCache;
+
+  public function invalidarCachePerfil(): void
+  {
+    PerfilCache::forgetPerfil($this->id, $this->nivelComoInt($this->nivel));
+    if ($this->wasChanged('nivel')) {
+      PerfilCache::forgetPerfil($this->id, $this->nivelComoInt($this->getOriginal('nivel')));
+    }
+  }
+
+  private function nivelComoInt(mixed $nivel): int
+  {
+    return $nivel instanceof BackedEnum ? (int) $nivel->value : (int) $nivel;
+  }
+
   protected $table = 'perfis';
 
   protected $with = [];

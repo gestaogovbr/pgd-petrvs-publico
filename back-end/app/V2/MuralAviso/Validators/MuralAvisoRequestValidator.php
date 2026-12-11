@@ -22,7 +22,6 @@ class MuralAvisoRequestValidator
         'destinatario.in' => 'O destinatário informado é inválido.',
         'data_publicacao.required' => 'A data de publicação é obrigatória.',
         'data_publicacao.date' => 'A data de publicação deve ser uma data válida.',
-        'data_publicacao.after_or_equal' => 'A data de publicação deve ser a partir do momento atual.',
         'data_expiracao.required' => 'A data de expiração é obrigatória.',
         'data_expiracao.date' => 'A data de expiração deve ser uma data válida.',
     ];
@@ -39,7 +38,7 @@ class MuralAvisoRequestValidator
             'conteudo' => ['required', 'string', 'max:' . self::MAX_CONTEUDO],
             'destinatario' => ['required', 'string', Rule::in(array_column(MuralAvisoDestinatario::cases(), 'value'))],
             'tenant_id' => ['nullable', 'string'],
-            'data_publicacao' => ['required', 'date', "after_or_equal:{$limitePublicacao}"],
+            'data_publicacao' => ['required', 'date', new AfterOrEqualField($limitePublicacao, 'A data de publicação deve ser a partir do momento atual.')],
             'data_expiracao' => ['required', 'date', new AfterOrEqualField('data_publicacao', 'A data de expiração deve ser igual ou posterior à data de publicação.')],
         ], self::MESSAGES);
     }
@@ -56,7 +55,7 @@ class MuralAvisoRequestValidator
             'conteudo' => ['required', 'string', 'max:' . self::MAX_CONTEUDO],
             'destinatario' => ['required', 'string', Rule::in(array_column(MuralAvisoDestinatario::cases(), 'value'))],
             'tenant_id' => ['nullable', 'string'],
-            'data_publicacao' => ['required', 'date', "after_or_equal:{$limitePublicacao}"],
+            'data_publicacao' => ['required', 'date', new AfterOrEqualField($limitePublicacao, 'A data de publicação deve ser a partir do momento atual.')],
             'data_expiracao' => ['required', 'date', new AfterOrEqualField('data_publicacao', 'A data de expiração deve ser igual ou posterior à data de publicação.')],
         ], self::MESSAGES);
     }

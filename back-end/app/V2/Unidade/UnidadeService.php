@@ -77,4 +77,32 @@ class UnidadeService
 
         return $subordinadas;
     }
+
+    /**
+     * #2461 RN02: unidades executoras onde o usuário logado pode criar Plano de Entregas.
+     * Considera as unidades geridas (gestor/substituto/delegado) e suas subordinadas,
+     * mantendo consistência com a autorização (isUsuarioGestorRecursivo).
+     *
+     * @return UnidadeResumoDTO[]
+     */
+    public function buscarUnidadesGerenciadasExecutoras(): array
+    {
+        $usuarioId = Auth::id();
+
+        $unidadeIds = GestorHierarquiaCache::getUnidadesGeridas(
+            $usuarioId,
+            fn () => $this->unidadeRepository->getUnidadesGerenciadas($usuarioId)->pluck('id')->all(),
+        );
+
+        if (empty($unidadeIds)) {
+            return [];
+        }
+
+        $unidadeIds = array_merge($unidadeIds, $this->resolverSubordinadas($unidadeIds));
+        $unidadeIds = array_values(array_unique($unidadeIds));
+
+        return $this->unidadeRepository->buscarResumoExecutorasPorIds($unidadeIds)
+            ->map(fn ($unidade) => UnidadeResumoDTO::fromModel($unidade))
+            ->all();
+    }
 }

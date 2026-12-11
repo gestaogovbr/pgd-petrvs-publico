@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Services\RawWhere;
 use App\Services\ServiceBase;
 use App\Models\TipoCapacidade;
-use App\Models\Perfil;
+use App\Repository\PerfilRepository;
 use Illuminate\Support\Facades\DB;
 use App\Enums\PerfilEnum;
 
@@ -36,7 +36,7 @@ class PerfilService extends ServiceBase {
             foreach($data['capacidades'] as &$c){
                 if (empty($c['id'])){
                     $capacidadeCodigo = TipoCapacidade::find($c['tipo_capacidade_id'])->codigo;
-                    $perfilNivel = Perfil::find($c['perfil_id'])->nivel;
+                    $perfilNivel = app(PerfilRepository::class)->find($c['perfil_id'])->nivel;
                     $c['id'] = UtilService::uuid($perfilNivel . $capacidadeCodigo);
                 }
             }

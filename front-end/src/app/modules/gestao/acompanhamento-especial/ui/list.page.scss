@@ -1,0 +1,247 @@
+.acompanhamento-especial {
+  padding-bottom: 2rem;
+}
+
+.acomp-tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.acomp-tree-toolbar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.acomp-agrupar-por {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+
+  .form-label {
+    white-space: nowrap;
+  }
+
+  .form-select {
+    min-width: 14rem;
+    width: auto;
+  }
+}
+
+.acomp-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  position: relative;
+  z-index: 1;
+}
+
+.acomp-tree-caret,
+.acomp-tree-caret-spacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.acomp-tree-caret {
+  cursor: pointer;
+}
+
+.hierarquia-tree {
+  --tree-line: #8d9298;
+  --tree-mid: 1.125rem;
+}
+
+.hierarquia-tree,
+.hierarquia-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hierarquia-tree ul {
+  padding-left: 1.25rem;
+}
+
+.hierarquia-tree li {
+  position: relative;
+}
+
+.hierarquia-tree ul > li::before,
+.hierarquia-tree ul > li::after {
+  pointer-events: none;
+}
+
+.hierarquia-tree ul > li::before {
+  content: '';
+  position: absolute;
+  left: -0.9rem;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tree-line);
+}
+
+.hierarquia-tree ul > li::after {
+  content: '';
+  position: absolute;
+  left: -0.9rem;
+  top: var(--tree-mid);
+  width: 0.8rem;
+  border-top: 1px solid var(--tree-line);
+}
+
+.hierarquia-tree ul > li:last-child::before {
+  bottom: auto;
+  height: var(--tree-mid);
+}
+
+.hierarquia-tree .acompanhamento-table {
+  margin: 0.15rem 0 0.65rem 1.6rem;
+}
+
+.acomp-filtros-grid {
+  margin-bottom: 0.75rem;
+}
+
+.grupo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.cor-dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.acompanhamento-table {
+  .table-wrap {
+    overflow-x: visible;
+  }
+
+  table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  th,
+  td {
+    max-width: 0;
+    vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  th.col-data,
+  td.col-data {
+    width: 9rem;
+    max-width: 9rem;
+  }
+
+  th.col-categoria,
+  td.col-categoria {
+    width: 12%;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .filtros-colunas th.col-data .form-control[type='date'] {
+    min-width: 8.5rem;
+    width: 8.5rem;
+    max-width: none;
+    padding-inline: 0.35rem;
+  }
+
+  .acomp-link {
+    display: inline-block;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--interactive, #1351b4);
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .sortable {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .filtros-colunas th {
+    font-weight: normal;
+    vertical-align: middle;
+    overflow: visible;
+  }
+
+  .filtros-colunas .form-control,
+  .filtros-colunas .form-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+.btn-acompanhamento {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+
+  svg {
+    pointer-events: none;
+    display: block;
+  }
+}
+
+.barra-meta {
+  display: inline-block;
+  min-width: 120px;
+  max-width: 100%;
+}
+
+.barra-valor {
+  position: relative;
+  height: 1rem;
+
+  small {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    color: #1351b4;
+  }
+}
+
+.barra-progresso {
+  height: 8px;
+  width: 100%;
+  background: #e6e6e6;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.barra-progresso-preenchimento {
+  height: 100%;
+  background: #1351b4;
+}

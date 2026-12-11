@@ -1,0 +1,43 @@
+// Altura máxima da área da tabela; acima disso o wrapper rola.
+$tabela-max-height: 60vh;
+
+br-modal.contribuicoes-modal-principal::part(container) {
+  max-height: 90vh;
+  width: 95vw;
+  max-width: 95vw;
+}
+
+// A br-table exibe todas as linhas ([heightRows] = total); o wrapper limita a
+// altura e rola (vertical e horizontal) quando o conteúdo ultrapassa o limite.
+.contribuicoes-tabela-wrapper {
+  max-height: $tabela-max-height;
+  overflow: auto;
+}
+
+// O .br-table-scroll interno tem overflow: auto + overscroll-behavior: contain, o
+// que o torna contêiner de scroll mesmo sem excedente vertical e bloqueia o
+// encadeamento do wheel para o wrapper e o .br-modal-body. Como a tabela já exibe
+// todas as linhas, o eixo vertical é liberado para os ancestrais (mesmo ajuste da
+// listagem de agentes públicos). O horizontal continua na própria tabela.
+.contribuicoes-tabela::part(scroll-container) {
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
+}
+
+// A br-table mede a 1ª linha e a replica; garante altura uniforme com o input.
+.contribuicoes-tabela br-table-cell {
+  min-height: 3rem;
+}
+
+// Input de percentual na célula: largura do campo e alinhamento à direita.
+.celula-input br-input {
+  width: 72px;
+}
+
+.celula-input br-input::part(input) {
+  text-align: right;
+}
+
+.br-table-header-cell-label {
+  justify-content: center !important;
+}

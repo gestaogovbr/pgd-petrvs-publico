@@ -98,10 +98,10 @@ class DatabaseTuningServiceProvider extends ServiceProvider
     private function registerSlowQueryListener(float $longQueryTime): void
     {
         $thresholdMs = (int) round($longQueryTime * 1000);
-        $logExplain = (bool) config('slow_query.log_queries_not_using_indexes', true);
+        $logExplain = (bool) config('slow_query.explain', false);
         DB::listen(function (QueryExecuted $event) use ($thresholdMs, $logExplain) {
             $timeMs = (int) round($event->time);
-            if ($timeMs < $thresholdMs) {
+            if ($timeMs < $thresholdMs || str_starts_with(strtolower(ltrim($event->sql)), 'explain')) {
                 return;
             }
             $entry = $this->buildEntry($event, $timeMs);
@@ -175,7 +175,7 @@ class DatabaseTuningServiceProvider extends ServiceProvider
     private function attachExplainIfApplicable(array &$entry, QueryExecuted $event, bool $logExplain): void
     {
         $sqlLower = strtolower(ltrim($event->sql));
-        if (!$logExplain || !str_starts_with($sqlLower, 'select') || str_starts_with($sqlLower, 'explain')) {
+        if (!$logExplain || !str_starts_with($sqlLower, 'select')) {
             return;
         }
         try {

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Perfil;
 use App\Models\Usuario;
+use App\Cache\PerfilCache;
 use App\Services\PerfilService;
 use App\Services\UtilService;
 
@@ -31,5 +32,6 @@ class PerfilSeeder extends Seeder
       Perfil::where('nivel', $registro[0])->update(['nome' => $registro[1], 'descricao' => $registro[2]]);
 
     }
+    PerfilCache::invalidarTudo();
   }
 }

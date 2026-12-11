@@ -176,12 +176,52 @@ export class CadeiaValorListProcessosComponent extends PageFrameBase {
     this.cdRef.detectChanges();
   }
 
+  /**
+   * #2495 RN57: ids do processo e de todos os filhos recursivamente — o
+   * mesmo conjunto que a exclusão remove (extraDestroy desce por processo_pai_id).
+   */
+  private idsProcessoEFilhos(processo: CadeiaValorProcesso): string[] {
+    const toRemove = [processo];
+    const ids = new Set<string>();
+    let i = 0;
+    while (i < toRemove.length) {
+      ids.add(toRemove[i].id);
+      const filhos = this.items.filter((x: CadeiaValorProcesso) => x.processo_pai_id === toRemove[i].id);
+      toRemove.push(...filhos);
+      i++;
+    }
+    return [...ids];
+  }
+
+  /**
+   * #2495 RN57: `true` quando o processo (ou algum filho removido junto) está
+   * vinculado a alguma entrega (planos_entregas_entregas_processos).
+   */
+  private async possuiVinculoComEntrega(ids: string[]): Promise<boolean> {
+    if (!this.processosDao || ids.length === 0) return false;
+    return this.processosDao.possuiVinculosEntregas(ids);
+  }
+
   public async removeProcesso(processo: CadeiaValorProcesso) {
-    const confirm = await this.dialog.confirm("Excluir?", "Deseja realmente excluir o processo e seus filhos?");
+    // #2495 RN57: com vínculo com entregas, o aviso explica que só os vínculos
+    // são removidos automaticamente — as entregas permanecem cadastradas.
+    const idsRemovidos = this.idsProcessoEFilhos(processo);
+    const comVinculo = await this.possuiVinculoComEntrega(idsRemovidos);
+
+    const confirm = comVinculo
+      ? await this.dialog.confirm(
+          "Excluir?",
+          "Existem planos de entregas com entregas vinculados a este item. Ao confirmar a exclusão, somente os vínculos com essas entregas serão removidos automaticamente. As entregas em si permanecerão cadastradas no sistema.",
+          [
+            { label: "Confirmar a exclusão", value: true, color: "btn-danger" },
+            { label: "Cancelar", value: false, color: "btn-secondary" },
+          ],
+        )
+      : await this.dialog.confirm("Excluir?", "Deseja realmente excluir o processo e seus filhos?");
     if (!confirm) return;
 
     const processos = this.gridControl.value.processos;
-    
+
     if (!this.isNoPersist && this.processosDao) {
       await this.processosDao.delete(processo);
       const result = await this.processosDao.query({ where: [["cadeia_valor_id", "==", this.entity!.id]] }).asPromise();
@@ -200,7 +240,7 @@ export class CadeiaValorListProcessosComponent extends PageFrameBase {
       }
       this.gridControl.value.processos = [...processos];
     }
-    
+
     this.cdRef.detectChanges();
   }
 

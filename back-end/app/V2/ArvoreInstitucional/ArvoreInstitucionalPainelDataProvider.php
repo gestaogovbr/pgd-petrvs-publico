@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\V2\ArvoreInstitucional;
 
+use App\V2\PlanoEntrega\Entrega\RegistroExecucao\RegistroExecucaoSqlSupport;
+use App\V2\PlanoTrabalho\Esforco\EsforcoPlanoTrabalhoSqlSupport;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,15 +24,16 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function agregarEsforcoPessoasEntregas(NoOrigemQueryConfig $config, array $noIds, ?string $unidadeId = null): \stdClass
     {
-        $chdSql = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $statusPlanejado = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
-        $diasPeriodo = ArvoreInstitucionalEsforcoSupport::diasPeriodoPtSql();
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $chdSql = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $statusPlanejado = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutado = $this->esforcoExecutadoJoinComEscopo($config, $noIds);
+        $esforcoExecutadoJoin = $esforcoExecutado['sql'];
+        $bindings = [...$esforcoExecutado['bindings'], ...$this->buildEntregaBindings($noIds)];
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
-        $bindings = $this->buildEntregaBindings($noIds);
 
         $unidadeFilter = $unidadeId ? 'AND pee.unidade_id = ?' : '';
         if ($unidadeId) {
@@ -150,16 +153,15 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function listarDetalhamentoEntregas(NoOrigemQueryConfig $config, array $noIds, array $filtros = []): array
     {
-        $chd = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $ptPlanejadoIn = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
-        $diasPeriodo = ArvoreInstitucionalEsforcoSupport::diasPeriodoPtSql();
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $ptPlanejadoIn = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
+        $diasPeriodo = EsforcoPlanoTrabalhoSqlSupport::diasPeriodoPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutado = $this->esforcoExecutadoJoinComEscopo($config, $noIds);
+        $esforcoExecutadoJoin = $esforcoExecutado['sql'];
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
-        $baseBindings = $this->buildEntregaBindings($noIds);
-
         $noOrigemSelect = $this->buildNoOrigemSelect($config);
         $noOrigemJoin = $this->buildNoOrigemJoin($config);
         $noOrigemGroupBy = $this->buildNoOrigemGroupBy($config);
@@ -188,8 +190,11 @@ class ArvoreInstitucionalPainelDataProvider
             $filterBindings[] = $filtros['data_fim'];
         }
 
-        $bindingsCte = array_merge($baseBindings, $filterBindings);
-        $bindingsMain = array_merge($baseBindings, $filterBindings);
+        // Ordem posicional: bindings da CTE (WHERE + filtros), depois do JOIN de
+        // esforço executado escopado, depois da query principal (WHERE + filtros).
+        $bindingsCte = array_merge($this->buildEntregaBindings($noIds), $filterBindings);
+        $bindingsMain = array_merge($esforcoExecutado['bindings'], $this->buildEntregaBindings($noIds), $filterBindings);
+        $ultimoRegistroExecucaoIdSql = RegistroExecucaoSqlSupport::ULTIMO_REGISTRO_ID_SQL;
 
         return DB::select(<<<SQL
             WITH pt_vinculo AS (
@@ -235,11 +240,11 @@ class ArvoreInstitucionalPainelDataProvider
                 COALESCE(pee.descricao_meta, '') AS descricao_meta,
                 pee.etiquetas,
                 COALESCE(MAX(peep.progresso_esperado), MAX(pee.progresso_esperado)) AS progresso_esperado,
-                COALESCE(MAX(peep.progresso_realizado), MAX(pee.progresso_realizado)) AS progresso_realizado,
+                COALESCE(MAX(re_exec.acumulado), MAX(peep.progresso_realizado), MAX(pee.progresso_realizado)) AS progresso_realizado,
                 COALESCE(MAX(peep.homologado), MAX(pee.homologado)) AS homologado,
                 MAX(peep.registro_execucao) AS registro_execucao,
                 COALESCE(MAX(peep.meta), pee.meta) AS meta,
-                COALESCE(MAX(peep.realizado), pee.realizado) AS realizado,
+                COALESCE(MAX(re_exec.acumulado), MAX(peep.realizado), pee.realizado) AS realizado,
                 e.tipo_indicador,
                 e.lista_qualitativos,
                 {$noOrigemSelect}
@@ -281,6 +286,10 @@ class ArvoreInstitucionalPainelDataProvider
                     ORDER BY p2.data_progresso DESC, p2.created_at DESC
                     LIMIT 1
                 )
+            LEFT JOIN planos_entregas_entregas_registros_execucao re_exec
+                ON re_exec.id = (
+                    {$ultimoRegistroExecucaoIdSql}
+                )
             LEFT JOIN planos_trabalhos_entregas pte
                 ON pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL
             {$esforcoExecutadoJoin}
@@ -321,13 +330,15 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function listarEntregasPorNo(NoOrigemQueryConfig $config, array $noIds): array
     {
-        $chd = ArvoreInstitucionalEsforcoSupport::chdPtSql();
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $chd = EsforcoPlanoTrabalhoSqlSupport::chdPtSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutado = $this->esforcoExecutadoJoinComEscopo($config, $noIds);
+        $esforcoExecutadoJoin = $esforcoExecutado['sql'];
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
-        $bindings = $this->buildEntregaBindings($noIds);
+        $bindings = [...$esforcoExecutado['bindings'], ...$this->buildEntregaBindings($noIds)];
+        $ultimoRegistroExecucaoIdSql = RegistroExecucaoSqlSupport::ULTIMO_REGISTRO_ID_SQL;
 
         return DB::select(<<<SQL
             SELECT
@@ -339,7 +350,7 @@ class ArvoreInstitucionalPainelDataProvider
                 u.nome AS entrega_unidade_nome,
                 u.sigla AS entrega_unidade_sigla,
                 pee.progresso_esperado,
-                pee.progresso_realizado,
+                COALESCE(MAX(re_exec.acumulado), MAX(pee.progresso_realizado)) AS progresso_realizado,
                 pee.homologado,
                 ROUND(
                     COALESCE(
@@ -353,6 +364,10 @@ class ArvoreInstitucionalPainelDataProvider
             {$from}
             LEFT JOIN entregas e ON e.id = pee.entrega_id AND e.deleted_at IS NULL
             INNER JOIN unidades u ON u.id = pee.unidade_id AND u.deleted_at IS NULL
+            LEFT JOIN planos_entregas_entregas_registros_execucao re_exec
+                ON re_exec.id = (
+                    {$ultimoRegistroExecucaoIdSql}
+                )
             LEFT JOIN planos_trabalhos_entregas pte
                 ON pte.plano_entrega_entrega_id = pee.id AND pte.deleted_at IS NULL
             {$esforcoExecutadoJoin}
@@ -362,7 +377,7 @@ class ArvoreInstitucionalPainelDataProvider
             GROUP BY
                 pee.id, pee.descricao_entrega, pee.descricao,
                 e.id, e.nome, u.id, u.nome, u.sigla,
-                pee.progresso_esperado, pee.progresso_realizado, pee.homologado
+                pee.progresso_esperado, pee.homologado
             ORDER BY pee.descricao_entrega, pee.descricao
         SQL, $bindings);
     }
@@ -374,12 +389,13 @@ class ArvoreInstitucionalPainelDataProvider
      */
     public function listarEsforcoPorUnidade(NoOrigemQueryConfig $config, array $noIds): array
     {
-        $esforcoExecutadoHoras = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoHorasSql();
-        $esforcoExecutadoJoin = ArvoreInstitucionalEsforcoSupport::esforcoExecutadoPteJoinSql();
+        $esforcoExecutadoHoras = EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoHorasSql();
+        $esforcoExecutado = $this->esforcoExecutadoJoinComEscopo($config, $noIds);
+        $esforcoExecutadoJoin = $esforcoExecutado['sql'];
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);
-        $bindings = $this->buildEntregaBindings($noIds);
+        $bindings = [...$esforcoExecutado['bindings'], ...$this->buildEntregaBindings($noIds)];
 
         return DB::select(<<<SQL
             SELECT
@@ -409,6 +425,35 @@ class ArvoreInstitucionalPainelDataProvider
     }
 
     // ─── Builders internos ─────────────────────────────────────────────────────
+
+    /**
+     * JOIN do esforço executado com escopo pelas entregas vinculadas aos nós
+     * informados, evitando que a tabela derivada agregue todas as contribuições
+     * do tenant a cada chamada (ver EsforcoPlanoTrabalhoSqlSupport).
+     *
+     * @param list<string> $noIds
+     * @return array{sql: string, bindings: list<string>}
+     */
+    private function esforcoExecutadoJoinComEscopo(NoOrigemQueryConfig $config, array $noIds): array
+    {
+        $escopoPteIdsSql = sprintf(
+            "SELECT pte_esc.id
+                FROM %s vinculo_esc
+                INNER JOIN planos_entregas_entregas pee_esc
+                    ON pee_esc.id = vinculo_esc.entrega_id AND pee_esc.deleted_at IS NULL
+                INNER JOIN planos_trabalhos_entregas pte_esc
+                    ON pte_esc.plano_entrega_entrega_id = pee_esc.id
+                WHERE vinculo_esc.%s IN (%s) AND vinculo_esc.deleted_at IS NULL",
+            $config->tabelaVinculo,
+            $config->colunaFkNo,
+            implode(',', array_fill(0, max(1, count($noIds)), '?')),
+        );
+
+        return [
+            'sql' => EsforcoPlanoTrabalhoSqlSupport::esforcoExecutadoPteJoinSql($escopoPteIdsSql),
+            'bindings' => $noIds,
+        ];
+    }
 
     /**
      * FROM: tabela_vinculo → planos_entregas_entregas
@@ -475,7 +520,7 @@ class ArvoreInstitucionalPainelDataProvider
      */
     private function calcularParticipantesCategorias(NoOrigemQueryConfig $config, array $noIds, ?string $unidadeId = null): array
     {
-        $statusPlanejado = ArvoreInstitucionalEsforcoSupport::ptStatusPlanejadoIn();
+        $statusPlanejado = EsforcoPlanoTrabalhoSqlSupport::ptStatusPlanejadoIn();
 
         $from = $this->buildEntregaFrom($config);
         $where = $this->buildEntregaWhere($config, $noIds);

@@ -17,6 +17,121 @@
 - Inspecione a feature afetada em `src/app/modules` e os itens compartilhados relevantes em `src/app/components`, `src/app/services`, `src/app/dao` e `src/app/models` antes de editar.
 - Para telas ou services ligados ao SIAPE em `modules/siape`, `modules/consultas`, `modules/rotinas/integracao` ou DAOs/models `siape-*`, use também a orientação SIAPE do repositório/skills.
 - Para autorização visível ao usuário, contexto tenant/unidade ou mudanças de contrato com o back-end, inspecione a rota/resource/service correspondente em `../back-end` quando o comportamento do front-end depender disso.
+- Angular **21** (`@angular/core` ^21). Siga as convenções da versão estável atual em [angular.dev](https://angular.dev), não as de versões anteriores.
+- TypeScript em modo `strict` (`strictTemplates`, `strictInjectionParameters`, `strictInputAccessModifiers`, `strictOutputEventTypes`, `noImplicitReturns`).
+- Design system: **GovBR-DS** — `@govbr-ds/core` ^3.7, `@govbr-ds/webcomponents` e `@govbr-ds/webcomponents-angular` ^2.1.
+- Build de produção gera saída para o Laravel (`postbuild.js` atualiza `app.json` e `angular.blade.php`). Não versione artefatos gerados sem necessidade da tarefa.
+
+## Angular moderno (obrigatório)
+
+Use a última versão estável do Angular (hoje a 21 deste repositório) e as APIs atuais documentadas em:
+
+- [Style guide](https://angular.dev/style-guide)
+- [Signals](https://angular.dev/guide/signals)
+- [Control flow](https://angular.dev/guide/templates/control-flow)
+- [Components](https://angular.dev/guide/components)
+- [Dependency injection](https://angular.dev/guide/di)
+- [Reactive forms](https://angular.dev/guide/forms/reactive-forms)
+- [HttpClient](https://angular.dev/guide/http)
+
+Regras para código novo:
+
+- Componentes, directives e pipes **standalone**. `standalone: false` e NgModules não são o padrão de feature nova.
+- `inject()` em vez de construtor para DI. `ChangeDetectionStrategy.OnPush` em pages e componentes.
+- Estado de UI com `signal` / `computed` / `linkedSignal`. Não introduza `BehaviorSubject` só para estado local.
+- Templates com `@if`, `@for` (sempre com `track`), `@switch`, `@defer`. Não use `*ngIf` / `*ngFor` / `*ngSwitch` em código novo.
+- Inputs/outputs novos com `input()`, `output()` e `model()` quando houver two-way. Evite `@Input` / `@Output` em componente novo.
+- Formulários reativos **tipados** (`FormGroup`, `FormControl<T>`, `NonNullableFormBuilder`). Sem `FormHelperService` legado.
+- HTTP com `HttpClient` + interceptors funcionais (`provideHttpClient(withInterceptors(...))`). Clients v2 em `infra/*.client.ts`.
+- Encerrar subscriptions com `takeUntilDestroyed` (ou `DestroyRef`). Prefira `firstValueFrom` a `toPromise`.
+- Rotas com `loadComponent` / `loadChildren` e `providers` no `routes.ts` do módulo. Sem `AuthGuard` + `ConfigResolver` de feature module legado em rota nova.
+- Nomes de arquivo: pages `*.page.ts`; componentes `*.component.ts`; clients `*.client.ts`; use cases `*.usecase.ts`; facades `*.facade.ts`.
+
+Não copie `PageListBase`, `PageFormBase`, `PageFrameBase`, `SharedModule`, `editable-form`, `grid`/`filter`/`columns` ou `NavigateService` como modelo de tela nova. Telas v1 só são referência para regra de negócio, não para estrutura.
+
+## GovBR Design System (padrão de UI)
+
+Toda tela nova ou migrada usa GovBR. Documentação: [gov.br/ds](https://www.gov.br/ds/) e [componentes](https://www.gov.br/ds/components).
+
+- Importe `WebcomponentsAngularModule` e use os web components Angular (`br-button`, `br-select`, `br-input` via classe `.br-input`, `br-modal` + `br-scrim`, `br-message`, `br-card`, `br-loading`, `br-textarea`, etc.).
+- Tokens e CSS vêm de `@govbr-ds/core`. Não adicione tema PrimeNG, Bootstrap como design system, nem CSS global “paralelo” ao GovBR.
+- Classes utilitárias GovBR/DS (`text-weight-semi-bold`, `text-up-0x`, `bg-gray-10`, `br-mainpanel`) em vez de utilitários Bootstrap de layout de produto (exceto grid `row`/`col-*` já adotado nas pages v2).
+- Ícones: o conjunto já usado nas pages v2 (Font Awesome em botões GovBR) deve permanecer consistente na feature; não misture PrimeIcons.
+- Textos de interface em português. Termos de domínio configuráveis passam por `lex.translate(...)`.
+- Mensagens de sistema: `MessageService` v2 (`src/app/v2/services/message.service.ts`), que encapsula `br-message`.
+- Wrapper extra em `src/app/v2/components/` só quando o mesmo `br-*` for usado em ≥2 módulos ou a integração com reactive forms exigir. Uso único: o web component direto.
+
+### `br-select` (webcomponents 2.1.x)
+
+- Valor `''` não é selecionável. Filtros “Todos” usam `TODOS_SENTINEL` e `SelectTodosSentinelDirective` (`src/app/v2/domain/select-option.ts`).
+- Options que dependem do valor do `FormControl` devem ser **método** (reavaliado no CD), não `computed`.
+- Marque `selected: valor === atual` em cada option.
+- Não faça `setValue` depois que as options ainda não existirem; grave o valor no control **antes** de publicar as options.
+- Evite `emitEvent: false` quando a validação async do `br-select` precisar atualizar o status do form.
+- Não existe `br-input type="date"`: use `<input type="date">` dentro de `<div class="br-input">`.
+
+### `br-table` (webcomponents 2.6.x)
+
+- **Scroll da página travado ao passar o mouse sobre a tabela:** o `.br-table-scroll` interno tem `overflow: auto` + `overscroll-behavior: contain` e prende o wheel mesmo sem excedente vertical. Em toda `br-table` que exibe todas as linhas da página (`[heightRows]` = nº de linhas, ou `visible-rows` ≥ total), aplique `page-scroll`:
+
+  ```html
+  <br-table page-scroll [heightRows]="linhasDaPagina()" ...>
+  ```
+
+  ```ts
+  import { BrTablePageScrollDirective } from 'src/app/v2/components/br-table-page-scroll/br-table-page-scroll.directive';
+  // imports: [WebcomponentsAngularModule, BrTablePageScrollDirective]
+  ```
+
+  A diretiva libera o eixo vertical para a página e mantém o horizontal na tabela. Não use em tabela com scroll vertical interno intencional (altura fixa e muitas linhas). Não crie `::part(scroll-container)` por tela.
+- Linha expandida cortada pela shell da tabela: `expanded-height-fix` (`BrTableExpandedHeightFixDirective`, `src/app/v2/components/br-table-expanded-fix/`).
+- Tabelas existentes com o override manual `::part(scroll-container)` (`agentes-publicos/ui/list.page.scss`, `contribuicoes-modal.component.scss`) podem migrar para `page-scroll`.
+
+## Acessibilidade (obrigatório)
+
+Toda entrega de UI deve ser utilizável por teclado e por leitor de tela. Base normativa:
+
+- [WCAG 2.2](https://www.w3.org/TR/WCAG22/) nível **AA** — referência operacional: [How to Meet WCAG](https://www.w3.org/WAI/WCAG22/quickref/).
+- [eMAG](https://www.gov.br/governodigital/pt-br/acessibilidade-e-usuario/emag) (Modelo de Acessibilidade em Governo Eletrônico).
+- [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/) e [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/).
+- Lei Brasileira de Inclusão (Lei 13.146/2015) e recomendações de acessibilidade digital do Gov.br.
+
+Práticas:
+
+- HTML semântico (`header`, `nav`, `main`, `button`, `label`, `table` com `th` quando for tabela de dados). Não use `div` clicável no lugar de `button`/`a`.
+- Todo controle tem nome acessível: `<label for>`, `aria-label` ou `aria-labelledby`. Placeholder não substitui label.
+- Foco visível e ordem de tab coerente. Modais (`br-modal`/`br-scrim`) prendem o foco enquanto abertos e devolvem o foco ao gatilho ao fechar.
+- Não transmita informação só por cor. Contraste de texto e de interface no mínimo AA.
+- Imagens informativas têm `alt` descritivo; decorativas têm `alt=""`.
+- Estados de carregamento, vazio e erro são anunciáveis (`role="status"` / `role="alert"` / `br-message` / `br-loading` com `aria-label`).
+- Tabelas e listas longas: cabeçalhos, `track` estável no `@for`, e paginação acionável por teclado.
+- Movimento e autoatualização não disparam sem controle do usuário; respeite `prefers-reduced-motion` em animações próprias.
+- Teste no teclado (Tab, Shift+Tab, Enter, Espaço, Esc) o fluxo que você alterou. Se a mudança afetar formulário, modal ou tabela, verifique com leitor de tela (NVDA/VoiceOver) ou justifique a lacuna.
+- Prefira os padrões a11y já embutidos nos componentes GovBR a widgets customizados.
+
+Não declare a tarefa de UI concluída se o fluxo principal não for operável só com teclado ou se controles novos não tiverem nome acessível.
+
+## Arquitetura de feature (v2)
+
+Estrutura: `domain/` → `application/` → `infra/` → `ui/`, com `routes.ts` e `public-api.ts`. Ver `docs/arquitetura/modulos-v2.md`.
+
+- `ui` não importa `infra` nem services v1 (`AuthService`, `ServerService`, DAOs). Use facades/use cases do módulo ou facades em `src/app/v2/application/` quando existirem.
+- HTTP: `*.client.ts` no módulo (não `*-api.service.ts`). Interceptors `authTenantVersionInterceptor` e `errorInterceptor`.
+- Providers do módulo no `routes.ts`, não `providedIn: 'root'`, salvo serviço transversal de verdade.
+- Import cross-module só via `public-api.ts`.
+
+Permissões: `auth.hasPermissionTo(...)` na UI não substitui autorização no back-end. Não esconda só o botão e considere o recurso seguro.
+
+Tenant/unidade: headers `X-ENTIDADE`, `X-PETRVS-UNIDADE` e token seguem o interceptor v2. Premissas de lotação, SIAPE e perfil devem bater com o back-end.
+
+Não grave secrets ou tokens novos em `localStorage`. Auth continua centralizada.
+
+## Dados e templates
+
+- Templates seguros: sem `[innerHTML]` ou bypass de sanitizer sem fonte e risco explícitos.
+- Datas: preserve o contrato ISO já usado nas APIs v2; formate na UI (`pt-BR`).
+- Evite `any` em fronteiras novas; tipar o payload assim que o contrato existir.
+- Layout estável: loading, vazio e erro não podem empurrar o conteúdo de forma imprevisível.
 
 ## Comandos
 

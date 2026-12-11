@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\V2\PlanoEntrega\Entrega\DTOs;
+
+/**
+ * Dados da Entrega que existiam na v1 e não são tratados pelas telas v2.
+ * Exibidos somente para entregas de planos criados na v1. A entrega superior NÃO
+ * faz parte dos dados legados: a hierarquia vive em planos_entregas_entregas_vinculos.
+ */
+class EntregaLegadoDTO
+{
+    /**
+     * @param list<array{nome: string, tipo: ?string}> $produtos
+     * @param list<array{texto: string, data_comentario: ?string, autor: ?string}> $comentarios
+     */
+    public function __construct(
+        /** Tipo de indicador (VALOR/QUALITATIVO) não suportado pela v2: só nesse caso o catálogo e a meta original são relevantes. */
+        public readonly bool $formatoMetaLegado,
+        public readonly ?string $catalogoNome,
+        public readonly ?string $tipoIndicador,
+        public readonly ?string $metaOriginal,
+        public readonly ?string $progressoInicioOriginal,
+        public readonly ?string $realizadoOriginal,
+        public readonly ?float $progressoEsperado,
+        public readonly ?float $progressoRealizado,
+        public readonly bool $homologado,
+        public readonly array $produtos,
+        public readonly array $comentarios,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        return [
+            'formato_meta_legado' => $this->formatoMetaLegado,
+            'catalogo_nome' => $this->catalogoNome,
+            'tipo_indicador' => $this->tipoIndicador,
+            'meta_original' => $this->metaOriginal,
+            'progresso_inicio_original' => $this->progressoInicioOriginal,
+            'realizado_original' => $this->realizadoOriginal,
+            'progresso_esperado' => $this->progressoEsperado,
+            'progresso_realizado' => $this->progressoRealizado,
+            'homologado' => $this->homologado,
+            'produtos' => $this->produtos,
+            'comentarios' => $this->comentarios,
+        ];
+    }
+}

@@ -1,3 +1,50 @@
+## 3.3.3 08/12/2026
+
+### Adicionado
+- **Agrupamento de envios ao PGD**: novo agrupador (`PlanoEntregaEnvioAgrupador`) para os agendamentos de envio do Plano de Entregas disparados por alterações em Entregas e Registros de Execução — enquanto houver um envio do PE pendente e ainda não iniciado, novas alterações no mesmo PE não agendam outro job, que passa a ler o estado atualizado no processamento; operações em lote (clonar PE, sincronizar vínculos/etiquetas, início automático) passam a gerar um único envio pendente por PE em vez de N jobs
+- **Camada de cache para consulta de perfis**: nova camada de cache (`PerfilCache`) para as consultas de perfis, com invalidação automática em alterações de perfil, usuário, capacidades e tipos de capacidade, reduzindo consultas repetidas ao banco nas verificações de permissão e listagens
+
+### Modificado
+- **Desempenho da Árvore Institucional**: as 4 queries de esforço do painel passam a restringir a agregação de esforço executado ao escopo das entregas vinculadas aos nós (antes agregavam todas as contribuições do tenant por chamada), com novos índices de desempenho (`unidades_integrantes_atribuicoes`, `planos_trabalhos_entregas` no tenant e `sessions (tenant_id, last_activity)` no central para limpeza de sessões), acelerando o carregamento da árvore
+- **Desempenho do esforço executado**: a agregação de esforço (`esforcoExecutadoPteJoinSql`) passa a aceitar escopo por Planos de Entregas ou por Entrega, aplicado nas consultas de indicadores do plano, resumo e participantes da entrega; novo índice de cobertura em `planos_trabalhos_consolidacoes_contribuicoes` substitui o índice implícito da FK
+- **Desempenho da listagem de Planos de Trabalho**: a ordenação por hierarquia de unidade passa a usar subconsulta distinta em JOIN (antes recalculava `fn_obter_unidade_hierarquia` para cada plano)
+- **Envio do Plano de Entrega**: o gancho `aoIniciarProcessamento` libera a marca de envio pendente do PE antes da leitura para envio, garantindo que alterações feitas a partir daí agendem um novo envio; a verificação de elegibilidade no builder checa primeiro o status do PE (verificação barata), evitando carregar programa/unidade à toa
+- **Log de queries lentas**: a geração de EXPLAIN passa a ser opcional (`slow_query.explain`, desabilitado por padrão) e o listener não registra mais as próprias queries EXPLAIN como queries lentas
+
+## 3.3.2 04/12/2026
+
+### Corrigido
+- **Nome social na ordenação de nomes (Plano de Entregas v2)**: as listas de participantes por entrega, contribuições individuais (RN75), participantes com registro individual, participantes por plano e agentes elegíveis a Ponto Focal passam a ordenar alfabeticamente pelo nome social quando existir (antes ordenavam pelo nome civil mesmo exibindo o nome social); a busca de elegíveis a Ponto Focal também passa a localizar o agente pelo nome social. A ordenação anterior por `u.nome`, coluna não presente na lista do `SELECT`, gerava erro de SQL na versão do MySQL em produção com o modo `ONLY_FULL_GROUP_BY`/restrição de `ORDER BY`
+
+## 3.3.1 04/12/2026
+
+### Corrigido
+**Registros de Execução da Entrega**: correção na migração dos snapshots legados — valores de `acumulado`/`realizado_periodo` acima da capacidade da coluna `decimal(12,2)` são   cortados ao máximo possível (log `valor_cortado`) e o `realizado` gravado como JSON duplo-escapado, comum na base legada, volta a ser decodificado (antes era zerado e descartado)
+
+## 3.3.0 03/12/2026
+
+### Adicionado
+- **Nova tela geral de Planos de Entregas**: listagem redesenhada seguindo o padrão visual GovBR, com filtros de texto, situação, unidade e período, ordenação por colunas, busca por ID prioritário e filtro de planos arquivados; filtros, ordenação e página são mantidos ao voltar para a listagem
+- **Nova tela de criação e edição de Plano de Entregas**: formulário com nome, unidade executora, período e regramento, com validação de datas contra o regramento e confirmação antes de salvar alterações em plano em execução
+- **Nova tela específica da Entrega**: consulta completa da entrega com resumo executivo, dados, organização, histórico e ações próprias, substituindo a navegação por modais da versão anterior
+- **Ciclo de vida da Entrega**: cada entrega passa a ter situação própria (Incluída, Em andamento, Pausada, Finalizada), com situações complementares de atraso derivadas das datas e ações de Iniciar, Pausar (com justificativa), Continuar, Finalizar e Cancelar finalização
+- **Início automático de Entregas**: a entrega inicia automaticamente na data prevista quando o plano está em execução
+- **Registros de Execução da Entrega**: nova tela de execução por período, com registro do valor realizado e do acumulado, validação por tipo de meta
+- **Ponto Focal da Entrega**: a chefia pode designar e remover o Ponto Focal responsável pelo acompanhamento de cada entrega
+- **Acompanhamento Especial integrado**: o acompanhamento individual de entregas passa a ser feito diretamente na Tela Específica do Plano de Entregas, e a tela de Acompanhamento Especial abre a consulta da nova versão
+- **Contribuições dos participantes**: nova matriz Entrega × Participante ("Definir Contribuições dos Participantes") no Plano de Entregas, que pode ser usada como referência inicial ao criar um Plano de Trabalho
+- **Vínculos da Entrega**: novo modal de gerenciamento de vínculos com itens do Planejamento Institucional, da Cadeia de Valor e com entregas de unidades superiores e subordinadas, substituindo o antigo campo de entrega superior
+- **Pendência de ciência de alterações**: edições em Plano de Entregas em execução geram pendência informativa de ciência para a chefia da unidade superior, com página dedicada ("Ciências de Alteração") e contador na Home
+- **Avaliação do Plano de Entregas na nova tela**: bloco de avaliação com nota atribuída, ação de avaliar com justificativa obrigatória em notas de descumprimento, cancelamento da avaliação e exibição no histórico
+- **Indicadores gerenciais do Plano**: bloco de indicadores com quantidade de entregas, média de alcance, participantes, vinculações e esforço planejado/realizado, também apresentados na listagem geral
+- **Histórico e auditoria**: histórico de ações do Plano e da Entrega com responsável e data, incluindo tramitações, avaliações e ciências
+- **Dados legados**: planos criados na versão anterior mantêm o acesso aos dados originais em seção dedicada nas novas telas
+- **Home**: pendências de Plano de Entregas (homologação, registros de execução, avaliações e ciências) e atalhos passam a direcionar para as novas telas, com os planos correspondentes já filtrados
+
+### Modificado
+- Menu: o acesso aos Planos de Entregas passa a ser um item único ("Planos de Entregas") sem submenu, direcionando para a nova tela
+- As telas antigas de Plano de Entregas (gestão, execução e avaliação) deixam de estar acessíveis; qualquer link direto redireciona automaticamente para a nova tela
+
 ## 3.2.7 23/11/2026
 
 ### Adicionado
