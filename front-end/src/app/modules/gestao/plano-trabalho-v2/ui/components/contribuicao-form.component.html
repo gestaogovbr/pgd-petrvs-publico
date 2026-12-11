@@ -95,18 +95,18 @@
     <div class="row row-descricao">
       <div class="col-md-2 mb-3">
         <div class="br-input">
-          <label>% CHD</label>
+          <label>% CH realizada</label>
           <input type="number" formControlName="forca_trabalho" placeholder="Ex: 100" />
         </div>
       </div>
       <div class="col mb-3">
         <br-textarea
-          label="Trabalho Executado"
+          label="Trabalho Realizado"
           show-counter
           [maxlength]="10000"
           [value]="entregaForm.get('descricao')!.value || ''"
           (input)="entregaForm.get('descricao')!.setValue($any($event.target).value)"
-          placeholder="Descreva o trabalho executado..."
+          placeholder="Descreva o trabalho realizado..."
         ></br-textarea>
       </div>
     </div>
