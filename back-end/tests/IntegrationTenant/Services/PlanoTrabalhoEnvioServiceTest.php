@@ -4,11 +4,14 @@ namespace Tests\IntegrationTenant\Services;
 
 use App\Enums\StatusEnum;
 use App\Jobs\Envio\ExportarParticipanteJob;
+use App\Jobs\Envio\ExportarPlanoTrabalhoJob;
 use App\Models\PlanoEntrega;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoTrabalho;
 use App\Models\PlanoTrabalhoEntrega;
 use App\Services\API_PGD\PlanoTrabalhoEnvioService;
+use Illuminate\Bus\PendingBatch;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -49,5 +52,25 @@ describe('PlanoTrabalhoEnvioService', function () {
             ->not->toContain((string) $planoEntrega->id);
 
         Queue::assertNotPushed(ExportarParticipanteJob::class);
+    });
+
+    it('despacha a sequência de envio do PT na conexão rabbitmq e na fila pgd_queue', function () {
+        // Em batch, o Laravel ignora conexão/fila do próprio job: sem fixá-las no batch,
+        // os envios cairiam na conexão padrão (redis, fila default).
+        Bus::fake();
+
+        $jobs = [
+            new ExportarParticipanteJob(tenant('id'), 'usuario-id', 'teste'),
+            new ExportarPlanoTrabalhoJob(tenant('id'), 'plano-trabalho-id', 'teste'),
+        ];
+
+        $dispatch = new \ReflectionMethod(PlanoTrabalhoEnvioService::class, 'dispatchSequenciaEnvio');
+        $dispatch->invoke(null, $jobs, tenant('id'), 'plano-trabalho-id', 'PT #1');
+
+        Bus::assertBatchCount(1);
+        Bus::assertBatched(fn (PendingBatch $batch) => $batch->connection() === 'rabbitmq'
+            && $batch->queue() === 'pgd_queue'
+            && $batch->jobs->count() === 1
+            && $batch->jobs->first() instanceof ExportarParticipanteJob);
     });
 });

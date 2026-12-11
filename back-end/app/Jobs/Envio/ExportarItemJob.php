@@ -30,6 +30,10 @@ abstract class ExportarItemJob implements ShouldQueue
 {
     use Batchable, Dispatchable, InteractsWithQueue, Queueable;
 
+    /** Conexão e fila dedicadas aos envios à API PGD. */
+    public const CONEXAO_ENVIO = 'rabbitmq';
+    public const FILA_ENVIO = 'pgd_queue';
+
     protected $timestamp = null;
 
     private const TIMEOUT_SEGUNDOS = 30;
@@ -37,9 +41,7 @@ abstract class ExportarItemJob implements ShouldQueue
     private const REAGENDAMENTO_DELAY_SEGUNDOS = 1800;
     private const MAX_EXECUCOES = 10;
     private const CACHE_KEY_API_DOWN = 'api_down';
-    private const QUEUE_ENVIO = 'pgd_queue';
     private const QUEUE_ENVIO_RETRY = 'pgd_queue_retry';
-    private const CONNECTION_ENVIO = 'rabbitmq';
 
     public int $timeout = self::TIMEOUT_SEGUNDOS;
     public int $tries = 1;
@@ -64,8 +66,8 @@ abstract class ExportarItemJob implements ShouldQueue
     */
     public function __construct(protected string $tenantId, protected string $id, protected $origem = '')
     {
-        $this->queue = self::QUEUE_ENVIO;
-        $this->connection = self::CONNECTION_ENVIO;
+        $this->queue = self::FILA_ENVIO;
+        $this->connection = self::CONEXAO_ENVIO;
         $this->timestamp = Carbon::now();
 
         if (tenancy()->initialized) {
@@ -302,7 +304,7 @@ abstract class ExportarItemJob implements ShouldQueue
 
         dispatch($job)
             ->delay(now()->addSeconds(self::REAGENDAMENTO_DELAY_SEGUNDOS))
-            ->onConnection(self::CONNECTION_ENVIO)
+            ->onConnection(self::CONEXAO_ENVIO)
             ->onQueue(self::QUEUE_ENVIO_RETRY);
 
         return true;
