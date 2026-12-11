@@ -24,6 +24,7 @@ use App\Repository\UsuarioRepository;
 use App\Repository\SiapeBlackListServidorRepository;
 use App\Services\IntegracaoService;
 use App\Services\ServiceBase;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use App\Services\Siape\DadosExternosSiape;
 use App\Services\Sipec\SipecService;
 use App\DTOs\Sipec\ServidorSipecDTO;
@@ -661,6 +662,8 @@ class UsuarioService extends ServiceBase
                 array_push($where, $condition);
             }
         }
+
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem($query, $usuario);
 
         if (!$usuario->hasPermissionTo("MOD_USER_TUDO")) {
             $unidadeIds = $usuario->areasTrabalho->pluck('unidade_id')->all();

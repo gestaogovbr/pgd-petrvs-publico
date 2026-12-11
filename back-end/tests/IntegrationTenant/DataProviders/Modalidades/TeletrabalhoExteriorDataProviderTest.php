@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\PerfilEnum;
+use App\Models\Perfil;
 use App\Models\Usuario;
 use App\V2\PainelGerencial\Modalidades\DataProviders\TeletrabalhoExteriorDataProvider;
 
@@ -46,6 +48,29 @@ describe('TeletrabalhoExteriorDataProvider - getDataSubstituicao', function () {
         expect($resultado['participantes_modalidade'])->toBe(1);
         expect($resultado['total_participantes'])->toBe(1);
         expect($resultado['taxa'])->toBe(100.0);
+    });
+
+    test('contabiliza desenvolvedor participante do PGD e ignora quem não participa', function () {
+        Usuario::factory()->create(['participa_pgd' => 'sim', 'modalidade_pgd' => 'presencial']);
+        $perfilDesenvolvedor = Perfil::factory()->create([
+            'nome' => 'Perfil Desenvolvedor',
+            'nivel' => PerfilEnum::DESENVOLVEDOR->value,
+        ]);
+        Usuario::factory()->create([
+            'participa_pgd' => 'sim',
+            'modalidade_pgd' => 'no exterior substituicao',
+            'perfil_id' => $perfilDesenvolvedor->id,
+        ]);
+        Usuario::factory()->create([
+            'participa_pgd' => 'não',
+            'modalidade_pgd' => 'no exterior substituicao',
+            'perfil_id' => $perfilDesenvolvedor->id,
+        ]);
+
+        $resultado = $this->provider->getDataSubstituicao();
+
+        expect($resultado['participantes_modalidade'])->toBe(1);
+        expect($resultado['total_participantes'])->toBe(2);
     });
 
     test('exclui usuários soft-deleted', function () {

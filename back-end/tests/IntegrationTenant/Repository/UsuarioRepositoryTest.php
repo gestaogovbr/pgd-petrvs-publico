@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PerfilEnum;
 use App\Models\Usuario;
 use App\Models\Unidade;
 use App\Models\UnidadeIntegrante;
@@ -430,6 +431,44 @@ test('findAllByNomeMatricula filtra por unidade de lotacao', function () {
 
     expect($result->contains('id', $usuarioA->id))->toBeTrue();
     expect($result->contains('id', $usuarioB->id))->toBeFalse();
+});
+
+test('findIntegrantesPorUnidades contabiliza desenvolvedor participante e ignora quem não participa', function () {
+    $unidade = Unidade::factory()->create();
+    $perfilDesenvolvedor = Perfil::factory()->create([
+        'nome' => 'Perfil Desenvolvedor',
+        'nivel' => PerfilEnum::DESENVOLVEDOR->value,
+    ]);
+    $desenvolvedorParticipante = Usuario::factory()->create([
+        'perfil_id' => $perfilDesenvolvedor->id,
+        'participa_pgd' => 'sim',
+    ]);
+    $desenvolvedorFora = Usuario::factory()->create([
+        'perfil_id' => $perfilDesenvolvedor->id,
+        'participa_pgd' => 'não',
+    ]);
+    $participante = Usuario::factory()->create([
+        'perfil_id' => $this->perfilId,
+        'participa_pgd' => 'sim',
+    ]);
+
+    foreach ([$desenvolvedorParticipante, $desenvolvedorFora, $participante] as $usuario) {
+        $integrante = new UnidadeIntegrante();
+        $integrante->usuario_id = $usuario->id;
+        $integrante->unidade_id = $unidade->id;
+        $integrante->save();
+
+        $atribuicao = new UnidadeIntegranteAtribuicao();
+        $atribuicao->unidade_integrante_id = $integrante->id;
+        $atribuicao->atribuicao = 'LOTADO';
+        $atribuicao->save();
+    }
+
+    $ids = $this->repository->findIntegrantesPorUnidades([$unidade->id], ['LOTADO'])->pluck('id');
+
+    expect($ids)->toContain($participante->id)
+        ->and($ids)->toContain($desenvolvedorParticipante->id)
+        ->and($ids)->not->toContain($desenvolvedorFora->id);
 });
 
 test('createAndUpdate', function () {

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Casts\AsJson;
+use App\Enums\ParticipaPgd;
+use App\Enums\PerfilEnum;
 use App\Exceptions\ServerException;
 use App\Models\Afastamento;
 use App\Models\Anexo;
@@ -43,6 +45,7 @@ use App\Traits\HasPermissions;
 use App\Traits\MergeRelations;
 use App\Traits\PreencheCodUnidadeAutorizadora;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -417,6 +420,20 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
         $perfil = $this->newRelatedInstance(Perfil::class);
 
         return new PerfilBelongsTo($perfil->newQuery(), $this, 'perfil_id', $perfil->getKeyName(), 'perfil');
+    }
+
+    /**
+     * Exclui Perfil Desenvolvedor que não participa do PGD. Participante do PGD
+     * permanece nas contagens e listagens.
+     */
+    public function scopeSemPerfilDesenvolvedor(Builder $query): Builder
+    {
+        return $query->where(function (Builder $visibilidade) {
+            $visibilidade->where('participa_pgd', ParticipaPgd::SIM->value)
+                ->orWhereDoesntHave('perfil', function (Builder $perfil) {
+                    $perfil->where('nivel', PerfilEnum::DESENVOLVEDOR->value);
+                });
+        });
     }
 
     public function unidades(): BelongsToMany

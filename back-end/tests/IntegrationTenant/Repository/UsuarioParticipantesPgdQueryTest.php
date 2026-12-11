@@ -80,6 +80,24 @@ describe('UsuarioReadRepository::queryParticipantesPgdNasUnidades', function () 
         expect($ids)->toContain($usuario->id);
     });
 
+    test('exclui Perfil Desenvolvedor que não participa do PGD mesmo quando somenteParticipantes é false', function () {
+        $usuario = usuarioComNivel(PerfilEnum::DESENVOLVEDOR->value, 'não');
+        vincular($usuario, $this->unidade, 'LOTADO');
+
+        $ids = $this->repository->queryParticipantesPgdNasUnidades([$this->unidade->id], somenteParticipantes: false)->pluck('id');
+
+        expect($ids)->not->toContain($usuario->id);
+    });
+
+    test('inclui Perfil Desenvolvedor que participa do PGD', function () {
+        $usuario = usuarioComNivel(PerfilEnum::DESENVOLVEDOR->value);
+        vincular($usuario, $this->unidade, 'LOTADO');
+
+        $ids = $this->repository->queryParticipantesPgdNasUnidades([$this->unidade->id])->pluck('id');
+
+        expect($ids)->toContain($usuario->id);
+    });
+
     test('exclui usuário com atribuição de chefia sem lotação/vinculação', function () {
         $usuario = usuarioComNivel(PerfilEnum::PARTICIPANTE->value);
         vincular($usuario, $this->unidade, 'GESTOR');

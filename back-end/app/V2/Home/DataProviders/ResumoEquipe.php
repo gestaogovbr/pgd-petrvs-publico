@@ -61,7 +61,8 @@ class ResumoEquipe
      * Indicadores de Agentes Públicos e Participantes.
      *
      * UNIVERSO: agentes públicos lotados ou vinculados (LOTADO/COLABORADOR) nas
-     * unidades do escopo, desconsiderando usuários com perfil Consulta.
+     * unidades do escopo, desconsiderando usuários com perfil Consulta e usuários
+     * com Perfil Desenvolvedor que não participam do PGD.
      * PARTICIPANTES (quantidade): do universo, apenas quem tem indicação de
      * participante no SIAPE (participa_pgd = 'sim').
      *

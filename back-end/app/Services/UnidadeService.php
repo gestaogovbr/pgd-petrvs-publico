@@ -29,6 +29,8 @@ use Carbon\Carbon;
 use App\Services\Siape\ProcessaDadosSiapeBD;
 use App\Exceptions\ErrorDataSiapeFaultCodeException;
 use App\Exceptions\ValidateException;
+use App\Models\Usuario;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use Illuminate\Support\Facades\Session;
 
 
@@ -279,16 +281,22 @@ class UnidadeService extends ServiceBase
         }
 
         /** @phpstan-ignore-next-line */
-        $result = Unidade::with("lotados.usuario")
+        $result = Unidade::with("lotados.usuario.perfil")
             ->find($unidadeId)?->lotados
             ->map(fn($integrante) => $integrante->usuario)
             ->all() ?? [];
 
         $usuarios = [];
+        $viewer = parent::loggedUser();
+        $ocultaDesenvolvedor = !VisibilidadePerfilDesenvolvedor::podeVer($viewer);
         foreach ($result as $usuario) {
-            if (!is_null($usuario)) {
-                $usuarios[] = $usuario;
+            if (is_null($usuario)) {
+                continue;
             }
+            if ($ocultaDesenvolvedor && $usuario instanceof Usuario && VisibilidadePerfilDesenvolvedor::deveOcultar($usuario)) {
+                continue;
+            }
+            $usuarios[] = $usuario;
         }
 
         return $this->setBuffer("lotados", $unidadeId, $usuarios);
