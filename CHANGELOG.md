@@ -1,3 +1,11 @@
+## 3.3.4 11/12/2026
+
+### Adicionado
+- **Melhorias na Tela Específica do Plano de Trabalho**: percentual de alcance exibido abaixo do texto nos cabeçalhos dos blocos de planejamento e execução; coluna Trabalho Planejado passa a mostrar o total planejado e o percentual da CH planejada por linha; botões Registrar e Excluir no estilo terciário do padrão GovBR; bloco de Adicionar contribuição movido para acima das ocorrências.
+
+### Corrigido
+- **Indicador "Participantes do PGD sem Plano de Trabalho vigente hoje" na Home**: o indicador passa a considerar apenas agentes lotados ou vinculados na unidade, com plano de trabalho vigente independentemente da unidade do plano (antes a contagem filtrava pela unidade do plano); a query de participantes PGD passa a ser a fonte única de verdade — participa_pgd = 'sim', perfil diferente de Consulta e vínculo de lotação/vinculação na unidade.
+
 ## 3.3.3 08/12/2026
 
 ### Adicionado
