@@ -2,6 +2,10 @@
 
 ### Adicionado
 - **Melhorias na Tela Específica do Plano de Trabalho**: percentual de alcance exibido abaixo do texto nos cabeçalhos dos blocos de planejamento e execução; coluna Trabalho Planejado passa a mostrar o total planejado e o percentual da CH planejada por linha; botões Registrar e Excluir no estilo terciário do padrão GovBR; bloco de Adicionar contribuição movido para acima das ocorrências.
+- **Alerta de ocorrência já registrada no período**: ao cadastrar uma ocorrência, o sistema verifica se o agente já possui ocorrência com alguma data no período informado e exibe um aviso com o motivo e as datas da existente, permitindo cancelar ou prosseguir com o cadastro.
+
+### Modificado
+- **Tipo de ocorrência "Feriado municipal/distrital/estadual"** passa a se chamar "Feriado municipal/distrital/estadual/federal"; migração unifica os registros duplicados nos tenants já semeados, repontando as ocorrências existentes para o novo tipo.
 
 ### Corrigido
 - **Indicador "Participantes do PGD sem Plano de Trabalho vigente hoje" na Home**: o indicador passa a considerar apenas agentes lotados ou vinculados na unidade, com plano de trabalho vigente independentemente da unidade do plano (antes a contagem filtrava pela unidade do plano); a query de participantes PGD passa a ser a fonte única de verdade — participa_pgd = 'sim', perfil diferente de Consulta e vínculo de lotação/vinculação na unidade.
