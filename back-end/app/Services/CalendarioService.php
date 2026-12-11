@@ -565,7 +565,7 @@ class CalendarioService
   @param  array | null     $afastamentos  Lista dos afastamentos do usuário, a partir da data $inicio, quando aplicável
   @return Efemerides                      Retorna todas as informações do cálculo com as horas ou a data fim calculados
   */
-  public static function calculaDataTempo(DateTime $inicio, $fimOuTempo, string $forma, ?int $cargaHoraria = null, Expediente $expediente, ?array $feriados = null, ?array $pausas = null, ?array $afastamentos = null): Efemerides
+  public static function calculaDataTempo(DateTime $inicio, $fimOuTempo, string $forma, ?int $cargaHoraria = null, ?Expediente $expediente = null, ?array $feriados = null, ?array $pausas = null, ?array $afastamentos = null): Efemerides
   {
     if (!defined('INICIO_PERIODO'))
       define('INICIO_PERIODO', $inicio->format(DateTime::ATOM));

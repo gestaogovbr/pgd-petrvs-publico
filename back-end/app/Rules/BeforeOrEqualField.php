@@ -70,6 +70,12 @@ class BeforeOrEqualField implements ValidationRule, DataAwareRule
             return null;
         }
 
+        // Quando o campo de referência está ausente, o nome do campo vira "data literal";
+        // Carbon::parse emitiria warning antes de lançar. date_parse não emite.
+        if (is_string($value) && date_parse($value)['error_count'] > 0) {
+            return null;
+        }
+
         try {
             return Carbon::parse($value);
         } catch (\Throwable) {
