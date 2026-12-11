@@ -136,4 +136,124 @@ class EloquentPlanejamentoObjetivoReadRepository extends AbstractEloquentReadRep
             WHERE po.id = ? AND po.deleted_at IS NULL
         SQL, [$objetivoId]);
     }
+
+    public function listarPorNivel(string $planejamentoId, ?string $objetivoPaiId): array
+    {
+        // RN26: o nível subsequente segue a árvore do próprio planejamento
+        // (objetivo_pai_id); objetivo_superior_id é vínculo entre planejamentos.
+        $objetivos = $this->query()
+            ->where('planejamento_id', $planejamentoId)
+            ->when(
+                $objetivoPaiId === null,
+                static fn ($q) => $q->whereNull('objetivo_pai_id'),
+                static fn ($q) => $q->where('objetivo_pai_id', $objetivoPaiId),
+            )
+            ->orderBy('nome')
+            ->get(['id', 'nome']);
+
+        $ids = $objetivos->pluck('id')->map(static fn ($v): string => (string) $v)->all();
+        $comFilhos = $this->idsComFilhos($ids);
+
+        return $objetivos->map(static fn (PlanejamentoObjetivo $o): array => [
+            'id' => (string) $o->id,
+            'nome' => (string) $o->nome,
+            'tem_filhos' => in_array((string) $o->id, $comFilhos, true),
+        ])->all();
+    }
+
+    public function dadosEncadeamento(array $objetivoIds): array
+    {
+        if ($objetivoIds === []) {
+            return [];
+        }
+
+        $objetivos = $this->query()
+            ->with('planejamento:id,nome')
+            ->whereIn('id', $objetivoIds)
+            ->get();
+
+        // Carrega a árvore de objetivos dos planejamentos envolvidos para montar os
+        // ancestrais em memória (evita N+1 ao subir pelos pais).
+        $planejamentoIds = $objetivos->pluck('planejamento_id')->unique()->all();
+        $todos = $this->query()
+            ->whereIn('planejamento_id', $planejamentoIds)
+            ->get(['id', 'nome', 'objetivo_superior_id', 'planejamento_id'])
+            ->keyBy('id');
+
+        $resultado = [];
+        foreach ($objetivos as $objetivo) {
+            $cadeia = array_merge(
+                [(string) ($objetivo->planejamento?->nome ?? '')],
+                $this->ancestraisNomes($todos, (string) $objetivo->id),
+            );
+
+            $resultado[(string) $objetivo->id] = [
+                'cadeia' => array_values(array_filter($cadeia, static fn (string $n): bool => $n !== '')),
+                'nome' => (string) $objetivo->nome,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    public function idsInexistentes(array $objetivoIds): array
+    {
+        if ($objetivoIds === []) {
+            return [];
+        }
+
+        $existentes = $this->query()
+            ->whereIn('id', $objetivoIds)
+            ->pluck('id')
+            ->map(static fn ($v): string => (string) $v)
+            ->all();
+
+        return array_values(array_diff($objetivoIds, $existentes));
+    }
+
+    /**
+     * Dentre os ids informados, quais possuem ao menos um filho (objetivo_superior_id).
+     *
+     * @param list<string> $ids
+     * @return list<string>
+     */
+    private function idsComFilhos(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return $this->query()
+            ->whereIn('objetivo_pai_id', $ids)
+            ->distinct()
+            ->pluck('objetivo_pai_id')
+            ->map(static fn ($v): string => (string) $v)
+            ->all();
+    }
+
+    /**
+     * Nomes dos ancestrais (do topo até o próprio nó, inclusive), em ordem.
+     *
+     * @param \Illuminate\Support\Collection<string, PlanejamentoObjetivo> $todos
+     * @return list<string>
+     */
+    private function ancestraisNomes($todos, string $noId): array
+    {
+        $nomes = [];
+        $atual = $todos->get($noId);
+        $visitados = [];
+
+        while ($atual !== null) {
+            $atualId = (string) $atual->getAttribute('id');
+            if (in_array($atualId, $visitados, true)) {
+                break;
+            }
+            $visitados[] = $atualId;
+            array_unshift($nomes, (string) $atual->getAttribute('nome'));
+            $paiId = $atual->getAttribute('objetivo_superior_id');
+            $atual = $paiId !== null ? $todos->get($paiId) : null;
+        }
+
+        return $nomes;
+    }
 }

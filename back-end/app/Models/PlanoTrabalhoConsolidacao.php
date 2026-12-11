@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\HasStatusHistory;
+use App\Models\Concerns\DefaultStatusColumn;
 use App\Models\ModelBase;
 use App\Models\PlanoTrabalho;
 use App\Models\Comparecimento;
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PlanoTrabalhoConsolidacao extends ModelBase implements HasStatusHistory
 {
+    use DefaultStatusColumn;
+
     public function getStatusFkColumn(): string
     {
         return 'plano_trabalho_consolidacao_id';

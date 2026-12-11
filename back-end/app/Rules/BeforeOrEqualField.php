@@ -11,13 +11,15 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Arr;
 
 /**
- * Valida que a data do atributo é igual ou anterior à data de outro campo.
+ * Valida que a data do atributo é igual ou anterior a uma data de referência.
  *
- * Substitui a regra nativa `before_or_equal:<campo>`, que força o Carbon a
- * tentar parsear o NOME do campo como data antes de resolver o valor,
- * emitindo o warning "DateTime::modify(): Failed to parse time string".
- * Aqui o nome do campo nunca chega ao parser: lemos diretamente o valor
- * do campo irmão a partir dos dados em validação.
+ * A referência pode ser o nome de um campo irmão (ex.: `data_fim`) — com
+ * suporte a campos aninhados (`filters.data_fim`) — ou uma data literal. Isso
+ * substitui a regra nativa `before_or_equal:<campo>`, que força o Carbon a tentar
+ * parsear o NOME do campo como data antes de resolver o valor, emitindo o warning
+ * "DateTime::modify(): Failed to parse time string". Aqui o nome do campo nunca
+ * chega ao parser: lemos diretamente o valor do campo irmão a partir dos dados em
+ * validação e só usamos o parâmetro como data se o campo não existir.
  */
 class BeforeOrEqualField implements ValidationRule, DataAwareRule
 {
@@ -40,7 +42,11 @@ class BeforeOrEqualField implements ValidationRule, DataAwareRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $other = Arr::get($this->data, $this->otherField);
+        // Campo irmão quando existir; caso contrário, o parâmetro é tratado como
+        // uma data literal de referência.
+        $other = Arr::has($this->data, $this->otherField)
+            ? Arr::get($this->data, $this->otherField)
+            : $this->otherField;
 
         if (blank($value) || blank($other)) {
             return;

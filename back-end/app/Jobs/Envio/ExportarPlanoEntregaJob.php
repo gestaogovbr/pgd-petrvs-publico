@@ -8,6 +8,7 @@ use App\Models\PlanoEntrega;
 use App\Repository\Interfaces\EnvioRepositoryInterface;
 use App\Repository\PlanoEntregaRepository;
 use App\Services\API_PGD\PgdService;
+use App\Services\API_PGD\PlanoEntregaEnvioAgrupador;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ExportarPlanoEntregaJob extends ExportarItemJob
@@ -22,6 +23,15 @@ class ExportarPlanoEntregaJob extends ExportarItemJob
     ) {
         $this->peNumero = $peNumero;
         parent::__construct($tenantId, $id, $origem);
+    }
+
+    /**
+     * Libera a marca de envio pendente do PE antes de lê-lo: alterações feitas a
+     * partir daqui voltam a agendar um novo envio ({@see PlanoEntregaEnvioAgrupador}).
+     */
+    protected function aoIniciarProcessamento(): void
+    {
+        PlanoEntregaEnvioAgrupador::liberar($this->tenantId, $this->id);
     }
 
     public static function getDescricao(): string

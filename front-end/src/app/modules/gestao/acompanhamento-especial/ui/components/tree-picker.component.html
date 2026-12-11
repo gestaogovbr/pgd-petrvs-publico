@@ -1,0 +1,59 @@
+<div class="tree-picker">
+  <label class="form-label" for="tree-picker-trigger">{{ label() }}</label>
+  <button
+    id="tree-picker-trigger"
+    type="button"
+    class="form-select text-start tree-picker-trigger"
+    (click)="toggleDropdown()"
+    [attr.aria-expanded]="aberto()"
+  >
+    {{ rotuloSelecionado() }}
+  </button>
+
+  @if (aberto()) {
+    <div class="tree-picker-dropdown" role="tree">
+      <button type="button" class="tree-picker-item tree-picker-todas" role="treeitem" (click)="selecionarTodas()">
+        {{ itemTodos() }}
+      </button>
+
+      <ul class="hierarquia-tree">
+        @for (node of nodes(); track node.key) {
+          <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: node }" />
+        }
+      </ul>
+    </div>
+  }
+</div>
+
+<ng-template #nodeTpl let-node>
+  <li>
+    <div
+      class="tree-picker-item"
+      role="treeitem"
+      [class.selected]="selectedKey() === node.key"
+      (click)="selecionar(node, $event)"
+    >
+      @if (temFilhos(node)) {
+        <button
+          type="button"
+          class="tree-picker-caret"
+          [attr.aria-expanded]="isExpanded(node)"
+          (click)="toggleNo(node, $event)"
+        >
+          <i class="bi" [class.bi-caret-down-fill]="isExpanded(node)" [class.bi-caret-right-fill]="!isExpanded(node)"></i>
+        </button>
+      } @else {
+        <span class="tree-picker-caret-spacer"></span>
+      }
+      <span class="tree-picker-label" [class.text-muted]="node.selectable === false">{{ node.label }}</span>
+    </div>
+
+    @if (temFilhos(node) && isExpanded(node)) {
+      <ul>
+        @for (child of node.children ?? []; track child.key) {
+          <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child }" />
+        }
+      </ul>
+    }
+  </li>
+</ng-template>

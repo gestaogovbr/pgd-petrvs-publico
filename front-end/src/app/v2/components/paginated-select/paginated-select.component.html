@@ -3,12 +3,21 @@
     <br-input
       [label]="label"
       [value]="displayValue()"
+      [state]="state"
       [placeholder]="placeholder"
       (valueChange)="onInputChange($event)"
+      (keydown)="onKeydown($event)"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-haspopup="listbox"
+      [attr.aria-expanded]="isOpen()"
+      [attr.aria-controls]="listboxId"
+      [attr.aria-activedescendant]="activeDescendantId"
       actionLabel="Exibir lista de opções"
       [actionTabIndex]="-1"
     >
       <br-icon slot="action" [attr.icon-name]="isOpen() ? 'fa-solid:angle-up' : 'fa-solid:angle-down'" height="16" aria-hidden="true"></br-icon>
+      <ng-content select="[slot=feedback]"></ng-content>
     </br-input>
   </div>
 
@@ -16,18 +25,40 @@
     class="paginated-select-dropdown"
     [hidden]="!isOpen()"
     (scroll)="onScroll($event)"
+    role="listbox"
+    [id]="listboxId"
+    [attr.aria-label]="label || placeholder"
   >
     <br-list>
-      @for (item of items(); track $index) {
+      @if (opcaoVaziaLabel) {
         <br-item
           [isButton]="true"
           density="small"
+          role="option"
+          [id]="optionId(0)"
+          [attr.aria-selected]="selectedId() === ''"
+          [class.paginated-select-active]="activeIndex() === 0"
+          (brDidClick)="selecionarVazio()"
+        >
+          {{ opcaoVaziaLabel }}
+        </br-item>
+      }
+      @for (item of items(); track itemId(item) || $index; let i = $index) {
+        <br-item
+          [isButton]="true"
+          density="small"
+          role="option"
+          [id]="optionId(indiceOpcao(i))"
+          [attr.aria-selected]="selectedId() !== '' && selectedId() === itemId(item)"
+          [class.paginated-select-active]="activeIndex() === indiceOpcao(i)"
           (brDidClick)="onItemClick(item)"
         >
           @if (itemTemplate) {
             <ng-container *ngTemplateOutlet="itemTemplate; context: { $implicit: item }"></ng-container>
           } @else {
-            {{ displayFn(item) }}
+            @for (seg of segmentosDestaque(item); track $index) {
+              @if (seg.match) { <mark class="paginated-select-match">{{ seg.texto }}</mark> } @else { <span>{{ seg.texto }}</span> }
+            }
           }
         </br-item>
       }
@@ -46,4 +77,7 @@
       </div>
     }
   </div>
+
+  <!-- Anúncio para leitores de tela (não visual) -->
+  <span class="paginated-select-sr-only" aria-live="polite" role="status">{{ ariaMensagem() }}</span>
 </div>

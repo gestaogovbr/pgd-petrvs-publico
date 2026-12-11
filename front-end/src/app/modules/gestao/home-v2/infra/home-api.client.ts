@@ -9,6 +9,7 @@ export interface PendenciasUsuario {
   registros_execucao_pt_atraso: number;
   avaliacoes_pt_pendentes: number;
   avaliacoes_pe_pendentes: number;
+  ciencias_pe_pendentes: number;
 }
 
 export interface IndicadorQuantitativo {

@@ -27,7 +27,6 @@ class PlanoEntregaEntregaFactory extends Factory
             'destinatario' => null,
             'progresso_esperado' => 0,
             'progresso_realizado' => 0,
-            'entrega_pai_id' => null,
             'etiquetas' => null,
             'checklist' => null,
             'descricao_meta' => $this->faker->sentence(),

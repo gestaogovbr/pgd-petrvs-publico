@@ -10,6 +10,18 @@ export class NotificacoesConfig {
     nao_notificar: string[] = [];
 }
 
+/**
+ * Item da lista de notificações configuráveis (usado por NotificacoesConfigComponent).
+ * Fica no model, e não no componente, para o TemplateService não depender do componente
+ * (o que fechava o ciclo grid.component → template-dao → template.service → componente → grid.component).
+ */
+export class Notificar {
+    public codigo: string = "";
+    public notifica: boolean = true;
+    public descricao: string = "";
+    public constructor(data?: any) { Object.assign(this, data || {}); }
+}
+
 export type NotificacaoCodigo = "UNKNOW" | "DMD_DISTRIBUICAO" | "DMD_MODIFICACAO" | "DMD_COMENTARIO" | "DMD_CONCLUSAO" | "DMD_AVALIACAO";
 
 export interface HasNotificacao {

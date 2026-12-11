@@ -6,7 +6,6 @@ import { HOME_ERRO_RECUPERAR_DADOS } from '../../home.constants';
 import { AuthService } from 'src/app/services/auth.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
 import { chaveFiltrosPlanoTrabalho } from 'src/app/modules/gestao/plano-trabalho-v2/application/plano-trabalho-filtros-sessao.service';
-import { NavigateService } from 'src/app/services/navigate.service';
 
 @Component({
   selector: 'home-pendencias-usuario',
@@ -21,7 +20,6 @@ export class PendenciasUsuarioComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly filterStorage = inject(FilterStorageService);
-  private readonly go = inject(NavigateService);
 
   readonly data = signal<PendenciasUsuario | null>(null);
   readonly loading = signal(false);
@@ -30,7 +28,7 @@ export class PendenciasUsuarioComponent implements OnInit {
   readonly totalPendenciasPE = computed(() => {
     const d = this.data();
     if (!d) return 0;
-    return d.assinaturas_pe_pendentes + d.registros_execucao_pe_atraso + d.avaliacoes_pe_pendentes;
+    return d.assinaturas_pe_pendentes + d.registros_execucao_pe_atraso + d.avaliacoes_pe_pendentes + d.ciencias_pe_pendentes;
   });
 
   readonly totalPendenciasPT = computed(() => {
@@ -49,17 +47,7 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaAssinaturasPE(): void {
-    // Usa o endpoint V2 (mesmo critério do card) para navegar exatamente aos PEs aguardando homologação.
-    this.homeApi.getPlanosEntregaHomologacaoPendenteIds().subscribe((ids) => {
-      const filter: Record<string, unknown> = { status: 'HOMOLOGANDO', meus_planos: false };
-      if (ids.length) {
-        filter['id'] = ids;
-      }
-      this.go.navigate({
-        route: ['gestao', 'plano-entrega'],
-        params: { filter },
-      });
-    });
+    this.router.navigate(['gestao', 'plano-entrega-v2'], { queryParams: { origem: 'homologacao-pendente' } });
   }
 
   irParaAssinaturasPT(): void {
@@ -68,18 +56,7 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaRegistrosExecucaoPE(): void {
-    // Usa o endpoint V2 (mesmo critério do card) para navegar aos PEs com RE em atraso de
-    // TODAS as unidades que o usuário chefia, não apenas uma.
-    this.homeApi.getPlanosEntregaRegistroExecucaoAtrasoIds().subscribe((ids) => {
-      const filter: Record<string, unknown> = { meus_planos: false };
-      if (ids.length) {
-        filter['id'] = ids;
-      }
-      this.go.navigate({
-        route: ['execucao', 'plano-entrega'],
-        params: { execucao: true, filter },
-      });
-    });
+    this.router.navigate(['gestao', 'plano-entrega-v2'], { queryParams: { origem: 'registro-execucao-atraso' } });
   }
 
   irParaRegistrosExecucaoPT(): void {
@@ -93,20 +70,12 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaAvaliacoesPE(): void {
-    // Usa o endpoint V2 (mesmo critério do card) para navegar exatamente aos PEs em avaliação pendente.
-    this.homeApi.getPlanosEntregaAvaliacaoPendenteIds().subscribe((ids) => {
-      const filter: Record<string, unknown> = { status: 'CONCLUIDO', meus_planos: false };
-      if (ids.length) {
-        filter['id'] = ids;
-      }
-      this.go.navigate({
-        route: ['gestao', 'plano-entrega'],
-        params: { avaliacao: true, filter },
-      });
-    });
+    this.router.navigate(['gestao', 'plano-entrega-v2'], { queryParams: { origem: 'avaliacao-pendente' } });
   }
 
-
+  irParaCiencias(): void {
+    this.router.navigate(['gestao', 'plano-entrega-v2', 'ciencias']);
+  }
 
   private salvarFiltrosPT(filtros: Record<string, unknown>): void {
     this.filterStorage.save(chaveFiltrosPlanoTrabalho(this.auth.usuario?.id), filtros);

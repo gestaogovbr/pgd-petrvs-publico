@@ -90,4 +90,26 @@ describe('StatusService::atualizaStatus', function () {
 
         expect($plano->status)->toBe(StatusEnum::ATIVO->value);
     });
+
+    test('respeita getStatusColumn/getStatusFkColumn da Entrega (coluna situacao)', function () {
+        /** @var \App\Models\PlanoEntregaEntrega $entrega */
+        $entrega = Mockery::mock(\App\Models\PlanoEntregaEntrega::class)->makePartial();
+        $entrega->id = 'entrega-1';
+        $entrega->shouldReceive('save')->once();
+
+        $this->statusRepo->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(fn (array $attrs) =>
+                $attrs['codigo'] === 'PAUSADA'
+                && $attrs['plano_entrega_entrega_id'] === 'entrega-1'
+                && !array_key_exists('plano_entrega_id', $attrs)
+            ))
+            ->andReturn(Mockery::mock(StatusJustificativa::class));
+
+        $this->service->atualizaStatus($entrega, 'PAUSADA', 'Pausada.');
+
+        // situacao (nao status) deve ter sido atualizada
+        $situacao = $entrega->situacao;
+        expect($situacao instanceof \App\Enums\EntregaSituacao ? $situacao->value : $situacao)->toBe('PAUSADA');
+    });
 });

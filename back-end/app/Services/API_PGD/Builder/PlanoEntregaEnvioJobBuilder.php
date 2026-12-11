@@ -13,10 +13,12 @@ class PlanoEntregaEnvioJobBuilder
     public static function make($tenantId, PlanoEntrega $planoEntrega, string $origem = '')
     {
         // PlanoEntrega precisa ter lotação, plano de trabalho e data de assinatura para exportação
-        if ($planoEntrega->programa
+        // Status primeiro: é a verificação barata e a mais comum de falhar (PE em
+        // elaboração) — evita carregar programa/unidade à toa.
+        if ($planoEntrega->isEmStatusParaEnvio()
+            && $planoEntrega->programa
             && $planoEntrega->unidade
             && $planoEntrega->programa->unidade
-            && $planoEntrega->isEmStatusParaEnvio()
         ) {
             return new ExportarPlanoEntregaJob(
                 $tenantId,
