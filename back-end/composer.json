@@ -45,7 +45,8 @@
         "pestphp/pest-plugin-laravel": "^2.0",
         "phpstan/phpstan": "^1.11",
         "phpunit/phpunit": "^10.0",
-        "spatie/laravel-ignition": "^2.0"
+        "spatie/laravel-ignition": "^2.0",
+        "symfony/css-selector": "^7.4"
     },
     "autoload": {
         "psr-4": {
