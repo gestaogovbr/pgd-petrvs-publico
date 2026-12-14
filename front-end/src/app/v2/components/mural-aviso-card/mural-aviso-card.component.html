@@ -4,5 +4,5 @@
     <span *ngIf="lido" class="badge bg-secondary ms-2 fw-normal align-middle">Lido</span>
   </h5>
   <small class="text-muted">Enviado por {{ remetente }} em {{ dataFormatada }} às {{ horaFormatada }}</small>
-  <p class="mt-2 text-break white-space">{{ conteudo }}</p>
+  <div class="mt-2 text-break white-space" [innerHTML]="conteudo"></div>
 </div>

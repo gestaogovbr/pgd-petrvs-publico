@@ -145,6 +145,24 @@ describe('MuralAvisoService::store', function () {
 
         $this->service->store($dto);
     });
+
+    test('remove HTML do título e mantém só HTML seguro no conteúdo antes de persistir', function () {
+        $dto = MuralAvisoStoreDTO::fromArray(
+            ['titulo' => '<b>Aviso</b>', 'conteudo' => '<p>Oi <b>você</b></p><script>alert(1)</script>', 'destinatario' => MuralAvisoDestinatario::TODOS->value, 'tenant_id' => null, 'data_publicacao' => '2026-08-20', 'data_expiracao' => '2026-09-20'],
+            'user-1',
+            2,
+            [],
+        );
+
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $this->repository->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(fn (array $data) => $data['titulo'] === 'Aviso' && $data['conteudo'] === '<p>Oi <b>você</b></p>'))
+            ->andReturn(Mockery::mock(MuralAviso::class)->makePartial());
+
+        $this->service->store($dto);
+    });
 });
 
 describe('MuralAvisoService::update', function () {
@@ -185,6 +203,25 @@ describe('MuralAvisoService::update', function () {
         $result = $this->service->update('aviso-1', $dto);
 
         expect($result->titulo)->toBe('Atualizado');
+    });
+
+    test('remove HTML do título e mantém só HTML seguro no conteúdo antes de atualizar', function () {
+        $dto = MuralAvisoStoreDTO::fromArray(
+            ['titulo' => '<i>Novo</i>', 'conteudo' => '<script>x()</script><em>Texto</em>', 'destinatario' => MuralAvisoDestinatario::TODOS->value, 'tenant_id' => null, 'data_publicacao' => '2026-08-20', 'data_expiracao' => '2026-09-20'],
+            'user-1',
+            2,
+            [],
+        );
+
+        $this->authValidator->shouldReceive('validar')->once()->andReturn(Mockery::mock(MuralAviso::class)->makePartial());
+        $this->storeValidator->shouldReceive('validar')->once();
+
+        $this->repository->shouldReceive('update')
+            ->once()
+            ->with('aviso-1', Mockery::on(fn (array $data) => $data['titulo'] === 'Novo' && $data['conteudo'] === '<em>Texto</em>'))
+            ->andReturn(Mockery::mock(MuralAviso::class)->makePartial());
+
+        $this->service->update('aviso-1', $dto);
     });
 });
 

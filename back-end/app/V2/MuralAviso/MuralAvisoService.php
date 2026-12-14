@@ -11,6 +11,8 @@ use App\Models\MuralAviso;
 use App\Repository\MuralAviso\MuralAvisoRepository;
 use App\Repository\MuralAvisoLeitura\MuralAvisoLeituraRepository;
 use App\Repository\TenantRepository;
+use App\Support\PlainText;
+use App\Support\SafeHtml;
 use App\V2\MuralAviso\DTOs\MuralAvisoDestroyDTO;
 use App\V2\MuralAviso\DTOs\MuralAvisoPendenteDTO;
 use App\V2\MuralAviso\DTOs\MuralAvisoQueryDTO;
@@ -52,8 +54,8 @@ class MuralAvisoService
         $this->storeValidator->validar($dto);
 
         return $this->repository->create([
-            'titulo' => $dto->titulo,
-            'conteudo' => $dto->conteudo,
+            'titulo' => PlainText::sanitize($dto->titulo),
+            'conteudo' => SafeHtml::sanitize($dto->conteudo),
             'destinatario' => $dto->destinatario,
             'tenant_id' => $dto->destinatario === MuralAvisoDestinatario::TODOS->value ? null : $dto->tenantId,
             'remetente_tipo' => $dto->remetenteTipo()->value,
@@ -72,8 +74,8 @@ class MuralAvisoService
 
         /** @var MuralAviso */
         return $this->repository->update($id, [
-            'titulo' => $dto->titulo,
-            'conteudo' => $dto->conteudo,
+            'titulo' => PlainText::sanitize($dto->titulo),
+            'conteudo' => SafeHtml::sanitize($dto->conteudo),
             'destinatario' => $dto->destinatario,
             'tenant_id' => $dto->destinatario === MuralAvisoDestinatario::TODOS->value ? null : $dto->tenantId,
             'remetente_tipo' => $dto->remetenteTipo()->value,
