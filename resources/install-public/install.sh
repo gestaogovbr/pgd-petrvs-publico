@@ -2,11 +2,17 @@
 
 # Verificar se o arquivo .env já existe
 if [ ! -f .env ]; then
+    # Gera uma APP_KEY exclusiva para esta instalação (nunca reutilize chaves publicadas)
+    APP_KEY_GERADA="base64:$( (openssl rand -base64 32 2>/dev/null || head -c 32 /dev/urandom | base64) | tr -d '\n')"
+    if [ "${#APP_KEY_GERADA}" -lt 50 ]; then
+        echo "Falha ao gerar APP_KEY. Instale openssl ou coreutils e tente novamente." >&2
+        exit 1
+    fi
     # Criar o conteúdo do arquivo .env
     cat <<EOF > .env
 APP_NAME=Petrvs
 APP_ENV=local
-APP_KEY=base64:U3I8G1vro0qdHqYIlHfQYPSTr8dqZIOrLt5Xrd8zE0U=
+APP_KEY=${APP_KEY_GERADA}
 APP_DEBUG=true
 APP_URL=http://localhost/
 
@@ -40,7 +46,9 @@ SESSION_LIFETIME=1200
 SESSION_DRIVER=custom-database
 SESSION_CONNECTION=mysql
 SESSION_DOMAIN=localhost
-SESSION_SAME_SITE=none
+SESSION_SAME_SITE=lax
+CORS_ALLOWED_ORIGINS=
+CORS_ALLOWED_ORIGINS_PATTERNS=
 SESSION_SECURE_COOKIE=true
 SESSION_HTTP_ONLY=true
 SESSION_SECURE_COOKIE=true

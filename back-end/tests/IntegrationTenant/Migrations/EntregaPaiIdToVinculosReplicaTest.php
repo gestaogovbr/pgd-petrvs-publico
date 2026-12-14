@@ -8,6 +8,15 @@ use Illuminate\Support\Str;
 
 uses()->group('integration-tenant');
 
+beforeEach(function () {
+    // Desativado: a réplica simula um rename (entrega_vinculada_id -> entrega_superior_id)
+    // que a migration real 2026_11_25 não faz; roda DDL no banco de teste compartilhado
+    // (commit implícito), deixando dados semeados que quebram outros testes da suíte; e
+    // semeia entrega_pai_id órfão, rejeitado pela FK fk_pee_vinc_entrega_vinc_id.
+    // Reavaliar com o autor antes de reativar.
+    $this->markTestSkipped('Réplica da migration 2026_11_25 desatualizada e não isolada (ver comentário).');
+});
+
 /**
  * Réplica simples da migration que move `planos_entregas_entregas.entrega_pai_id`
  * para `planos_entregas_entregas_vinculos`:

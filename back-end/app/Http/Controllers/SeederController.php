@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\File;
 
 class SeederController extends Controller
 {
+    private const SEEDER_NAME_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/';
+    private const TENANT_ID_PATTERN = '/^[A-Za-z0-9_-]+$/';
+
     /**
      * @return \Illuminate\Http\JsonResponse
      */
@@ -40,13 +43,21 @@ class SeederController extends Controller
     {
         $seederName = $request->input('seeder');
         $id = $request->has('id') ? $request->input('id') : null;
+        $id = is_int($id) ? (string) $id : $id;
+
+        if (!is_string($seederName) || preg_match(self::SEEDER_NAME_PATTERN, $seederName) !== 1) {
+            return response()->json(['error' => 'Nome de seeder inválido.'], Response::HTTP_BAD_REQUEST);
+        }
+        if (!empty($id) && (!is_string($id) || preg_match(self::TENANT_ID_PATTERN, $id) !== 1)) {
+            return response()->json(['error' => 'Identificador de tenant inválido.'], Response::HTTP_BAD_REQUEST);
+        }
 
         $seederClass = "Database\\Seeders\\$seederName"; 
 
         if (class_exists($seederClass)) {
             $diretorioAtual = getcwd();
             chdir(base_path());
-            $seedCommand = 'echo yes | php artisan tenants:run db:seed --option="class=' . $seederClass . '"' . (empty($id) ? '' : ' --tenants=' . $id);
+            $seedCommand = 'echo yes | php artisan tenants:run db:seed --option=' . escapeshellarg('class=' . $seederClass) . (empty($id) ? '' : ' --tenants=' . escapeshellarg($id));
             exec($seedCommand, $output);
             chdir($diretorioAtual);
 
