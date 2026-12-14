@@ -39,6 +39,8 @@ class UsuarioController extends ControllerBase
                 if (!$usuario->hasPermissionTo('MOD_USER_EDT'))
                     throw new ServerException("CapacidadeStore", "Inserção não realizada");
                 break;
+            case 'UPDATE':
+            case 'UPDATEJSON':
             case 'EDIT':
                 if (!$usuario->hasPermissionTo('MOD_USER_EDT'))
                     throw new ServerException("CapacidadeStore", "Edição não realizada");
