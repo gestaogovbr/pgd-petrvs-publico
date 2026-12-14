@@ -272,8 +272,7 @@ class EloquentPlanoEntregaReadRepository extends AbstractEloquentReadRepository 
             ->orderBy('pee.descricao')
             ->orderBy('pee.data_inicio')
             ->selectRaw('pee.id, pee.descricao_entrega, pee.descricao, pee.data_inicio, pee.data_fim,
-                pee.meta, pee.realizado, pee.progresso_inicio, cat.tipo_indicador, pee.repeticao_ativa,
-                pee.repeticao_valor, pee.repeticao_unidade, pee.etiquetas, pee.situacao,
+                pee.meta, pee.realizado, cat.tipo_indicador, pee.etiquetas, pee.situacao,
                 COALESCE(pf.nome_social, pf.nome) as ponto_focal_nome')
             ->selectRaw('EXISTS(SELECT 1 FROM planos_entregas_entregas_objetivos peo
                 WHERE peo.entrega_id = pee.id AND peo.deleted_at IS NULL) as vinculo_planejamento')
