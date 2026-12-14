@@ -245,7 +245,10 @@ return array(
          *
          * @var bool
          */
-        "enable_javascript" => true,
+        // VULN-AP2042-003: nenhum documento legítimo usa <script> (varredura de
+        // todos os templates e documentos gerados) e HTML de usuário pode chegar
+        // ao loadHTML — JavaScript no render é superfície de risco sem função.
+        "enable_javascript" => false,
 
         /**
          * Enable remote file access
@@ -264,6 +267,10 @@ return array(
          *
          * @var bool
          */
+        // VULN-AP2042-003: mantido true — o gerarPDF injeta CSS do bootstrap
+        // CDN no head do PDF e a decisão foi não gerar impacto no layout.
+        // O conteúdo é sanitizado com SafeHtml (sem <script>/eventos), então o
+        // fetch remoto é limitado ao CSS do próprio head do app.
         "enable_remote" => true,
 
         /**

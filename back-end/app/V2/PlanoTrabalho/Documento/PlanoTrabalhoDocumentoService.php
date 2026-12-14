@@ -13,6 +13,7 @@ use App\Models\PlanoTrabalho;
 use App\Repository\DocumentoAssinaturaRepository;
 use App\Repository\DocumentoRepository;
 use App\Repository\PlanoTrabalhoRepository;
+use App\Support\SafeHtml;
 use App\V2\StatusService;
 use App\V2\PlanoTrabalho\Consolidacao\GeradorPeriodosAvaliativos;
 use App\V2\PlanoTrabalho\Consolidacao\CopiadorContribuicoesExecucao;
@@ -131,7 +132,14 @@ class PlanoTrabalhoDocumentoService
         $dto = new TCRDocumentoDTO(
             planoTrabalhoId: $planoTrabalhoId,
             entidadeId: $this->resolverEntidadeId($plano),
-            conteudo: $this->renderer->render($template, $datasource),
+            // VULN-AP2042-003: o template injeta campos escritos por usuários
+            // (descrições de entregas/atividades, texto_complementar rich text).
+            // Sanitiza o documento final com allowlist — preserva o HTML
+            // legítimo e remove script/eventos/esquemas perigosos antes de
+            // persistir (protege também o PDF gerado a partir do conteudo).
+            conteudo: SafeHtml::sanitize(
+                $this->renderer->render($template, $datasource)
+            ),
             template: $template,
             dataset: $this->datasourceBuilder->getDataset(),
             datasource: $datasource,
