@@ -5,6 +5,12 @@ namespace App\Services;
 use Google\Client;
 use Throwable;
 
+/**
+ * Valida ID tokens do login Google.
+ *
+ * Exige GOOGLE_CLIENT_ID no .env (config/google.php): só aceita tokens cuja
+ * audiência (aud) seja igual a esse valor e cujo e-mail esteja verificado.
+ */
 class GoogleService
 {
     private const ERRO_TOKEN_INVALIDO = 'Token do Google inválido.';
@@ -15,6 +21,10 @@ class GoogleService
 
     private ?Client $client;
 
+    /**
+     * @param array|null  $config Configuração com a chave client_id (padrão: config('google'))
+     * @param Client|null $client Cliente Google usado na verificação (injetável para testes)
+     */
     function __construct($config = null, ?Client $client = null) {
         $gapi_config = $config ?: config('google');
         $this->client_id = $gapi_config['client_id'];
@@ -26,7 +36,7 @@ class GoogleService
      * Valida assinatura, emissor, expiração e audiência (client_id) e exige e-mail verificado.
      *
      * @param string $token  Token de login do gapi
-     * @return mixed  Credencial ou ["error" => string]
+     * @return array  Claims do token (email, sub, name, picture, ...) ou ["error" => string]
      */
     function verifyToken($token = '')
     {
