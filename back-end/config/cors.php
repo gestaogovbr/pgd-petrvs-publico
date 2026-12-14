@@ -26,9 +26,16 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    /*
+    | Com supports_credentials = true, nunca use '*': a origem seria refletida
+    | e qualquer site poderia fazer requisições autenticadas. Liste as origens
+    | (separadas por vírgula) em CORS_ALLOWED_ORIGINS; se vazio, vale só a
+    | origem de APP_URL. Padrões regex (ex.: extensões) em
+    | CORS_ALLOWED_ORIGINS_PATTERNS.
+    */
+    'allowed_origins' => \App\Support\Security\CorsOrigins::origins(env('CORS_ALLOWED_ORIGINS'), env('APP_URL')),
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => \App\Support\Security\CorsOrigins::patterns(env('CORS_ALLOWED_ORIGINS_PATTERNS')),
 
     'allowed_headers' => ['*'],
 

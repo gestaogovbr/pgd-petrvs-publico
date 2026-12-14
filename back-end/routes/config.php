@@ -51,4 +51,4 @@ Route::middleware(['api', 'panel'])->prefix('Logs')->group(function () {
     Route::post('query', [LogsController::class, 'query']);
 });
 
-Route::get('resetqueues', [QueueController::class, 'resetQueues']);
+Route::middleware(['api', 'panel'])->get('resetqueues', [QueueController::class, 'resetQueues']);

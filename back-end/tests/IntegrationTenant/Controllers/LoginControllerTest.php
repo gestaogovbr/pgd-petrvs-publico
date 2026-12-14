@@ -15,6 +15,7 @@ use App\Services\UnidadeService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
@@ -747,11 +748,9 @@ test('authenticateApiUserPassword retorna 422 quando dados obrigatórios ausente
     $response->assertJsonValidationErrors(['entidade', 'email', 'password', 'device_name']);
 })->group('login-controller');
 
-test('authenticateApiUserPassword retorna token quando usuário existe e está autenticado no request', function () {
-    $usuario = Usuario::factory()->create();
+test('authenticateApiUserPassword retorna token do próprio usuário quando a senha confere', function () {
+    $usuario = Usuario::factory()->create(['password' => Hash::make('senha-correta')]);
     $entidade = Entidade::factory()->create();
-
-    $this->actingAs($usuario, 'web');
 
     $loginService = Mockery::mock(LoginService::class);
     $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
@@ -761,7 +760,7 @@ test('authenticateApiUserPassword retorna token quando usuário existe e está a
     $response = $this->postJson('/api/__tests/login/authenticate-api-user-password', [
         'entidade' => $entidade->sigla,
         'email' => $usuario->email,
-        'password' => 'nao-validado-pelo-controller',
+        'password' => 'senha-correta',
         'device_name' => 'device',
     ]);
 
@@ -770,6 +769,43 @@ test('authenticateApiUserPassword retorna token quando usuário existe e está a
     $response->assertJsonPath('usuario.id', $usuario->id);
     $response->assertJsonPath('entidade.id', $entidade->id);
     expect(session('kind'))->toBe('USERPASSWORD');
+    expect($usuario->tokens()->count())->toBe(1);
+})->group('login-controller');
+
+test('authenticateApiUserPassword rejeita senha incorreta sem emitir token', function () {
+    $usuario = Usuario::factory()->create(['password' => Hash::make('senha-correta')]);
+    $entidade = Entidade::factory()->create();
+
+    $response = $this->postJson('/api/__tests/login/authenticate-api-user-password', [
+        'entidade' => $entidade->sigla,
+        'email' => $usuario->email,
+        'password' => 'senha-errada',
+        'device_name' => 'device',
+    ]);
+
+    $response->assertJsonPath('error', 'As credenciais fornecidas são inválidas.');
+    expect(Arr::get($response->json(), 'token'))->toBeNull();
+    expect($usuario->tokens()->count())->toBe(0);
+})->group('login-controller');
+
+test('authenticateApiUserPassword não expõe outro usuário a quem já está autenticado', function () {
+    $atacante = Usuario::factory()->create();
+    $vitima = Usuario::factory()->create(['password' => Hash::make('senha-da-vitima')]);
+    $entidade = Entidade::factory()->create();
+
+    $this->actingAs($atacante, 'web');
+
+    $response = $this->postJson('/api/__tests/login/authenticate-api-user-password', [
+        'entidade' => $entidade->sigla,
+        'email' => $vitima->email,
+        'password' => 'qualquer-coisa',
+        'device_name' => 'device',
+    ]);
+
+    $response->assertJsonPath('error', 'As credenciais fornecidas são inválidas.');
+    expect(Arr::get($response->json(), 'usuario'))->toBeNull();
+    expect($atacante->tokens()->count())->toBe(0);
+    expect($vitima->tokens()->count())->toBe(0);
 })->group('login-controller');
 
 test('authenticateApiUserPassword retorna 200 com erro quando email não existe', function () {

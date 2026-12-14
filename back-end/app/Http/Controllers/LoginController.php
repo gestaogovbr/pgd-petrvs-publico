@@ -325,20 +325,26 @@ class LoginController extends Controller
             'password' => ['required'],
             'device_name' => ['required'],
         ]);
-        $usuario = Usuario::where('email', $credentials['email'])->first();
+        $credenciaisValidas = Auth::guard('web')->validate([
+            'email' => $credentials['email'],
+            'password' => $credentials['password'],
+        ]);
+        $usuario = $credenciaisValidas ? Usuario::where('email', $credentials['email'])->first() : null;
         if (isset($usuario)) {
             $request->session()->put("kind", "USERPASSWORD");
-            $user = self::loggedUser();
             $entidade = $this->registrarEntidade($request);
-            $usuario = $this->registrarUsuario($request, $usuario);
+            $usuarioRegistrado = $this->registrarUsuario($request, $usuario);
+            if ($usuarioRegistrado === null) {
+                return response()->json(['error' => 'Usuário inativo no SIAPE. Acesso negado.'], \Symfony\Component\HttpFoundation\Response::HTTP_UNAUTHORIZED);
+            }
             return response()->json([
-                'token' => $user->createToken($credentials['device_name'])->plainTextToken,
+                'token' => $usuario->createToken($credentials['device_name'])->plainTextToken,
                 'entidade' => $entidade,
-                'usuario' => $usuario,
+                'usuario' => $usuarioRegistrado,
                 "horario_servidor" => CalendarioService::horarioServidor()
             ]);
         }
-        return LogError::newError('As credenciais fornecidas são inválidas.', new Exception("authenticateApiSession"), ["email" => $credentials["email"]]);
+        return LogError::newError('As credenciais fornecidas são inválidas.', new Exception("authenticateApiUserPassword"), ["email" => $credentials["email"]]);
     }
 
     /**

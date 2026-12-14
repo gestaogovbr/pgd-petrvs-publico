@@ -61,6 +61,10 @@ class EnvController extends Controller {
             'value' => 'required|string',
         ]);
 
+        if (preg_match('/[\r\n\0]/', (string) $request->input('value')) === 1) {
+            return response()->json(['error' => 'Valor inválido: quebras de linha não são permitidas.'], \Symfony\Component\HttpFoundation\Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
         $envVariable = EnvVariable::where('name', $request->name)->first();
 
         if (!$envVariable) {
@@ -79,9 +83,9 @@ class EnvController extends Controller {
         }
 
         $envContent = File::get($envPath);
-        $pattern = "/^{$key}=.*/m";
+        $pattern = '/^' . preg_quote($key, '/') . '=.*/m';
         if (preg_match($pattern, $envContent, $matches)) {
-            $envContent = preg_replace($pattern, "{$key}={$newValue}", $envContent);
+            $envContent = preg_replace_callback($pattern, fn () => "{$key}={$newValue}", $envContent);
         } else {
             $envContent .= "\n{$key}={$newValue}\n";
         }
