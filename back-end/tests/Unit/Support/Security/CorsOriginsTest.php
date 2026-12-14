@@ -10,6 +10,21 @@ describe('CorsOrigins::origins', function () {
         expect(CorsOrigins::origins($configurado, 'https://PGD.Exemplo.gov.br/'))->toBe(['https://pgd.exemplo.gov.br']);
     })->with([null, '', '   ']);
 
+    test('em ambiente local, sem configuração, libera também o front de desenvolvimento', function (?string $configurado) {
+        expect(CorsOrigins::origins($configurado, 'http://localhost', 'local'))
+            ->toBe(['http://localhost', 'http://localhost:4200'])
+            ->and(CorsOrigins::origins($configurado, 'http://localhost:8080', 'local'))
+            ->toBe(['http://localhost:8080', 'http://localhost', 'http://localhost:4200']);
+    })->with([null, '', '   ']);
+
+    test('fora do ambiente local, sem configuração, não libera localhost', function (?string $ambiente) {
+        expect(CorsOrigins::origins(null, 'https://pgd.gov.br', $ambiente))->toBe(['https://pgd.gov.br']);
+    })->with([null, 'production', 'testing', 'homologacao']);
+
+    test('em ambiente local, a lista configurada substitui o padrão', function () {
+        expect(CorsOrigins::origins('http://localhost:3000', 'http://localhost', 'local'))->toBe(['http://localhost:3000']);
+    });
+
     test('preserva a porta de APP_URL', function () {
         expect(CorsOrigins::origins(null, 'http://localhost:8080/app'))->toBe(['http://localhost:8080']);
     });

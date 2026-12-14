@@ -14,18 +14,29 @@ final class CorsOrigins
     public const WILDCARD = '*';
     public const SEPARATOR = ',';
 
+    /** Ambientes em que, sem configuração, o front de desenvolvimento é liberado. */
+    public const LOCAL_ENVIRONMENTS = ['local'];
+
+    /** Origens liberadas por padrão em ambiente local (back-end e ng serve). */
+    public const LOCAL_DEFAULT_ORIGINS = ['http://localhost', 'http://localhost:4200'];
+
     /**
-     * Origens exatas. Se a lista estiver vazia, usa a origem de APP_URL.
+     * Origens exatas. Se a lista estiver vazia, usa a origem de APP_URL e,
+     * em ambiente local, também LOCAL_DEFAULT_ORIGINS.
      *
      * @return list<string>
      */
-    public static function origins(?string $configured, ?string $appUrl): array
+    public static function origins(?string $configured, ?string $appUrl, ?string $environment = null): array
     {
         $origins = array_map(fn (string $origin) => self::normalize($origin), self::split($configured));
 
         if (count($origins) === 0) {
             $appOrigin = self::originFromUrl($appUrl);
             $origins = $appOrigin === null ? [] : [$appOrigin];
+
+            if (in_array($environment, self::LOCAL_ENVIRONMENTS, true)) {
+                $origins = [...$origins, ...self::LOCAL_DEFAULT_ORIGINS];
+            }
         }
 
         return array_values(array_unique(array_filter(
