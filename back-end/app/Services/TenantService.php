@@ -607,17 +607,41 @@ class TenantService extends ServiceBase
 
         $dumpFile = storage_path("{$database}_dump.sql");
 
-        $command = "mysqldump --user={$username} --password={$password} --host={$host}  --port={$port} {$database} > {$dumpFile}";
+        $command = sprintf(
+            'mysqldump --user=%s --host=%s --port=%s %s',
+            escapeshellarg($username),
+            escapeshellarg($host),
+            escapeshellarg((string) $port),
+            escapeshellarg($database)
+        );
 
-        $output = null;
-        $resultCode = null;
-        exec($command, $output, $resultCode);
+        // Senha do tenant (dinâmica) injetada via ambiente do processo,
+        // fora do argv e da linha de comando (mysqldump aceita MYSQL_PWD).
+        $env = array_merge(getenv(), ['MYSQL_PWD' => $password]);
+
+        $spec = [
+            0 => ['pipe', 'r'],
+            1 => ['file', $dumpFile, 'w'],
+            2 => ['pipe', 'w'],
+        ];
+
+        $process = proc_open([$command], $spec, $pipes, null, $env);
+
+        $resultCode = 1;
+        $stderr = '';
+        if (is_resource($process)) {
+            fclose($pipes[0]);
+            $stderr = stream_get_contents($pipes[2]);
+            fclose($pipes[2]);
+            $resultCode = proc_close($process);
+        }
 
         if ($resultCode === 0) {
             return response()->download($dumpFile)->deleteFileAfterSend(true);
-        } else {
-            return back()->withErrors(['error' => 'Erro ao gerar o dump do banco de dados']);
         }
+
+        Log::error('Falha ao gerar dump do banco do tenant', ['database' => $database, 'stderr' => $stderr]);
+        return back()->withErrors(['error' => 'Erro ao gerar o dump do banco de dados']);
     }
 
 
