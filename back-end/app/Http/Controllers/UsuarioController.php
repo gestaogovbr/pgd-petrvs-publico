@@ -22,7 +22,10 @@ class UsuarioController extends ControllerBase
 {
     public static $sameTransaction = true;
 
-    public $updatable = ["config", "notificacoes", "texto_complementar_plano", "perfil_id"];
+    public $updatable = ["config", "notificacoes", "texto_complementar_plano"];
+
+    /** Campos de preferência do próprio usuário (update-json sem MOD_USER_EDT). */
+    private const CAMPOS_PREFERENCIA = ["config", "notificacoes"];
 
     public function checkPermissions($action, $request, $service, $unidade, $usuario)
     {
@@ -40,10 +43,13 @@ class UsuarioController extends ControllerBase
                     throw new ServerException("CapacidadeStore", "Inserção não realizada");
                 break;
             case 'UPDATE':
-            case 'UPDATEJSON':
             case 'EDIT':
                 if (!$usuario->hasPermissionTo('MOD_USER_EDT'))
                     throw new ServerException("CapacidadeStore", "Edição não realizada");
+                break;
+            case 'UPDATEJSON':
+                // EPE-03: autorização decidida em validarEscopoUpdateJson()
+                // (preferências próprias não exigem MOD_USER_EDT; terceiros sim)
                 break;
             case 'DESTROY':
                 if (!$usuario->hasPermissionTo('MOD_USER_EXCL')) {
@@ -58,6 +64,40 @@ class UsuarioController extends ControllerBase
                 }
 
                 break;
+        }
+
+        // EPE-03 (escopo do update-json): avaliado após a capability básica.
+        if ($action === 'UPDATEJSON') {
+            $this->validarEscopoUpdateJson($action, $request, $usuario);
+        }
+    }
+
+    /**
+     * EPE-03: autorização fina do update-json.
+     *
+     * - perfil_id nunca é aceito via update-json (scalar; não passa pelo
+     *   validarPerfil — um payload com data=null zera o perfil da conta alvo);
+     * - config/notificacoes do PRÓPRIO usuário são sempre permitidos
+     *   (preferências); de terceiros exigem MOD_USER_EDT;
+     * - demais campos (texto_complementar_plano) exigem MOD_USER_EDT.
+     */
+    private function validarEscopoUpdateJson($action, $request, $usuario): void
+    {
+        $field = $request->input('field');
+        $alvoId = $request->input('id');
+
+        if ($field === 'perfil_id') {
+            throw new ServerException("UpdateJsonPerfil", "perfil_id não pode ser alterado via update-json.");
+        }
+
+        $camposPreferencia = in_array($field, self::CAMPOS_PREFERENCIA, true);
+
+        if ($camposPreferencia && $alvoId === $usuario->id) {
+            return;
+        }
+
+        if (!$usuario->hasPermissionTo('MOD_USER_EDT')) {
+            throw new ServerException("CapacidadeUpdateJson", "Edição não realizada");
         }
     }
 
