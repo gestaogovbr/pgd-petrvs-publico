@@ -1,4 +1,4 @@
-## 3.3.4 14/12/2026
+## 3.3.4 15/12/2026
 
 ### Adicionado
 - **Melhorias na Tela Específica do Plano de Trabalho**: percentual de alcance exibido abaixo do texto nos cabeçalhos dos blocos de planejamento e execução; coluna Trabalho Planejado passa a mostrar o total planejado e o percentual da CH planejada por linha; botões Registrar e Excluir no estilo terciário do padrão GovBR; bloco de Adicionar contribuição movido para acima das ocorrências.
@@ -9,6 +9,8 @@
 - **Filtros da listagem de Planos de Trabalho**: novo filtro "Minhas Pendências", que reúne os planos com pendências do usuário contabilizadas na Home (registro de execução em atraso e, para chefias, assinatura e avaliação), com novo endpoint `plano-trabalho/minhas-pendencias`; os atalhos de pendências da Home passam a abrir a listagem com esse filtro ativo; os filtros de pendências passam a respeitar a unidade da sessão; o filtro "Arquivados" vira "Mostrar Arquivados" e passa a incluir os planos arquivados junto aos demais (antes exibia apenas os arquivados); os filtros são mantidos enquanto a navegação permanece nas telas de Plano de Trabalho e descartados ao sair delas; reorganização do layout dos filtros.
 - **Tipo de ocorrência "Feriado municipal/distrital/estadual"** passa a se chamar "Feriado municipal/distrital/estadual/federal"; migração unifica os registros duplicados nos tenants já semeados, repontando as ocorrências existentes para o novo tipo.
 - **Resiliência no envio ao PGD**: os jobs de exportação (`ExportarItemJob` e derivados) passam a usar um circuit breaker — ao detectar API indisponível ou timeout, os envios seguintes deixam de chamar a API por 30 minutos e são reagendados; os reagendamentos ocorrem a cada 30 minutos em uma nova fila de retry (`pgd_queue_retry`, configurada no Horizon, na fila e nas definições do RabbitMQ), limitados a 10 execuções por item, com o número da tentativa registrado nos logs.
+- **Login com Google**: o id_token passa a ser verificado (assinatura, emissor e expiração), exigindo audiência igual ao `GOOGLE_CLIENT_ID` e e-mail verificado; o login é recusado quando o `GOOGLE_CLIENT_ID` não está configurado, agora obrigatório nos templates de `.env`.
+- **Dependências atualizadas**: laravel/framework 10.50.5; league/commonmark 2.10.12 e phpseclib 3.0.59.
 
 ### Corrigido
 - **Consulta CPF SIAPE**: a tela avisa quando a consulta ou a sincronização demora e diferencia a ausência de dados funcionais de falhas de comunicação com o SIAPE.
