@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\Contracts\IBaseException;
+use App\Exceptions\ServerException;
 use App\Http\Controllers\ControllerBase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Redis;
@@ -17,6 +19,13 @@ class QueueController extends ControllerBase {
 
     public function resetQueues(Request $request) {
         try {
+            // BE-002: operação global (derruba filas e caches de TODOS os
+            // tenants) — restrita ao nível 1 do painel, seguindo o padrão
+            // de TenantService::validatePermission.
+            $user = Auth::guard('painel')->user();
+            if (!$user || $user->nivel != 1) {
+                throw new ServerException("ValidateUsuario", "Usuário não tem permissão para executar essa ação");
+            }
 
             exec('php /var/www/artisan horizon:pause');
             Log::info('Horizon pausado.');

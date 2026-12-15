@@ -9,6 +9,7 @@ use App\Services\ServiceBase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Exceptions\ServerException;
+use App\Support\SafeHtml;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\App;
 use App\Services\UtilService;
@@ -102,7 +103,10 @@ class DocumentoService extends ServiceBase {
             }
             $assinaturas .= '</div>';
         }
-        $pdf = Pdf::loadHTML($head . $documento->conteudo . $assinaturas);
+        // VULN-AP2042-003: conteudo pode ter sido gravado via API genérica v1;
+        // sanitiza antes do loadHTML (o HTML legítimo do rich text é preservado
+        // pela allowlist; script/eventos/schemas perigosos são removidos).
+        $pdf = Pdf::loadHTML($head . SafeHtml::sanitize($documento->conteudo) . $assinaturas);
         $pdf->render();
         return $pdf->output();
     }

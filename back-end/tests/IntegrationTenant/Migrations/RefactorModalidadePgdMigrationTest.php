@@ -7,6 +7,19 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+afterEach(function () {
+    // A migration de 2026_04_23 recria view_relatorio_plano_trabalho_detalhado na versão
+    // antiga. DDL não é revertido pela transação do teste, então restaura a definição
+    // atual da view para não contaminar os testes seguintes da suíte. Desfaz a transação
+    // antes, senão o DDL faria commit implícito dos dados criados pelo teste.
+    $tenant = DB::connection('tenant');
+    while ($tenant->transactionLevel() > 0) {
+        $tenant->rollBack();
+    }
+
+    (require database_path('migrations/tenant/2026_11_05_120000_periodo_avaliativo_dispensado_nao_pendente.php'))->up();
+});
+
 test('schema tenant final usa modalidade_pgd textual e remove tabelas auxiliares', function () {
     expect(Schema::connection('tenant')->hasColumn('usuarios', 'modalidade_pgd'))->toBeTrue()
         ->and(Schema::connection('tenant')->hasColumn('planos_trabalhos', 'modalidade_pgd'))->toBeTrue()

@@ -158,7 +158,9 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
         //'metadados', /* json; */// Metadados do usuário
         'data_modificacao',
         'usuario_externo',
-        'is_admin',
+        // 'is_admin' removido do fillable (EPE-02): flag de impersonação não pode
+        // ser definida via mass assignment (Usuario/store v1). Escrita apenas por
+        // seeders/migrations ou código autorizado (ver setAdminFlag()).
         'pedagio',
         'data_inicial_pedagio',
         'data_final_pedagio',
@@ -644,6 +646,15 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
     public function canImpersonate(): bool
     {
         return $this->is_admin == 1;
+    }
+
+    /**
+     * Define a flag de administração (impersonação) fora do mass assignment.
+     * Único caminho autorizado para escrever `is_admin` em runtime (EPE-02).
+     */
+    public function setAdminFlag(bool $isAdmin): void
+    {
+        $this->forceFill(['is_admin' => $isAdmin])->save();
     }
 
     public function impersonateGuard()

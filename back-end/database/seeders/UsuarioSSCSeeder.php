@@ -71,11 +71,12 @@ class UsuarioSSCSeeder extends Seeder
             'apelido' => $usuarioData['apelido'],
             'perfil_id' => $usuarioData['perfil_id'],
             'sexo' => $usuarioData['sexo'],
-            'is_admin' => $usuarioData['is_admin'],
             'created_at' => $this->timenow,
             'updated_at' => $this->timenow,
           ]
         );
+        // EPE-02: is_admin fora do fillable — escrita apenas via caminho autorizado
+        $usuario->setAdminFlag((bool) $usuarioData['is_admin']);
         // Verifica se o usuário foi criado ou atualizado
         if ($usuario->wasRecentlyCreated) {
           $integrante = UnidadeIntegrante::firstOrCreate(

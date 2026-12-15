@@ -225,9 +225,10 @@ class UsuarioSeeder extends Seeder
           'sexo' => $usuario['sexo'],
           'modalidade_pgd' => $usuario['modalidade_pgd'] ?? null,
           'data_modificacao' => $this->timenow,
-          'is_admin' => $usuario['is_admin'],
         ]);
         $user->save();
+        // EPE-02: is_admin fora do fillable — escrita apenas via caminho autorizado
+        $user->setAdminFlag((bool) $usuario['is_admin']);
 
         if (!$user->lotacoes()->exists() && $unidade_pai) {
           $integrante = UnidadeIntegrante::withTrashed()->firstOrCreate([

@@ -25,7 +25,9 @@ export class ColumnOptionsComponent extends ComponentBase implements OnInit {
   @Input() options?: ToolbarButton[] = [];
   @Input() dynamicOptions?: (row: any, metadata?: any) => ToolbarButton[];
 
-  public randomId = Math.round(Math.random() * 1000).toString();
+  // VULN-AP2042-004: substitui Math.random (CWE-338) por CSPRNG do browser
+  // para o identificador único do botão de opções.
+  public randomId = crypto.getRandomValues(new Uint32Array(1))[0].toString();
   public go: NavigateService;
 
   private _hashButtons: string = "";

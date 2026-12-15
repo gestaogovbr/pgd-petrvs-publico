@@ -27,7 +27,9 @@ export class SwimlaneComponent implements OnInit {
   @Input() width?: number | "max-content" | "min-content" = "min-content";
   @Input() placeholder?: string;
   @Input() docker?: KanbanDocker;
-  @Input() key: string = "SWIMLANE_ID_" + Math.round(Math.random() * 1000);
+  // VULN-AP2042-004: substitui Math.random (CWE-338) por CSPRNG do browser
+  // para a chave de identificação da swimlane no drag-and-drop.
+  @Input() key: string = "SWIMLANE_ID_" + crypto.getRandomValues(new Uint32Array(1))[0];
   @Input() set kanban(value: KanbanComponent | undefined) {
     if(this._kanban != value) {
       this._kanban = value;

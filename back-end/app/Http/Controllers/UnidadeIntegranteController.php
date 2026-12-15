@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\Contracts\IBaseException;
+use App\Exceptions\ServerException;
 use Illuminate\Http\Request;
 use App\Http\Controllers\ControllerBase;
 use Illuminate\Support\Facades\Log;
@@ -42,6 +43,17 @@ class UnidadeIntegranteController extends ControllerBase
   public function salvarIntegrantes(Request $request)
   {
     try {
+      // EPE-04: o checkPermissions é vazio e estes métodos custom não passam
+      // por ele — sem este check, qualquer usuário autenticado alterava
+      // atribuições/integrantes (e o _metadata.perfil_id atualizava o perfil
+      // do usuário via usuarioService->update).
+      $usuario = \App\Support\AuthenticatedUsuario::logged();
+      if (!$usuario
+          || (!$usuario->hasPermissionTo('MOD_UND_INTG_EDT')
+              && !$usuario->hasPermissionTo('MOD_USER_ATRIB'))) {
+          throw new ServerException("CapacidadeIntegrante", "Operação não realizada: usuário sem permissão para gerenciar integrações.");
+      }
+
       $data = $request->validate([
         'integrantesConsolidados' => ['array', 'required'],
         'integrantesConsolidados.*.unidade_id' => ['string', 'required'],
