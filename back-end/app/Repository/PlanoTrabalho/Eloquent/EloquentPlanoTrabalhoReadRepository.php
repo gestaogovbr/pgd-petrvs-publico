@@ -10,8 +10,10 @@ use App\Enums\Atribuicao;
 use App\Enums\StatusEnum;
 use App\Repository\DocumentoAssinaturaRepository;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
+use App\Repository\Eloquent\EnvioSemSucessoAntigoQuery;
 use App\Repository\PlanoTrabalho\Contracts\PlanoTrabalhoReadRepositoryContract;
 use App\V2\PlanoTrabalho\Consolidacao\PeriodoAvaliativoDispensadoSql;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -19,6 +21,8 @@ use Illuminate\Support\Facades\DB;
 
 class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository implements PlanoTrabalhoReadRepositoryContract
 {
+    use EnvioSemSucessoAntigoQuery;
+
     /** Número mínimo de avaliações para considerar uma consolidação como reavaliada. */
     private const MINIMO_AVALIACOES_REAVALIACAO = 1;
 
@@ -276,6 +280,17 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
             ->chunkById($size, $callback);
     }
 
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $query = PlanoTrabalho::query()
+            ->whereNull('deleted_at')
+            ->whereIn('status', StatusEnum::permitemEnvio());
+
+        $this->aplicarFiltroEnvioSemSucessoHaMaisDe($query, $antesDe);
+
+        $query->chunkById($size, $callback);
+    }
+
     public function buscarPlanosListagem(PlanoTrabalhoIndexDTO $filtro): LengthAwarePaginator
     {
         /** @var \Illuminate\Database\Eloquent\Builder<PlanoTrabalho> $queryBase */
@@ -316,9 +331,7 @@ class EloquentPlanoTrabalhoReadRepository extends AbstractEloquentReadRepository
             $query->selectRaw('fn_obter_unidade_hierarquia(planos_trabalhos.unidade_id) AS hierarquia');
         }
 
-        if ($filtro->arquivados) {
-            $query->whereNotNull('data_arquivamento');
-        } else {
+        if (!$filtro->arquivados) {
             $query->whereNull('data_arquivamento');
         }
 

@@ -24,6 +24,8 @@ use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Session;
 use App\Exceptions\UnauthorizedUserPanelException;
+use App\Support\Security\SafeQueryIdentifier;
+use App\Support\Security\SafeStoragePath;
 
 class RawWhere
 {
@@ -356,6 +358,7 @@ class ServiceBase extends DynamicMethods
       $operator = $where[1];
       $value = $where[2];
       if (gettype($field) == "string") {
+        SafeQueryIdentifier::assert($field);
         $model = App($this->collection);
         $source = $model->getTable();
         $aliasField = "_" . str_replace(".", "_", $field);
@@ -428,6 +431,7 @@ class ServiceBase extends DynamicMethods
   protected function prefixField($field, $prefix = null)
   {
     $prefix = $prefix ?? $this->collection;
+    SafeQueryIdentifier::assert($field);
     $collection = str_contains($field, ".") ? substr($field, 0, strpos($field, ".")) : $prefix;
     $column = str_contains($field, ".") ? substr($field, strpos($field, ".") + 1) : $field;
     $model = App(str_starts_with($collection, 'App\\Models\\') ? $collection : 'App\\Models\\' . $collection);
@@ -483,6 +487,7 @@ class ServiceBase extends DynamicMethods
     foreach ($data['orderBy'] as $order) {
       $rawOrder = $order[0];
       if(!($rawOrder instanceof Expression)){
+        SafeQueryIdentifier::assert($order[0]);
         $fieldPath = explode(".", $order[0]);
         $field = array_pop($fieldPath);
         $source = $this->applyJoin($query, $data, $fieldPath, $model);
@@ -757,6 +762,7 @@ class ServiceBase extends DynamicMethods
    */
   public function deleteFile($file)
   {
+    SafeStoragePath::assertFilePath($file);
     if (!Storage::exists($file)) {
       throw new NotFoundException("Arquivo não encontrado");
     }
@@ -777,6 +783,8 @@ class ServiceBase extends DynamicMethods
    */
   public function upload($path, $name, $file)
   {
+    SafeStoragePath::assertPath($path);
+    SafeStoragePath::assertFileName($name);
     if (!empty($file)) {
       if (!Storage::exists($path)) {
         Storage::makeDirectory($path);
@@ -801,6 +809,8 @@ class ServiceBase extends DynamicMethods
    */
   public function uploadBase64($path, $name, $file)
   {
+    SafeStoragePath::assertPath($path);
+    SafeStoragePath::assertFileName($name);
     if (!Storage::exists($path)) {
       Storage::makeDirectory($path);
     }

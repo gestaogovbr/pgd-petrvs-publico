@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Casts\AsJson;
+use App\Enums\ParticipaPgd;
+use App\Enums\PerfilEnum;
 use App\Exceptions\ServerException;
 use App\Models\Afastamento;
 use App\Models\Anexo;
@@ -43,6 +45,7 @@ use App\Traits\HasPermissions;
 use App\Traits\MergeRelations;
 use App\Traits\PreencheCodUnidadeAutorizadora;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -155,7 +158,9 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
         //'metadados', /* json; */// Metadados do usuário
         'data_modificacao',
         'usuario_externo',
-        'is_admin',
+        // 'is_admin' removido do fillable (EPE-02): flag de impersonação não pode
+        // ser definida via mass assignment (Usuario/store v1). Escrita apenas por
+        // seeders/migrations ou código autorizado (ver setAdminFlag()).
         'pedagio',
         'data_inicial_pedagio',
         'data_final_pedagio',
@@ -419,6 +424,20 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
         return new PerfilBelongsTo($perfil->newQuery(), $this, 'perfil_id', $perfil->getKeyName(), 'perfil');
     }
 
+    /**
+     * Exclui Perfil Desenvolvedor que não participa do PGD. Participante do PGD
+     * permanece nas contagens e listagens.
+     */
+    public function scopeSemPerfilDesenvolvedor(Builder $query): Builder
+    {
+        return $query->where(function (Builder $visibilidade) {
+            $visibilidade->where('participa_pgd', ParticipaPgd::SIM->value)
+                ->orWhereDoesntHave('perfil', function (Builder $perfil) {
+                    $perfil->where('nivel', PerfilEnum::DESENVOLVEDOR->value);
+                });
+        });
+    }
+
     public function unidades(): BelongsToMany
     {
         return $this->belongsToMany(Unidade::class, 'unidades_integrantes', 'usuario_id', 'unidade_id');
@@ -627,6 +646,15 @@ class Usuario extends Authenticatable implements AuditableContract, HasStatusHis
     public function canImpersonate(): bool
     {
         return $this->is_admin == 1;
+    }
+
+    /**
+     * Define a flag de administração (impersonação) fora do mass assignment.
+     * Único caminho autorizado para escrever `is_admin` em runtime (EPE-02).
+     */
+    public function setAdminFlag(bool $isAdmin): void
+    {
+        $this->forceFill(['is_admin' => $isAdmin])->save();
     }
 
     public function impersonateGuard()

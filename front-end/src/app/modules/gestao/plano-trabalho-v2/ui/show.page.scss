@@ -3,6 +3,17 @@
   width: 100%;
 }
 
+.th-com-marcador {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+
+  > span {
+    white-space: nowrap;
+  }
+}
+
 .execucao-col-entrega {
   width: 24%;
 }

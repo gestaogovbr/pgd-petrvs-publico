@@ -12,6 +12,7 @@ use App\V2\PlanoEntrega\DTOs\AvaliacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\HomologacaoPendentePEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\RegistroExecucaoAtrasoPEBuscaDTO;
 use App\V2\PlanoEntrega\DTOs\VigentesPEBuscaDTO;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -44,6 +45,8 @@ interface PlanoEntregaReadRepositoryContract
     public function findOneParaEnvio(string|int $id): ?PlanoEntrega;
 
     public function findAllParaEnvio(int $chunkSize, callable $onChunk): void;
+
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void;
 
     public function getPlanosEntregaAvaliacao(array $unidadesIds, ?string $criadosApos = null): Collection;
 

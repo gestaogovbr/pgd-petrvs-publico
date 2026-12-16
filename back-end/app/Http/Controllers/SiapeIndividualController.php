@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 use App\Services\Siape\CargaIndividual\CargaIndividualSiapeRelatorioService;
+use App\Services\Siape\MensagemConsultaServidorSiape;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Stancl\Tenancy\Facades\GlobalCache;
@@ -42,6 +43,7 @@ class SiapeIndividualController extends ControllerBase
         } catch (\Exception $e) {
             report($e);
             $retorno['success'] = false;
+            $retorno['codigo'] = MensagemConsultaServidorSiape::codigoFalha($e)->value;
             $retorno['message'] = $e->getMessage();
             $retorno['log'] = $this->getLogSiape();
             $retorno['resumo'] = $this->service->getResumo();

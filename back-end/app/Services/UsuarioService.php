@@ -24,6 +24,7 @@ use App\Repository\UsuarioRepository;
 use App\Repository\SiapeBlackListServidorRepository;
 use App\Services\IntegracaoService;
 use App\Services\ServiceBase;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use App\Services\Siape\DadosExternosSiape;
 use App\Services\Sipec\SipecService;
 use App\DTOs\Sipec\ServidorSipecDTO;
@@ -549,7 +550,7 @@ class UsuarioService extends ServiceBase
         return $planoTrabalho['usuario_id'] == self::loggedUser()->id;
     }
 
-    public function isParticipanteHabilitado(string|null $usuarioId = null, string $programaId): bool
+    public function isParticipanteHabilitado(?string $usuarioId = null, ?string $programaId = null): bool
     {
         $key = [$usuarioId, $programaId];
         if ($this->hasBuffer("isParticipanteHabilitado", $key)) {
@@ -661,6 +662,8 @@ class UsuarioService extends ServiceBase
                 array_push($where, $condition);
             }
         }
+
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem($query, $usuario);
 
         if (!$usuario->hasPermissionTo("MOD_USER_TUDO")) {
             $unidadeIds = $usuario->areasTrabalho->pluck('unidade_id')->all();
@@ -893,7 +896,10 @@ class UsuarioService extends ServiceBase
 
         $developerId = $developer->id;
         if ($data['perfil_id'] != $perfilAtual) {
-            if (($perfilNovo->nivel < $perfilAutenticado->nivel) && $perfilAutenticado->nivel != 6)
+            // EPE-01: a regra de nível vale para TODOS os perfis (inclusive Colaborador,
+            // nivel 6) — sem exceção. Atribuir a si/terceiros um perfil de nível menor
+            // (mais privilegiado) que o do usuário autenticado é sempre bloqueado.
+            if ($perfilNovo->nivel < $perfilAutenticado->nivel)
                 throw new ServerException("ValidateUsuario", "Não é possível atribuir perfil superior ao do usuário logado.");
             if ($data["perfil_id"] == $developerId && !$this->isLoggedUserADeveloper())
                 throw new ServerException("ValidateUsuario", "Tentativa de alterar o perfil de/para um Desenvolvedor");

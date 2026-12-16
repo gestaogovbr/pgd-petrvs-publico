@@ -7,6 +7,7 @@ import { UnidadeIntegranteDaoService } from 'src/app/dao/unidade-integrante-dao.
 import { IIndexable, IntegranteAtribuicao } from 'src/app/models/base.model';
 import { IntegranteConsolidado } from 'src/app/models/unidade-integrante.model';
 import { Usuario } from 'src/app/models/usuario.model';
+import { UsuarioService as UsuarioV2Service } from 'src/app/v2/services/usuario.service';
 import { PageFrameBase } from 'src/app/modules/base/page-frame-base';
 import { LookupItem } from 'src/app/services/lookup.service';
 import { IntegranteService } from 'src/app/services/integrante.service';
@@ -38,6 +39,7 @@ export class UsuarioIntegranteComponent extends PageFrameBase {
   public integranteDao: UnidadeIntegranteDaoService;
   public unidadeDao: UnidadeDaoService;
   public usuarioDao: UsuarioDaoService;
+  public usuarioV2Service: UsuarioV2Service;
   public perfilDao: PerfilDaoService;
   public perfilUsuario: string = "";
   public atribuicoes: LookupItem[] = [];
@@ -49,6 +51,7 @@ export class UsuarioIntegranteComponent extends PageFrameBase {
     this.integranteDao = injector.get<UnidadeIntegranteDaoService>(UnidadeIntegranteDaoService);
     this.unidadeDao = injector.get<UnidadeDaoService>(UnidadeDaoService);
     this.usuarioDao = injector.get<UsuarioDaoService>(UsuarioDaoService);
+    this.usuarioV2Service = injector.get<UsuarioV2Service>(UsuarioV2Service);
     this.perfilDao = injector.get<PerfilDaoService>(PerfilDaoService);
     this.form = this.fh.FormBuilder({
       unidade_id: { default: "" },
@@ -159,10 +162,19 @@ export class UsuarioIntegranteComponent extends PageFrameBase {
   }
 
   public async salvarPerfil() {
+    // VULN-AP2042/EPE-01: o v1 não aceita mais perfil_id em Usuario/update
+    // (fix removeu do updatable). A mudança de perfil do integrante agora é
+    // feita pela rota v2 PATCH usuario/{id}/perfil (validação de escopo
+    // hierárquico + capabilities própria).
     this.submitting = true;
-    this.usuarioDao?.update(this.entity!.id, { perfil_id: this.formPerfil.controls.perfil_id.value }, []).then(usuario => {
-      this.perfilUsuario = usuario.perfil_id;
-      this.submitting = false;
+    this.usuarioV2Service.atualizarPerfil(this.entity!.id, this.formPerfil.controls.perfil_id.value).subscribe({
+      next: (usuario) => {
+        this.perfilUsuario = usuario.perfil_id;
+        this.submitting = false;
+      },
+      error: () => {
+        this.submitting = false;
+      },
     });
   }
 

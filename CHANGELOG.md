@@ -1,3 +1,25 @@
+## 3.3.4 15/12/2026
+
+### Adicionado
+- **Melhorias na Tela Específica do Plano de Trabalho**: percentual de alcance exibido abaixo do texto nos cabeçalhos dos blocos de planejamento e execução; coluna Trabalho Planejado passa a mostrar o total planejado e o percentual da CH planejada por linha; botões Registrar e Excluir no estilo terciário do padrão GovBR; bloco de Adicionar contribuição movido para acima das ocorrências.
+- **Alerta de ocorrência já registrada no período**: ao cadastrar uma ocorrência, o sistema verifica se o agente já possui ocorrência com alguma data no período informado e exibe um aviso com o motivo e as datas da existente, permitindo cancelar ou prosseguir com o cadastro.
+- **Reenvio semanal de envios ao PGD sem sucesso**: novo job agendado (`ReenviarEnviosAntigosJob`, sábados às 02:00, em todos os tenants) que reenfileira os envios de Participantes, Planos de Entregas e Planos de Trabalho sem sucesso há mais de 24 horas, processados em lotes de 100.
+
+### Modificado
+- **Filtros da listagem de Planos de Trabalho**: novo filtro "Minhas Pendências", que reúne os planos com pendências do usuário contabilizadas na Home (registro de execução em atraso e, para chefias, assinatura e avaliação), com novo endpoint `plano-trabalho/minhas-pendencias`; os atalhos de pendências da Home passam a abrir a listagem com esse filtro ativo; os filtros de pendências passam a respeitar a unidade da sessão; o filtro "Arquivados" vira "Mostrar Arquivados" e passa a incluir os planos arquivados junto aos demais (antes exibia apenas os arquivados); os filtros são mantidos enquanto a navegação permanece nas telas de Plano de Trabalho e descartados ao sair delas; reorganização do layout dos filtros.
+- **Tipo de ocorrência "Feriado municipal/distrital/estadual"** passa a se chamar "Feriado municipal/distrital/estadual/federal"; migração unifica os registros duplicados nos tenants já semeados, repontando as ocorrências existentes para o novo tipo.
+- **Resiliência no envio ao PGD**: os jobs de exportação (`ExportarItemJob` e derivados) passam a usar um circuit breaker — ao detectar API indisponível ou timeout, os envios seguintes deixam de chamar a API por 30 minutos e são reagendados; os reagendamentos ocorrem a cada 30 minutos em uma nova fila de retry (`pgd_queue_retry`, configurada no Horizon, na fila e nas definições do RabbitMQ), limitados a 10 execuções por item, com o número da tentativa registrado nos logs.
+- **Login com Google**: o id_token passa a ser verificado (assinatura, emissor e expiração), exigindo audiência igual ao `GOOGLE_CLIENT_ID` e e-mail verificado; o login é recusado quando o `GOOGLE_CLIENT_ID` não está configurado, agora obrigatório nos templates de `.env`.
+- **Dependências atualizadas**: laravel/framework 10.50.5; league/commonmark 2.10.12 e phpseclib 3.0.59.
+
+### Corrigido
+- **Consulta CPF SIAPE**: a tela avisa quando a consulta ou a sincronização demora e diferencia a ausência de dados funcionais de falhas de comunicação com o SIAPE.
+- **Cadastros duplicados no MTE**: a atualização consolida os registros afetados no cadastro correto e preserva os vínculos existentes.
+- **Usuários com Perfil Desenvolvedor nas contagens e listagens**: usuários com Perfil Desenvolvedor que não participam do PGD deixam de ser contabilizados nos indicadores (Resumo da Equipe e Planos Vigentes da Home, Painel Gerencial de Modalidades e Teletrabalho no Exterior, Indicadores de Gestão e Relatório de Agentes) e deixam de aparecer nas listagens e seleções de usuários (busca por nome/matrícula, lotados e integrantes da unidade, aniversariantes e em férias na Home) para os demais perfis; continuam visíveis apenas para o Perfil Desenvolvedor e o Perfil Administrador Master. Desenvolvedores que participam do PGD permanecem visíveis e contabilizados normalmente.
+- **Indicador "Participantes do PGD sem Plano de Trabalho vigente hoje" na Home**: o indicador passa a considerar apenas agentes lotados ou vinculados na unidade, com plano de trabalho vigente independentemente da unidade do plano (antes a contagem filtrava pela unidade do plano); a query de participantes PGD passa a ser a fonte única de verdade — participa_pgd = 'sim', perfil diferente de Consulta e vínculo de lotação/vinculação na unidade.
+- **E_WARNING e E_DEPRECATED**: limpa os logs de observabilidade
+- **Migração de `entrega_pai_id` para vínculos de entregas**: entregas pai órfãs (apontando para entrega inexistente) deixam de ser migradas, evitando violação da FK de vínculos; todos os pares originais são preservados na tabela `_backup_entrega_pai_id`, usada pelo rollback para restaurar a coluna.
+
 ## 3.3.3 08/12/2026
 
 ### Adicionado

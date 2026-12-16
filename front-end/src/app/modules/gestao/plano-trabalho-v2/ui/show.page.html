@@ -123,7 +123,7 @@
                   <th scope="col">Plano de Entrega</th>
                   <th scope="col">Entrega</th>
                   <th scope="col">
-                    <span class="d-inline-flex align-items-center gap-2">
+                    <span class="th-com-marcador">
                       <span>% CH Planejada</span>
                       <br-tag class="count">{{ totalForcaTrabalho() }}%</br-tag>
                     </span>
@@ -191,10 +191,15 @@
                           <thead>
                             <tr>
                               <th scope="col">Entrega</th>
-                              <th scope="col" class="pe-2">Trabalho Planejado</th>
+                              <th scope="col" class="pe-2">
+                                <span class="th-com-marcador">
+                                  <span>Trabalho Planejado</span>
+                                  <br-tag class="count">{{ totalForcaTrabalho() }}%</br-tag>
+                                </span>
+                              </th>
                               <th scope="col">
-                                <span class="d-inline-flex align-items-center gap-2">
-                                  <span>Trabalho Executado</span>
+                                <span class="th-com-marcador">
+                                  <span>Trabalho Realizado</span>
                                   <br-tag
                                     class="count"
                                     [class.count--divergente]="esforcoExecutadoDiverge(consolidacao)"
@@ -218,6 +223,9 @@
                                   <small class="text-muted">{{ getPlanoEntregaInfo(contribuicao).plano }}</small>
                                 </td>
                                 <td>
+                                  <p class="small text-muted mb-2">
+                                    <strong>%CH planejada:</strong> {{ chPlanejada(contribuicao) != null ? chPlanejada(contribuicao) + '%' : '-' }}
+                                  </p>
                                   <span class="white-space">{{ contribuicao.plano_trabalho_entrega?.descricao || '-' }}</span>
                                 </td>
                                 <td class="execucao-trabalho-cell">
@@ -225,7 +233,7 @@
                                     @if (editando) {
                                       <div class="execucao-esforco-field mb-2">
                                         <label class="form-label small mb-1" [attr.for]="'esforco-' + consolidacao.id + '-' + contribuicao.id">
-                                          % CHD executado
+                                          % CH realizada
                                         </label>
                                         <input
                                           [id]="'esforco-' + consolidacao.id + '-' + contribuicao.id"
@@ -237,9 +245,6 @@
                                           [value]="facade.getEsforcoExecutado(consolidacao.id, contribuicao)"
                                           (input)="facade.setEsforcoExecutado(consolidacao.id, contribuicao.id, $any($event.target).value)"
                                         />
-                                        @if (contribuicao.plano_trabalho_entrega) {
-                                          <small class="text-muted">Planejado: {{ contribuicao.plano_trabalho_entrega.forca_trabalho }}%</small>
-                                        }
                                       </div>
                                       <div class="execucao-trabalho-textarea">
                                         <br-textarea
@@ -248,12 +253,12 @@
                                           [maxlength]="10000"
                                           [value]="facade.getTexto(consolidacao.id, contribuicao)"
                                           (input)="facade.setTexto(consolidacao.id, contribuicao.id, $any($event.target).value)"
-                                          placeholder="Descreva o trabalho executado..."
+                                          placeholder="Descreva o trabalho realizado..."
                                         ></br-textarea>
                                       </div>
                                     } @else if (facade.estaRegistrada(contribuicao)) {
                                       <p class="small text-muted mb-2">
-                                        <strong>% CHD executado:</strong>
+                                        <strong>% CH realizada:</strong>
                                         {{ facade.getEsforcoExecutado(consolidacao.id, contribuicao) }}%
                                       </p>
                                       <app-texto-colapsavel [texto]="contribuicao.descricao || '-'" />
@@ -263,7 +268,7 @@
                                   } @else {
                                     @if (facade.estaRegistrada(contribuicao)) {
                                       <p class="small text-muted mb-2">
-                                        <strong>% CHD executado:</strong>
+                                        <strong>% CH realizada:</strong>
                                         {{ facade.getEsforcoExecutado(consolidacao.id, contribuicao) }}%
                                       </p>
                                       <app-texto-colapsavel [texto]="contribuicao.descricao || '-'" />
@@ -290,14 +295,14 @@
                                         >Cancelar</br-button>
                                       } @else {
                                         <br-button
-                                          emphasis="secondary"
+                                          emphasis="tertiary"
                                           density="small"
                                           (click)="facade.iniciarEdicao(consolidacao.id, contribuicao)"
                                         >Registrar</br-button>
                                         @if (consolidacaoPolicy.podeGerenciarContribuicoes(planoTrabalho()!, consolidacao)) {
                                           <br-button
                                             class="text-danger"
-                                            emphasis="secondary"
+                                            emphasis="tertiary"
                                             density="small"
                                             (click)="facade.excluirContribuicao(consolidacao, contribuicao)"
                                           >Excluir</br-button>
@@ -324,6 +329,13 @@
                       (cancelled)="fecharFormContribuicao()"
                     />
                   }
+                  @if (podeAdicionarContribuicao(consolidacao)) {
+                    <div class="d-flex justify-content-end mt-3">
+                      <br-button emphasis="secondary" (click)="abrirFormContribuicao(consolidacao)">
+                        <i class="fas fa-plus mr-1"></i> Adicionar contribuição
+                      </br-button>
+                    </div>
+                  }
                   @defer (on viewport) {
                     <app-consolidacao-ocorrencias
                       [consolidacao]="consolidacao"
@@ -335,11 +347,6 @@
 
                 @if (mostrarRodapeRegistro(consolidacao)) {
                   <div class="card-footer d-flex justify-content-end gap-2 p-2x">
-                    @if (consolidacaoPolicy.podeGerenciarContribuicoes(planoTrabalho()!, consolidacao) && formContribuicaoConsolidacaoId() !== consolidacao.id) {
-                      <br-button emphasis="secondary" (click)="abrirFormContribuicao(consolidacao)">
-                        <i class="fas fa-plus mr-1"></i> Adicionar contribuição
-                      </br-button>
-                    }
                     @if (podeConcluirConsolidacao(consolidacao)) {
                       <br-button emphasis="primary" (click)="solicitarConclusao(consolidacao)" [disabled]="!!facade.processandoAcaoId()">
                         Finalizar Registro

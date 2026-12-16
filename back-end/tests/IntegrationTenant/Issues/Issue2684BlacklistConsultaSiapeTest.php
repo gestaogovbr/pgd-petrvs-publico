@@ -145,7 +145,7 @@ test('issue 2684 - ausencia funcional confirmada gera blacklist consultavel sem 
     issue2684SimularFonte(issue2684Fault());
 
     $this->postJson('/api/usuario/consultar-cpf-siape', ['cpf' => $usuario->cpf])
-        ->assertStatus(400)->assertJsonPath('success', false);
+        ->assertNotFound()->assertJsonPath('success', false);
 
     $this->assertDatabaseHas('siape_blacklist_servidores', [
         'cpf' => $usuario->cpf, 'matricula' => $usuario->matricula,

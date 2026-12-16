@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\V2\Home\DataProviders;
 
 use App\Models\Afastamento;
+use App\Models\Usuario;
 use App\Repository\UnidadeRepository;
+use App\Support\VisibilidadePerfilDesenvolvedor;
+use Illuminate\Support\Facades\Auth;
 use App\V2\Home\DTOs\HomeRequestDTO;
 use App\V2\Home\Traits\ResolveUnidades;
 
@@ -29,9 +32,15 @@ class EmFeriasHoje
         $unidadeIds = $this->resolverUnidades($dto);
         $hoje = now()->toDateString();
 
+        $viewer = Auth::user();
+
         $afastamentos = Afastamento::query()
             ->whereHas('tipoMotivoAfastamento', fn ($q) => $q->where('nome', self::NOME_FERIAS))
             ->whereHas('usuario.unidadesIntegrantes', fn ($q) => $q->whereIn('unidade_id', $unidadeIds))
+            ->when(
+                !VisibilidadePerfilDesenvolvedor::podeVer($viewer instanceof Usuario ? $viewer : null),
+                fn ($q) => $q->whereHas('usuario', fn ($usuario) => $usuario->semPerfilDesenvolvedor()),
+            )
             ->whereDate('data_inicio', '<=', $hoje)
             ->whereDate('data_fim', '>=', $hoje)
             ->with('usuario')

@@ -5,6 +5,7 @@ import { HomeApiClient, PendenciasUsuario } from '../../infra/home-api.client';
 import { HOME_ERRO_RECUPERAR_DADOS } from '../../home.constants';
 import { AuthService } from 'src/app/services/auth.service';
 import { FilterStorageService } from 'src/app/v2/services/filter-storage.service';
+import { chaveFiltrosPlanoTrabalho } from 'src/app/modules/gestao/plano-trabalho-v2/application/plano-trabalho-filtros-sessao.service';
 
 @Component({
   selector: 'home-pendencias-usuario',
@@ -50,7 +51,7 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaAssinaturasPT(): void {
-    this.salvarFiltrosPT({ aguardando_minha_assinatura: true, meus_planos: false });
+    this.salvarFiltrosPT({ minhas_pendencias: true, aguardando_minha_assinatura: true, meus_planos: false });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
@@ -59,12 +60,12 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   irParaRegistrosExecucaoPT(): void {
-    this.salvarFiltrosPT({ registro_execucao_atraso: true, meus_planos: true });
+    this.salvarFiltrosPT({ minhas_pendencias: true, registro_execucao_atraso: true, meus_planos: true });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
   irParaAvaliacoesPT(): void {
-    this.salvarFiltrosPT({ aguardando_minha_avaliacao: true, meus_planos: false });
+    this.salvarFiltrosPT({ minhas_pendencias: true, aguardando_minha_avaliacao: true, meus_planos: false });
     this.router.navigate(['gestao', 'plano-trabalho-v2']);
   }
 
@@ -77,8 +78,6 @@ export class PendenciasUsuarioComponent implements OnInit {
   }
 
   private salvarFiltrosPT(filtros: Record<string, unknown>): void {
-    const userId = this.auth.usuario?.id;
-    const key = userId ? `plano-trabalho-v2:filters:${userId}` : 'plano-trabalho-v2:filters';
-    this.filterStorage.save(key, filtros);
+    this.filterStorage.save(chaveFiltrosPlanoTrabalho(this.auth.usuario?.id), filtros);
   }
 }

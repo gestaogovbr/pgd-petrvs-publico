@@ -99,11 +99,25 @@ class ExportarParticipanteJob extends ExportarItemJob
             $tags[] = $this->id;
         }
 
-        return $tags;
+        return array_merge($tags, $this->tagsTentativa());
     }
 
     public function getCodUnidadeAutorizadora(): ?string
     {
         return $this->codUnidadeAutorizadora;
+    }
+
+    protected function criarJobReagendado(int $execucoes): static
+    {
+        $job = new static(
+            $this->tenantId,
+            $this->id,
+            $this->origem,
+            $this->matriculaParticipante,
+            $this->codUnidadeAutorizadora,
+        );
+        $job->definirReagendamento($execucoes);
+
+        return $job;
     }
 }

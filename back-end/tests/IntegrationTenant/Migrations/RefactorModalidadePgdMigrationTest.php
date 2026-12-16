@@ -7,6 +7,19 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+afterEach(function () {
+    // A migration de 2026_04_23 recria view_relatorio_plano_trabalho_detalhado na versão
+    // antiga. DDL não é revertido pela transação do teste, então restaura a definição
+    // atual da view para não contaminar os testes seguintes da suíte. Desfaz a transação
+    // antes, senão o DDL faria commit implícito dos dados criados pelo teste.
+    $tenant = DB::connection('tenant');
+    while ($tenant->transactionLevel() > 0) {
+        $tenant->rollBack();
+    }
+
+    (require database_path('migrations/tenant/2026_11_05_120000_periodo_avaliativo_dispensado_nao_pendente.php'))->up();
+});
+
 test('schema tenant final usa modalidade_pgd textual e remove tabelas auxiliares', function () {
     expect(Schema::connection('tenant')->hasColumn('usuarios', 'modalidade_pgd'))->toBeTrue()
         ->and(Schema::connection('tenant')->hasColumn('planos_trabalhos', 'modalidade_pgd'))->toBeTrue()
@@ -50,6 +63,8 @@ test('issue 2217 - migracao corretiva zera uuid legado sem modalidade na integra
         ->where('id', $usuario->id)
         ->update(['tipo_modalidade_id' => $tipoModalidadeId]);
 
+    $views = issue2217SnapshotViews();
+
     try {
         issue2217RefactorModalidadeMigration()->up();
 
@@ -62,6 +77,7 @@ test('issue 2217 - migracao corretiva zera uuid legado sem modalidade na integra
             ->toBeNull();
     } finally {
         issue2217ResetLegacyModalidadeSchema();
+        issue2217RestoreViews($views);
     }
 });
 
@@ -107,6 +123,8 @@ test('issue 2217 - migracao corretiva recupera uuid legado pela modalidade da in
         'updated_at' => now(),
     ]);
 
+    $views = issue2217SnapshotViews();
+
     try {
         issue2217RefactorModalidadeMigration()->up();
 
@@ -119,6 +137,7 @@ test('issue 2217 - migracao corretiva recupera uuid legado pela modalidade da in
             ->toBe('integral');
     } finally {
         issue2217ResetLegacyModalidadeSchema();
+        issue2217RestoreViews($views);
     }
 });
 
@@ -229,4 +248,31 @@ function issue2217ResetLegacyModalidadeSchema(): void
     }
 
     DB::statement('SET FOREIGN_KEY_CHECKS=1');
+}
+
+/**
+ * A migration de 2026_04_23 recria views com a definição da época (DDL não sofre rollback),
+ * o que deixaria o banco de teste com views desatualizadas para os testes seguintes.
+ *
+ * @return array<string, string> [nome_da_view => CREATE VIEW atual]
+ */
+function issue2217SnapshotViews(): array
+{
+    $views = [];
+
+    foreach (DB::select("SHOW FULL TABLES WHERE Table_type = 'VIEW'") as $row) {
+        $nome = array_values((array) $row)[0];
+        $create = (array) DB::selectOne(sprintf('SHOW CREATE VIEW `%s`', str_replace('`', '``', $nome)));
+        $views[$nome] = $create['Create View'];
+    }
+
+    return $views;
+}
+
+/** @param array<string, string> $views */
+function issue2217RestoreViews(array $views): void
+{
+    foreach ($views as $create) {
+        DB::statement(preg_replace('/^CREATE /', 'CREATE OR REPLACE ', $create, 1));
+    }
 }

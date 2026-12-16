@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ConsultaCpfSiapeCodigo;
 use App\Enums\UsuarioSituacaoSiape;
 use App\Models\CargaIndividualSiapeRelatorio;
 use App\Models\SiapeBlackListServidor;
@@ -69,6 +70,9 @@ test('issue 2684 - carga individual orienta conforme o retorno e preserva mensag
     expect(Tenant::find($this->tenantId), 'Tenant central deve existir antes do HTTP: ' . $cenario)->not->toBeNull();
     $response = $this->postJson('/api/usuario/processar-siape', ['cpf' => $usuario->cpf]);
     $response->assertStatus(400)->assertJsonPath('success', false)
+        ->assertJsonPath('codigo', $cenario === 'ausencia'
+            ? ConsultaCpfSiapeCodigo::NAO_LOCALIZADO->value
+            : ConsultaCpfSiapeCodigo::FALHA_COMUNICACAO->value)
         ->assertJsonPath('message', $mensagem);
     expect($response->json('resumo.0.mensagem'))->toStartWith($mensagem)
         ->and($usuario->fresh()->modalidade_pgd)->toBe('parcial')

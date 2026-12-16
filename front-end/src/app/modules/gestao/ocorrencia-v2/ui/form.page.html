@@ -61,13 +61,32 @@
 
       <div class="d-flex justify-content-end gap-2 mt-3">
         <br-button emphasis="secondary" [disabled]="salvando()" (click)="cancelar()">Cancelar</br-button>
-        <br-button emphasis="primary" [disabled]="salvando() || fg.invalid" (click)="salvar()">
+        <br-button emphasis="primary" [disabled]="salvando() || verificando() || fg.invalid" (click)="salvar()">
           {{ salvando() ? 'Salvando...' : 'Salvar' }}
         </br-button>
       </div>
     </div>
   }
 </div>
+
+<br-scrim [isOpen]="!!conflitoPeriodo()" [disableCloseOnClick]="true">
+  <br-modal [show]="!!conflitoPeriodo()" titleText="Ocorrência no período" size="medium" alignFooter="end" (brModalBeforeClose)="fecharConflito()">
+    <div class="br-message warning" role="alert">
+      <div class="icon"><i class="fas fa-exclamation-triangle fa-lg" aria-hidden="true"></i></div>
+      <div class="content">
+        <span class="message-title">Ocorrência já registrada no período.</span>
+        <span class="message-body">
+          Identificamos que já existe a ocorrência {{ conflitoPeriodo()?.motivo }} registrada no período de {{ formatarData(conflitoPeriodo()?.data_inicio || '') }} a {{ formatarData(conflitoPeriodo()?.data_fim || '') }}.
+        </span>
+      </div>
+    </div>
+    <p class="mt-3 mb-0">Deseja prosseguir com o cadastro desta nova ocorrência?</p>
+    <div slot="footer">
+      <br-button class="mx-1" emphasis="secondary" (click)="fecharConflito()">Cancelar</br-button>
+      <br-button class="mx-1" emphasis="primary" (click)="prosseguirCadastro()">Prosseguir</br-button>
+    </div>
+  </br-modal>
+</br-scrim>
 
 <br-scrim [isOpen]="!!modal()" [disableCloseOnClick]="true">
   <br-modal [show]="!!modal()" [titleText]="modal()?.titulo || ''" size="small" alignFooter="end" (brModalBeforeClose)="fecharModal()">

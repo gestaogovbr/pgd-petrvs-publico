@@ -33,7 +33,7 @@ class TipoMotivoAfastamentoSeeder extends Seeder
         ['tipo' => 'Desconto', 'horas' => 'Horas',  'nome' => 'Afastamento para ações de desenvolvimento'],
         ['tipo' => 'Desconto', 'horas' => 'Horas',  'nome' => 'Comparecimento para fins de saúde (não se aplica para teletrabalho integral)'],
         ['tipo' => 'Desconto', 'horas' => 'Dias',   'nome' => 'Doação de sangue'],
-        ['tipo' => 'Desconto', 'horas' => 'Dias',   'nome' => 'Feriado municipal/distrital/estadual'],
+        ['tipo' => 'Desconto', 'horas' => 'Dias',   'nome' => 'Feriado municipal/distrital/estadual/federal'],
         ['tipo' => 'Desconto', 'horas' => 'Dias',   'nome' => 'Férias'],
         ['tipo' => 'Desconto', 'horas' => 'Dias',   'nome' => 'Greve (participação)'],
         ['tipo' => 'Desconto', 'horas' => 'Dias',   'nome' => 'Licença capacitação'],

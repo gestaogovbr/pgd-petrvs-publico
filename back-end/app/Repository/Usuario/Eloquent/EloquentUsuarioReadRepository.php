@@ -11,17 +11,21 @@ use App\Models\Usuario;
 use App\Models\Unidade;
 use App\Models\UnidadeIntegranteAtribuicao;
 use App\Repository\Eloquent\AbstractEloquentReadRepository;
+use App\Repository\Eloquent\EnvioSemSucessoAntigoQuery;
 use App\Repository\UnidadeRepository;
 use App\Repository\UnidadeIntegranteRepository;
 use App\Repository\Interfaces\EnvioReadRepositoryInterface;
 use App\Repository\Usuario\Contracts\UsuarioReadRepositoryContract;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use App\Services\UtilService;
 use App\Services\RawWhere;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\Facades\Auth;
 
 
 /**
@@ -29,6 +33,11 @@ use Illuminate\Support\Collection as SupportCollection;
  */
 class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository implements UsuarioReadRepositoryContract, EnvioReadRepositoryInterface
 {
+    use EnvioSemSucessoAntigoQuery;
+
+    /** Indicação de participante do PGD no SIAPE. */
+    private const PARTICIPA_PGD = 'sim';
+
     public function __construct(
         Usuario $model,
         private readonly UnidadeRepository $unidadeRepository,
@@ -205,6 +214,12 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
                   ->orWhere('matricula', 'like', $term);
             });
 
+        $viewer = Auth::user();
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem(
+            $query,
+            $viewer instanceof Usuario ? $viewer : null,
+        );
+
         if ($unidadeId !== null && $unidadeId !== '') {
             $query->whereHas('lotacao', function ($q) use ($unidadeId) {
                 $q->where('unidade_id', $unidadeId);
@@ -224,9 +239,9 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
 
         $term = '%' . $nomeMatricula . '%';
         $tabelaUsuarios = $this->model->getTable();
+        $viewer = Auth::user();
 
-        /** @var Collection<int, Usuario> */
-        return $this->query()
+        $query = $this->query()
             ->select(["{$tabelaUsuarios}.id", "{$tabelaUsuarios}.nome", "{$tabelaUsuarios}.nome_social", "{$tabelaUsuarios}.matricula", "{$tabelaUsuarios}.cpf", "{$tabelaUsuarios}.modalidade_pgd", "{$tabelaUsuarios}.participa_pgd"])
             ->where(function ($q) use ($term, $tabelaUsuarios) {
                 $q->where("{$tabelaUsuarios}.nome", 'like', $term)
@@ -235,7 +250,15 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             })
             ->where('participa_pgd', '=', 'sim')
             ->whereHas('perfil', fn ($q) => $q->where('nivel', '<', PerfilEnum::COLABORADOR->value))
-            ->whereHas('areasTrabalho', fn ($q) => $q->whereIn('unidade_id', $unidadesEscopoIds))
+            ->whereHas('areasTrabalho', fn ($q) => $q->whereIn('unidade_id', $unidadesEscopoIds));
+
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem(
+            $query,
+            $viewer instanceof Usuario ? $viewer : null,
+        );
+
+        /** @var Collection<int, Usuario> */
+        return $query
             ->with(['lotacao:id,usuario_id,unidade_id', 'lotacao.unidade:id,unidade_pai_id'])
             ->limit($limite)
             ->get();
@@ -263,6 +286,21 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             ->all();
     }
 
+    /**
+     * @param  list<string>  $unidadeIds
+     */
+    private function aplicarVinculoLotadoOuVinculado(Builder $query, array $unidadeIds): Builder
+    {
+        return $query->where(function (Builder $q) use ($unidadeIds): void {
+            // Lotação SIAPE registrada diretamente no usuário.
+            $q->whereHas('lotacao', fn (Builder $lotacao) => $lotacao->whereIn('unidade_id', $unidadeIds))
+                // Ou vínculo de lotação/vinculação formal na unidade.
+                ->orWhereHas('areasTrabalho', fn (Builder $vinculo) => $vinculo
+                    ->whereIn('unidade_id', $unidadeIds)
+                    ->whereHas('atribuicoes', fn (Builder $atrib) => $atrib->whereIn('atribuicao', Atribuicao::participante())));
+        });
+    }
+
     public function agenteEstaLotadoOuVinculadoNaUnidade(string $agenteId, string $unidadeId): bool
     {
         $usuario = $this->query()->find($agenteId);
@@ -274,18 +312,26 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             return true;
         }
 
-        return $this->query()
+        return $this->aplicarVinculoLotadoOuVinculado($this->query(), [$unidadeId])
             ->whereKey($agenteId)
-            ->whereHas('areasTrabalho', function ($q) use ($unidadeId) {
-                $q->where('unidade_id', $unidadeId)
-                    ->whereHas('atribuicoes', function ($qAtrib) {
-                        $qAtrib->whereIn('atribuicao', [
-                            Atribuicao::LOTADO->value,
-                            Atribuicao::COLABORADOR->value,
-                        ]);
-                    });
-            })
             ->exists();
+    }
+
+    /**
+     * @param  list<string>  $unidadeIds
+     * @return Builder<Usuario>
+     */
+    public function queryParticipantesPgdNasUnidades(array $unidadeIds, bool $somenteParticipantes = true): Builder
+    {
+        $query = $this->aplicarVinculoLotadoOuVinculado($this->query(), $unidadeIds)
+            ->semPerfilDesenvolvedor()
+            ->whereHas('perfil', fn (Builder $perfil) => $perfil->where('nivel', '!=', PerfilEnum::CONSULTA->value));
+
+        if ($somenteParticipantes) {
+            $query->where('participa_pgd', self::PARTICIPA_PGD);
+        }
+
+        return $query;
     }
 
     public function findByEmail(?string $email): ?Usuario
@@ -519,6 +565,30 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
             });
     }
 
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $query = Usuario::query()
+            ->whereNull('deleted_at')
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('planos_trabalhos as pt')
+                    ->whereColumn('pt.usuario_id', 'usuarios.id')
+                    ->whereNull('pt.deleted_at')
+                    ->limit(1);
+            })
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('documentos_assinaturas as da')
+                    ->whereColumn('da.usuario_id', 'usuarios.id')
+                    ->whereNull('da.deleted_at')
+                    ->limit(1);
+            });
+
+        $this->aplicarFiltroEnvioSemSucessoHaMaisDe($query, $antesDe);
+
+        $query->chunkById($size, $callback);
+    }
+
     /**
      * @param list<string> $unidadeIds
      * @return LengthAwarePaginator<Usuario>
@@ -532,6 +602,11 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
     ): LengthAwarePaginator
     {
         $query = $this->model->newQuery();
+        $viewer = Auth::user();
+        VisibilidadePerfilDesenvolvedor::aplicarEmListagem(
+            $query,
+            $viewer instanceof Usuario ? $viewer : null,
+        );
 
         if (empty($unidadeIds)) {
             $query->where('id', $usuarioId);
@@ -562,6 +637,7 @@ class EloquentUsuarioReadRepository extends AbstractEloquentReadRepository imple
     public function findIntegrantesPorUnidades(array $unidadeIds, array $atribuicoes): Collection
     {
         return $this->model->newQuery()
+            ->semPerfilDesenvolvedor()
             ->whereHas('unidadesIntegrantes', fn ($q) => $q
                 ->whereIn('unidade_id', $unidadeIds)
                 ->whereHas('atribuicoes', fn ($a) => $a->whereIn('atribuicao', $atribuicoes))

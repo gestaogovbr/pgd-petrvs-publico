@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PerfilEnum;
 use App\Models\Perfil;
 use App\Models\PlanoEntregaEntrega;
 use App\Models\PlanoTrabalho;
@@ -258,4 +259,27 @@ test('filtro por plano_entrega_entrega_id exclui participante cujo único PT est
 
     expect($ids)->toContain($usuarioAtivo->id)
         ->and($ids)->not->toContain($usuarioCancelado->id);
+});
+
+test('desenvolvedor participante do PGD entra no relatório e quem não participa fica de fora', function () {
+    $participante = ($this->criarUsuarioLotado)();
+    $perfilDesenvolvedor = Perfil::factory()->create([
+        'nome' => 'Perfil Desenvolvedor',
+        'nivel' => PerfilEnum::DESENVOLVEDOR->value,
+    ]);
+    $desenvolvedorParticipante = ($this->criarUsuarioLotado)([
+        'perfil_id' => $perfilDesenvolvedor->id,
+        'participa_pgd' => 'sim',
+    ]);
+    $desenvolvedorFora = ($this->criarUsuarioLotado)([
+        'perfil_id' => $perfilDesenvolvedor->id,
+        'participa_pgd' => 'não',
+    ]);
+
+    $result = queryAgente(['unidade_id' => $this->unidade->id]);
+    $ids = $result['rows']->pluck('id')->toArray();
+
+    expect($ids)->toContain($participante->id)
+        ->and($ids)->toContain($desenvolvedorParticipante->id)
+        ->and($ids)->not->toContain($desenvolvedorFora->id);
 });

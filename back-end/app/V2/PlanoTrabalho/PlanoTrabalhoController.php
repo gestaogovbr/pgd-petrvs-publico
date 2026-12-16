@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\V2\PlanoTrabalho\DataProviders\AguardandoMeuRegistroExecucaoDataProvider;
 use App\V2\PlanoTrabalho\DataProviders\AguardandoMinhaAssinaturaDataProvider;
 use App\V2\PlanoTrabalho\DataProviders\AguardandoMinhaAvaliacaoDataProvider;
+use App\V2\PlanoTrabalho\DataProviders\MinhasPendenciasDataProvider;
 use App\V2\PlanoTrabalho\Validators\PlanoTrabalhoRequestValidator;
 use App\V2\PlanoTrabalho\PlanoTrabalhoService;
 use App\Exceptions\Contracts\IBaseException;
@@ -24,6 +25,7 @@ class PlanoTrabalhoController extends Controller
         private readonly AguardandoMinhaAssinaturaDataProvider $aguardandoAssinatura,
         private readonly AguardandoMinhaAvaliacaoDataProvider $aguardandoAvaliacao,
         private readonly AguardandoMeuRegistroExecucaoDataProvider $aguardandoRegistroExecucao,
+        private readonly MinhasPendenciasDataProvider $minhasPendencias,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -189,7 +191,7 @@ class PlanoTrabalhoController extends Controller
             $orderBy = $request->input('order_by');
             $orderDir = $request->input('order_dir');
 
-            $result = $this->aguardandoAssinatura->buscar(Auth::id(), $page, $perPage, $orderBy, $orderDir);
+            $result = $this->aguardandoAssinatura->buscar(Auth::id(), $page, $perPage, $orderBy, $orderDir, $this->unidadeDaSessao($request));
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
@@ -207,7 +209,7 @@ class PlanoTrabalhoController extends Controller
             $orderBy = $request->input('order_by');
             $orderDir = $request->input('order_dir');
 
-            $result = $this->aguardandoAvaliacao->buscar(Auth::id(), $page, $perPage, $orderBy, $orderDir);
+            $result = $this->aguardandoAvaliacao->buscar(Auth::id(), $page, $perPage, $orderBy, $orderDir, $this->unidadeDaSessao($request));
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
@@ -225,7 +227,7 @@ class PlanoTrabalhoController extends Controller
             $orderBy = $request->input('order_by');
             $orderDir = $request->input('order_dir');
 
-            $result = $this->aguardandoRegistroExecucao->buscar(Auth::id(), $page, $perPage, [], $orderBy, $orderDir);
+            $result = $this->aguardandoRegistroExecucao->buscar(Auth::id(), $page, $perPage, $this->unidadeDaSessao($request), $orderBy, $orderDir);
 
             return response()->json(['success' => true, 'data' => $result]);
         } catch (Throwable $e) {
@@ -233,5 +235,34 @@ class PlanoTrabalhoController extends Controller
 
             return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    public function minhasPendencias(Request $request): JsonResponse
+    {
+        try {
+            $page = (int) $request->input('page', 1);
+            $perPage = (int) $request->input('size', 15);
+            $orderBy = $request->input('order_by');
+            $orderDir = $request->input('order_dir');
+
+            $result = $this->minhasPendencias->buscar(Auth::id(), $page, $perPage, $orderBy, $orderDir, $this->unidadeDaSessao($request));
+
+            return response()->json(['success' => true, 'data' => $result]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['error' => 'Ocorreu um erro inesperado.'], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /** @return string[] */
+    private function unidadeDaSessao(Request $request): array
+    {
+        $unidadeId = $request->query('unidade_id');
+        if (!is_string($unidadeId) || $unidadeId === '') {
+            return [];
+        }
+
+        return [$unidadeId];
     }
 }

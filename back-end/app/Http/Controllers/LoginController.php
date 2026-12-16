@@ -325,20 +325,19 @@ class LoginController extends Controller
             'password' => ['required'],
             'device_name' => ['required'],
         ]);
-        $usuario = Usuario::where('email', $credentials['email'])->first();
-        if (isset($usuario)) {
-            $request->session()->put("kind", "USERPASSWORD");
-            $user = self::loggedUser();
-            $entidade = $this->registrarEntidade($request);
-            $usuario = $this->registrarUsuario($request, $usuario);
-            return response()->json([
-                'token' => $user->createToken($credentials['device_name'])->plainTextToken,
-                'entidade' => $entidade,
-                'usuario' => $usuario,
-                "horario_servidor" => CalendarioService::horarioServidor()
-            ]);
+
+        // BE-001: o método duplicava a autenticação sem conferir a senha
+        // (emissão de token só com o e-mail). Delega ao LoginService, que
+        // valida a senha (Hash::check) e bloqueia usuários inativos.
+        try {
+            $data = $this->loginService->authenticateApiUserPassword($credentials, $request);
+        } catch (Exception $e) {
+            return LogError::newError('As credenciais fornecidas são inválidas.', $e, ["email" => $credentials["email"]]);
         }
-        return LogError::newError('As credenciais fornecidas são inválidas.', new Exception("authenticateApiSession"), ["email" => $credentials["email"]]);
+
+        $request->session()->put("kind", "USERPASSWORD");
+
+        return response()->json($data);
     }
 
     /**

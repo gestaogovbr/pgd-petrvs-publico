@@ -6,8 +6,10 @@ return [
     | Google OAuth Configuration
     |--------------------------------------------------------------------------
     |
-    | Valores padrão para integração de login Google usados pelo front-end.
-    | Em ambientes de CI e testes, podem permanecer como strings vazias.
+    | GOOGLE_CLIENT_ID é obrigatório no .env quando o login Google está
+    | habilitado (PETRVS_LOGIN_GSUIT). O back-end rejeita ID tokens cuja
+    | audiência (aud) seja diferente deste valor. Se estiver vazio, o login
+    | Google é recusado. Em CI e testes, pode permanecer vazio.
     |
     */
     'client_id' => env('GOOGLE_CLIENT_ID', ''),

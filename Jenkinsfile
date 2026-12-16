@@ -147,8 +147,8 @@ pipeline {
             environment {
                 DOCKER_HUB_IMAGE = 'segescginf/pgdpetrvs'
                 DOCKER_HUB_TAG_LATEST = 'latest'
-                DOCKER_HUB_TAG_NEW = '3.3.3'
-                DOCKER_HUB_TAG_OLD = '3.3.2'
+                DOCKER_HUB_TAG_NEW = '3.3.4'
+                DOCKER_HUB_TAG_OLD = '3.3.3'
             }
             steps {
                 withCredentials([
@@ -297,6 +297,7 @@ pipeline {
 
                         #echo "Envio da imagem Docker concluído. Iniciando implantação no servidor remoto..."
 
+                        set +x
                         ssh -T \
                             -o StrictHostKeyChecking=yes \
                             -o UserKnownHostsFile="$KNOWN_HOSTS_FILE" \
@@ -305,8 +306,35 @@ pipeline {
 
                             set -e 
                            
+                            fetch_hmg_branch() (
+                                if [ -z "${TOKEN_GITHUB:-}" ]; then
+                                    echo "Credencial token_github ausente no shell remoto de HMG." >&2
+                                    exit 1
+                                fi
+
+                                export TOKEN_GITHUB
+                                export GIT_TERMINAL_PROMPT=0
+                                GIT_ASKPASS=$(mktemp)
+                                export GIT_ASKPASS
+                                trap 'rm -f -- "$GIT_ASKPASS"' EXIT
+                                cat > "$GIT_ASKPASS" <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+    "Username for 'https://github.com': " ) echo x-access-token ;;
+    "Password for 'https://x-access-token@github.com': " ) echo "$TOKEN_GITHUB" ;;
+    *) exit 1 ;;
+esac
+ASKPASS
+                                chmod 700 "$GIT_ASKPASS"
+
+                                local LC_ALL=C
+                                export LC_ALL
+                                git -c credential.helper= -c credential.useHttpPath=false fetch origin
+                            )
+
                             cd petrvs-pgd
-                            git fetch origin
+                            fetch_hmg_branch
+                            unset TOKEN_GITHUB
                             git checkout dataprev_hmg
                             git reset --hard origin/dataprev_hmg
                             git clean -fd

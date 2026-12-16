@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository\PlanoTrabalho\Contracts;
 
 use App\V2\PlanoTrabalho\DTOs\PlanoTrabalhoIndexDTO;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use App\Models\PlanoTrabalho;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,6 +32,8 @@ interface PlanoTrabalhoReadRepositoryContract
     public function findAllParaEnvio(int $chunkSize, callable $onChunk): void;
 
     public function chunkEnviosPendentes(int $size, callable $callback): void;
+
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void;
 
     public function buscarPlanosListagem(PlanoTrabalhoIndexDTO $filtro): LengthAwarePaginator;
 

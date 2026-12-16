@@ -520,29 +520,24 @@ class PlanoTrabalhoService extends ServiceBase
     public function proxDataConsolidacao($data, $programa)
     {
         $dayWeek = date('w', strtotime($data));
-        $incMonth = 0;
         switch ($programa->periodicidade_consolidacao) {
             case 'DIAS':
                 return date("Y-m-d", strtotime($data . " + " . $programa->periodicidade_valor . " days"));
-                break;
             case 'SEMANAL':
                 return date("Y-m-d", strtotime($data . " + " . ($dayWeek < $programa->periodicidade_valor ? $programa->periodicidade_valor - $dayWeek : 6 - $dayWeek + $programa->periodicidade_valor) . " days"));
-                break;
             case 'QUINZENAL':
                 return date("Y-m-d", strtotime($data . " + " . ($dayWeek < $programa->periodicidade_valor ? 7 + $programa->periodicidade_valor - $dayWeek : 7 + 6 - $dayWeek + $programa->periodicidade_valor) . " days"));
-                break;
-            case 'MENSAL':
-                $incMonth = 0;
-            case 'BIMESTRAL':
-                $incMonth = 1;
-            case 'TRIMESTRAL':
-                $incMonth = 2;
-            case 'SEMESTRAL':
-                $incMonth = 5;
-            default:
-                $incMonth = 0;
         }
-        /* Calulo para MENSAL, BIMESTRAL, TRIMESTRAL e SEMANAL */
+
+        /* Cálculo para MENSAL, BIMESTRAL, TRIMESTRAL e SEMESTRAL (S128:
+         * agrupamento explícito via match — o fall-through antigo fazia o
+         * default sobrescrever o SEMESTRAL com incMonth = 0). */
+        $incMonth = match ($programa->periodicidade_consolidacao) {
+            'BIMESTRAL' => 1,
+            'TRIMESTRAL' => 2,
+            'SEMESTRAL' => 5,
+            default => 0, /* MENSAL e periodicidades não reconhecidas */
+        };
         $ano = date('Y', strtotime($data)); /* 20xx */
         $mes = date('m', strtotime($data)); /* 01 - 12 */
         $dia = date('d', strtotime($data)); /* 01 - 12 */

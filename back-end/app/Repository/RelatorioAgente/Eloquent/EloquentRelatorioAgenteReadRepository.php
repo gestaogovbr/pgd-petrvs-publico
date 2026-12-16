@@ -10,6 +10,7 @@ use App\Enums\Atribuicao;
 use App\Repository\RelatorioAgente\Contracts\RelatorioAgenteReadRepositoryContract;
 use App\Services\UnidadeService;
 use App\Support\ModalidadePgd;
+use App\Support\VisibilidadePerfilDesenvolvedor;
 use Illuminate\Support\Facades\DB;
 
 class EloquentRelatorioAgenteReadRepository implements RelatorioAgenteReadRepositoryContract
@@ -140,6 +141,8 @@ class EloquentRelatorioAgenteReadRepository implements RelatorioAgenteReadReposi
             `u`.`deleted_at` is null
             and `uia`.`atribuicao` is not null
 TEXT;
+
+        $sql .= "\n" . VisibilidadePerfilDesenvolvedor::sqlExclusao('u');
 
         $filters = $dto->filters;
         $params = [];

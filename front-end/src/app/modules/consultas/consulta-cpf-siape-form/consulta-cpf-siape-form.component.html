@@ -3,6 +3,7 @@
 </div>
 
 <div class="consulta-cpf-siape-form">
+    <p *ngIf="aguardandoSiape()" class="alert alert-info" role="status">{{ mensagemEsperaSiape }}</p>
 <editable-form [form]="form!" [disabled]="false" [title]="isModal ? '' : title">
     <div *ngIf="erros.length" class="alert alert-danger mt-2 break-spaces" role="alert">{{erros}}</div>
 

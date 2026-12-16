@@ -195,6 +195,11 @@ class UsuarioRepository implements EnvioRepositoryInterface
         $this->readRepository->findAllParaEnvio($chunkSize, $onChunk);
     }
 
+    public function chunkEnviosSemSucessoHaMaisDe(Carbon $antesDe, int $size, callable $callback): void
+    {
+        $this->readRepository->chunkEnviosSemSucessoHaMaisDe($antesDe, $size, $callback);
+    }
+
     public function findOneParaEnvio(string $id): ?Usuario
     {
         return $this->readRepository->findOneParaEnvio($id);
