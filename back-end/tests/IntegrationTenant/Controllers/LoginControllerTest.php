@@ -562,10 +562,10 @@ test('authenticateFirebaseToken retorna 200 com sucesso quando token válido', f
         ]);
     $this->app->instance(FirebaseAuthService::class, $firebase);
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $response = $this->postJson('/api/__tests/login/authenticate-firebase-token', [
         'entidade' => $entidade->sigla,
@@ -648,10 +648,10 @@ test('authenticateGoogleToken retorna 200 com sucesso quando token válido', fun
         ]);
     $this->app->instance(GoogleService::class, $google);
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $response = $this->postJson('/api/__tests/login/authenticate-google-token', [
         'entidade' => $entidade->sigla,
@@ -723,10 +723,10 @@ test('authenticateApiSession retorna token e dados quando autenticado via Sanctu
     $usuario = Usuario::factory()->create();
     $entidade = Entidade::factory()->create();
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $token = $usuario->createToken('device')->plainTextToken;
     Sanctum::actingAs($usuario);
@@ -752,7 +752,15 @@ test('authenticateApiUserPassword retorna token do próprio usuário quando a se
     $usuario = Usuario::factory()->create(['password' => Hash::make('senha-correta')]);
     $entidade = Entidade::factory()->create();
 
-    $loginService = Mockery::mock(LoginService::class);
+    $loginService = Mockery::mock(LoginService::class, [
+        app(\App\Services\UsuarioService::class),
+        app(\App\Services\UnidadeService::class),
+        app(\App\Services\FirebaseAuthService::class),
+        app(\App\Services\GoogleService::class),
+        app(\App\Repository\UsuarioRepository::class),
+        app(\App\Repository\EntidadeRepository::class),
+        app(\App\Repository\UnidadeRepository::class),
+    ])->makePartial();
     $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
     $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
     $this->app->instance(LoginService::class, $loginService);
@@ -844,10 +852,10 @@ test('authenticateApiFirebaseToken retorna token quando token é válido e usuá
         ]);
     $this->app->instance(FirebaseAuthService::class, $firebase);
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $response = $this->postJson('/api/__tests/login/authenticate-api-firebase-token', [
         'entidade' => $entidade->sigla,
@@ -903,10 +911,10 @@ test('authenticateApiGoogleToken retorna token quando token é válido e usuári
         ]);
     $this->app->instance(GoogleService::class, $google);
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $response = $this->postJson('/api/__tests/login/authenticate-api-google-token', [
         'entidade' => $entidade->sigla,
@@ -991,10 +999,10 @@ test('signInAzureCallback retorna view e registra sessão quando login é válid
     $entidade = Entidade::factory()->create();
     $usuario = Usuario::factory()->create(['email' => 'user@teste.com']);
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $provider = Mockery::mock();
     $provider->shouldReceive('setConfig')->once()->andReturnSelf();
@@ -1086,10 +1094,10 @@ test('signInGovBrCallback retorna view e registra sessão quando login é válid
     $entidade = Entidade::factory()->create();
     $usuario = Usuario::factory()->create(['cpf' => '12345678900']);
 
-    $loginService = Mockery::mock(LoginService::class);
-    $loginService->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
-    $loginService->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
-    $this->app->instance(LoginService::class, $loginService);
+    $this->partialMock(LoginService::class, function ($mock) use ($entidade, $usuario) {
+        $mock->shouldReceive('registrarEntidade')->once()->andReturn($entidade);
+        $mock->shouldReceive('registrarUsuario')->once()->andReturn($usuario);
+    });
 
     $provider = Mockery::mock();
     $provider->shouldReceive('setConfig')->once()->andReturnSelf();

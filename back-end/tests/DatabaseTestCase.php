@@ -29,6 +29,10 @@ abstract class DatabaseTestCase extends TestCase
             return;
         }
 
+        if ($this->readEnv('DB_HOST') === null && file_exists(dirname(__DIR__) . '/.env.testing')) {
+            \Dotenv\Dotenv::createImmutable(dirname(__DIR__), '.env.testing')->safeLoad();
+        }
+
         $database = $this->readEnv('DB_DATABASE') ?: self::DEFAULT_TEST_DATABASE;
         $host = $this->readEnv('DB_HOST') ?: self::DEFAULT_MYSQL_HOST;
         $port = $this->readEnv('DB_PORT') ?: self::DEFAULT_MYSQL_PORT;

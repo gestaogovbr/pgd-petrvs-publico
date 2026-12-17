@@ -1526,7 +1526,7 @@ describe('POST /api/v2/plano-trabalho/:id/documento/assinatura-tcr (periodicidad
             $fimAnterior = \Carbon\Carbon::parse($consolidacoes[$i - 1]->data_fim);
             $inicioAtual = \Carbon\Carbon::parse($consolidacoes[$i]->data_inicio);
 
-            expect($inicioAtual->diffInDays($fimAnterior))->toBe(1);
+            expect((int) $fimAnterior->diffInDays($inicioAtual))->toBe(1);
         }
     });
 });
