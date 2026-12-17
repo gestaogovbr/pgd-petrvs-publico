@@ -1,3 +1,13 @@
+## 3.3.5 17/12/2026
+
+### Modificado
+- **Atualização do Laravel para 13.48.0**: atualização do framework (`laravel/framework` 10 → 13.48.0) e do ecossistema de dependências compatíveis (`laravel/sanctum` 4.5, `laravel/horizon` 5.52, `laravel/tinker` 3.2, `vladimir-yuldashev/laravel-queue-rabbitmq` 15.0, `maatwebsite/excel` 4.0, `phpoffice/phpspreadsheet` 5.13, `barryvdh/laravel-dompdf` 3.1, `owen-it/laravel-auditing` 14.0, `nesbot/carbon` 3.15, `symfony/html-sanitizer` 8.2, `pestphp/pest` 4.7, `phpunit/phpunit` 12.5 e `larastan/larastan` 3.16), com remoção do `spatie/laravel-ignition` em favor do handler nativo.
+- **Compatibilidade com Laravel 13, Carbon 3 e PhpSpreadsheet 5**: implementação de `rehashPasswordIfRequired` em `PainelUsuarioProvider`, remoção de `Sanctum::ignoreMigrations()` em `AuthServiceProvider`, tipagem estrita de retorno (`Enumerable` / `array`) e tratamento de datas nulas nas classes de exportação Excel (`App\Exports`), ajuste de retorno inteiro em `CHDBrutaCalculator` para Carbon 3 e migração do `phpunit.xml` para o schema do PHPUnit 12.
+
+### Corrigido
+- **Atualização de segurança do PHP para 8.4.29**: imagens Docker e plataforma do Composer atualizadas para `php:8.4.29-apache`, aplicando as correções de segurança da release de 17/12/2026.
+- **Exportação CSV no PHP 8.4**: parâmetro `$escape` informado explicitamente em `fputcsv()` no `CsvExporter`, eliminando aviso de depreciação do PHP 8.4.
+
 ## 3.3.4 15/12/2026
 
 ### Adicionado
