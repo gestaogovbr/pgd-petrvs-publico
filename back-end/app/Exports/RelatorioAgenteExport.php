@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\RegistersEventListeners;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
@@ -55,9 +56,9 @@ class RelatorioAgenteExport implements FromCollection, WithMapping, WithHeadings
         $this->rows = $rows;
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
-        return $this->rows;
+        return $this->rows instanceof Enumerable ? $this->rows : collect($this->rows);
     }
 
     private static function lastColumn(): string
@@ -140,7 +141,7 @@ class RelatorioAgenteExport implements FromCollection, WithMapping, WithHeadings
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): array
     {
         $lastColumn = self::lastColumn();
         $lastRow = count($this->rows) + 1;

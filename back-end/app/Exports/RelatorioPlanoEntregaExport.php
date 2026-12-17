@@ -3,6 +3,7 @@ namespace App\Exports;
 
 use App\Models\PlanoEntrega;
 use Carbon\Carbon;
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\RegistersEventListeners;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
@@ -32,9 +33,9 @@ class RelatorioPlanoEntregaExport implements FromCollection, WithMapping, WithHe
         $this->rows = $rows;
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
-        return $this->rows;
+        return $this->rows instanceof Enumerable ? $this->rows : collect($this->rows);
     }
 
     public function headings(): array
@@ -119,7 +120,7 @@ class RelatorioPlanoEntregaExport implements FromCollection, WithMapping, WithHe
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): array
     {
         return [
             // borda no conjunto inteiro + 1 linha de header

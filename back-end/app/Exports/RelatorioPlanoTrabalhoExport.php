@@ -2,6 +2,7 @@
 namespace App\Exports;
 
 use App\Models\PlanoTrabalho;
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\RegistersEventListeners;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
@@ -47,9 +48,9 @@ class RelatorioPlanoTrabalhoExport implements FromCollection, WithMapping, WithH
         return is_countable($this->rows) ? count($this->rows) : 0;
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
-        return $this->rows;
+        return $this->rows instanceof Enumerable ? $this->rows : collect($this->rows);
     }
 
     public function headings(): array
@@ -126,7 +127,7 @@ class RelatorioPlanoTrabalhoExport implements FromCollection, WithMapping, WithH
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): array
     {
         return [
             1    => [
