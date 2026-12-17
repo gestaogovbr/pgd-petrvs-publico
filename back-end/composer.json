@@ -38,7 +38,7 @@
         "spatie/array-to-xml": "^3.1",
         "stancl/tenancy": "^3.6",
         "symfony/html-sanitizer": "^7.4 || ^8.0",
-        "vladimir-yuldashev/laravel-queue-rabbitmq": "^14.0"
+        "vladimir-yuldashev/laravel-queue-rabbitmq": "^15.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
