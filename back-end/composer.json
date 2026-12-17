@@ -100,7 +100,7 @@
             "pestphp/pest-plugin-laravel": true
         },
         "platform": {
-            "php": "8.4.28"
+            "php": "8.4.29"
         },
         "audit": {
             "block-insecure": false
