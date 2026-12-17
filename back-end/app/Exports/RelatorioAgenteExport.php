@@ -111,11 +111,11 @@ class RelatorioAgenteExport implements FromCollection, WithMapping, WithHeadings
             $row->tipoModalidadeNome ?? '-',
             $row->comparacaoSouGovPetrvs ?? '-',
             $row->tipoPedagio ?? '-',
-            Date::stringToExcel($row->data_inicial_pedagio),
-            Date::stringToExcel($row->data_final_pedagio),
+            Date::stringToExcel((string) $row->data_inicial_pedagio),
+            Date::stringToExcel((string) $row->data_final_pedagio),
             $row->dispensa_plano_trabalho ?? 'Não',
-            Date::stringToExcel($row->data_inicio_dispensa_pt),
-            Date::stringToExcel($row->data_fim_dispensa_pt),
+            Date::stringToExcel((string) $row->data_inicio_dispensa_pt),
+            Date::stringToExcel((string) $row->data_fim_dispensa_pt),
         ];
     }
 

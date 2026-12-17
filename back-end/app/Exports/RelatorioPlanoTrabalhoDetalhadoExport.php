@@ -50,15 +50,15 @@ class RelatorioPlanoTrabalhoDetalhadoExport extends RelatorioPlanoTrabalhoExport
     public function map($row): array
     {
         return array_merge($this->mapPlanoTrabalho($row), [
-            Date::stringToExcel($row->data_inicio_avaliativo),
-            Date::stringToExcel($row->data_fim_avaliativo),
-            Date::stringToExcel($row->data_conclusao),
+            Date::stringToExcel((string) $row->data_inicio_avaliativo),
+            Date::stringToExcel((string) $row->data_fim_avaliativo),
+            Date::stringToExcel((string) $row->data_conclusao),
             $row->situacao_execucao,
-            Date::stringToExcel($row->data_avaliacao),
+            Date::stringToExcel((string) $row->data_avaliacao),
             $row->situacao_avaliacao,
             $row->nota,
-            Date::stringToExcel($row->data_recurso),
-            Date::stringToExcel($row->data_reavaliacao),
+            Date::stringToExcel((string) $row->data_recurso),
+            Date::stringToExcel((string) $row->data_reavaliacao),
             $row->nota_reavaliacao
         ]);
     }

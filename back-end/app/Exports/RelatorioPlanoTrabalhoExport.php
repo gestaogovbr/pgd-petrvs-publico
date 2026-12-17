@@ -101,8 +101,8 @@ class RelatorioPlanoTrabalhoExport implements FromCollection, WithMapping, WithH
             $row->unidadeHierarquia,
             number_format((float) ($row->chd ?? 0), 2, ','),
             PlanoTrabalho::STATUSES[$row->status] ?? $row->status,
-            Date::stringToExcel($row->dataInicio),
-            Date::stringToExcel($row->dataFim),
+            Date::stringToExcel((string) $row->dataInicio),
+            Date::stringToExcel((string) $row->dataFim),
             $row->duracao,
         ];
     }

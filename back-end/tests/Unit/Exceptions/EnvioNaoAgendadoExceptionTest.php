@@ -2,6 +2,9 @@
 
 use App\Exceptions\EnvioNaoAgendadoException;
 use Illuminate\Support\Facades\Log;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 describe('EnvioNaoAgendadoException', function () {
     it('identifica erro de dependência para plano de entrega', function () {

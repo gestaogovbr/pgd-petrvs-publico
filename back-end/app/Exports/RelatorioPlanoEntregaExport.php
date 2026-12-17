@@ -80,13 +80,13 @@ class RelatorioPlanoEntregaExport implements FromCollection, WithMapping, WithHe
             $row->unidadeHierarquia,
             '#'.$row->numero,
             $row->entregaNome,
-            Date::stringToExcel($row->data_homologacao),
+            Date::stringToExcel((string) $row->data_homologacao),
             PlanoEntrega::STATUSES[$row->status],
-            Date::stringToExcel($row->dataInicio),
-            Date::stringToExcel($row->dataFim),
+            Date::stringToExcel((string) $row->dataInicio),
+            Date::stringToExcel((string) $row->dataFim),
             $row->duracao,
-            Date::stringToExcel($row->data_conclusao),
-            Date::stringToExcel($row->data_avaliacao),
+            Date::stringToExcel((string) $row->data_conclusao),
+            Date::stringToExcel((string) $row->data_avaliacao),
             $this->coalesce($row->situacao_avaliacao),
             $this->coalesce($row->nota)
         ];
