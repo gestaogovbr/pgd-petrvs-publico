@@ -8,27 +8,31 @@ use Throwable;
 /**
  * Valida ID tokens do login Google.
  *
- * Exige GOOGLE_CLIENT_ID no .env (config/google.php): só aceita tokens cuja
- * audiência (aud) seja igual a esse valor e cujo e-mail esteja verificado.
+ * O client_id é o do tenant atual (login_google_client_id, definido no panel-admin).
+ * Só aceita tokens cuja audiência (aud) seja igual a esse valor e cujo e-mail esteja verificado.
  */
 class GoogleService
 {
     private const ERRO_TOKEN_INVALIDO = 'Token do Google inválido.';
-    private const ERRO_CLIENT_ID_NAO_CONFIGURADO = 'GOOGLE_CLIENT_ID não configurado.';
+    private const ERRO_CLIENT_ID_NAO_CONFIGURADO = 'Google Client ID não configurado para a entidade.';
     private const ERRO_EMAIL_NAO_VERIFICADO = 'E-mail do Google não verificado.';
 
-    private $client_id;
+    private ?string $client_id = null;
 
     private ?Client $client;
 
     /**
-     * @param array|null  $config Configuração com a chave client_id (padrão: config('google'))
+     * @param array|null  $config Configuração com a chave client_id (padrão: client_id do tenant atual)
      * @param Client|null $client Cliente Google usado na verificação (injetável para testes)
      */
-    function __construct($config = null, ?Client $client = null) {
-        $gapi_config = $config ?: config('google');
-        $this->client_id = $gapi_config['client_id'];
+    function __construct(?array $config = null, ?Client $client = null) {
+        $this->client_id = $config['client_id'] ?? null;
         $this->client = $client;
+    }
+
+    private function getClientId(): string
+    {
+        return (string) ($this->client_id ?? tenant()?->login_google_client_id ?? '');
     }
 
     /**
@@ -40,17 +44,19 @@ class GoogleService
      */
     function verifyToken($token = '')
     {
-        if (empty($this->client_id)) {
+        $clientId = $this->getClientId();
+
+        if (empty($clientId)) {
             return ['error' => self::ERRO_CLIENT_ID_NAO_CONFIGURADO];
         }
 
         try {
-            $payload = $this->getClient()->verifyIdToken((string) $token);
+            $payload = $this->getClient($clientId)->verifyIdToken((string) $token);
         } catch (Throwable $e) {
             return ['error' => self::ERRO_TOKEN_INVALIDO];
         }
 
-        if (!is_array($payload) || ($payload['aud'] ?? null) !== $this->client_id) {
+        if (!is_array($payload) || ($payload['aud'] ?? null) !== $clientId) {
             return ['error' => self::ERRO_TOKEN_INVALIDO];
         }
 
@@ -65,9 +71,9 @@ class GoogleService
         return $payload;
     }
 
-    private function getClient(): Client
+    private function getClient(string $clientId): Client
     {
-        return $this->client ??= new Client(['client_id' => $this->client_id]);
+        return $this->client ?? new Client(['client_id' => $clientId]);
     }
 
     private function isEmailVerificado(array $payload): bool

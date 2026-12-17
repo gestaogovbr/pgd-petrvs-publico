@@ -15,7 +15,7 @@ class GoogleServiceProvider extends ServiceProvider
     public function register()
     {
         $this->app->singleton(GoogleService::class, function ($app) {
-            return new GoogleService(config('google'));
+            return new GoogleService();
         });
     }
 

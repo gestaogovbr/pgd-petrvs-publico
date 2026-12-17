@@ -2,7 +2,9 @@
 
 namespace Tests\Unit\Services;
 
+use App\Models\Tenant;
 use App\Services\GoogleService;
+use Stancl\Tenancy\Contracts\Tenant as TenantContract;
 use Google\Client;
 use Mockery;
 use RuntimeException;
@@ -28,6 +30,17 @@ function googleServiceComRetorno(mixed $retornoVerifyIdToken, string $clientId =
     $client->shouldReceive('verifyIdToken')->andReturn($retornoVerifyIdToken);
 
     return new GoogleService(['client_id' => $clientId], $client);
+}
+
+/** Simula o Google: devolve um payload válido cujo aud é o próprio "token" recebido. */
+function googleClientQueRetornaAudienceDoToken(): Client
+{
+    $client = Mockery::mock(Client::class);
+    $client->shouldReceive('verifyIdToken')->andReturnUsing(
+        fn (string $token) => payloadGoogleValido(['aud' => $token])
+    );
+
+    return $client;
 }
 
 describe('GoogleService::verifyToken', function () {
@@ -99,4 +112,31 @@ describe('GoogleService::verifyToken', function () {
 
         expect($service->verifyToken('token'))->toHaveKey('error');
     });
+
+    test('rejeita sem consultar o Google quando não há client_id nem tenant inicializado', function () {
+        $client = Mockery::mock(Client::class);
+        $client->shouldNotReceive('verifyIdToken');
+        $service = new GoogleService(null, $client);
+
+        expect($service->verifyToken('token'))->toHaveKey('error');
+    });
+
+    test('usa o client_id do tenant atual e não reaproveita o de outro tenant no mesmo singleton', function () {
+        $clientIdTenantA = 'tenant-a.apps.googleusercontent.com';
+        $clientIdTenantB = 'tenant-b.apps.googleusercontent.com';
+        $service = new GoogleService(null, googleClientQueRetornaAudienceDoToken());
+
+        app()->instance(TenantContract::class, (new Tenant())->forceFill(['login_google_client_id' => $clientIdTenantA]));
+        $resultadoTenantA = $service->verifyToken($clientIdTenantA);
+
+        app()->instance(TenantContract::class, (new Tenant())->forceFill(['login_google_client_id' => $clientIdTenantB]));
+        $resultadoTenantB = $service->verifyToken($clientIdTenantB);
+        $tokenDeAEmTenantB = $service->verifyToken($clientIdTenantA);
+
+        expect($resultadoTenantA)->not->toHaveKey('error')
+            ->and($resultadoTenantB)->not->toHaveKey('error')
+            ->and($tokenDeAEmTenantB)->toHaveKey('error');
+    });
+
+    afterEach(fn () => app()->forgetInstance(TenantContract::class));
 });

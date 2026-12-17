@@ -3,6 +3,7 @@ namespace App\Exports;
 
 use App\Models\PlanoEntrega;
 use Carbon\Carbon;
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\RegistersEventListeners;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
@@ -32,9 +33,9 @@ class RelatorioPlanoEntregaExport implements FromCollection, WithMapping, WithHe
         $this->rows = $rows;
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
-        return $this->rows;
+        return $this->rows instanceof Enumerable ? $this->rows : collect($this->rows);
     }
 
     public function headings(): array
@@ -79,13 +80,13 @@ class RelatorioPlanoEntregaExport implements FromCollection, WithMapping, WithHe
             $row->unidadeHierarquia,
             '#'.$row->numero,
             $row->entregaNome,
-            Date::stringToExcel($row->data_homologacao),
+            Date::stringToExcel((string) $row->data_homologacao),
             PlanoEntrega::STATUSES[$row->status],
-            Date::stringToExcel($row->dataInicio),
-            Date::stringToExcel($row->dataFim),
+            Date::stringToExcel((string) $row->dataInicio),
+            Date::stringToExcel((string) $row->dataFim),
             $row->duracao,
-            Date::stringToExcel($row->data_conclusao),
-            Date::stringToExcel($row->data_avaliacao),
+            Date::stringToExcel((string) $row->data_conclusao),
+            Date::stringToExcel((string) $row->data_avaliacao),
             $this->coalesce($row->situacao_avaliacao),
             $this->coalesce($row->nota)
         ];
@@ -119,7 +120,7 @@ class RelatorioPlanoEntregaExport implements FromCollection, WithMapping, WithHe
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): array
     {
         return [
             // borda no conjunto inteiro + 1 linha de header

@@ -52,6 +52,11 @@ class PainelUsuarioProvider implements UserProvider
         $user->save();
     }
 
+    public function rehashPasswordIfRequired(Authenticatable $user, #[\SensitiveParameter] array $credentials, bool $force = false): void
+    {
+        // PainelUsuario usa hash legado (md5); nenhum rehash automático aplicável.
+    }
+
     /**
      * Create a new instance of the user provider for the guard.
      *
