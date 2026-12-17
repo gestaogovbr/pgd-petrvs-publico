@@ -124,7 +124,7 @@ class RelatorioExcelPaginadoExport implements
             : [];
     }
 
-    public function styles(Worksheet $sheet)
+    public function styles(Worksheet $sheet): ?array
     {
         return method_exists($this->export, 'styles')
             ? $this->export->styles($sheet)

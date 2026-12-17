@@ -38,17 +38,17 @@ final class CHDBrutaCalculator
             return 0;
         }
 
-        $totalDias = $inicio->diffInDays($fim) + 1;
+        $totalDias = (int) $inicio->diffInDays($fim) + 1;
 
         $primeiroSabado = $inicio->copy()->isSaturday() ? $inicio->copy() : $inicio->copy()->next(Carbon::SATURDAY);
         $primeiroDomingo = $inicio->copy()->isSunday() ? $inicio->copy() : $inicio->copy()->next(Carbon::SUNDAY);
 
         $sabados = $primeiroSabado->lte($fim)
-            ? intdiv($primeiroSabado->diffInDays($fim), self::DIAS_CORRIDOS_POR_SEMANA) + 1
+            ? intdiv((int) $primeiroSabado->diffInDays($fim), self::DIAS_CORRIDOS_POR_SEMANA) + 1
             : 0;
 
         $domingos = $primeiroDomingo->lte($fim)
-            ? intdiv($primeiroDomingo->diffInDays($fim), self::DIAS_CORRIDOS_POR_SEMANA) + 1
+            ? intdiv((int) $primeiroDomingo->diffInDays($fim), self::DIAS_CORRIDOS_POR_SEMANA) + 1
             : 0;
 
         return $totalDias - $sabados - $domingos;

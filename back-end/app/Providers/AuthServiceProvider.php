@@ -7,7 +7,6 @@ use App\Auth\PainelUsuarioProvider;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use App\Models\Usuario;
-use Laravel\Sanctum\Sanctum;
 use Illuminate\Support\Facades\Auth;
 
 class AuthServiceProvider extends ServiceProvider
@@ -28,7 +27,6 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        Sanctum::ignoreMigrations();
     }
 
 

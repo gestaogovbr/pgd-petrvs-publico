@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -13,9 +14,9 @@ class RelatorioPlanoEntregaLacunaExport implements FromCollection, WithMapping, 
     ) {
     }
 
-    public function collection()
+    public function collection(): Enumerable
     {
-        return $this->rows;
+        return $this->rows instanceof Enumerable ? $this->rows : collect($this->rows);
     }
 
     public function headings(): array

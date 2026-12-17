@@ -20,11 +20,11 @@ class CsvExporter
         fwrite($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
         // Cabeçalhos
-        fputcsv($handle, static::getHeaders(), ';');
+        fputcsv($handle, static::getHeaders(), ';', '"', '\\');
 
         // Linhas
         foreach ($rows as $row) {
-            fputcsv($handle, static::getRowData($row), ';');
+            fputcsv($handle, static::getRowData($row), ';', '"', '\\');
         }
 
         rewind($handle);
