@@ -1,3 +1,8 @@
+## 3.3.6 18/12/2026
+
+### Corrigido
+- **Login gov.br**: corrige o erro 500 no retorno da autenticação ao usar HTTPS na chamada ao endpoint de token.
+
 ## 3.3.5 17/12/2026
 
 ### Modificado

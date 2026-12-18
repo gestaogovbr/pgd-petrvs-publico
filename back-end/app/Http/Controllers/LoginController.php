@@ -628,7 +628,7 @@ class LoginController extends Controller
 
     private function stimulusRouteGovBr()
     {
-        $response = Http::get('sso.acesso.gov.br/token');
+        $response = Http::get('https://sso.acesso.gov.br/token');
         if ($response->unauthorized() != 401) {
             return LogError::newWarn('Falha de conexão ao GovBR.');
         }
